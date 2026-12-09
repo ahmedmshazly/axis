@@ -60,6 +60,15 @@ export async function mountCloud(root, App) {
 
   // Sign-in form state lives in this closure so the typed email/password
   // survive re-renders (e.g. after a failed attempt shows an error).
+  // NOTE (2026-12-09): the fields were controlled inputs (`value` + an
+  // onChange that only updated this closure, with no re-render). That
+  // pattern let React's value tracking revert typed text: in the device
+  // browser, fills and keystrokes vanished and each field kept at most
+  // one character, so email sign-in was unusable even though the form
+  // rendered. The fields are now uncontrolled (`defaultValue`); React
+  // never enforces a value on them, typed text sticks, and the submit
+  // handler reads the live form values. The closure copies are kept as
+  // a fallback and so a re-render after an error never wipes the form.
   let mode = 'signin'; // 'signin' | 'signup'
   let email = '';
   let password = '';
@@ -71,14 +80,18 @@ export async function mountCloud(root, App) {
     if (message) showSignIn(message);
   });
 
-  const emailLogin = async () => {
+  const emailLogin = async (formEmail, formPassword) => {
     if (busy) return;
     busy = true;
     error = null;
     showSignIn();
+    // Source of truth is the submitted form; fall back to the closure
+    // copies in case an onChange was ever missed.
+    const loginEmail = (formEmail ?? email).trim();
+    const loginPassword = formPassword ?? password;
     try {
-      if (mode === 'signup') await createUserWithEmailAndPassword(auth, email.trim(), password);
-      else await signInWithEmailAndPassword(auth, email.trim(), password);
+      if (mode === 'signup') await createUserWithEmailAndPassword(auth, loginEmail, loginPassword);
+      else await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
       // Success: onAuthStateChanged takes over from here.
     } catch (e) {
       busy = false;
@@ -88,20 +101,20 @@ export async function mountCloud(root, App) {
 
   const showSignIn = (message) => {
     if (message !== undefined) error = message;
-    const field = (label, type, value, onChange, autoComplete) =>
-      h('label', {className: 'field'},
+    const field = (key, label, type, name, defaultValue, autoComplete) =>
+      h('label', {key, className: 'field'},
         h('span', null, label),
         h('input', {
-          type, value, autoComplete,
+          type, name, defaultValue, autoComplete,
           'aria-label': label,
-          onChange: e => { onChange(e.target.value); },
+          onChange: e => { if (name === 'email') email = e.target.value; else password = e.target.value; },
         }));
     card('Work with direction.', 'Sign in to your private Axis workspace.', [
       h('button', {key: 'google', className: 'button primary', type: 'button', onClick: googleLogin}, 'Continue with Google'),
       h('p', {key: 'or', className: 'muted', style: {marginTop: 18}}, 'or sign in with email'),
-      h('form', {key: 'email-form', onSubmit: e => { e.preventDefault(); emailLogin(); }},
-        field('Email', 'email', email, v => { email = v; }, 'email'),
-        field('Password', 'password', password, v => { password = v; }, mode === 'signup' ? 'new-password' : 'current-password'),
+      h('form', {key: 'email-form', onSubmit: e => { e.preventDefault(); const data = new FormData(e.target); emailLogin(data.get('email'), data.get('password')); }},
+        field('email-field', 'Email', 'email', 'email', email, 'email'),
+        field('password-field', 'Password', 'password', 'password', password, mode === 'signup' ? 'new-password' : 'current-password'),
         error && h('p', {className: 'error-text'}, error),
         h('button', {className: 'button primary', type: 'submit', disabled: busy},
           busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in with email')),

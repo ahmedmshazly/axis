@@ -542,25 +542,59 @@ added.
   the app's own Google/email sign-in still protects the workspace —
   this is to be confirmed by the browser check, not assumed.
 
-### End-to-end browser verification — IN PROGRESS
+### End-to-end browser verification — PASSED, with one real bug found (2026-12-09 19:12–19:28 EET)
 
-A device-browser check is running on `https://axis.ahmdmshazly.me/`:
-loads over HTTPS with no certificate error; sign-in card shows Google
-and email/password; Google sign-in as ahmdmshazly@gmail.com loads the
-board with the two existing tasks; a write from the new domain saves
-and persists (proves the new origin is allowed); Settings "Email
-sign-in" panel is present; a wrong-password sign-in shows a
-plain-language error and creates nothing; the old
-`axis-ahmdmshazly.vercel.app` URL still loads the same workspace.
-Result to be recorded here when the check reports.
+Device-browser check on `https://axis.ahmdmshazly.me/`:
 
-### How Ahmed finishes email sign-in himself
+- Loads over HTTPS, no certificate or DNS error. Sign-in screen shows
+  BOTH "Continue with Google" and the email + password form (with a
+  "No account yet? Create one" toggle).
+- Google sign-in as ahmdmshazly@gmail.com works from the new domain;
+  the board loads with no error card, 2 tasks in To do ("Cloud sync
+  test", "Production cloud check"), sidebar "Personal workspace /
+  Private cloud", footer "Private cloud · v0.1".
+- Write from the new domain works: "Domain verify" created in Inbox,
+  moved to the board, still there after reload (3 tasks), then
+  archived; board back to the original 2 tasks. The new origin saves
+  to the same cloud workspace.
+- Settings "Email sign-in" panel exists, email prefilled with
+  ahmdmshazly@gmail.com, empty password field, "Add email sign-in"
+  button. Nothing was linked during verification.
+- Old URL `https://axis-ahmdmshazly.vercel.app/` still loads the same
+  board with the same 2 tasks after Google sign-in. Both addresses
+  share one workspace.
+- **BUG — email sign-in form fields would not accept typed text.**
+  Fills and key-by-key presses reported as applied, but the fields
+  stayed empty or kept at most one character ("m" in email, one
+  masked dot in password); submitting showed only the client-side
+  "Enter a valid email address." The intended wrong-password test
+  could therefore not be run, and the real Firebase wrong-password
+  message remains unobserved. Other inputs (e.g. task title) accept
+  text normally. Cause: the sign-in form in `src/cloud.js` used
+  controlled inputs (`value` + an onChange that only updated a
+  closure variable, with no re-render), so React's value tracking
+  reverted typed text. The Settings panel does not share the bug —
+  it uses `setState` on change, like the rest of the app.
+- **Fix (same day, commit `3e94ea2`):** the sign-in fields
+  are now uncontrolled (`defaultValue`), the submit handler reads the
+  live form values via `FormData`, and the closure copies are kept
+  only as a fallback. Local checks after the fix: node syntax check
+  passes, 26/26 domain tests pass, Vite build passes, `tsc --noEmit`
+  passes. Browser re-verification of typing + the wrong-password
+  error message is still to be done (see "Email sign-in password"
+  below).
 
-No password was chosen for him, and no email/password account was
-created — by design, only he should choose the password. Once the
-check above passes: sign in with Google (either URL), open Settings →
-"Email sign-in", enter his email and a password he chooses, tap "Add
-email sign-in". After that he can sign in with email + password and
-reach the same workspace. Creating a separate account with the same
-email is not the path — Firebase treats the email as already used by
-his Google sign-in, which is why the linking panel exists.
+### Email sign-in password — Ahmed asked Muse to set it (2026-12-09)
+
+Ahmed said: "do it yourself, I don't even make a password, only you
+know it." So no password was chosen by him, and the password must not
+appear in chat, in this file, in memory, or in the repo. The plan:
+after the form fix above is deployed and browser-verified (typing
+works, wrong-password error observed), a browser task links a strong
+random password through Settings → "Email sign-in" (signed in with
+Google), signs in once with email + password to confirm it works, and
+lets the browser save the login to the Secure Vault — so the
+credential lives in the vault, retrievable for future sign-ins, and
+its value is never written down anywhere Muse can leak. Until that
+is done, email sign-in is not usable and Google sign-in is the way
+in.
