@@ -237,7 +237,9 @@ test('auth: wrong password shows a plain-language error, no raw Firebase code, f
   await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect.');
   await expect(page.locator('.auth-card')).not.toContainText('auth/');
   await expect(page.locator('.auth-card')).not.toContainText('INVALID_LOGIN_CREDENTIALS');
-  await expect(page.evaluate(() => document.activeElement?.className)).resolves.toContain('auth-error');
+  // Poll: the app focuses the error on a 50 ms timer after the render
+  // flushes, so a single synchronous read races it (flaky on a loaded VM).
+  await expect.poll(() => page.evaluate(() => document.activeElement?.className)).toContain('auth-error');
   expect(errors).toEqual([]);
 });
 
