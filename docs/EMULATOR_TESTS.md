@@ -32,4 +32,26 @@ The live backup path was not run from this VM: it needs the real
 service-account key, which is never copied into the VM or chat
 (see `docs/BACKUP_RESTORE.md`).
 
-## Slice 9 — two-account isolation (to be filled in by that slice)
+## Slice 9 — two-account isolation
+`scripts/test-isolation.mjs` (run with `FIRESTORE_EMULATOR_HOST` and
+`FIREBASE_AUTH_EMULATOR_HOST` set, firestore+auth emulators running).
+Result 2026-12-09: **20/20 checks pass.**
+- Rules layer (deny-all `firebase/firestore.rules`, via direct REST):
+  nobody, user-a, and user-b alike get 403 reading or writing either
+  user's workspace doc — direct client access is denied for everyone,
+  including the owner; only the Admin SDK (the API) can touch the data.
+- API layer (the real `api/server.mjs` on port 18080, owner `user-a`,
+  tokens minted through the Auth emulator): owner GET 200 with the
+  owner's workspace; other-user GET 403; no token 401; garbage token
+  401; other-user PUT 403 with the owner's doc unchanged; wrong-Origin
+  PUT 403; owner PUT 200 (revision 3→4) and the new task visible on
+  the next GET; stale-revision PUT 409.
+- The Auth emulator needs an `emulators` block in `firebase.json`
+  (added: firestore 8080, auth 9099, UI 4000) — without it the CLI
+  silently skips auth ("Not starting the auth emulator") while still
+  reporting "All emulators ready".
+- `@firebase/rules-unit-testing` was NOT installed: v6 needs firebase
+  ^13 and v3 does not resolve against the app's firebase 11.10.0.
+  The rules layer is instead tested through the emulator's real REST
+  API with real Auth-emulator tokens, which exercises the same rules
+  engine.

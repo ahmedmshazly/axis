@@ -189,6 +189,25 @@ lost — but production saves will fail until the merge lands.
 - Tests: 26/26 domain tests pass. Syntax, typecheck, Vite build pass.
 - Not yet browser-verified on a preview deployment.
 
+### Slice 9 — Two-account isolation / emulator tests, done 2026-12-09
+- `scripts/test-isolation.mjs` runs against the local firestore+auth
+  emulators (Java 21 + firebase-tools; `firebase.json` gained an
+  `emulators` block — firestore 8080, auth 9099, UI 4000 — without
+  which the CLI silently skips the auth emulator). Result: **20/20
+  checks pass** (details in `docs/EMULATOR_TESTS.md`).
+- Rules layer: deny-all rules deny direct reads/writes to either user's
+  doc for nobody, user-a, and user-b alike — only the Admin SDK (the
+  API) can touch the data. API layer (real `api/server.mjs`, owner
+  user-a, Auth-emulator tokens): owner GET 200 with own workspace,
+  other-user GET/PUT 403, no token 401, garbage token 401, wrong-Origin
+  PUT 403, owner PUT 200 (revision 3→4), stale-revision PUT 409.
+- Not installed: `@firebase/rules-unit-testing` (v6 needs firebase ^13,
+  v3 does not resolve against the app's firebase 11.10.0). The rules
+  layer is instead tested through the emulator's real REST API with
+  real Auth-emulator tokens — same rules engine, no extra dependency.
+- Tests: 26/26 domain tests pass. Syntax, typecheck, Vite build pass.
+- Not yet browser-verified on a preview deployment.
+
 ## What was shipped
 A working, verified production build of Axis deployed to Vercel (free Hobby tier, $0),
 from the starter ZIP Ahmed supplied. The shipped mode is **local workspace**:

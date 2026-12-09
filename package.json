@@ -19,7 +19,8 @@
     "benchmark:perf": "node scripts/benchmark-perf.mjs",
     "backup:workspace": "node scripts/backup-workspace.mjs",
     "restore:workspace": "node scripts/restore-workspace.mjs",
-    "test:backup-restore": "node scripts/test-backup-restore.mjs"
+    "test:backup-restore": "node scripts/test-backup-restore.mjs",
+    "test:isolation": "node scripts/test-isolation.mjs"
   },
   "dependencies": {
     "express": "^5.1.0",
