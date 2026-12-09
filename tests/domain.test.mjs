@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
@@ -60,4 +60,24 @@ test('section removal preserves workspace settings',()=>{
   const out=removeSection(w,'p','s1');
   assert.equal(out.settings.doneAgeDays,14);
   assert.equal(out.tasks[0].sectionId,null);
+});
+
+test('matrix drag sets urgency and importance per quadrant',()=>{
+  const t=task({title:'T',status:'todo',important:null,urgent:null,order:1024});
+  assert.deepEqual([setQuadrant([t],t.id,'q1')[0].important,setQuadrant([t],t.id,'q1')[0].urgent],[true,true]);
+  assert.deepEqual([setQuadrant([t],t.id,'q2')[0].important,setQuadrant([t],t.id,'q2')[0].urgent],[true,false]);
+  assert.deepEqual([setQuadrant([t],t.id,'q3')[0].important,setQuadrant([t],t.id,'q3')[0].urgent],[false,true]);
+  assert.deepEqual([setQuadrant([t],t.id,'q4')[0].important,setQuadrant([t],t.id,'q4')[0].urgent],[false,false]);
+  const classified=task({title:'C',important:true,urgent:true});
+  assert.deepEqual([setQuadrant([classified],classified.id,'none')[0].important,setQuadrant([classified],classified.id,'none')[0].urgent],[null,null]);
+  const done=task({title:'D',status:'done',important:false,urgent:false});
+  const out=setQuadrant([done],done.id,'q1')[0];
+  assert.equal(out.status,'done');
+  assert.equal(out.important,true);
+});
+test('matrix drag is a no-op for unknown quadrant or task',()=>{
+  const t=task({title:'T'});
+  const arr=[t];
+  assert.equal(setQuadrant(arr,t.id,'q9'),arr);
+  assert.equal(setQuadrant(arr,'missing','q1'),arr);
 });

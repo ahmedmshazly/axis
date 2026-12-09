@@ -33,6 +33,21 @@ lost — but production saves will fail until the merge lands.
   acceptance of `settings` will be proven when the preview client saves
   (see hazard note above).
 
+### Slice 2 — Matrix drag (FR-05), done 2026-12-09
+- Cards are now draggable in the Matrix view (they were not). Dropping a
+  card on a quadrant cell — or on another card — sets its priority to that
+  quadrant (Do now = important+urgent, Plan = important, Simplify =
+  urgent, Reconsider = neither, Unclassified = both null). Status and
+  order are untouched; the move is undoable via the toast. Keyboard
+  alternative already existed (task drawer Importance/Urgency selects)
+  and is unchanged.
+- Domain `setQuadrant` is pure and tested per quadrant plus no-ops.
+- Tests: 19/19 domain tests pass (2 new). Syntax, typecheck, Vite build
+  pass. Local Chromium check of the built app: seeded a Q2 and a Q3 task,
+  dragged Q2 → Q3 (toast "Priority set to Simplify", task moved), dragged
+  it back to Q2, reloaded — still in Q2, zero page errors.
+- Not yet browser-verified on a preview deployment.
+
 ## What was shipped
 A working, verified production build of Axis deployed to Vercel (free Hobby tier, $0),
 from the starter ZIP Ahmed supplied. The shipped mode is **local workspace**:
