@@ -6,8 +6,8 @@
  * - /api/* is never cached: cloud data always goes to the network.
  * - Local-mode data lives in localStorage, so the board works offline;
  *   cloud mode still needs connectivity to load the workspace. */
-const CACHE = 'axis-shell-v1';
-const SHELL = ['/', '/index.html', '/brand/mark.svg', '/brand/empty-orbit.svg', '/manifest.webmanifest'];
+const CACHE = 'axis-shell-v2';
+const SHELL = ['/', '/index.html', '/brand/favicon.svg', '/brand/logomark-dark.svg', '/brand/logomark-light.svg', '/brand/empty-orbit.svg', '/brand/empty-orbit-light.svg', '/manifest.webmanifest'];
 /* Build-time precache list: scripts/build-sw.mjs replaces the [] below with
  * the hashed JS/CSS asset URLs from dist/assets (vite build output). */
 const PRECACHE_URLS = [];
