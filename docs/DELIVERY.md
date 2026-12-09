@@ -168,6 +168,27 @@ lost — but production saves will fail until the merge lands.
   typecheck, Vite build pass.
 - Not yet browser-verified on a preview deployment.
 
+### Slice 8 — Firestore backup/restore (FR-26), done 2026-12-09
+- `scripts/backup-workspace.mjs` (read-only, writes a timestamped JSON
+  backup under gitignored `backups/`) and
+  `scripts/restore-workspace.mjs` (`--dry-run` by default; `--force`
+  required to write; refuses wrong-uid/wrong-project/invalid-workspace
+  backups; bumps revision to `max(current, backup)+1` so stale app
+  sessions fail their next save and reload instead of overwriting the
+  restore; verifies by read-back). Key comes from env only, never from a
+  file in the repo. Docs: `docs/BACKUP_RESTORE.md`.
+- Tested against the local Firestore emulator (Java 21 + firebase-tools,
+  `FIRESTORE_EMULATOR_HOST`; the VM needs
+  `JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true"` or the emulator
+  serves 503s — see `docs/EMULATOR_TESTS.md`): `scripts/test-backup-restore.mjs`
+  passes **10/10** — backup, simulated loss, dry-run no-op, restore to
+  revision 9 with both tasks, both refusals, nothing changed by refusals.
+- Honest limit: the live backup path was not run from this VM — it needs
+  the real service-account key, which is never copied into the VM or
+  chat. A live backup is read-only; the command is in the docs.
+- Tests: 26/26 domain tests pass. Syntax, typecheck, Vite build pass.
+- Not yet browser-verified on a preview deployment.
+
 ## What was shipped
 A working, verified production build of Axis deployed to Vercel (free Hobby tier, $0),
 from the starter ZIP Ahmed supplied. The shipped mode is **local workspace**:
