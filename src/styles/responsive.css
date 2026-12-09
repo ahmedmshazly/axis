@@ -1,0 +1,317 @@
+/* Responsive — all media-query overrides, in original order. Breakpoint literals mirror --breakpoint-* in tokens.css. No hex literals here. */
+
+@media(min-width:1700px) {
+  .page {
+    padding:38px 48px;
+  }
+  .kanban {
+    gap:14px;
+  }
+  .kanban-column {
+    padding:11px;
+  }
+  .task-card {
+    padding:14px;
+  }
+  .task-title {
+    font-size:14px;
+  }
+  .topbar {
+    padding:0 48px;
+  }
+}
+
+@media(max-width:1180px) {
+  .app-shell {
+    grid-template-columns:188px minmax(0,1fr);
+  }
+  .page {
+    padding:24px 18px;
+  }
+  .topbar {
+    padding:0 18px;
+  }
+  .kanban {
+    grid-template-columns:repeat(var(--columns,5),minmax(148px,1fr));
+    overflow:auto;
+    padding-bottom:8px;
+  }
+  .project-layout {
+    grid-template-columns:minmax(0,1fr) 220px;
+  }
+  .focus-label {
+    min-width:125px;
+  }
+  .backlog-toggle {
+    font-size:10px;
+    padding:4px 6px;
+  }
+}
+
+@media(max-width:900px) {
+  .app-shell {
+    grid-template-columns:1fr;
+  }
+  .sidebar {
+    position:fixed;
+    top:0;
+    left:0;
+    bottom:0;
+    width:240px;
+    transform:translateX(-100%);
+    transition:transform 200ms var(--ease);
+    box-shadow:var(--shadow-overlay);
+  }
+  .sidebar.mobile-open {
+    transform:none;
+  }
+  .mobile-menu {
+    display:inline-flex;
+  }
+  .topbar {
+    justify-content:flex-start;
+    height:58px;
+  }
+  .top-actions {
+    margin-left:auto;
+  }
+  .project-layout {
+    grid-template-columns:1fr;
+  }
+  .project-context {
+    margin-top:0;
+  }
+  .project-hero-main .page-actions {
+    margin-left:0;
+  }
+  .kanban {
+    grid-template-columns:repeat(var(--columns,5),minmax(165px,1fr));
+  }
+}
+
+@media(max-width:620px) {
+  .page {
+    padding:20px 14px;
+  }
+  .topbar {
+    padding:0 10px;
+    gap:7px;
+  }
+  .breadcrumb>span,.breadcrumb>svg,.search-label,kbd {
+    display:none;
+  }
+  .top-actions .button {
+    padding:7px 9px;
+    min-height:44px;
+  }
+  .top-actions .button.subtle {
+    padding:7px;
+  }
+  .page-title {
+    align-items:flex-start;
+    flex-wrap:wrap;
+    margin-bottom:18px;
+  }
+  .date-chip {
+    font-size:11px;
+  }
+  .focus-strip {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:4px;
+    padding:10px;
+    margin-bottom:18px;
+  }
+  .focus-label {
+    border:0;
+    grid-column:1/-1;
+  }
+  .focus-strip>.button {
+    display:none;
+  }
+  .focus-item {
+    padding:6px 3px;
+  }
+  .priority-grid {
+    grid-template-columns:repeat(2,1fr);
+    gap:7px;
+    margin-bottom:16px;
+  }
+  .priority-tile {
+    padding:8px 10px;
+  }
+  .priority-tile small {
+    font-size:10px;
+  }
+  .inline-note,.count-label,.backlog-toggle {
+    display:none;
+  }
+  .board-toolbar {
+    gap:8px;
+  }
+  .toolbar-left {
+    width:100%;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+  }
+  .toolbar-right {
+    width:100%;
+    justify-content:flex-end;
+  }
+  .mobile-status {
+    display:block;
+    margin-bottom:10px;
+  }
+  .mobile-status select {
+    width:100%;
+    min-height:44px;
+  }
+  .kanban {
+    display:block;
+    overflow:visible;
+  }
+  .kanban-column {
+    display:none;
+    min-height:0;
+    padding:10px;
+  }
+  .kanban-column.mobile-visible {
+    display:block;
+  }
+  .task-card {
+    padding:13px;
+  }
+  .task-title {
+    font-size:14px;
+    min-height:44px;
+  }
+  .complete-button {
+    width:44px;
+    height:44px;
+  }
+  .complete-button::before {
+    width:25px;
+    height:25px;
+  }
+  .matrix-grid,.matrix-cell {
+    grid-template-columns:1fr;
+  }
+  .project-grid {
+    grid-template-columns:1fr;
+  }
+  .project-card {
+    min-height:185px;
+  }
+  .project-summary {
+    grid-template-columns:repeat(2,1fr);
+  }
+  .project-hero {
+    padding:15px;
+  }
+  .project-hero-main {
+    gap:10px;
+  }
+  .project-hero h1 {
+    font-size:27px;
+  }
+  .project-hero-main .page-actions {
+    width:100%;
+    gap:5px;
+  }
+  .project-section {
+    padding:10px;
+  }
+  .task-row {
+    gap:6px;
+    flex-wrap:wrap;
+  }
+  .task-row .row-title {
+    flex-basis:50%;
+  }
+  .task-row .priority-pill,.task-row .date-meta {
+    display:none;
+  }
+  .task-row select {
+    max-width:100px;
+  }
+  .main-footer {
+    padding:13px 14px;
+    font-size:9px;
+    flex-direction:column;
+  }
+  .focus-detail {
+    gap:10px;
+    flex-wrap:wrap;
+    padding:14px;
+  }
+  .focus-detail>div {
+    flex-basis:65%;
+  }
+  .toast {
+    left:10px;
+    right:10px;
+    bottom:10px;
+  }
+  .modal-layer {
+    padding-top:6vh;
+  }
+  .button,.icon-button {
+    min-height:44px;
+    min-width:44px;
+  }
+  .text-button {
+    min-height:44px;
+  }
+  .column-header .icon-button {
+    min-width:44px;
+    min-height:44px;
+  }
+  .drawer-fields select,.drawer-fields input {
+    min-height:44px;
+  }
+}
+
+@media (pointer:coarse) {
+  .button,.icon-button,.text-button {
+    min-height:44px;
+  }
+  .button,.icon-button {
+    min-width:44px;
+  }
+  .nav-item {
+    min-height:44px;
+  }
+  .view-switch button,.project-tabs button {
+    min-height:44px;
+  }
+  .column-header .icon-button {
+    min-width:44px;
+    min-height:44px;
+  }
+  .complete-button {
+    width:44px;
+    height:44px;
+  }
+  .complete-button::before {
+    width:25px;
+    height:25px;
+  }
+  .task-title {
+    min-height:44px;
+  }
+  .check-row {
+    min-height:44px;
+  }
+  .add-card,.add-row {
+    min-height:44px;
+  }
+  .search-result {
+    min-height:44px;
+  }
+  .focus-item {
+    min-height:44px;
+  }
+  input:not([type=checkbox]),select,textarea {
+    min-height:44px;
+  }
+}

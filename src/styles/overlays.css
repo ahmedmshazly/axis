@@ -1,0 +1,67 @@
+/* Overlays — toast, error/saving bars, auth card. No hex literals here. */
+
+.toast {
+  position:fixed;
+  bottom:20px;
+  right:20px;
+  z-index:50;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface2);
+  padding:10px 12px;
+  box-shadow:var(--shadow-overlay);
+  font-size:12px;
+  animation:modal-in 200ms var(--ease);
+}
+
+.toast>svg {
+  color:var(--accent);
+}
+
+.error-banner,.saving-bar {
+  padding:9px 30px;
+  font-size:12px;
+  background:var(--accent-soft);
+  color:var(--accent);
+}
+
+.error-banner {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  color:var(--status-danger);
+  background:var(--surface2);
+}
+
+.error-text {
+  color:var(--status-danger);
+  font-size:12px;
+}
+
+.auth-shell {
+  min-height:100dvh;
+  display:grid;
+  place-items:center;
+  padding:20px;
+}
+
+.auth-card {
+  width:min(400px,100%);
+  padding:32px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:16px;
+}
+
+.auth-card img {
+  width:64px;
+  margin-bottom:15px;
+}
+
+.auth-card p {
+  margin:12px 0 18px;
+  color:var(--muted);
+}

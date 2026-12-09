@@ -1,1 +1,27 @@
-import {spawnSync} from 'node:child_process';for(const f of ['src/app.mjs','src/domain.mjs','src/icons.mjs','src/main.js','src/cloud.js','api/server.mjs','scripts/preview.mjs','scripts/build-sw.mjs','scripts/audit-a11y.mjs','scripts/benchmark-perf.mjs','scripts/backup-workspace.mjs','scripts/restore-workspace.mjs','scripts/test-backup-restore.mjs','scripts/test-isolation.mjs']){const r=spawnSync(process.execPath,['--check',f],{stdio:'inherit'});if(r.status!==0)process.exit(1);}console.log('Source syntax checks passed');
+import {spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+// Slice 6: no hex colour literal may live outside src/styles/tokens.css
+// (DESIGN_SYSTEM.md Appendix A grep check; PHASE3_PLAN.md §4 Slice 6 row).
+// Scans every CSS/JS/TS source file under src/ except tokens.css itself.
+const HEX = /#[0-9a-fA-F]{3,8}\b/g;
+const bad = [];
+(function walk(dir) {
+  for (const e of fs.readdirSync(dir, {withFileTypes: true})) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { walk(p); continue; }
+    if (!/\.(css|mjs|js|ts|tsx)$/.test(e.name)) continue;
+    if (path.resolve(p) === path.resolve('src/styles/tokens.css')) continue;
+    const hits = fs.readFileSync(p, 'utf8').match(HEX);
+    if (hits) bad.push(`${p}: ${[...new Set(hits)].join(', ')}`);
+  }
+})('src');
+if (bad.length) {
+  console.error('Hex literal outside src/styles/tokens.css:\n' + bad.join('\n'));
+  process.exit(1);
+}
+for (const f of ['src/app.mjs','src/domain.mjs','src/icons.mjs','src/main.js','src/cloud.js','api/server.mjs','scripts/preview.mjs','scripts/build-sw.mjs','scripts/audit-a11y.mjs','scripts/benchmark-perf.mjs','scripts/backup-workspace.mjs','scripts/restore-workspace.mjs','scripts/test-backup-restore.mjs','scripts/test-isolation.mjs']) {
+  const r = spawnSync(process.execPath, ['--check', f], {stdio: 'inherit'});
+  if (r.status !== 0) process.exit(1);
+}
+console.log('Source syntax checks passed');

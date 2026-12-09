@@ -1,0 +1,97 @@
+/* States — corrupt-data error state and menus. No hex literals here. */
+
+.corrupt-error {
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--surface);
+  padding:22px;
+}
+
+.corrupt-error h1:focus {
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+
+.corrupt-error .button-row {
+  display:flex;
+  gap:8px;
+}
+
+.corrupt-details {
+  margin-top:16px;
+}
+
+.corrupt-details summary {
+  cursor:pointer;
+  color:var(--muted);
+  font-size:12px;
+}
+
+.menu-wrap {
+  position:relative;
+}
+
+.menu-wrap>.icon-button {
+  flex:none;
+}
+
+.card-actions {
+  display:flex;
+  align-items:center;
+  gap:3px;
+}
+
+.project-card-top .menu-wrap {
+  margin-left:auto;
+}
+
+.task-row .menu-wrap {
+  margin-left:auto;
+}
+
+.menu-scrim {
+  position:fixed;
+  inset:0;
+  z-index:44;
+  background:transparent;
+  border:0;
+  padding:0;
+  cursor:default;
+}
+
+.menu-pop {
+  position:absolute;
+  right:0;
+  top:calc(100% + 4px);
+  z-index:45;
+  min-width:150px;
+  background:var(--sidebar);
+  border:1px solid var(--border);
+  border-radius:10px;
+  box-shadow:var(--shadow-overlay);
+  padding:4px;
+}
+
+.menu-item {
+  display:flex;
+  width:100%;
+  text-align:left;
+  padding:9px 10px;
+  border-radius:6px;
+  font-size:13px;
+}
+
+.menu-item:hover {
+  background:var(--surface2);
+}
+
+.menu-item.danger {
+  color:var(--status-danger);
+}
+
+.project-card-body {
+  display:block;
+  width:100%;
+  text-align:left;
+  padding:0;
+}

@@ -1,0 +1,19 @@
+/* Settings panels. No hex literals here. */
+
+.settings-panel h2 {
+  margin-bottom:13px;
+}
+
+.settings-panel .button-row {
+  margin-top:15px;
+  flex-wrap:wrap;
+}
+
+.settings-panel>.button {
+  margin-top:14px;
+}
+
+.settings-panel p {
+  font-size:13px;
+  margin-bottom:8px;
+}

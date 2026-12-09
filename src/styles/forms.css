@@ -1,0 +1,59 @@
+/* Forms — fields, inputs, selects, textareas, checkboxes. No hex literals here. */
+
+.file-button {
+  cursor:pointer;
+  position:relative;
+}
+
+.file-button input {
+  position:absolute;
+  inset:0;
+  opacity:0;
+  width:100%;
+  cursor:pointer;
+}
+
+.field {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  font-size:12px;
+  margin-bottom:12px;
+  min-width:0;
+}
+
+.field>span {
+  font-weight:550;
+  color:var(--muted);
+}
+
+input:not([type=checkbox]),select,textarea {
+  min-width:0;
+  border:1px solid var(--border-strong);
+  background:var(--bg);
+  border-radius:7px;
+  padding:8px 10px;
+  color:var(--text);
+  font-size:12px;
+  max-width:100%;
+}
+
+select {
+  padding:7px 9px;
+  min-height:34px;
+}
+
+input::placeholder,textarea::placeholder {
+  color:var(--placeholder);
+}
+
+textarea {
+  resize:vertical;
+}
+
+input[type=checkbox] {
+  accent-color:var(--accent);
+  width:16px;
+  height:16px;
+  flex:none;
+}
