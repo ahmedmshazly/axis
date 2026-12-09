@@ -365,11 +365,13 @@ except when Ahmed exports JSON himself.
   $0/month, Analytics off. Firestore Native mode, europe-west1, production
   mode, deny-all rules published. Google sign-in enabled (support email
   ahmdmshazly@gmail.com). Authorized domains: axis-ahmdmshazly.vercel.app,
-  localhost, axis-ahmdmshazly.firebaseapp.com. Web app `axis-web` registered;
+  localhost, axis-ahmdmshazly.firebaseapp.com, plus the two preview aliases
+  (cloud-preview, axis-gaps-2) and `axis.ahmdmshazly.me` (added 2026-12-09,
+  see "Custom domain + email sign-in"). Email/Password sign-in provider
+  enabled 2026-12-09 (Google remains enabled); no user was created or
+  deleted. Web app `axis-web` registered;
   its client config lives in the Firebase console and in Vercel env vars —
-  it is not written into this repo or this file. Authorized domains now also
-  include `axis-git-cloud-preview-ahmdmshazly.vercel.app` (added for the
-  preview sign-in test). Owner UID: `lYDeQK7dePSEFUJWo9JFWEzzfdn2` (first
+  it is not written into this repo or this file. Owner UID: `lYDeQK7dePSEFUJWo9JFWEzzfdn2` (first
   Google sign-in 2026-12-09 ~15:50 EET, ahmdmshazly@gmail.com; first
   character is a lowercase L). Cloud Run was not used: the API runs as
   Vercel serverless functions on the free Hobby tier, so no billing was
@@ -390,8 +392,8 @@ except when Ahmed exports JSON himself.
   production, and the old local data was not migrated (see Firebase section).
   Remaining cloud gaps: no two-account isolation / emulator tests, and no
   Firestore backup/restore configured or tested.
-- **No custom domain.** `axis.ahmdmshazly.me` was not set up; that needs DNS
-  authorisation. The live link is the Vercel `*.vercel.app` URL.
+- **Custom domain — done 2026-12-09 (see "Custom domain + email sign-in" below).**
+  `axis.ahmdmshazly.me` is live; the Vercel `*.vercel.app` URL still works.
 - **PNG assets not in the GitHub repo.** The GitHub connector only accepts
   UTF-8 text, so the 12 PNG files (`media/*.png` screenshots and
   `public/brand/icon-*.png`, `wordmark.png`) could not be pushed through it.
@@ -484,10 +486,81 @@ branch was never fixed for the jose issue and is now moot; production
 is the verified copy.
 
 ## How to use the live app
-Open the link and sign in with Google (ahmdmshazly@gmail.com) — the app
+Open https://axis.ahmdmshazly.me/ (the old
+https://axis-ahmdmshazly.vercel.app/ still works too) and sign in with
+Google (ahmdmshazly@gmail.com) — or with email + password once you have
+linked one in Settings → "Email sign-in". The app
 now runs in cloud mode, so your tasks are stored in Firestore and sync
 across devices. `N` captures a task, `Ctrl/Cmd+K` searches, drag cards
 between columns or use the status control in the task drawer. The cloud
 workspace starts empty; the two test tasks ("Cloud sync test",
 "Production cloud check") are in it until deleted. Export JSON from
 Settings for a local backup.
+
+## Custom domain + email sign-in (2026-12-09)
+
+Ahmed asked for Axis to be reachable at `axis.ahmdmshazly.me`, for Google
+sign-in to work there, and for an email + password sign-in option to be
+added.
+
+### What changed
+
+- **Code (commit `1e60c3c`, 3 files).** `api/_app.mjs`: `AXIS_ORIGIN` is
+  now a comma-separated allow-list; a PUT from an origin not on the list
+  is rejected 403 "Origin not allowed". `src/cloud.js`: the sign-in card
+  now offers "Continue with Google" plus an email + password form with a
+  sign-in / create-account toggle and plain-language errors (Firebase
+  codes are never shown raw); the email credential can be linked to the
+  existing Google account so both methods reach the same UID and the
+  same workspace. `src/app.mjs`: Settings gains an "Email sign-in" panel
+  (cloud mode only) to link a password to the signed-in Google account.
+  Checks after the change: node syntax checks pass, 26/26 domain tests
+  pass, Vite build passes, `tsc --noEmit` passes, local API smoke test
+  with both origins in `AXIS_ORIGIN` (health ok, workspace without a
+  token 401). The emulator isolation test was NOT re-run after the
+  origin-list change — Java is unavailable in this VM — so the live
+  two-origin browser verification below is the check that stands in
+  for it.
+- **Vercel.** Domain `axis.ahmdmshazly.me` added to the `axis` project
+  (`verified: true`). Production `AXIS_ORIGIN` updated to
+  `https://axis-ahmdmshazly.vercel.app,https://axis.ahmdmshazly.me`
+  (variable ID `9rQAcPI6Qrp9gVEJ`). The `1e60c3c` deployment was built
+  before that update, so empty commit `454c532` redeployed to pick it
+  up: deployment `dpl_2BuhqW5VkiosaRzG8FgBDC8zxDdS`, READY.
+- **Namecheap.** CNAME record added on Advanced DNS for
+  `ahmdmshazly.me`: Host `axis`, Value `cname.vercel-dns.com.`, TTL
+  Automatic. No other record changed, bought, renewed, or transferred.
+- **Firebase.** `axis.ahmdmshazly.me` added to Authentication authorized
+  domains (7 domains total, all previous ones unchanged). Email/Password
+  sign-in provider Enabled; Google remains Enabled; passwordless
+  email-link left off. No user created or deleted.
+- **DNS / TLS check (2026-12-09 ~19:11 EET).** `axis.ahmdmshazly.me`
+  resolves, answers HTTPS 200, Vercel reports the domain verified with
+  no verification issues. Deployment protection is
+  `all_except_custom_domains`, so the custom domain is expected to
+  bypass the Vercel SSO gate that still guards the `*.vercel.app` URLs;
+  the app's own Google/email sign-in still protects the workspace —
+  this is to be confirmed by the browser check, not assumed.
+
+### End-to-end browser verification — IN PROGRESS
+
+A device-browser check is running on `https://axis.ahmdmshazly.me/`:
+loads over HTTPS with no certificate error; sign-in card shows Google
+and email/password; Google sign-in as ahmdmshazly@gmail.com loads the
+board with the two existing tasks; a write from the new domain saves
+and persists (proves the new origin is allowed); Settings "Email
+sign-in" panel is present; a wrong-password sign-in shows a
+plain-language error and creates nothing; the old
+`axis-ahmdmshazly.vercel.app` URL still loads the same workspace.
+Result to be recorded here when the check reports.
+
+### How Ahmed finishes email sign-in himself
+
+No password was chosen for him, and no email/password account was
+created — by design, only he should choose the password. Once the
+check above passes: sign in with Google (either URL), open Settings →
+"Email sign-in", enter his email and a password he chooses, tap "Add
+email sign-in". After that he can sign in with email + password and
+reach the same workspace. Creating a separate account with the same
+email is not the path — Firebase treats the email as already used by
+his Google sign-in, which is why the linking panel exists.
