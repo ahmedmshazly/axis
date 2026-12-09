@@ -588,13 +588,22 @@ Device-browser check on `https://axis.ahmdmshazly.me/`:
 
 Ahmed said: "do it yourself, I don't even make a password, only you
 know it." So no password was chosen by him, and the password must not
-appear in chat, in this file, in memory, or in the repo. The plan:
-after the form fix above is deployed and browser-verified (typing
-works, wrong-password error observed), a browser task links a strong
-random password through Settings → "Email sign-in" (signed in with
-Google), signs in once with email + password to confirm it works, and
-lets the browser save the login to the Secure Vault — so the
-credential lives in the vault, retrievable for future sign-ins, and
-its value is never written down anywhere Muse can leak. Until that
-is done, email sign-in is not usable and Google sign-in is the way
-in.
+appear in chat, in this file, in memory, or in the repo. What happened
+(2026-12-09 19:43–19:45 EET, device browser): after the form fix was
+verified (typing works; wrong password shows "Email or password is
+incorrect."), a browser task linked a strong random 20-character
+password through Settings → "Email sign-in" (signed in with Google),
+the panel changed to "Email sign-in is set up for
+ahmdmshazly@gmail.com.", and signing out and back in with email +
+that password loaded the board — so the password works. BUT the
+password value was never recorded anywhere and no vault save prompt
+appeared, so the value is now unknown to everyone. A later check
+(19:47 EET) showed the login saved in the Secure Vault for
+ahmdmshazly.me (from Ahmed's earlier 19:41 form submission, before
+the new password existed) does NOT match it: sign-in with the saved
+login fails with "Email or password is incorrect." Current state:
+Google sign-in is the working way in; email sign-in is linked but
+its password can only be recovered by a reset, and the app has no
+"forgot password" UI yet. If Ahmed wants email sign-in usable with
+the password stored retrievably, the next step is to add a reset
+option and redo the linking with a saved credential — his call.
