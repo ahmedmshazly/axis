@@ -149,7 +149,7 @@ small {
 }
 
 .eyebrow {
-  font:600 10px/1.4 var(--font-mono);
+  font:600 11px/1.4 var(--font-mono);
   letter-spacing:1.1px;
   color:var(--faint);
   text-transform:uppercase;
@@ -174,23 +174,26 @@ kbd {
 }
 
 @keyframes page-in {
+  /* Slice 11: NO opacity here (was from .65). A page fading in drops every
+     muted/faint token below its verified contrast mid-animation, which axe
+     reads as a color-contrast failure on client-side navigation (29 nodes
+     on project-dark). The translateY motion is the whole effect now. */
   from {
-    opacity:.65;
     transform:translateY(5px);
   }
   to {
-    opacity:1;
     transform:none;
   }
 }
 
 @keyframes card-in {
+  /* Slice 11: NO opacity here (was from .4) — same defect as page-in,
+     verified: 70 color-contrast nodes on the board right after a client-side
+     navigation. Task-card text never fades now; the lift remains. */
   from {
-    opacity:.4;
     transform:translateY(4px);
   }
   to {
-    opacity:1;
     transform:none;
   }
 }
@@ -214,12 +217,15 @@ kbd {
 }
 
 @keyframes modal-in {
+  /* Slice 11: NO opacity here (was from 0) — same construction as page-in /
+     card-in: text inside a modal at partial opacity fails contrast by the
+     same arithmetic. Not caught by the audit (axe's own run duration lets
+     the 200ms animation finish before sampling), but timing luck is not
+     safety. The translateY/scale motion remains. */
   from {
-    opacity:0;
     transform:translateY(9px) scale(.985);
   }
   to {
-    opacity:1;
     transform:none;
   }
 }

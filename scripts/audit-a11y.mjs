@@ -6,6 +6,14 @@ import path from 'node:path';
 //   npm run build && node scripts/audit-a11y.mjs   (serve dist on :4173 first)
 // Exit code 0 always — this script reports, it does not gate. Read the JSON
 // and fix what it finds; do not claim conformance from this run alone.
+//
+// Slice 11: every axe run is preceded by settle(), which waits for all
+// running CSS animations to finish. Without it the result depends on
+// whether axe samples mid-animation: page-in/card-in used to fade text,
+// and a run 50ms after navigation reported 29 color-contrast nodes on
+// project-dark (all of them composites at ~0.64 opacity) that vanish once
+// the animation settles. The animations are 200-300ms one-shots; there is
+// no looping animation in the app, so settle() cannot hang on one.
 const AXE = path.resolve('node_modules/axe-core/axe.min.js');
 const exe = fs.readdirSync(process.env.HOME + '/.cache/ms-playwright').find((d) => d.startsWith('chromium-') && !d.includes('headless'));
 const exePath = `${process.env.HOME}/.cache/ms-playwright/${exe}/chrome-linux64/chrome`;
@@ -16,7 +24,13 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
+async function settle() {
+  await page.evaluate(() => Promise.all([...document.getAnimations()].map((a) => a.finished.catch(() => {}))));
+  await page.waitForTimeout(50);
+}
+
 async function runAxe(view) {
+  await settle();
   await page.addScriptTag({ path: AXE });
   const res = await page.evaluate(async () => {
     const r = await window.axe.run(document, { resultTypes: ['violations'] });

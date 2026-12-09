@@ -25,3 +25,5 @@ export { DragList } from './DragDrop.js';
 export type { DragItem, DragListProps } from './DragDrop.js';
 export { SortableTable } from './SortableTable.js';
 export type { TableColumn, SortableTableProps } from './SortableTable.js';
+export { Tabs } from './Tabs.js';
+export type { TabDef, TabsProps } from './Tabs.js';

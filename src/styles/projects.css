@@ -121,7 +121,12 @@
 
 .project-hero {
   border:1px solid var(--border);
-  background:linear-gradient(110deg,color-mix(in srgb,var(--project) 8%,var(--surface)),var(--surface) 60%);
+  /* Slice 11: flat surface fill, §1.2.7 — the 8% gradient tint is gone.
+     Identity is kept by the 2px project-colour top edge + the large glyph
+     in the project colour + the summary progress in the project colour, so
+     no exception is needed (the flat version does not lose identity). */
+  background:var(--surface);
+  border-top:2px solid var(--project,var(--accent));
   border-radius:14px;
   padding:22px;
 }
@@ -199,6 +204,12 @@
   gap:18px;
 }
 
+/* Slice 11: the author `display:grid` above beats the UA `[hidden]`
+   rule, so an inactive tab panel would still show without this. */
+.project-layout[hidden] {
+  display:none;
+}
+
 .project-main,.project-context {
   min-width:0;
 }
@@ -241,10 +252,17 @@
 
 .section-head {
   margin-bottom:10px;
+  /* Slice 11: the head must wrap — at 390px the title + Rename + up/down +
+     Remove + add buttons exceed the panel width, and the last icon-button
+     overflowed the page by 21px (51px at 360px). Wrapping keeps every
+     control reachable at every width; the ≤620px rule below puts the title
+     on its own line so the buttons sit together on the second line. */
+  flex-wrap:wrap;
 }
 
 .section-head>div {
   flex:1;
+  min-width:0;
 }
 
 .task-row {

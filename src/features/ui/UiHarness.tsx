@@ -10,7 +10,7 @@
 // Slices 9–19 may extend it or remove it; it uses local state only —
 // never the workspace — so it cannot touch real data.
 import { useState } from 'react';
-import { Button, ComboBox, CommandPalette, DatePicker, Dialog, DragList, DropdownMenu, Field, Select, SortableTable } from '../../components/ui/index.js';
+import { Button, ComboBox, CommandPalette, DatePicker, Dialog, DragList, DropdownMenu, Field, Select, SortableTable, Tabs } from '../../components/ui/index.js';
 import type { DragItem } from '../../components/ui/index.js';
 
 const PROJECTS: ReadonlyArray<readonly [string, string]> = [
@@ -45,6 +45,7 @@ export function UiHarness() {
     { id: 'd2', label: 'Review API error handling' },
     { id: 'd3', label: 'Plan quarterly offsite' },
   ]);
+  const [tab, setTab] = useState('work');
 
   return (
     <div className="page ui-harness">
@@ -144,6 +145,30 @@ export function UiHarness() {
           ]}
           rowKey={(r) => r.task}
         />
+      </section>
+
+      <section aria-labelledby="harness-tabs-h">
+        <h2 id="harness-tabs-h">Tabs</h2>
+        <Tabs
+          tabs={[
+            { id: 'work', label: 'Work' },
+            { id: 'resources', label: 'Resources' },
+            { id: 'notes', label: 'Notes' },
+          ]}
+          value={tab}
+          onChange={setTab}
+          ariaLabel="Harness views"
+          idPrefix="harness-tabs"
+        />
+        <div role="tabpanel" id="harness-tabs-panel-work" aria-labelledby="harness-tabs-tab-work" hidden={tab !== 'work'}>
+          <p data-testid="harness-tab-panel-work">Work panel</p>
+        </div>
+        <div role="tabpanel" id="harness-tabs-panel-resources" aria-labelledby="harness-tabs-tab-resources" hidden={tab !== 'resources'}>
+          <p data-testid="harness-tab-panel-resources">Resources panel</p>
+        </div>
+        <div role="tabpanel" id="harness-tabs-panel-notes" aria-labelledby="harness-tabs-tab-notes" hidden={tab !== 'notes'}>
+          <p data-testid="harness-tab-panel-notes">Notes panel</p>
+        </div>
       </section>
     </div>
   );

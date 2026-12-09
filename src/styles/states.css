@@ -94,4 +94,12 @@
   width:100%;
   text-align:left;
   padding:0;
+  /* Slice 11: the card body is now a router Link, not a <button>. The
+     global `a` rule would paint it accent and underline it on hover. */
+  color:inherit;
+  text-decoration:none;
+}
+
+.project-card-body:hover {
+  text-decoration:none;
 }

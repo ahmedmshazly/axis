@@ -297,8 +297,13 @@
   opacity:.35;
 }
 
+/* Slice 11: NO opacity on completed cards (was .75). The dimming composited
+   every muted/priority token below its verified contrast in the light theme
+   (--muted #51675e -> #7b8c84 = 3.48:1, Q2 #286e53 -> #5c917c = 3.55:1 on the
+   light card; axe caught 4 nodes on board-light). The completed signal does
+   not need it: the checked complete-button + the strikethrough title below
+   already say "done". */
 .task-card.completed {
-  opacity:.75;
 }
 
 .card-top {
