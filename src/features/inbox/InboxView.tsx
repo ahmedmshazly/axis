@@ -1,15 +1,84 @@
-// Inbox (Slice 7). Same DOM as the class's `simplePage()` 'inbox' branch.
+// Inbox (Slice 13). Rebuilt on the hand-built SortableTable from
+// `components/ui` (Slice 8) — its first product consumer. The table fits:
+// one row per waiting task, sortable Task / Priority / Due, and the row's
+// primary action ("Promote", §3.37) in the Actions column. The ⋯ menu stays
+// for Open/Delete, as before. The header "Capture task" button is kept —
+// it is the view's one Primary button (§4.3), so the empty state does NOT
+// gain a second capture button (the pre-rebuild empty state never had one;
+// the header button is the one the brief means by "keeps").
+// Empty-state copy is the §3.25 per-view copy.
+import { quadrant, today } from '../../domain.mjs';
+import type { Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
-import { Icon } from '../../components/icons.js';
-import { Button } from '../../components/ui/index.js';
+import { Button, SortableTable } from '../../components/ui/index.js';
+import type { TableColumn } from '../../components/ui/index.js';
 import { TaskMenu } from '../../components/Menus.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
+import { dateLabel, labelQ, pluralize } from '../../components/format.js';
+
+// Sort order for the Priority column: Q1 first, unclassified last.
+const PRIORITY_RANK: Record<string, number> = { q1: 1, q2: 2, q3: 3, q4: 4, none: 5 };
 
 export function InboxView() {
   const { data, move, openCapture, openDetail, askDelete } = useAxis();
   const items = data.tasks.filter((t) => t.inbox && !t.archivedAt);
+  const columns: TableColumn<Task>[] = [
+    {
+      key: 'task',
+      label: 'Task',
+      sortable: true,
+      getValue: (t) => t.title,
+      render: (t) => (
+        <button type="button" className="row-title" onClick={() => openDetail(t.id)} dir="auto">
+          {t.title}
+        </button>
+      ),
+    },
+    {
+      key: 'priority',
+      label: 'Priority',
+      sortable: true,
+      getValue: (t) => PRIORITY_RANK[quadrant(t)],
+      render: (t) => {
+        const q = quadrant(t);
+        return q === 'none' ? (
+          <span className="muted">Unclassified</span>
+        ) : (
+          <span className={`priority-pill ${q}`}>
+            <span className="tiny-dot" />
+            {labelQ(q)}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'due',
+      label: 'Due',
+      sortable: true,
+      getValue: (t) => (t.due ? t.due : null),
+      render: (t) =>
+        t.due ? (
+          <span className={`date-meta ${t.due < today() ? 'overdue' : ''}`}>{dateLabel(t.due)}</span>
+        ) : (
+          <span className="muted">—</span>
+        ),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      getValue: () => null,
+      render: (t) => (
+        <span className="row-actions">
+          <Button className="button" ariaLabel={`Promote ${t.title} to board`} onClick={() => move(t.id, 'todo')}>
+            Promote
+          </Button>
+          <TaskMenu task={t} onOpen={openDetail} onDelete={askDelete} />
+        </span>
+      ),
+    },
+  ];
   return (
-    <div className="page narrow">
+    <div className="page narrow inbox-archive">
       <PageTitle
         k="03 / CAPTURE"
         title="Inbox"
@@ -20,21 +89,16 @@ export function InboxView() {
           </Button>
         }
       />
-      <div className="list-panel">
-        {items.map((t) => (
-          <div key={t.id} className="task-row">
-            <Icon name="inbox" />
-            <button className="row-title" onClick={() => openDetail(t.id)}>
-              {t.title}
-            </button>
-            <Button className="button" onClick={() => move(t.id, 'todo')}>
-              Move to board
-            </Button>
-            <TaskMenu task={t} onOpen={openDetail} onDelete={askDelete} />
-          </div>
-        ))}
-        {!items.length ? <EmptyState title="Inbox clear" sub="New ideas have a place to land." /> : null}
-      </div>
+      {items.length ? (
+        <SortableTable caption="Inbox tasks" columns={columns} rows={items} rowKey={(t) => t.id} />
+      ) : (
+        <div className="list-panel">
+          <EmptyState title="Your inbox is empty" sub="Nothing waiting for you. Capture the next thing when it arrives." />
+        </div>
+      )}
+      <p className="list-count" aria-live="polite" data-testid="inbox-count">
+        {`${items.length} ${pluralize(items.length, 'task')} waiting`}
+      </p>
     </div>
   );
 }
