@@ -1,16 +1,38 @@
-// Settings (Slice 7). Same DOM as the class's `simplePage()` default
-// branch. The email-sign-in form state lives here now (it was App state
-// in the class, but only Settings uses it); the class's odd Theme select
-// behaviour — onChange ignores the value and toggles — is preserved.
+// Settings (Slice 14). Rebuilt on the new system: Appearance is radio
+// groups (Theme Dark/Light/System, §1.10 — System follows the OS live;
+// Density Comfortable/Compact, §1.4 — spacing only, never font sizes or
+// touch targets) plus the reduced-motion Switch (§1.8); Reminders is a
+// hand-built Switch (§3.6, D-34) with the honest "only while the app is
+// open" copy kept; Your data gains Export Markdown (D-24) next to the
+// preserved Export JSON, and Clear demo data goes behind the §3.29
+// confirmation (with the "I understand" acknowledgement). Theme stays
+// local-only (D-18, `localStorage['axis.theme']`); no account/billing
+// surface (Phase 5 portal) and no password policy (D-18, Phase 8).
 import { useState } from 'react';
-import { applyDoneAgePolicy, emptyWorkspace } from '../../domain.mjs';
+import { applyDoneAgePolicy } from '../../domain.mjs';
 import { useAxis } from '../../state/axis.js';
-import { Button, Field, Select, TextInput } from '../../components/ui/index.js';
+import { Button, Field, RadioGroup, Select, Switch, TextInput } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/rows.js';
 
 export function SettingsView() {
-  const { data, remote, signOut, authInfo, linkEmail, theme, density, setDensity, toggleTheme, commit, exportData, importData, openModal } =
-    useAxis();
+  const {
+    data,
+    remote,
+    signOut,
+    authInfo,
+    linkEmail,
+    theme,
+    setTheme,
+    motion,
+    setMotion,
+    density,
+    setDensity,
+    commit,
+    exportData,
+    exportMarkdown,
+    importData,
+    openModal,
+  } = useAxis();
   const [linkEmailAddr, setLinkEmailAddr] = useState(authInfo?.email || '');
   const [linkPassword, setLinkPassword] = useState('');
   const [linkMsg, setLinkMsg] = useState<string | null>(null);
@@ -44,24 +66,41 @@ export function SettingsView() {
     }
   };
 
+  const setReminders = (on: boolean) => {
+    if (on && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    commit((w) => ({ ...w, settings: { ...w.settings, remindersEnabled: on } }), 'Reminders ' + (on ? 'on' : 'off'), true);
+  };
+
   return (
     <div className="page narrow">
       <PageTitle k="06 / PREFERENCES" title="Settings" sub="Make the workspace yours." />
       <section className="settings-panel">
         <h2>Appearance</h2>
-        <Field label="Theme">
-          <Select value={theme} onChange={() => toggleTheme()} options={[['dark', 'Dark'], ['light', 'Light']]} />
-        </Field>
-        <Field label="Board density">
-          <Select
-            value={density}
-            onChange={(v) => setDensity(v)}
-            options={[
-              ['normal', 'Comfortable'],
-              ['compact', 'Compact'],
-            ]}
-          />
-        </Field>
+        <RadioGroup
+          label="Theme"
+          value={theme}
+          onChange={setTheme}
+          options={[
+            { value: 'dark', label: 'Dark', description: 'The default. Dark surfaces, mint accent.' },
+            { value: 'light', label: 'Light', description: 'Light paper surfaces, deep-green accent.' },
+            { value: 'system', label: 'System', description: 'Follows your operating system, and switches when it does.' },
+          ]}
+        />
+        <RadioGroup
+          label="Board density"
+          value={density}
+          onChange={setDensity}
+          options={[
+            { value: 'normal', label: 'Comfortable', description: 'Roomier cards and spacing.' },
+            { value: 'compact', label: 'Compact', description: 'Tighter card spacing. Text size and touch targets stay the same.' },
+          ]}
+        />
+        <Switch
+          checked={motion === 'reduced'}
+          onChange={(on) => setMotion(on ? 'reduced' : 'auto')}
+          label="Reduce motion"
+          description="Turns off animation and transitions in Axis. Your operating system's Reduce motion setting is honoured too."
+        />
       </section>
       <section className="settings-panel">
         <h2>Done hygiene</h2>
@@ -93,19 +132,7 @@ export function SettingsView() {
           While this app is open in a tab, it can notify you about overdue and due-today tasks. No push service: notifications only fire while the app
           is open.
         </p>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={data.settings?.remindersEnabled ?? false}
-            onChange={(e) => {
-              const on = e.target.checked;
-              if (on && typeof Notification !== 'undefined' && Notification.permission === 'default')
-                Notification.requestPermission().catch(() => {});
-              commit((w) => ({ ...w, settings: { ...w.settings, remindersEnabled: on } }), 'Reminders ' + (on ? 'on' : 'off'), true);
-            }}
-          />
-          Browser notifications while the app is open
-        </label>
+        <Switch checked={data.settings?.remindersEnabled ?? false} onChange={setReminders} label="Browser notifications while the app is open" />
         <p className="muted">
           {typeof Notification === 'undefined'
             ? 'Notifications are not supported in this browser.'
@@ -123,15 +150,15 @@ export function SettingsView() {
           <Button icon="download" onClick={exportData}>
             Export JSON
           </Button>
+          <Button icon="download" onClick={exportMarkdown}>
+            Export Markdown
+          </Button>
           <label className="button file-button">
             Import JSON
             <input type="file" accept=".json,application/json" onChange={importData} />
           </label>
           {!remote ? (
-            <Button
-              className="button danger"
-              onClick={() => openModal({ type: 'replace', data: emptyWorkspace(), label: 'Start with an empty workspace?' })}
-            >
+            <Button className="button danger" onClick={() => openModal({ type: 'confirm-clear-demo' })}>
               Clear demo data
             </Button>
           ) : null}

@@ -10,26 +10,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  applyDoneAgePolicy,
-  completeTask,
-  deleteProject,
-  deleteTask,
-  demoWorkspace,
-  emptyWorkspace,
-  moveTask,
-  normalizeWorkspace,
-  removeSection,
-  setQuadrant as setQuadrantDomain,
-  dueGroups,
-  moveSection as moveSectionDomain,
-  pickRestorableCopy,
-  stamp,
-  task as makeTask,
-  project as makeProject,
-  today,
-  validateWorkspace,
-} from '../domain.mjs';
+import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, demoWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace } from '../domain.mjs';
+import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
+import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
 import type { Accent, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
 import { labelQ, statusLabel } from '../components/format.js';
 
@@ -79,7 +62,8 @@ export type ModalType =
   | 'link'
   | 'replace'
   | 'search'
-  | 'confirm-delete';
+  | 'confirm-delete'
+  | 'confirm-clear-demo';
 
 // One object, as the class's modal was: `type` plus the fields that type
 // uses. The edit-project modal is opened with a whole project spread into
@@ -105,6 +89,7 @@ export interface ModalState {
   query?: string;
   kind?: 'task' | 'project';
   detail?: string;
+  acknowledged?: boolean;
 }
 
 export interface AxisProps {
@@ -125,6 +110,8 @@ export interface AxisContextValue {
   corrupt: { key: string; raw: string | null } | null;
   restoreError: string | null;
   theme: string;
+  resolvedTheme: string;
+  motion: string;
   density: string;
   toast: { message: string; undo: (() => void) | null } | null;
   menu: boolean;
@@ -155,8 +142,11 @@ export interface AxisContextValue {
   confirmDelete: () => void;
   setMenu: (open: boolean) => void;
   toggleTheme: () => void;
+  setTheme: (t: string) => void;
+  setMotion: (m: string) => void;
   setDensity: (d: string) => void;
   exportData: () => void;
+  exportMarkdown: () => void;
   restoreCorrupt: () => void;
   startFresh: () => void;
   importData: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -178,11 +168,29 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const [data, setData] = useState<Workspace>(() => normalizeWorkspace(stored.data));
   const [corrupt, setCorrupt] = useState(stored.corrupt);
   const [restoreError, setRestoreError] = useState<string | null>(null);
-  const [theme, setTheme] = useState<string>(() => {
+  // Stored theme preference ('dark' | 'light' | 'system', D-18 local-only).
+  // `theme` is the stored value; `resolvedTheme` is what the stylesheet
+  // sees — 'system' is resolved against the OS here and in the inline
+  // <head> script (first paint), never written to the dataset raw.
+  const [theme, setThemeState] = useState<string>(() => {
     try {
-      return localStorage.getItem('axis.theme') || 'dark';
+      const v = localStorage.getItem('axis.theme');
+      return isValidTheme(v) ? (v as string) : 'dark';
     } catch {
       return 'dark';
+    }
+  });
+  const [resolvedTheme, setResolvedTheme] = useState<string>(() =>
+    resolveTheme(theme, typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: light)').matches),
+  );
+  // In-app reduced-motion preference ('auto' | 'reduced', §1.8). 'auto'
+  // means "follow the OS" — the CSS media query handles that side; the
+  // toggle only ever adds `data-motion="reduced"`.
+  const [motion, setMotionState] = useState<string>(() => {
+    try {
+      return localStorage.getItem('axis.motion') || 'auto';
+    } catch {
+      return 'auto';
     }
   });
   const [density, setDensityState] = useState<string>(() => {
@@ -456,18 +464,53 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     closeModal();
   }, [commit, closeDetail, detail, navigateTo, closeModal]);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      try {
-        localStorage.setItem('axis.theme', next);
-      } catch {
-        // private mode: theme still switches for this session.
-      }
-      document.documentElement.dataset.theme = next;
-      return next;
-    });
+  // Theme: resolve the stored preference and follow the OS live while it
+  // is 'system' (matchMedia listener, §1.10 — not load-only).
+  useEffect(() => {
+    const apply = () => {
+      const resolved = resolveTheme(theme, !!window.matchMedia?.('(prefers-color-scheme: light)').matches);
+      setResolvedTheme(resolved);
+      document.documentElement.dataset.theme = resolved;
+    };
+    apply();
+    if (theme !== 'system' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [theme]);
+
+  // Reduced motion: the toggle writes `data-motion="reduced"` on <html>;
+  // 'auto' removes it and the OS media query decides.
+  useEffect(() => {
+    if (isReducedMotionStored(motion)) document.documentElement.dataset.motion = 'reduced';
+    else delete document.documentElement.dataset.motion;
+  }, [motion]);
+
+  const setTheme = useCallback((t: string) => {
+    const next = isValidTheme(t) ? t : 'dark';
+    try {
+      localStorage.setItem('axis.theme', next);
+    } catch {
+      // private mode: theme still switches for this session.
+    }
+    setThemeState(next);
   }, []);
+
+  const setMotion = useCallback((m: string) => {
+    const next = m === 'reduced' ? 'reduced' : 'auto';
+    try {
+      localStorage.setItem('axis.motion', next);
+    } catch {
+      // private mode.
+    }
+    setMotionState(next);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    // Sidebar toggle: switch to the explicit opposite of the *resolved*
+    // theme, so it works from 'system' too (and names the target, §3.17).
+    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  }, [resolvedTheme, setTheme]);
 
   const setDensity = useCallback((d: string) => {
     try {
@@ -486,6 +529,16 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify('Workspace exported');
+  }, [notify]);
+
+  const exportMarkdown = useCallback(() => {
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([workspaceToMarkdown(dataRef.current)], { type: 'text/markdown' }));
+    a.href = url;
+    a.download = markdownFilename();
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify('Workspace exported as Markdown');
   }, [notify]);
 
   const restoreCorrupt = useCallback(() => {
@@ -536,10 +589,10 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     }
   }, []);
 
-  // Mount: theme re-assert, corrupt focus, done-age policy, reminders.
-  // (The class's componentDidMount, unchanged in effect.)
+  // Mount: corrupt focus, done-age policy, reminders.
+  // (The class's componentDidMount, unchanged in effect. Theme is applied
+  // by the theme effect above, not here.)
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
     if (corrupt) {
       (document.querySelector('.corrupt-error h1') as HTMLElement | null)?.focus?.();
     } else {
@@ -620,6 +673,8 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     corrupt,
     restoreError,
     theme,
+    resolvedTheme,
+    motion,
     density,
     toast,
     menu,
@@ -650,8 +705,11 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     confirmDelete,
     setMenu,
     toggleTheme,
+    setTheme,
+    setMotion,
     setDensity,
     exportData,
+    exportMarkdown,
     restoreCorrupt,
     startFresh,
     importData,

@@ -105,6 +105,29 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   outline-offset:3px;
 }
 
+/* Skip link (Slice 14, G-06): the first focusable element on every page.
+   Off-screen until focused, then visible at the top-left. */
+.skip-link {
+  position:absolute;
+  top:8px;
+  left:8px;
+  z-index:200;
+  padding:8px 14px;
+  background:var(--surface);
+  color:var(--text);
+  border:1px solid var(--border-strong);
+  border-radius:8px;
+  transform:translateY(-300%);
+}
+
+.skip-link:focus-visible {
+  transform:none;
+}
+
+#main:focus {
+  outline:none;
+}
+
 button,a,input,select,textarea {
   transition:background 120ms,border-color 120ms,color 120ms,transform 180ms var(--ease);
 }
@@ -230,4 +253,14 @@ kbd {
     transition:none!important;
     scroll-behavior:auto!important;
   }
+}
+
+/* In-app reduced-motion toggle (Slice 14, §1.8): `data-motion="reduced"`
+   on <html> applies exactly the same rule as the OS media query above.
+   There is no spinner in the app to restyle — loading states are skeleton
+   blocks and "Loading…" text, which are static under this rule. */
+html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-motion="reduced"] *::after {
+  animation:none!important;
+  transition:none!important;
+  scroll-behavior:auto!important;
 }
