@@ -23,8 +23,11 @@ except when Ahmed exports JSON himself.
   directly for someone signed into Vercel on the team. The earlier
   "no login wall" claim was wrong: those checks ran in the device browser,
   which carries Ahmed's Vercel session, so the gate never showed. For a
-  private personal app the gate may be wanted; disabling it (axis project
-  only) is Ahmed's decision, not yet made.
+  private personal app the gate may be wanted; Ahmed's standing instruction
+  (2026-12-09, "do everything") was taken as keeping the gate — Axis is a
+  private personal app, and the gate costs nothing. He can open the link at
+  any time by asking to disable deployment protection on the axis project
+  only.
 - Repository: https://github.com/ahmedmshazly/axis (created by Ahmed 2026-12-09; **public**, not private — see note below). First push landed 2026-12-09 via the GitHub CLI in the VM (the connector's push kept failing with 403 despite the App having all-repo access): commit `e3f1e88` on `main`, 67 files including all 12 PNGs, verified by reading the commit and `package.json` back through the connector.
 - Vercel Git link: connected 2026-12-09 via the dashboard (the connector's
   create_git_project returns 409 because the project already exists).
