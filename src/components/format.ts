@@ -12,6 +12,19 @@ export const labelQ = (q: string) => QUADRANTS.find((x) => x[0] === q)?.[1];
 export const dateLabel = (d: string) =>
   !d ? '' : d === today() ? 'Today' : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
 
+// Slice 13 (§3.37 / EXPERIENCE_AUDIT.md §4): an archived item shows WHEN it
+// was archived. `archivedAt` is a full ISO timestamp; the display is the
+// calendar date in UTC ("Dec 1, 2026"). Null/invalid input renders '' — the
+// caller decides what "no date recorded" looks like (projects carry no
+// archived-at in the schema, so Archive renders "Not recorded" for them
+// rather than inventing a date from `updatedAt`).
+export const archivedLabel = (iso: string | null | undefined) => {
+  if (!iso) return '';
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return '';
+  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(ms));
+};
+
 export const boolOpts: ReadonlyArray<readonly [string, string]> = [
   ['', 'Unclassified'],
   ['true', 'Yes'],

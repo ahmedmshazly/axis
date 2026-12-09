@@ -17,9 +17,15 @@ import { BoardView } from './features/board/BoardView.js';
 import { ProjectsView } from './features/projects/ProjectsView.js';
 import { ProjectPage } from './features/projects/ProjectPage.js';
 import { FocusView } from './features/focus/FocusView.js';
-import { InboxView } from './features/inbox/InboxView.js';
-import { ArchiveView } from './features/archive/ArchiveView.js';
 import { SettingsView } from './features/settings/SettingsView.js';
+import { pluralize } from './components/format.js';
+
+// Slice 13 (D-32/D-35): Inbox/Archive are router-lazy like the /ui
+// harness, so the SortableTable code they (first) consume never enters the
+// board's first-paint bundle — the board-initial margin is ~3 KB and any
+// eager addition there would breach it.
+const InboxView = lazy(() => import('./features/inbox/InboxView.js').then((m) => ({ default: m.InboxView })));
+const ArchiveView = lazy(() => import('./features/archive/ArchiveView.js').then((m) => ({ default: m.ArchiveView })));
 
 // Slice 8 component harness (test bed for the hand-built five, not part of
 // the product, not linked from the nav). Lazy so its code — the DnD list
@@ -27,7 +33,14 @@ import { SettingsView } from './features/settings/SettingsView.js';
 const UiHarness = lazy(() => import('./features/ui/UiHarness.js').then((m) => ({ default: m.UiHarness })));
 
 function Shell() {
-  const { error, saving, corrupt, toast, remote, detail, dismissError, dismissToast, pauseToast, resumeToast } = useAxis();
+  const { data, error, saving, corrupt, toast, remote, detail, dismissError, dismissToast, pauseToast, resumeToast } = useAxis();
+  // Slice 13 (F-11, §3.17): the footer is derived from the live workspace
+  // state — active-task and archived-item counts that update on every
+  // commit. The pre-rebuild footer was static text claiming "demo data on
+  // first launch" even after the demo data had been cleared; a stale count
+  // is a defect, not a cosmetic issue.
+  const activeTasks = data.tasks.filter((t) => !t.archivedAt).length;
+  const archivedItems = data.tasks.filter((t) => t.archivedAt).length + data.projects.filter((p) => p.status === 'archived').length;
   const skipToMain = (e: React.MouseEvent<HTMLAnchorElement>) => {
     // Anchor href="#main" is the no-JS path; with JS, move focus explicitly
     // (G-06 is verified by focus, not just scroll).
@@ -63,11 +76,25 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Navigate to="/board" replace />} />
             <Route path="/board" element={<BoardView />} />
-            <Route path="/inbox" element={<InboxView />} />
+            <Route
+              path="/inbox"
+              element={
+                <Suspense fallback={null}>
+                  <InboxView />
+                </Suspense>
+              }
+            />
             <Route path="/focus" element={<FocusView />} />
             <Route path="/projects" element={<ProjectsView />} />
             <Route path="/projects/:id" element={<ProjectPage />} />
-            <Route path="/archive" element={<ArchiveView />} />
+            <Route
+              path="/archive"
+              element={
+                <Suspense fallback={null}>
+                  <ArchiveView />
+                </Suspense>
+              }
+            />
             <Route path="/settings" element={<SettingsView />} />
             <Route
               path="/ui"
@@ -82,7 +109,9 @@ function Shell() {
         )}
         <footer className="main-footer">
           <span>AXIS / PERSONAL WORKSPACE</span>
-          <span>{remote ? 'Private cloud · v0.1' : 'Local workspace · demo data on first launch — export JSON to back it up'}</span>
+          <span data-testid="workspace-footer">
+            {remote ? 'Private cloud · v0.1' : 'Local workspace'} · {`${activeTasks} active ${pluralize(activeTasks, 'task')} · ${archivedItems} archived`}
+          </span>
         </footer>
       </main>
       <TaskDrawer />

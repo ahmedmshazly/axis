@@ -1,40 +1,109 @@
-// Archive (Slice 7). Same DOM as the class's `simplePage()` 'archive' branch.
+// Archive (Slice 13). Rebuilt on the hand-built SortableTable from
+// `components/ui` (Slice 8) — its second product consumer, sharing the
+// Inbox table. One combined table for archived tasks and archived projects
+// (Type column), sortable by Item / Type / Archived. Every row shows WHEN
+// it was archived (§3.37 / EXPERIENCE_AUDIT.md §4): tasks carry
+// `archivedAt` and render it via `archivedLabel`; projects carry no
+// archived-at in the schema (ProjectSchema has no such field), so their
+// cell honestly reads "Not recorded" instead of borrowing `updatedAt` —
+// recording a project archive time needs a schema change (Slice 18
+// data-model work), logged in the slice log. Restore is a direct button;
+// Delete is a direct Danger button behind the §3.29 confirmation
+// (`askDelete`, Slice 3 — initial focus Cancel, verb-labelled confirm).
+// No bulk restore/delete (non-goal). Empty-state copy is §3.25.
+import type { Project, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
-import { Button } from '../../components/ui/index.js';
-import { ProjectMenu, TaskMenu } from '../../components/Menus.js';
+import { Button, SortableTable } from '../../components/ui/index.js';
+import type { TableColumn } from '../../components/ui/index.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
+import { archivedLabel, pluralize } from '../../components/format.js';
+
+type ArchiveRow =
+  | { kind: 'task'; id: string; name: string; archivedAt: string | null; task: Task }
+  | { kind: 'project'; id: string; name: string; archivedAt: null; project: Project };
 
 export function ArchiveView() {
-  const { data, patchTask, patchProject, openDetail, askDelete } = useAxis();
-  const ts = data.tasks;
-  const archivedTasks = ts.filter((t) => t.archivedAt);
-  const archivedProjects = data.projects.filter((p) => p.status === 'archived');
-  return (
-    <div className="page narrow">
-      <PageTitle k="05 / RECOVERY" title="Archive" sub="Keep the record without cluttering your work." />
-      <div className="list-panel">
-        {archivedTasks.map((t) => (
-          <div key={t.id} className="task-row">
-            <span className="row-title">{t.title}</span>
-            <Button className="button" onClick={() => patchTask(t.id, { archivedAt: null }, 'Task restored')}>
+  const { data, patchTask, patchProject, openDetail, navigateTo, askDelete } = useAxis();
+  const rows: ArchiveRow[] = [
+    ...data.tasks
+      .filter((t) => t.archivedAt)
+      .map((t): ArchiveRow => ({ kind: 'task', id: t.id, name: t.title, archivedAt: t.archivedAt, task: t })),
+    ...data.projects
+      .filter((p) => p.status === 'archived')
+      .map((p): ArchiveRow => ({ kind: 'project', id: p.id, name: p.name, archivedAt: null, project: p })),
+  ];
+  const columns: TableColumn<ArchiveRow>[] = [
+    {
+      key: 'item',
+      label: 'Item',
+      sortable: true,
+      getValue: (r) => r.name,
+      render: (r) =>
+        r.kind === 'task' ? (
+          <button type="button" className="row-title" onClick={() => openDetail(r.id)} dir="auto">
+            {r.name}
+          </button>
+        ) : (
+          <button type="button" className="row-title" onClick={() => navigateTo(`/projects/${r.id}`)} dir="auto">
+            {r.name}
+          </button>
+        ),
+    },
+    {
+      key: 'type',
+      label: 'Type',
+      sortable: true,
+      getValue: (r) => (r.kind === 'task' ? 'Task' : 'Project'),
+    },
+    {
+      key: 'archived',
+      label: 'Archived',
+      sortable: true,
+      getValue: (r) => r.archivedAt,
+      render: (r) => {
+        const label = archivedLabel(r.archivedAt);
+        return label ? <span className="date-meta">{label}</span> : <span className="muted">Not recorded</span>;
+      },
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      getValue: () => null,
+      render: (r) => (
+        <span className="row-actions">
+          {r.kind === 'task' ? (
+            <Button className="button" ariaLabel={`Restore ${r.name}`} onClick={() => patchTask(r.id, { archivedAt: null }, 'Task restored')}>
               Restore
             </Button>
-            <TaskMenu task={t} onOpen={openDetail} onDelete={askDelete} />
-          </div>
-        ))}
-        {archivedProjects.map((p) => (
-          <div key={p.id} className="task-row">
-            <span className="row-title">{p.name}</span>
-            <Button className="button" onClick={() => patchProject(p.id, { status: 'active' }, 'Project restored')}>
-              Restore project
+          ) : (
+            <Button className="button" ariaLabel={`Restore ${r.name}`} onClick={() => patchProject(r.id, { status: 'active' }, 'Project restored')}>
+              Restore
             </Button>
-            <ProjectMenu project={p} />
-          </div>
-        ))}
-        {!ts.some((t) => t.archivedAt) && !data.projects.some((p) => p.status === 'archived') ? (
-          <EmptyState title="Archive is empty" sub="Archived work will appear here." />
-        ) : null}
-      </div>
+          )}
+          <Button
+            className="button danger"
+            ariaLabel={`Delete ${r.name}`}
+            onClick={() => askDelete(r.kind, r.id)}
+          >
+            Delete
+          </Button>
+        </span>
+      ),
+    },
+  ];
+  return (
+    <div className="page narrow inbox-archive">
+      <PageTitle k="05 / RECOVERY" title="Archive" sub="Keep the record without cluttering your work." />
+      {rows.length ? (
+        <SortableTable caption="Archived items" columns={columns} rows={rows} rowKey={(r) => `${r.kind}:${r.id}`} />
+      ) : (
+        <div className="list-panel">
+          <EmptyState title="Nothing archived yet." sub="Archived work will appear here." />
+        </div>
+      )}
+      <p className="list-count" aria-live="polite" data-testid="archive-count">
+        {`${rows.length} ${pluralize(rows.length, 'item')} archived`}
+      </p>
     </div>
   );
 }

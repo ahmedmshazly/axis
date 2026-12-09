@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-test('capture, promote, persist after real reload',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();await page.getByRole('button',{name:'New task',exact:true}).click();await page.getByLabel('Task title').fill('A new task');await page.getByRole('button',{name:'Create task'}).click();await page.locator('.nav-item').filter({hasText:'Inbox'}).click();await page.locator('.task-row').filter({hasText:'A new task'}).getByRole('button',{name:'Move to board'}).click();await page.locator('.nav-item').filter({hasText:'Board'}).click();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();});
+test('capture, promote, persist after real reload',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();await page.getByRole('button',{name:'New task',exact:true}).click();await page.getByLabel('Task title').fill('A new task');await page.getByRole('button',{name:'Create task'}).click();await page.locator('.nav-item').filter({hasText:'Inbox'}).click();await page.getByRole('button',{name:'Promote A new task to board',exact:true}).click();await page.locator('.nav-item').filter({hasText:'Board'}).click();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();});
 test('project task priority stays independent',async({page})=>{await page.goto('/');await page.getByRole('link',{name:'Projects',exact:true}).click();await page.locator('.project-card').filter({hasText:'Trace'}).click();await page.locator('.row-title').filter({hasText:'Review API error handling'}).click();await page.getByRole('combobox',{name:'Importance',exact:true}).click();await page.getByRole('option',{name:'No',exact:true}).click();await page.getByRole('combobox',{name:'Urgency',exact:true}).click();await page.getByRole('option',{name:'Yes',exact:true}).click();await expect(page.locator('.drawer-priority')).toContainText('Simplify');await expect(page.getByRole('combobox',{name:'Task status',exact:true})).toContainText('To do');});
 test('mobile no horizontal page overflow',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();});
 test('checklist adding: empty input is a no-op, filled input appears and persists, no page error',async({page})=>{
@@ -127,14 +127,13 @@ test('delete archived task from Archive',async({page})=>{
   await page.locator('.drawer-footer').getByRole('button',{name:'Archive',exact:true}).click();
   await page.locator('.nav-item').filter({hasText:'Archive'}).click();
   await expect(page.getByRole('heading',{name:'Archive',exact:true})).toBeVisible();
-  await expect(page.locator('.list-panel')).toContainText('Clean up bookmarks');
-  await page.getByRole('button',{name:'More actions for Clean up bookmarks'}).click();
-  await page.getByRole('menuitem',{name:'Delete'}).click();
+  await expect(page.locator('table')).toContainText('Clean up bookmarks');
+  await page.getByRole('button',{name:'Delete Clean up bookmarks',exact:true}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button',{name:'Delete task',exact:true}).click();
-  await expect(page.locator('.list-panel')).not.toContainText('Clean up bookmarks');
+  await expect(page.getByRole('heading',{name:'Nothing archived yet.'})).toBeVisible();
   await page.reload();
   await page.locator('.nav-item').filter({hasText:'Archive'}).click();
-  await expect(page.locator('.list-panel')).not.toContainText('Clean up bookmarks');
+  await expect(page.getByRole('heading',{name:'Nothing archived yet.'})).toBeVisible();
   expect(errors).toEqual([]);
 });

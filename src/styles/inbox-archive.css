@@ -1,0 +1,43 @@
+/* Inbox / Archive on the hand-built SortableTable (Slice 13, §3.37).
+   Tokens only, no hex (D-30 check). */
+
+/* The generic table keeps cells on one line; task/project titles in these
+   two views wrap instead (§3.37: long titles wrap, never truncate), while
+   the Actions column stays on one line so Restore/Delete never split. */
+.inbox-archive .ui-table td {
+  white-space: normal;
+}
+
+.inbox-archive .ui-table td:last-child {
+  white-space: nowrap;
+}
+
+.inbox-archive .ui-table .row-title {
+  text-align: start;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.42;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.inbox-archive .ui-table .row-title:hover {
+  color: var(--accent);
+}
+
+/* Row actions sit side by side with an 8px gap (§1.4 space-2). */
+.inbox-archive .row-actions {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Live per-view count under the table (§3.17: a stale count is a defect —
+   this count is derived from the same workspace state as the table, so it
+   cannot go stale independently of it). */
+.list-count {
+  margin: 12px 2px 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
