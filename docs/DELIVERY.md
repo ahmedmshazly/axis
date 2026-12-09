@@ -402,11 +402,86 @@ except when Ahmed exports JSON himself.
 - **No two-account isolation / emulator tests.** Those gates belong to the
   cloud path and remain untested, as in the starter QA report.
 - **Done hygiene age policy, Matrix drag, recurrence, reminders, PWA**:
-  still deferred, as in SRS FR-25/FR-26 and QA gaps.
+  implemented on branch `axis/gaps-2` and merged to `main` on 2026-12-09
+  (see "Gaps-2 merge and production incident" below); browser-verified on
+  production the same day.
 - **No performance benchmark / formal WCAG claim.** Targets in SRS NFR-01/02
   are unmeasured; the 390px and keyboard checks above are smoke-level only.
 - **Trace was not changed.** Trace was used only as a design reference in
   the starter docs; no Trace repo, site, or DNS was touched.
+
+## Gaps-2 merge and production incident (2026-12-09)
+
+All nine deferred gaps were implemented on branch `axis/gaps-2` (nine slice
+commits `262ae57`–`085d0fd`: Done-age policy, Matrix drag, recurrence,
+reminders, PWA, WCAG axe audit 13→0 violations, performance benchmarks,
+Firestore backup/restore, two-account isolation; 26/26 domain tests,
+typecheck, and build passing per slice). The first gaps preview built in
+local mode because `VITE_AXIS_MODE=cloud` was not set for that branch; it
+was set and the preview rebuilt (`ce58304`), then a read-only cloud check
+failed at workspace loading with "Workspace unavailable / Unexpected token
+'A'... is not valid JSON" — the same error the first cloud-preview run had
+shown for a missing env var. Ahmed then asked to test on the production
+URL instead, so the branch was merged to `main` (`4e4a705`) and production
+redeployed.
+
+The merge broke production the same way: the workspace API returned
+HTTP 500 on every load. Diagnosis, in order:
+
+1. `AXIS_ORIGIN` was missing for the gaps-2 branch preview only — fixed
+   for the preview, but production had its own origin set, so this was
+   not the production cause.
+2. Wrong first fix (`931c2fe`): the gaps-2 branch had moved
+   `firebase-admin` from `dependencies` to `devDependencies`. That was
+   real but not the cause — moving it back did not fix the 500.
+3. Real cause, from Vercel runtime logs: `Error [ERR_REQUIRE_ESM]:
+   require() of ES Module .../node_modules/jose/dist/webapi/index.js
+   from .../node_modules/jwks-rsa/src/utils.js`. The gaps-2 branch had
+   upgraded `firebase-admin` 13.10 → 14.6.0, whose `jwks-rsa` 4.1.0
+   requires `jose` ^6.1.3 — jose 6 is ESM-only (`"type": "module"`),
+   and Vercel's Node 26 runtime cannot `require()` it from the
+   CommonJS `jwks-rsa`, so the workspace function crashed at import
+   (exit code 1) on every request. The old working build used
+   firebase-admin 13.10 / jwks-rsa 3.2.2 / jose 4.15.9 (CJS).
+4. Fix (`a1ed576`): downgraded `firebase-admin` to ^13.4.0 (resolved
+   13.10.0, jwks-rsa 3.2.2, nested jose 4.15.9 resolving to
+   `dist/node/cjs/index.js`). Build passes, 26/26 domain tests pass.
+   Production deployment `dpl_6RtwaDURFBXPwY6Tq17THUQJH93S` READY.
+
+Production browser verification, 2026-12-09 18:05–18:08 EET (device
+browser, Google sign-in as ahmdmshazly@gmail.com):
+
+- Board loads with no error card; sidebar "Personal workspace /
+  Private cloud", footer "Cloud workspace / Private cloud · v0.1";
+  "Saving to cloud…" shown during writes.
+- Both existing tasks present in To do: "Cloud sync test",
+  "Production cloud check".
+- Settings: "Done hygiene" — "Archive completed tasks older than
+  30 days" (options 7 / 14 / 30 / 90 / Never; 30 selected). Nothing
+  changed.
+- Task drawer: "Repeats" control (Never / Daily / Weekly / Monthly)
+  plus "Repeat every 1" once Daily is chosen.
+- Matrix view: Board/Matrix toggle; 2×2 grid Q1 Do now, Q2 Plan,
+  Q3 Simplify, Q4 Reconsider (all 0 tasks); the 2 existing tasks
+  appear under "Unclassified".
+- Recurrence functional test PASSED: "Gaps verify" created in Inbox,
+  Repeats Daily, moved to board, marked Done — a new instance spawned
+  immediately in To do dated Dec 10, "Daily"; the spawn persisted
+  after reload.
+- Cleanup caveat: the app exposes NO delete control (drawer offers
+  Complete / Archive / Move to board; Archive offers only Restore).
+  Both "Gaps verify" instances were archived instead of deleted; the
+  Archive holds exactly those 2 entries and the board is back to the
+  2 original tasks. The two older test tasks were not touched.
+
+Remaining limits after the merge: reminders are in-app only while
+Axis is open (no background push); recurrence has no end date;
+Matrix drag and PWA offline behaviour were implemented and tested
+locally but not drag-tested in the browser; the axe pass is automated
+only, not a WCAG 2.2 AA conformance claim; INP and 60fps unmeasured;
+live Firestore backup not run with the real key. The gaps-2 preview
+branch was never fixed for the jose issue and is now moot; production
+is the verified copy.
 
 ## How to use the live app
 Open the link and sign in with Google (ahmdmshazly@gmail.com) — the app
