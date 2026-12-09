@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem,tryRestoreWorkspace,pickRestorableCopy} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
@@ -166,4 +166,19 @@ test('checklist adding trims, appends unchecked, and ignores empty input',()=>{
   assert.equal(addChecklistItem(t,''),t.checklist);
   assert.equal(addChecklistItem(t,'   '),t.checklist);
   assert.equal(addChecklistItem(t,null),t.checklist);
+});
+
+test('corrupt restore: readable copy restores, garbage and invalid workspaces do not',()=>{
+  const good=demoWorkspace();
+  const raw=JSON.stringify(good);
+  assert.equal(tryRestoreWorkspace(raw).tasks.length,good.tasks.length);
+  assert.throws(()=>tryRestoreWorkspace('{this is not json!!!'));
+  assert.throws(()=>tryRestoreWorkspace(JSON.stringify({schemaVersion:99,projects:[],tasks:[]})));
+  assert.throws(()=>tryRestoreWorkspace(JSON.stringify({schemaVersion:1,projects:[],tasks:[task({title:'Bad',due:'2026-02-30'})]})));
+  const entries=[{key:'axis.workspace.v1.corrupt.3000',raw:'{bad'},{key:'axis.workspace.v1.corrupt.2000',raw},{key:'axis.workspace.v1.corrupt.1000',raw:JSON.stringify(emptyWorkspace())}];
+  const found=pickRestorableCopy(entries);
+  assert.equal(found.key,'axis.workspace.v1.corrupt.2000');
+  assert.equal(found.data.tasks.length,good.tasks.length);
+  assert.equal(pickRestorableCopy([{key:'a',raw:'{bad'},{key:'b',raw:'[]'}]),null);
+  assert.equal(pickRestorableCopy([]),null);
 });
