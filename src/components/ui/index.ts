@@ -11,6 +11,8 @@ export { Select } from './Select.js';
 export type { SelectProps } from './Select.js';
 export { Dialog } from './Dialog.js';
 export type { DialogProps } from './Dialog.js';
+export { Drawer } from './Drawer.js';
+export type { DrawerProps } from './Drawer.js';
 export { Switch } from './Switch.js';
 export type { SwitchProps } from './Switch.js';
 export { RadioGroup } from './RadioGroup.js';

@@ -11,7 +11,7 @@
 //   move by day/week with month rollover (RTL-aware: ArrowRight moves -1
 //   day in RTL), Enter selects, Esc closes, `aria-selected` on the picked
 //   day, today marked with `aria-current="date"`.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { addMonths, buildMonthGrid, daysInMonth, formatDateISO, parseStrictDate } from './date-utils.mjs';
 import { Popover } from './Popover.js';
 import { Icon } from '../icons.js';
@@ -132,7 +132,7 @@ export function DatePicker({ value, onChange, disabled, ...rest }: DatePickerPro
     inputRef.current?.focus();
   };
 
-  const errorId = 'datepicker-error';
+  const errorId = useId();
   return (
     <div className="ui-datepicker">
       <div className="ui-datepicker-row">

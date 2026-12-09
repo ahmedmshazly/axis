@@ -43,7 +43,12 @@ export function DialogImpl({ title, alert, describedBy, initialFocus = 'first-fi
   useEffect(() => {
     prevFocusRef.current = document.activeElement;
     return () => {
-      (prevFocusRef.current as HTMLElement | null)?.focus?.();
+      // Slice 10: restore on the next tick (see `closeModal` in
+      // `state/axis.tsx` — when this dialog sits above the drawer, the
+      // drawer is inert until its inert-clearing effect runs, and a
+      // synchronous focus() into it is a no-op).
+      const el = prevFocusRef.current;
+      window.setTimeout(() => (el as HTMLElement | null)?.focus?.(), 0);
     };
   }, []);
   useEffect(() => {
@@ -66,7 +71,15 @@ export function DialogImpl({ title, alert, describedBy, initialFocus = 'first-fi
   return (
     <RadixDialog.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
       <RadixDialog.Overlay asChild>
-        <button className="scrim" tabIndex={-1} onClick={onClose} aria-label="Close dialog" />
+        {/* Slice 10: the scrim MUST NOT take pointer events — see the same
+            comment in `DrawerImpl.tsx`. Radix hardcodes `pointer-events:
+            auto` on its Overlay, which paints above the body-level
+            Select/Popover portals and intercepts every click on a select
+            option inside the modal (the capture modal's Task status select
+            was unclickable for this reason). With `none` the scrim is a
+            visual dim only; a click on it still closes the dialog via
+            Radix's outside-pointerdown dismissal on the Content. */}
+        <button className="scrim" tabIndex={-1} style={{ pointerEvents: 'none' }} onClick={onClose} aria-label="Close dialog" />
       </RadixDialog.Overlay>
       <RadixDialog.Content
         ref={contentRef}
