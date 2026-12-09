@@ -1,0 +1,666 @@
+// App state (Slice 7). This is the direct translation of the one class in
+// `src/app.mjs` into hooks + context — same state fields, same transitions,
+// same side effects (localStorage writes, remote saves, reminders, focus
+// restore). The router owns `view`/`projectId` now (see `src/App.tsx`);
+// board filters live in the board URL (G-17); `search`/`queryOpen` were
+// write-only in the class and are dropped (see the slice log).
+//
+// No state library: context + `useState`/`useRef` + the pure domain layer
+// (`src/domain.mjs`, the single source of domain truth).
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  applyDoneAgePolicy,
+  completeTask,
+  deleteProject,
+  deleteTask,
+  demoWorkspace,
+  emptyWorkspace,
+  moveTask,
+  normalizeWorkspace,
+  removeSection,
+  setQuadrant as setQuadrantDomain,
+  dueGroups,
+  moveSection as moveSectionDomain,
+  pickRestorableCopy,
+  stamp,
+  task as makeTask,
+  project as makeProject,
+  today,
+  validateWorkspace,
+} from '../domain.mjs';
+import type { Accent, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
+import { labelQ, statusLabel } from '../components/format.js';
+
+const storageKey = 'axis.workspace.v1';
+const corruptPrefix = storageKey + '.corrupt.';
+
+function readLocal(): { data: Workspace; corrupt: { key: string; raw: string | null } | null } {
+  let s: string | null = null;
+  try {
+    s = localStorage.getItem(storageKey);
+    return { data: s ? validateWorkspace(JSON.parse(s)) : demoWorkspace(), corrupt: null };
+  } catch {
+    let key: string | null = null;
+    if (s) {
+      const k = corruptPrefix + Date.now();
+      try {
+        localStorage.setItem(k, s);
+        key = k;
+      } catch {
+        // private mode: the corrupt copy cannot be kept; the error screen
+        // still shows (same as the class).
+      }
+    }
+    return { data: emptyWorkspace(), corrupt: key ? { key, raw: s } : null };
+  }
+}
+
+function corruptEntries(): Array<{ key: string; raw: string }> {
+  const out: Array<{ key: string; raw: string }> = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(corruptPrefix)) out.push({ key: k, raw: localStorage.getItem(k) ?? '' });
+    }
+  } catch {
+    // private mode: no entries readable.
+  }
+  return out.sort((a, b) => Number((b.key.match(/(\d+)$/) || [0, 0])[1]) - Number((a.key.match(/(\d+)$/) || [0, 0])[1]));
+}
+
+export type ModalType =
+  | 'capture'
+  | 'project'
+  | 'editProject'
+  | 'section'
+  | 'section-remove'
+  | 'link'
+  | 'replace'
+  | 'search'
+  | 'confirm-delete';
+
+// One object, as the class's modal was: `type` plus the fields that type
+// uses. The edit-project modal is opened with a whole project spread into
+// it; the modal action reads only the editable fields (the rest are
+// unchanged values, so spreading them into the patch was a no-op).
+export interface ModalState {
+  type: ModalType;
+  title?: string;
+  status?: Status;
+  projectId?: string | null;
+  sectionId?: string | null;
+  inbox?: boolean;
+  name?: string;
+  description?: string;
+  objective?: string;
+  target?: string;
+  color?: Accent;
+  id?: string;
+  owner?: 'task' | 'project';
+  url?: string;
+  data?: Workspace;
+  label?: string;
+  query?: string;
+  kind?: 'task' | 'project';
+  detail?: string;
+}
+
+export interface AxisProps {
+  initial?: Workspace;
+  revision?: number;
+  remote?: WorkspaceAdapter;
+  signOut?: () => void;
+  authInfo?: { email?: string; hasPassword?: boolean };
+  linkEmail?: (email: string, password: string) => Promise<void>;
+}
+
+export interface AxisContextValue {
+  remote: boolean;
+  signOut?: () => void;
+  authInfo?: { email?: string; hasPassword?: boolean };
+  linkEmail?: (email: string, password: string) => Promise<void>;
+  data: Workspace;
+  corrupt: { key: string; raw: string | null } | null;
+  restoreError: string | null;
+  theme: string;
+  density: string;
+  toast: { message: string; undo: (() => void) | null } | null;
+  menu: boolean;
+  menuFor: { kind: 'task' | 'project'; id: string } | null;
+  saving: boolean;
+  error: string | null;
+  detail: string | null;
+  modal: ModalState | null;
+  commit: (updater: Workspace | ((w: Workspace) => Workspace), message?: string | null, undo?: boolean) => void;
+  notify: (message: string, undo?: (() => void) | null) => void;
+  patchTask: (id: string, patch: Partial<Task>, message?: string) => void;
+  patchProject: (id: string, patch: Partial<Project>, message?: string) => void;
+  move: (id: string, status: Status, before?: string | null) => void;
+  setQuadrant: (id: string, q: string) => void;
+  moveSection: (projectId: string, sectionId: string, dir: number) => void;
+  navigateTo: (path: string) => void;
+  openModal: (modal: ModalState) => void;
+  closeModal: () => void;
+  modalPatch: (patch: Partial<ModalState>) => void;
+  openCapture: (status?: Status, projectId?: string | null, sectionId?: string | null, inbox?: boolean) => void;
+  createTask: () => void;
+  createProject: () => void;
+  openDetail: (id: string) => void;
+  closeDetail: () => void;
+  toggleMenu: (kind: 'task' | 'project', id: string) => void;
+  closeMenu: () => void;
+  askDelete: (kind: 'task' | 'project', id: string) => void;
+  confirmDelete: () => void;
+  setMenu: (open: boolean) => void;
+  toggleTheme: () => void;
+  setDensity: (d: string) => void;
+  exportData: () => void;
+  restoreCorrupt: () => void;
+  startFresh: () => void;
+  importData: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  dismissError: () => void;
+  dismissToast: () => void;
+}
+
+const AxisContext = createContext<AxisContextValue | null>(null);
+
+export function useAxis(): AxisContextValue {
+  const ctx = useContext(AxisContext);
+  if (!ctx) throw new Error('useAxis must be used inside AxisProvider');
+  return ctx;
+}
+
+export function AxisProvider({ initial, revision: revisionProp = 0, remote, signOut, authInfo, linkEmail, children }: AxisProps & { children: ReactNode }) {
+  const navigate = useNavigate();
+  const [stored] = useState(() => (initial ? { data: initial, corrupt: null } : readLocal()));
+  const [data, setData] = useState<Workspace>(() => normalizeWorkspace(stored.data));
+  const [corrupt, setCorrupt] = useState(stored.corrupt);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [theme, setTheme] = useState<string>(() => {
+    try {
+      return localStorage.getItem('axis.theme') || 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  const [density, setDensityState] = useState<string>(() => {
+    try {
+      return localStorage.getItem('axis.density') || 'normal';
+    } catch {
+      return 'normal';
+    }
+  });
+  const [toast, setToast] = useState<{ message: string; undo: (() => void) | null } | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [menuFor, setMenuFor] = useState<{ kind: 'task' | 'project'; id: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
+  const [modal, setModal] = useState<ModalState | null>(null);
+
+  // Latest-value refs: the class read `this.state` in its callbacks; the
+  // hooks equivalents read these so a callback never sees a stale render.
+  const dataRef = useRef(data);
+  const savingRef = useRef(false);
+  const revisionRef = useRef(revisionProp);
+  const notifiedRef = useRef(new Set<string>());
+  const timerRef = useRef<number | undefined>(undefined);
+  const reminderTimerRef = useRef<number | undefined>(undefined);
+  const lastFocusRef = useRef<Element | null>(null);
+  const lastMenuFocusRef = useRef<Element | null>(null);
+  const lastTaskFocusRef = useRef<Element | null>(null);
+  useEffect(() => {
+    dataRef.current = data;
+  });
+  useEffect(() => {
+    savingRef.current = saving;
+  });
+
+  const notify = useCallback((message: string, undo: (() => void) | null = null) => {
+    if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+    setToast({ message, undo });
+    timerRef.current = window.setTimeout(() => setToast(null), 6000);
+  }, []);
+
+  const commit = useCallback(
+    (updater: Workspace | ((w: Workspace) => Workspace), message: string | null = '', undo = false) => {
+      if (remote && savingRef.current) {
+        notify('A cloud write is pending. Try again shortly.');
+        return;
+      }
+      const before = dataRef.current;
+      const next = typeof updater === 'function' ? updater(before) : updater;
+      try {
+        validateWorkspace(next);
+        if (!remote) localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        return;
+      }
+      dataRef.current = next;
+      setData(next);
+      setError(null);
+      setToast(null);
+      const makeUndo = () => {
+        if (dataRef.current === next) commit(before, 'Change undone');
+        else notify('Undo expired after another edit');
+      };
+      if (remote) {
+        savingRef.current = true;
+        setSaving(true);
+        remote
+          .save(next, revisionRef.current)
+          .then((result) => {
+            revisionRef.current = result.revision;
+            savingRef.current = false;
+            setSaving(false);
+            if (message) notify(message, undo ? makeUndo : null);
+          })
+          .catch((e: unknown) => {
+            dataRef.current = before;
+            setData(before);
+            savingRef.current = false;
+            setSaving(false);
+            setError(e instanceof Error ? e.message : String(e));
+          });
+      } else if (message) {
+        notify(message, undo ? makeUndo : null);
+      }
+    },
+    [remote, notify],
+  );
+
+  const patchTask = useCallback(
+    (id: string, patch: Partial<Task>, message = '') =>
+      commit(
+        (w) => ({ ...w, tasks: w.tasks.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: stamp() } : t)) }),
+        message,
+        !!message,
+      ),
+    [commit],
+  );
+
+  const patchProject = useCallback(
+    (id: string, patch: Partial<Project>, message = '') =>
+      commit(
+        (w) => ({ ...w, projects: w.projects.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: stamp() } : p)) }),
+        message,
+        !!message,
+      ),
+    [commit],
+  );
+
+  const move = useCallback(
+    (id: string, status: Status, before: string | null = null) =>
+      status === 'done'
+        ? commit((w) => ({ ...w, tasks: completeTask(w.tasks, id) }), 'Task completed', true)
+        : commit((w) => ({ ...w, tasks: moveTask(w.tasks, id, status, before) }), `Moved to ${statusLabel(status)}`, true),
+    [commit],
+  );
+
+  const setQuadrant = useCallback(
+    (id: string, q: string) =>
+      commit((w) => ({ ...w, tasks: setQuadrantDomain(w.tasks, id, q) }), `Priority set to ${labelQ(q)}`, true),
+    [commit],
+  );
+
+  const moveSection = useCallback(
+    (projectId: string, sectionId: string, dir: number) =>
+      commit((w) => ({ ...w, projects: moveSectionDomain(w.projects, projectId, sectionId, dir) }), 'Section moved', true),
+    [commit],
+  );
+
+  const navigateTo = useCallback(
+    (path: string) => {
+      setDetail(null);
+      setMenuFor(null);
+      setMenu(false);
+      navigate(path);
+    },
+    [navigate],
+  );
+
+  const closeModal = useCallback(() => {
+    setModal(null);
+    (lastFocusRef.current as HTMLElement | null)?.focus?.();
+  }, []);
+
+  const openModal = useCallback((m: ModalState) => {
+    lastFocusRef.current = document.activeElement;
+    setModal(m);
+    window.setTimeout(() => {
+      if (m.type === 'confirm-delete') {
+        (document.querySelector('.modal-footer .cancel-btn') as HTMLElement | null)?.focus?.();
+        return;
+      }
+      (document.querySelector('.modal input, .modal textarea, .modal button') as HTMLElement | null)?.focus?.();
+    }, 30);
+  }, []);
+
+  const modalPatch = useCallback((patch: Partial<ModalState>) => {
+    setModal((s) => (s ? { ...s, ...patch } : s));
+  }, []);
+
+  const openCapture = useCallback(
+    (status: Status = 'todo', projectId: string | null = null, sectionId: string | null = null, inbox = true) =>
+      openModal({ type: 'capture', title: '', status, projectId, sectionId, inbox }),
+    [openModal],
+  );
+
+  const modalRef = useRef(modal);
+  useEffect(() => {
+    modalRef.current = modal;
+  });
+
+  const createTask = useCallback(() => {
+    const m = modalRef.current;
+    if (!m || !m.title?.trim()) return;
+    const t = makeTask({
+      title: m.title.trim(),
+      status: m.status ?? 'todo',
+      projectId: m.projectId ?? null,
+      sectionId: m.sectionId ?? null,
+      inbox: m.inbox ?? true,
+      completedAt: m.status === 'done' ? stamp() : null,
+    });
+    commit((w) => ({ ...w, tasks: [...w.tasks, t] }), 'Task captured', true);
+    closeModal();
+  }, [commit, closeModal]);
+
+  const createProject = useCallback(() => {
+    const m = modalRef.current;
+    if (!m || !m.name?.trim()) return;
+    const p = makeProject({ name: m.name.trim(), description: m.description || '', color: m.color || 'mint' });
+    commit((w) => ({ ...w, projects: [...w.projects, p] }), 'Project created', true);
+    closeModal();
+    navigateTo(`/projects/${p.id}`);
+  }, [commit, closeModal, navigateTo]);
+
+  const closeDetail = useCallback(() => {
+    setDetail(null);
+    (lastTaskFocusRef.current as HTMLElement | null)?.focus?.();
+  }, []);
+
+  const openDetail = useCallback((id: string) => {
+    lastTaskFocusRef.current = document.activeElement;
+    setDetail(id);
+  }, []);
+
+  // Focus the drawer close button once the drawer mounts (the class did
+  // this in its setState callback).
+  useEffect(() => {
+    if (detail) (document.querySelector('.drawer .drawer-close') as HTMLElement | null)?.focus?.();
+  }, [detail]);
+
+  const closeMenu = useCallback(() => {
+    setMenuFor(null);
+    (lastMenuFocusRef.current as HTMLElement | null)?.focus?.();
+  }, []);
+
+  const toggleMenu = useCallback(
+    (kind: 'task' | 'project', id: string) => {
+      if (menuFor?.kind === kind && menuFor?.id === id) {
+        closeMenu();
+        return;
+      }
+      lastMenuFocusRef.current = document.activeElement;
+      setMenuFor({ kind, id });
+    },
+    [menuFor, closeMenu],
+  );
+
+  const askDelete = useCallback(
+    (kind: 'task' | 'project', id: string) => {
+      if (kind === 'task') {
+        const t = dataRef.current.tasks.find((x) => x.id === id);
+        if (!t) return;
+        openModal({
+          type: 'confirm-delete',
+          kind,
+          id,
+          name: t.title,
+          detail: 'The task, its checklist and its links will be permanently deleted.',
+        });
+      } else {
+        const p = dataRef.current.projects.find((x) => x.id === id);
+        if (!p) return;
+        const n = dataRef.current.tasks.filter((t) => t.projectId === id && !t.archivedAt).length;
+        openModal({
+          type: 'confirm-delete',
+          kind,
+          id,
+          name: p.name,
+          detail: `The project and its ${n} task${n === 1 ? '' : 's'} will be permanently deleted.`,
+        });
+      }
+    },
+    [openModal],
+  );
+
+  const confirmDelete = useCallback(() => {
+    const m = modalRef.current;
+    if (!m || m.type !== 'confirm-delete') return;
+    if (m.kind === 'task') {
+      if (detail === m.id) closeDetail();
+      commit((w) => deleteTask(w, m.id as string), 'Task deleted');
+    } else {
+      // Project delete reads the current project from the route: the class
+      // compared `this.state.projectId`; the router equivalent is the
+      // pathname.
+      if (window.location.pathname === `/projects/${m.id}`) navigateTo('/projects');
+      if (detail) {
+        const t = dataRef.current.tasks.find((x) => x.id === detail);
+        if (t?.projectId === m.id) closeDetail();
+      }
+      commit((w) => deleteProject(w, m.id as string), 'Project deleted');
+    }
+    closeModal();
+  }, [commit, closeDetail, detail, navigateTo, closeModal]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('axis.theme', next);
+      } catch {
+        // private mode: theme still switches for this session.
+      }
+      document.documentElement.dataset.theme = next;
+      return next;
+    });
+  }, []);
+
+  const setDensity = useCallback((d: string) => {
+    try {
+      localStorage.setItem('axis.density', d);
+    } catch {
+      // private mode.
+    }
+    setDensityState(d);
+  }, []);
+
+  const exportData = useCallback(() => {
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([JSON.stringify(dataRef.current, null, 2)], { type: 'application/json' }));
+    a.href = url;
+    a.download = `axis-${today()}.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify('Workspace exported');
+  }, [notify]);
+
+  const restoreCorrupt = useCallback(() => {
+    const found = pickRestorableCopy(corruptEntries());
+    if (!found) {
+      setRestoreError('That saved copy could not be read either. It has been kept — you can start fresh below.');
+      return;
+    }
+    commit(found.data, 'Workspace restored', true);
+    setCorrupt(null);
+    setRestoreError(null);
+  }, [commit]);
+
+  const startFresh = useCallback(() => {
+    commit(emptyWorkspace(), 'Started with an empty workspace');
+    setCorrupt(null);
+    setRestoreError(null);
+  }, [commit]);
+
+  const importData = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      f.text()
+        .then((s) => {
+          const parsedData = validateWorkspace(JSON.parse(s));
+          openModal({ type: 'replace', data: parsedData, label: 'Replace workspace with this backup?' });
+        })
+        .catch((err: unknown) => notify(err instanceof Error ? err.message : String(err)));
+      e.target.value = '';
+    },
+    [notify, openModal],
+  );
+
+  const checkReminders = useCallback(() => {
+    const settings = dataRef.current.settings;
+    if (!settings?.remindersEnabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const { overdue, today: dueToday } = dueGroups(dataRef.current.tasks);
+    for (const t of [...overdue, ...dueToday]) {
+      if (notifiedRef.current.has(t.id)) continue;
+      notifiedRef.current.add(t.id);
+      try {
+        const n = new Notification(t.due < today() ? 'Axis — overdue' : 'Axis — due today', { body: t.title });
+        n.onclick = () => window.focus();
+      } catch {
+        // Notification construction can throw (e.g. blocked origin).
+      }
+    }
+  }, []);
+
+  // Mount: theme re-assert, corrupt focus, done-age policy, reminders.
+  // (The class's componentDidMount, unchanged in effect.)
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    if (corrupt) {
+      (document.querySelector('.corrupt-error h1') as HTMLElement | null)?.focus?.();
+    } else {
+      const aged = applyDoneAgePolicy(dataRef.current);
+      if (aged !== dataRef.current) {
+        const n =
+          dataRef.current.tasks.filter((t) => t.status === 'done' && !t.archivedAt).length -
+          aged.tasks.filter((t) => t.status === 'done' && !t.archivedAt).length;
+        commit(
+          aged,
+          n ? `Archived ${n} completed task${n === 1 ? '' : 's'} older than ${dataRef.current.settings?.doneAgeDays} days` : null,
+        );
+      }
+    }
+    checkReminders();
+    reminderTimerRef.current = window.setInterval(checkReminders, 5 * 60 * 1000);
+    return () => {
+      if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+      if (reminderTimerRef.current !== undefined) window.clearInterval(reminderTimerRef.current);
+    };
+    // Runs once, like componentDidMount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Global keys: Ctrl/Cmd+K search, Tab trap in modal/drawer, Esc, N.
+  // (The class's `keys` handler, unchanged in behaviour.)
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openModal({ type: 'search', query: '' });
+      }
+      if (e.key === 'Tab' && (modal || detail)) {
+        const panel = document.querySelector(modal ? '.modal' : '.drawer');
+        if (!panel) return;
+        const nodes = [...panel.querySelectorAll('button,input,select,textarea,a[href]')].filter(
+          (n) => !(n as HTMLButtonElement).disabled && n.getClientRects().length,
+        ) as HTMLElement[];
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
+      if (e.key === 'Escape') {
+        if (modal) closeModal();
+        else if (detail) closeDetail();
+        else if (menuFor) closeMenu();
+        else setMenu(false);
+      }
+      if (
+        e.key.toLowerCase() === 'n' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName ?? '') &&
+        !modal &&
+        !detail
+      ) {
+        e.preventDefault();
+        openCapture();
+      }
+    };
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  }, [modal, detail, menuFor, openModal, closeModal, closeDetail, closeMenu, openCapture]);
+
+  const value: AxisContextValue = {
+    remote: !!remote,
+    signOut,
+    authInfo,
+    linkEmail,
+    data,
+    corrupt,
+    restoreError,
+    theme,
+    density,
+    toast,
+    menu,
+    menuFor,
+    saving,
+    error,
+    detail,
+    modal,
+    commit,
+    notify,
+    patchTask,
+    patchProject,
+    move,
+    setQuadrant,
+    moveSection,
+    navigateTo,
+    openModal,
+    closeModal,
+    modalPatch,
+    openCapture,
+    createTask,
+    createProject,
+    openDetail,
+    closeDetail,
+    toggleMenu,
+    closeMenu,
+    askDelete,
+    confirmDelete,
+    setMenu,
+    toggleTheme,
+    setDensity,
+    exportData,
+    restoreCorrupt,
+    startFresh,
+    importData,
+    dismissError: () => setError(null),
+    dismissToast: () => setToast(null),
+  };
+
+  return <AxisContext.Provider value={value}>{children}</AxisContext.Provider>;
+}

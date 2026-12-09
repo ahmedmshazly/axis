@@ -5,6 +5,12 @@ import {getAuth} from 'firebase-admin/auth';
 import {getFirestore} from 'firebase-admin/firestore';
 import {z} from 'zod';
 import {emptyWorkspace, validateWorkspace, safeUrl} from '../src/domain.mjs';
+// Shared schema (Slice 7): the field shapes come from `src/schema.mjs` —
+// the same definitions the client validator and the typed props use. This
+// file layers only the API transport limits on top of them (identifier
+// shape, text/array maxima, ISO-datetime stamps, complete settings), via
+// `.extend()` + `.strict()`. It must not re-declare a field shape.
+import {ChecklistItemSchema, ProjectSchema, RecurrenceSchema, ResourceSchema, TaskSchema, WorkspaceSchema} from '../src/schema.mjs';
 
 // Shared Express app for the Axis cloud API. Used by the local server
 // (api/server.mjs) and by the Vercel serverless functions
@@ -52,18 +58,21 @@ export function createApp(env = process.env) {
     }
   };
 
+  // API transport limits, layered on the shared schema (see the import
+  // note at the top of this file). `id`/`short`/`text`/`time` are the
+  // server-only tightenings; everything else is the shared shape.
   const id = z.string().regex(/^[\w-]{1,128}$/);
   const date = z.string().regex(/^(|\d{4}-\d{2}-\d{2})$/);
   const time = z.string().datetime();
   const text = z.string().max(20000);
   const short = z.string().trim().min(1).max(500);
-  const link = z.object({id, title: short, url: z.string().max(2048).refine(v => !!safeUrl(v))}).strict();
+  const link = ResourceSchema.extend({id, title: short, url: z.string().max(2048).refine(v => !!safeUrl(v))}).strict();
   const section = z.object({id, name: short}).strict();
-  const check = z.object({id, title: short, done: z.boolean()}).strict();
-  const project = z.object({id, name: short, description: text, objective: text, notes: text, color: z.enum(['mint', 'blue', 'violet', 'amber', 'rose', 'slate']), status: z.enum(['planned', 'active', 'on hold', 'completed', 'archived']), favorite: z.boolean(), target: date, sections: z.array(section).max(100), links: z.array(link).max(100), createdAt: time, updatedAt: time}).strict();
-  const recurrence = z.object({freq: z.enum(['daily', 'weekly', 'monthly']), interval: z.number().int().min(1).max(365)}).strict();
-  const task = z.object({id, title: short, description: text, projectId: id.nullable(), sectionId: id.nullable(), status: z.enum(['backlog', 'todo', 'progress', 'waiting', 'done']), important: z.boolean().nullable(), urgent: z.boolean().nullable(), due: date, scheduled: date, checklist: z.array(check).max(100), links: z.array(link).max(100), waitingReason: text, inbox: z.boolean(), pinned: z.boolean(), recurrence: recurrence.nullable().optional(), order: z.number().finite(), createdAt: time, updatedAt: time, completedAt: time.nullable(), archivedAt: time.nullable()}).strict();
-  const workspace = z.object({schemaVersion: z.literal(1), settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional()}).strict().optional(), tasks: z.array(task).max(500), projects: z.array(project).max(100)}).strict();
+  const check = ChecklistItemSchema.extend({id, title: short}).strict();
+  const project = ProjectSchema.extend({id, name: short, description: text, objective: text, notes: text, target: date, sections: z.array(section).max(100), links: z.array(link).max(100), createdAt: time, updatedAt: time}).strict();
+  const recurrence = RecurrenceSchema;
+  const task = TaskSchema.extend({id, title: short, description: text, projectId: id.nullable(), sectionId: id.nullable(), due: date, scheduled: date, checklist: z.array(check).max(100), links: z.array(link).max(100), waitingReason: text, recurrence: recurrence.nullable().optional(), createdAt: time, updatedAt: time, completedAt: time.nullable(), archivedAt: time.nullable()}).strict();
+  const workspace = WorkspaceSchema.extend({settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional()}).strict().optional(), tasks: z.array(task).max(500), projects: z.array(project).max(100)}).strict();
   const payload = z.object({workspace, revision: z.number().int().nonnegative()}).strict();
 
   app.get('/api/v1/health', (_, res) => res.json({status: 'ok', scope: 'process-only'}));

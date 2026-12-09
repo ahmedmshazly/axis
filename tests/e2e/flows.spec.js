@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('capture, promote, persist after real reload',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();await page.getByRole('button',{name:'New task',exact:true}).click();await page.getByLabel('Task title').fill('A new task');await page.getByRole('button',{name:'Create task'}).click();await page.locator('.nav-item').filter({hasText:'Inbox'}).click();await page.locator('.task-row').filter({hasText:'A new task'}).getByRole('button',{name:'Move to board'}).click();await page.locator('.nav-item').filter({hasText:'Board'}).click();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();});
-test('project task priority stays independent',async({page})=>{await page.goto('/');await page.getByRole('button',{name:'Projects',exact:true}).click();await page.locator('.project-card').filter({hasText:'Trace'}).click();await page.locator('.row-title').filter({hasText:'Review API error handling'}).click();await page.getByLabel('Importance',{exact:true}).selectOption('false');await page.getByLabel('Urgency',{exact:true}).selectOption('true');await expect(page.locator('.drawer-priority')).toContainText('Simplify');await expect(page.getByLabel('Status',{exact:true})).toHaveValue('todo');});
+test('project task priority stays independent',async({page})=>{await page.goto('/');await page.getByRole('link',{name:'Projects',exact:true}).click();await page.locator('.project-card').filter({hasText:'Trace'}).click();await page.locator('.row-title').filter({hasText:'Review API error handling'}).click();await page.getByLabel('Importance',{exact:true}).selectOption('false');await page.getByLabel('Urgency',{exact:true}).selectOption('true');await expect(page.locator('.drawer-priority')).toContainText('Simplify');await expect(page.getByLabel('Status',{exact:true})).toHaveValue('todo');});
 test('mobile no horizontal page overflow',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();});
 test('checklist adding: empty input is a no-op, filled input appears and persists, no page error',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -104,7 +104,7 @@ test('delete task from board card menu',async({page})=>{
 test('delete project from project card menu deletes the project and its tasks',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
-  await page.getByRole('button',{name:'Projects',exact:true}).click();
+  await page.getByRole('link',{name:'Projects',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Projects',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'More actions for Career'}).click();
   await page.getByRole('menuitem',{name:'Delete'}).click();

@@ -10,7 +10,7 @@ Requires Node.js 22 for the local server, but an optional single-file preview is
 npm run preview
 ```
 
-Open http://127.0.0.1:4173 in your browser. This is local-only, binds to loopback and uses localStorage. First launch contains synthetic demonstration data. Settings → Clear demo data gives you an empty workspace. Export JSON before clearing or importing. `preview/standalone.html` can be opened directly as a convenience; file-origin browser storage behavior varies, and if storage is blocked the standalone uses temporary in-memory storage. Prefer the localhost server for durable use. Do not upload the preview or old vendored React runtime to public hosting.
+Open http://127.0.0.1:4173 in your browser. This is local-only, binds to loopback and uses localStorage. First launch contains synthetic demonstration data. Settings → Clear demo data gives you an empty workspace. Export JSON before clearing or importing. Prefer the localhost server for durable use.
 
 ## Normal modern development
 

@@ -1,0 +1,53 @@
+// Shared rows (Slice 7): the link row and the empty state, used by the
+// project page and the task drawer (links) and by inbox/archive/focus
+// (empty states). Same DOM as the class's `linkRow`/`empty` methods.
+import type { ReactNode } from 'react';
+import { safeUrl } from '../domain.mjs';
+import type { Resource } from '../schema.js';
+import { useAxis } from '../state/axis.js';
+import { Icon } from './icons.js';
+import { Button } from './controls.js';
+
+export function LinkRow({ link, onRemove }: { link: Resource; onRemove?: () => void }) {
+  const url = safeUrl(link.url);
+  return (
+    <div className="link-row">
+      <Icon name="link" />
+      {url ? (
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          <strong>{link.title}</strong>
+          <small>{url}</small>
+        </a>
+      ) : (
+        <span>{link.title}</span>
+      )}
+      {url ? <Icon name="external" size={14} /> : null}
+      {onRemove ? <Button className="icon-button" icon="x" ariaLabel={`Remove ${link.title}`} onClick={onRemove} /> : null}
+    </div>
+  );
+}
+
+export function EmptyState({ title, sub }: { title: string; sub: string }) {
+  const { theme } = useAxis();
+  return (
+    <div className="empty-state">
+      <img src={'/brand/empty-orbit' + (theme === 'light' ? '-light' : '') + '.svg'} alt="" />
+      <h2>{title}</h2>
+      <p>{sub}</p>
+    </div>
+  );
+}
+
+// Page title (Slice 7): the class's `title(k, title, sub, actions)` method.
+export function PageTitle({ k, title, sub, actions }: { k: string; title: string; sub: string; actions?: ReactNode }) {
+  return (
+    <div className="page-title">
+      <div>
+        <p className="eyebrow accent">{k}</p>
+        <h1>{title}</h1>
+        <p className="subtitle">{sub}</p>
+      </div>
+      {actions ? <div className="page-actions">{actions}</div> : null}
+    </div>
+  );
+}

@@ -22,7 +22,7 @@ await page.getByRole('button',{name:'Verify dist task',exact:true}).waitFor();
 await page.reload(); await page.getByRole('button',{name:'Verify dist task',exact:true}).waitFor();
 console.log('CAPTURE+PROMOTE+PERSIST OK');
 // projects + section controls
-await page.getByRole('button',{name:'Projects',exact:true}).click();
+await page.getByRole('link',{name:'Projects',exact:true}).click();
 await page.getByRole('heading',{name:'Projects',exact:true}).waitFor();
 await page.locator('.project-card').filter({hasText:'Trace'}).click();
 await page.getByRole('heading',{name:'Trace',exact:true}).waitFor();

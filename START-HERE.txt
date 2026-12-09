@@ -3,7 +3,7 @@ AXIS — Work with direction.
 1. Extract the ZIP.
 2. In the extracted axis-studio folder, run: npm run preview
 3. Open http://127.0.0.1:4173 in your browser.
-   No npm install needed. Requires Node.js. Alternatively open preview/standalone.html.
+   No npm install needed. Requires Node.js.
 4. For Muse: attach this ZIP and give it prompts/MUSE_MASTER_PROMPT.md.
 5. Read docs/QA_AND_GAPS.md before deployment.
 
