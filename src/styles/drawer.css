@@ -1,0 +1,113 @@
+/* Task drawer + scrim. No hex literals here. */
+
+.drawer-layer,.modal-layer {
+  position:fixed;
+  inset:0;
+  z-index:30;
+  display:flex;
+  justify-content:flex-end;
+}
+
+.scrim {
+  position:absolute;
+  inset:0;
+  background:var(--scrim);
+  animation:fade-in 200ms both;
+  cursor:default;
+}
+
+.drawer {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  width:min(460px,100vw);
+  background:var(--sidebar);
+  border-left:1px solid var(--border);
+  height:100dvh;
+  box-shadow:var(--shadow-overlay);
+  animation:drawer-in 300ms var(--ease) both;
+}
+
+.drawer-header,.drawer-footer {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  padding:15px 19px;
+  border-bottom:1px solid var(--line);
+}
+
+.drawer-footer {
+  border-top:1px solid var(--line);
+  border-bottom:0;
+  justify-content:flex-start;
+}
+
+.drawer-body {
+  overflow-y:auto;
+  flex:1;
+  padding:18px 20px;
+}
+
+.drawer-title {
+  background:transparent;
+  border:0!important;
+  padding:0!important;
+  resize:none;
+  width:100%;
+  font-size:23px!important;
+  font-weight:630;
+  line-height:1.25;
+  letter-spacing:-.5px;
+  margin-bottom:15px;
+}
+
+.drawer-fields {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0 10px;
+}
+
+.drawer-priority {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:11px;
+  margin-bottom:16px;
+}
+
+.drawer-body .section-line {
+  margin:18px 0 8px;
+}
+
+.check-row {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:12px;
+  margin:5px 0;
+  min-height:30px;
+}
+
+.check-row label {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  flex:1;
+  min-width:0;
+}
+
+.strike {
+  text-decoration:line-through;
+  color:var(--faint);
+}
+
+.inline-form {
+  display:flex;
+  gap:7px;
+  margin-top:6px;
+}
+
+.inline-form input {
+  flex:1;
+}

@@ -1,0 +1,71 @@
+/* Buttons — .button / .icon-button / .text-button. No hex literals here. */
+
+.button,.icon-button,.text-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  border-radius:7px;
+  font-size:12px;
+  font-weight:550;
+  min-height:35px;
+  padding:7px 12px;
+  white-space:nowrap;
+}
+
+.button {
+  background:var(--surface);
+  border:1px solid var(--border-strong);
+}
+
+.button:hover,.icon-button:hover {
+  background:var(--surface2);
+}
+
+.button.primary {
+  background:var(--accent);
+  color:var(--accent-ink);
+  border-color:transparent;
+}
+
+.button.primary:hover {
+  filter:brightness(1.06);
+}
+
+.button.subtle {
+  border-color:transparent;
+  background:transparent;
+  color:var(--muted);
+}
+
+.button.subtle:hover {
+  background:var(--surface2);
+  color:var(--text);
+}
+
+.button.danger {
+  color:var(--status-danger);
+}
+
+.icon-button {
+  min-width:30px;
+  min-height:30px;
+  padding:5px;
+  color:var(--muted);
+}
+
+.text-button {
+  color:var(--accent);
+  padding:4px 6px;
+  min-height:28px;
+}
+
+.text-button:hover {
+  background:var(--accent-soft);
+}
+
+.search-label {
+  display:flex;
+  gap:12px;
+  align-items:center;
+}

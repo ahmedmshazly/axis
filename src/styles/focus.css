@@ -1,0 +1,29 @@
+/* Focus view — focus list and focus detail rows. No hex literals here. */
+
+.focus-list {
+  display:grid;
+  gap:12px;
+}
+
+.focus-detail {
+  display:flex;
+  align-items:center;
+  gap:18px;
+  padding:20px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  border-radius:12px;
+}
+
+.focus-detail>div {
+  flex:1;
+}
+
+.focus-detail h2 {
+  margin:5px 0;
+}
+
+.focus-number {
+  font:26px var(--font-mono);
+  color:var(--accent);
+}
