@@ -1,5 +1,5 @@
-// Board + Matrix (Slice 7). Same view as the class's `board()` — same
-// filters, same focus strip, same priority lens, same columns.
+// Board + Matrix (Slice 7; rebuilt Slice 9). Same view as the class's
+// `board()` — same filters, same focus strip, same priority lens, same columns.
 //
 // G-17 deep links: the board filters live in the URL search params, so a
 // copied board URL restores the same view + filters in a new tab. Only
@@ -8,24 +8,58 @@
 // the filters on every navigation, and the plain `/board` link preserves
 // that). `mobileStatus` stays local state: it is a viewport concern, not a
 // shareable filter.
-import { useRef, useState } from 'react';
+//
+// Slice 9 changes (DESIGN_SYSTEM.md §§3.33/3.34/3.32/3.16, G-03/G-05/G-16):
+// - Drag: the board's own HTML5 handlers are gone. Each column/cell is a
+//   hand-built `DragList` (within-list reorder, keyboard Enter/arrows/
+//   Enter/Esc + live-region announcements, no `aria-grabbed`); cross-column
+//   and cross-cell moves go through the card's "Move to…" menu (keyboard
+//   AND touch, WCAG 2.5.7) or a pointer drop on another column/cell.
+// - Memoisation: `TaskCard` is `React.memo` and every derivation here is
+//   `useMemo` with stable keys, so a commit touching one column does not
+//   re-render the other columns' cards.
+// - Windowing: above 200 visible tasks each column/cell renders its first
+//   40 cards plus a "Show all" control (threshold validated by the
+//   500-task measurement in the slice log — see `reorderDiff`/`windowItems`
+//   unit tests and `ascend/phase-3/slice-9-perf.mjs`).
+// - G-03: at ≤1180 px the kanban scrolls with a visible affordance — a
+//   fade + a "scroll for more" hint, shown only while there is more to
+//   the right, plus a styled scrollbar.
+// - G-16: "Hide done" (and "Hide backlog") now filter Matrix cells too;
+//   previously the toggles were dead in Matrix view.
+// - Priority tiles carry the §3.32 `aria-label`; the board count is
+//   `aria-live="polite"` (§3.16); matrix cells are `region`s with
+//   `aria-label`s and a text drop hint (§3.34).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { QUADRANTS, STATUSES, focus, matchTask, quadrant } from '../../domain.mjs';
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
-import { Button, Select } from '../../components/ui/index.js';
+import { Button, DragList, Select } from '../../components/ui/index.js';
+import type { DragItem, DragRenderApi } from '../../components/ui/index.js';
+import { reorderDiff, windowItems } from '../../components/ui/dnd-utils.mjs';
 import { PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
 
 const DEFAULTS: Record<string, string> = { project: 'all', priority: 'all', view: 'board', backlog: '1', done: '1' };
 
+// Windowing (§3.33): start windowing above this many visible tasks; each
+// column/cell then renders its first COLUMN_WINDOW cards + a "Show all".
+const VIRTUALIZE_AT = 200;
+const COLUMN_WINDOW = 40;
+
 export function BoardView() {
-  const { data, density, move, setQuadrant, navigateTo, openCapture, openDetail } = useAxis();
+  const { data, density, move, reorder, setQuadrant, navigateTo, openCapture, openDetail, askDelete } = useAxis();
   const [params, setParams] = useSearchParams();
   const [mobileStatus, setMobileStatus] = useState('todo');
-  const [drag, setDrag] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropStatus, setDropStatus] = useState<string | null>(null);
+  const [dropQuadrant, setDropQuadrant] = useState<string | null>(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
   const dragIdRef = useRef<string | null>(null);
+  const kanbanRef = useRef<HTMLDivElement | null>(null);
 
   const filterProject = params.get('project') ?? 'all';
   const priority = params.get('priority') ?? 'all';
@@ -33,61 +67,226 @@ export function BoardView() {
   const showBacklog = (params.get('backlog') ?? '1') !== '0';
   const showDone = (params.get('done') ?? '1') !== '0';
 
-  const updateParams = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === null || v === DEFAULTS[k]) next.delete(k);
-      else next.set(k, v);
-    }
-    setParams(next, { replace: true });
-  };
+  const updateParams = useCallback(
+    (patch: Record<string, string | null>) => {
+      const next = new URLSearchParams(params);
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === null || v === DEFAULTS[k]) next.delete(k);
+        else next.set(k, v);
+      }
+      setParams(next, { replace: true });
+    },
+    [params, setParams],
+  );
 
   const ps = data.projects;
+  const projectById = useMemo(() => new Map(ps.map((p) => [p.id, p])), [ps]);
+  const taskById = useMemo(() => new Map(data.tasks.map((t) => [t.id, t])), [data.tasks]);
   // `search` was always '' in the class (nothing ever set it); the
   // matchTask call is kept so the board search-filter slot Slice 16
   // rebuilds has its input in the same place.
-  const all = data.tasks.filter(
-    (t) =>
-      !t.archivedAt &&
-      !t.inbox &&
-      (!t.projectId || !['archived', 'on hold', 'completed'].includes(ps.find((p) => p.id === t.projectId)?.status ?? '')) &&
-      (filterProject === 'all' || (filterProject === 'personal' ? !t.projectId : t.projectId === filterProject)) &&
-      matchTask(t, '', ps),
+  const all = useMemo(
+    () =>
+      data.tasks.filter(
+        (t) =>
+          !t.archivedAt &&
+          !t.inbox &&
+          (!t.projectId || !['archived', 'on hold', 'completed'].includes(ps.find((p) => p.id === t.projectId)?.status ?? '')) &&
+          (filterProject === 'all' || (filterProject === 'personal' ? !t.projectId : t.projectId === filterProject)) &&
+          matchTask(t, '', ps),
+      ),
+    [data.tasks, ps, filterProject],
   );
-  const filtered = all.filter((t) => priority === 'all' || quadrant(t) === priority);
-  const recs = focus(data.tasks, ps);
-  const statuses = STATUSES.filter(([v]) => (showBacklog || v !== 'backlog') && (showDone || v !== 'done'));
+  const filtered = useMemo(() => all.filter((t) => priority === 'all' || quadrant(t) === priority), [all, priority]);
+  // G-16: the Hide toggles apply in Matrix view too — the filtered list
+  // for cells drops hidden statuses instead of ignoring the toggles.
+  const matrixTasks = useMemo(
+    () => filtered.filter((t) => (showBacklog || t.status !== 'backlog') && (showDone || t.status !== 'done')),
+    [filtered, showBacklog, showDone],
+  );
+  const recs = useMemo(() => focus(data.tasks, ps), [data.tasks, ps]);
+  const quadrantCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const [q] of QUADRANTS.slice(0, 4)) counts[q] = all.filter((t) => t.status !== 'done' && quadrant(t) === q).length;
+    return counts;
+  }, [all]);
+  const statuses = useMemo(
+    () => STATUSES.filter(([v]) => (showBacklog || v !== 'backlog') && (showDone || v !== 'done')),
+    [showBacklog, showDone],
+  );
 
-  const onDragStart = (id: string, e: React.DragEvent) => {
-    dragIdRef.current = id;
-    e.dataTransfer.setData('text/plain', id);
-    e.dataTransfer.effectAllowed = 'move';
-    setDrag(id);
-  };
-  const onDragEnd = () => {
-    dragIdRef.current = null;
-    setDrag(null);
-  };
-  const onDropOnTask = (target: Task) => {
-    const id = dragIdRef.current;
-    if (id && id !== target.id) {
-      if (matrix) setQuadrant(id, quadrant(target));
-      else move(id, target.status, target.id);
-      dragIdRef.current = null;
-      setDrag(null);
+  const columnTasks = useMemo(() => {
+    const byStatus: Record<string, Task[]> = {};
+    for (const [v] of statuses) {
+      byStatus[v] = filtered
+        .filter((t) => t.status === v)
+        .sort((a, b) => a.order - b.order);
     }
+    return byStatus;
+  }, [filtered, statuses]);
+  const cellTasks = useMemo(() => {
+    const byQuadrant: Record<string, Task[]> = {};
+    for (const [q] of QUADRANTS.slice(0, 4)) {
+      byQuadrant[q] = matrixTasks
+        .filter((t) => quadrant(t) === q)
+        .sort((a, b) => a.order - b.order);
+    }
+    return byQuadrant;
+  }, [matrixTasks]);
+  const windowing = filtered.length > VIRTUALIZE_AT;
+  // Windowed tasks per column/cell (the lists DragList actually shows).
+  // Reorder diffs run against these same windows — diffing against the
+  // full column would return null whenever the lengths differ.
+  const columnWindow = useMemo(() => {
+    const out: Record<string, Task[]> = {};
+    for (const [v] of statuses) out[v] = windowItems(columnTasks[v] ?? [], COLUMN_WINDOW, !!expanded[`col:${v}`]);
+    return out;
+  }, [columnTasks, statuses, expanded]);
+  const cellWindow = useMemo(() => {
+    const out: Record<string, Task[]> = {};
+    for (const [q] of QUADRANTS.slice(0, 4)) out[q] = windowItems(cellTasks[q] ?? [], COLUMN_WINDOW, !!expanded[`cell:${q}`]);
+    return out;
+  }, [cellTasks, expanded]);
+  const columnWindowItems = useMemo(() => {
+    const out: Record<string, DragItem[]> = {};
+    for (const [v] of statuses) out[v] = (columnWindow[v] ?? []).map((t) => ({ id: t.id, label: t.title }));
+    return out;
+  }, [columnWindow, statuses]);
+  const cellWindowItems = useMemo(() => {
+    const out: Record<string, DragItem[]> = {};
+    for (const [q] of QUADRANTS.slice(0, 4)) out[q] = (cellWindow[q] ?? []).map((t) => ({ id: t.id, label: t.title }));
+    return out;
+  }, [cellWindow]);
+
+  // --- Drag: cross-list drops + DragList lifecycle -----------------------
+  const handleDragChange = useCallback((id: string | null) => {
+    dragIdRef.current = id;
+    setDraggingId(id);
+    if (id === null) {
+      setDropStatus(null);
+      setDropQuadrant(null);
+    }
+  }, []);
+
+  const onReorderColumn = useCallback(
+    (status: string) => (next: DragItem[]) => {
+      const prev = columnWindowItems[status] ?? [];
+      const diff = reorderDiff(
+        prev.map((i) => i.id),
+        next.map((i) => i.id),
+      );
+      if (diff) reorder(diff.id, status as Status, diff.beforeId);
+    },
+    [columnWindowItems, reorder],
+  );
+
+  const onReorderCell = useCallback(
+    (q: string) => (next: DragItem[]) => {
+      const prev = cellWindowItems[q] ?? [];
+      const diff = reorderDiff(
+        prev.map((i) => i.id),
+        next.map((i) => i.id),
+      );
+      if (!diff) return;
+      const moved = taskById.get(diff.id);
+      if (!moved) return;
+      // `moveTask` only re-ranks within one status list, so the successor
+      // must share the moved task's status — scan the reordered cell for
+      // the next same-status task, else append at the end of its list.
+      const nextIds = next.map((i) => i.id);
+      let beforeId: string | null = null;
+      for (let k = nextIds.indexOf(diff.id) + 1; k < nextIds.length; k++) {
+        const cand = taskById.get(nextIds[k]);
+        if (cand && cand.status === moved.status) {
+          beforeId = cand.id;
+          break;
+        }
+      }
+      reorder(diff.id, moved.status, beforeId);
+    },
+    [cellWindowItems, taskById, reorder],
+  );
+
+  const renderCard = useCallback(
+    (item: DragItem, drag: DragRenderApi) => {
+      const t = taskById.get(item.id);
+      if (!t) return null;
+      return (
+        <TaskCard
+          task={t}
+          project={t.projectId ? projectById.get(t.projectId) : undefined}
+          view={matrix ? 'matrix' : 'board'}
+          dragging={draggingId === t.id}
+          dropTarget={drag.dropTarget}
+          drag={drag}
+          move={move}
+          setQuadrant={setQuadrant}
+          openDetail={openDetail}
+          askDelete={askDelete}
+        />
+      );
+    },
+    [taskById, projectById, matrix, draggingId, move, setQuadrant, openDetail, askDelete],
+  );
+
+  const onDropColumn = (status: string) => (e: React.DragEvent) => {
+    e.preventDefault();
+    const id = dragIdRef.current;
+    if (!id) return;
+    // Same-column drops are the DragList's own reorder (its <li> onDrop
+    // ran first); only a foreign id moves here.
+    if ((columnTasks[status] ?? []).some((t) => t.id === id)) return;
+    move(id, status as Status);
+    dragIdRef.current = null;
+    setDraggingId(null);
+    setDropStatus(null);
   };
+
+  const onDropCell = (q: string) => (e: React.DragEvent) => {
+    e.preventDefault();
+    const id = dragIdRef.current;
+    if (!id) return;
+    const t = taskById.get(id);
+    if (!t || quadrant(t) === q) return;
+    setQuadrant(id, q);
+    dragIdRef.current = null;
+    setDraggingId(null);
+    setDropQuadrant(null);
+  };
+
+  // --- G-03: kanban scroll affordance ------------------------------------
+  useEffect(() => {
+    const el = kanbanRef.current;
+    if (!el) return;
+    const measure = () => {
+      setCanScrollRight(el.scrollWidth > el.clientWidth + 4 && el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    };
+    measure();
+    el.addEventListener('scroll', measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', measure);
+      ro.disconnect();
+    };
+  }, [statuses.length, matrix]);
 
   const captureProject = filterProject !== 'all' && filterProject !== 'personal' ? filterProject : null;
-  const projectOptions: Array<readonly [string, string]> = [
-    ['all', 'All projects'],
-    ['personal', 'Personal'],
-    ...ps.filter((p) => p.status !== 'archived').map((p) => [p.id, p.name] as readonly [string, string]),
-  ];
-  const priorityOptions: Array<readonly [string, string]> = [
-    ['all', 'All priorities'],
-    ...QUADRANTS.map(([q, l]) => [q, l] as readonly [string, string]),
-  ];
+  const projectOptions: Array<readonly [string, string]> = useMemo(
+    () => [
+      ['all', 'All projects'],
+      ['personal', 'Personal'],
+      ...ps.filter((p) => p.status !== 'archived').map((p) => [p.id, p.name] as readonly [string, string]),
+    ],
+    [ps],
+  );
+  const priorityOptions: Array<readonly [string, string]> = useMemo(
+    () => [
+      ['all', 'All priorities'],
+      ...QUADRANTS.map(([q, l]) => [q, l] as readonly [string, string]),
+    ],
+    [],
+  );
 
   return (
     <div className="page board-page">
@@ -144,22 +343,33 @@ export function BoardView() {
             className={`priority-tile ${q} ${priority === q ? 'selected' : ''}`}
             onClick={() => updateParams({ priority: priority === q ? 'all' : q })}
             aria-pressed={priority === q}
+            // WCAG 2.5.3 (axe label-content-name-mismatch): the accessible
+            // name must contain the visible text as a contiguous token
+            // sequence ("Q1 3 Do now Important + urgent"), so the label
+            // leads with the visible text verbatim, then states the action.
+            aria-label={`${q.toUpperCase()} ${quadrantCounts[q] ?? 0} ${l} ${d} — Filter board to this quadrant.`}
           >
             <div className="priority-top">
               <span className="quadrant-id">{q.toUpperCase()}</span>
-              <span className="priority-count">{all.filter((t) => t.status !== 'done' && quadrant(t) === q).length}</span>
+              {/* Leading space lives inside the span so the tile's text
+                  content reads "Q1 3 …" (axe 2.5.3 tokenises the mashed
+                  "Q13…" otherwise); CSS trims it at the line start, so
+                  the layout is unchanged. */}
+              <span className="priority-count">{' '}{quadrantCounts[q] ?? 0}</span>
             </div>
+            {' '}
             <strong>{l}</strong>
+            {' '}
             <small>{d}</small>
           </button>
         ))}
       </div>
 
-      <div className="board-toolbar">
+      <div className="board-toolbar" role="group" aria-label="Filter board">
         <div className="toolbar-left">
           <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} aria-label="Filter projects" />
           <Select value={priority} onChange={(v) => updateParams({ priority: v })} options={priorityOptions} aria-label="Filter priorities" />
-          <span className="muted count-label">{`${filtered.length} tasks`}</span>
+          <span className="muted count-label" aria-live="polite">{`${filtered.length} tasks`}</span>
         </div>
         <div className="toolbar-right">
           <div className="view-switch">
@@ -193,55 +403,77 @@ export function BoardView() {
 
       {matrix ? (
         <div className="matrix-grid">
-          {QUADRANTS.map(([q, l, d]) => (
-            <section
-              key={q}
-              className={`matrix-cell ${q}`}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (dragIdRef.current) {
-                  setQuadrant(dragIdRef.current, q);
-                  dragIdRef.current = null;
-                  setDrag(null);
-                }
-              }}
-            >
-              <div className="column-header">
-                <div>
-                  <strong>{l}</strong>
-                  <small>{d}</small>
+          {QUADRANTS.slice(0, 4).map(([q, l, d]) => {
+            const ts = cellTasks[q] ?? [];
+            const visible = cellWindow[q] ?? [];
+            const items = cellWindowItems[q] ?? [];
+            return (
+              <section
+                key={q}
+                role="region"
+                aria-label={`${l} — ${d} — ${ts.length} tasks`}
+                className={`matrix-cell ${q} ${dropQuadrant === q ? 'drop-target' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (draggingId) setDropQuadrant(q);
+                }}
+                onDrop={onDropCell(q)}
+              >
+                <div className="column-header">
+                  <div>
+                    <strong>{l}</strong>
+                    <small>{d}</small>
+                  </div>
                 </div>
-              </div>
-              {filtered
-                .filter((t) => quadrant(t) === q)
-                .map((t) => (
-                  <TaskCard key={t.id} task={t} dragging={drag === t.id} onDragStart={onDragStart} onDragEnd={onDragEnd} onDropOnTask={onDropOnTask} />
-                ))}
-            </section>
-          ))}
+                {dropQuadrant === q ? <p className="matrix-drop-hint">{`Drop to make this ${q.toUpperCase()} — ${l}`}</p> : null}
+                {ts.length === 0 ? (
+                  <p className="matrix-empty muted">Nothing here yet. Drag a task here, or set its importance and urgency in the drawer.</p>
+                ) : (
+                  <DragList
+                    items={items}
+                    onReorder={onReorderCell(q)}
+                    label={`${l} tasks`}
+                    className="board-drag-list"
+                    compact
+                    renderItem={renderCard}
+                    onDragChange={handleDragChange}
+                  />
+                )}
+                {windowing && ts.length > visible.length ? (
+                  <Button className="button show-all" onClick={() => setExpanded((e) => ({ ...e, [`cell:${q}`]: true }))}>
+                    {`Show all ${ts.length} tasks in ${l}`}
+                  </Button>
+                ) : null}
+              </section>
+            );
+          })}
         </div>
       ) : (
         <div className="board-area">
           <div className="mobile-status">
-            <Select value={mobileStatus} onChange={setMobileStatus} options={statuses} aria-label="Mobile column" />
+            <Select value={mobileStatus} onChange={setMobileStatus} options={statuses} aria-label="Show column" />
           </div>
-          <div className={`kanban ${density === 'compact' ? 'compact' : ''}`} style={{ '--columns': statuses.length } as React.CSSProperties}>
+          {canScrollRight ? (
+            <p className="kanban-scroll-hint" aria-hidden="true">
+              Scroll sideways to see all columns
+            </p>
+          ) : null}
+          <div className="kanban-wrap">
+            <div ref={kanbanRef} className={`kanban ${density === 'compact' ? 'compact' : ''}`} style={{ '--columns': statuses.length } as React.CSSProperties}>
             {statuses.map(([v, l]) => {
-              const ts = filtered.filter((t) => t.status === v).sort((a, b) => a.order - b.order);
+              const ts = columnTasks[v] ?? [];
+              const visible = columnWindow[v] ?? [];
+              const items = columnWindowItems[v] ?? [];
               return (
                 <section
                   key={v}
-                  className={`kanban-column status-${v} ${mobileStatus === v ? 'mobile-visible' : ''}`}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
+                  aria-label={`${l} column, ${ts.length} tasks`}
+                  className={`kanban-column status-${v} ${mobileStatus === v ? 'mobile-visible' : ''} ${dropStatus === v ? 'drop-target' : ''}`}
+                  onDragOver={(e) => {
                     e.preventDefault();
-                    if (dragIdRef.current) {
-                      move(dragIdRef.current, v as Status);
-                      dragIdRef.current = null;
-                      setDrag(null);
-                    }
+                    if (draggingId) setDropStatus(v);
                   }}
+                  onDrop={onDropColumn(v)}
                 >
                   <div className="column-header">
                     <span className="status-dot" />
@@ -250,16 +482,29 @@ export function BoardView() {
                     <Button className="icon-button" icon="plus" ariaLabel={`Add task to ${l}`} onClick={() => openCapture(v as Status, captureProject, null, false)} />
                   </div>
                   <div className="column-body">
-                    {ts.map((t) => (
-                      <TaskCard key={t.id} task={t} dragging={drag === t.id} onDragStart={onDragStart} onDragEnd={onDragEnd} onDropOnTask={onDropOnTask} />
-                    ))}
+                    <DragList
+                      items={items}
+                      onReorder={onReorderColumn(v)}
+                      label={`${l} tasks`}
+                      className="board-drag-list"
+                      compact
+                      renderItem={renderCard}
+                      onDragChange={handleDragChange}
+                    />
                     <Button className="add-card" icon="plus" onClick={() => openCapture(v as Status, captureProject, null, false)}>
                       Add task
                     </Button>
+                    {windowing && ts.length > visible.length ? (
+                      <Button className="button show-all" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))}>
+                        {`Show all ${ts.length} tasks in ${l}`}
+                      </Button>
+                    ) : null}
                   </div>
                 </section>
               );
             })}
+            </div>
+            {canScrollRight ? <div className="kanban-fade" aria-hidden="true" /> : null}
           </div>
         </div>
       )}

@@ -138,6 +138,10 @@ export interface AxisContextValue {
   patchTask: (id: string, patch: Partial<Task>, message?: string) => void;
   patchProject: (id: string, patch: Partial<Project>, message?: string) => void;
   move: (id: string, status: Status, before?: string | null) => void;
+  // Slice 9 — within-column reorder only: re-ranks a task without the
+  // `move` done-path (which would complete the task and spawn a recurrence
+  // instance when the column is Done). Silent: no toast, no undo entry.
+  reorder: (id: string, status: Status, before?: string | null) => void;
   setQuadrant: (id: string, q: string) => void;
   moveSection: (projectId: string, sectionId: string, dir: number) => void;
   navigateTo: (path: string) => void;
@@ -297,6 +301,12 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       status === 'done'
         ? commit((w) => ({ ...w, tasks: completeTask(w.tasks, id) }), 'Task completed', true)
         : commit((w) => ({ ...w, tasks: moveTask(w.tasks, id, status, before) }), `Moved to ${statusLabel(status)}`, true),
+    [commit],
+  );
+
+  const reorder = useCallback(
+    (id: string, status: Status, before: string | null = null) =>
+      commit((w) => ({ ...w, tasks: moveTask(w.tasks, id, status, before) }), '', false),
     [commit],
   );
 
@@ -633,6 +643,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     patchTask,
     patchProject,
     move,
+    reorder,
     setQuadrant,
     moveSection,
     navigateTo,

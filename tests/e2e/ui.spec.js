@@ -36,6 +36,10 @@ test('Menu: mouse pick and keyboard pick run the action', async ({ page }) => {
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu')).toBeVisible();
+  // Slice 9: Radix moves focus to the first item asynchronously on open;
+  // ArrowDown before that lands is swallowed and Enter then re-picks
+  // "Open". Wait for the focus to arrive before arrowing.
+  await expect(page.getByRole('menuitem', { name: 'Open' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('harness-menu-action')).toContainText('Menu action: Delete');
