@@ -1,0 +1,1 @@
+import {spawnSync} from 'node:child_process';for(const f of ['src/app.mjs','src/domain.mjs','src/icons.mjs','src/main.js','src/cloud.js','api/server.mjs','scripts/preview.mjs']){const r=spawnSync(process.execPath,['--check',f],{stdio:'inherit'});if(r.status!==0)process.exit(1);}console.log('Source syntax checks passed');

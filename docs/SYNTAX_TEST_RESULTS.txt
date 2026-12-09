@@ -1,0 +1,7 @@
+
+> axis-workspace@0.1.0 check
+> node scripts/check.mjs
+
+Source syntax checks passed
+
+2026-12-09: npm run check — Source syntax checks passed.

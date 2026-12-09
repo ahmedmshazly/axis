@@ -1,0 +1,64 @@
+
+> axis-workspace@0.1.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: quadrants independent of status and unknown is not false
+ok 1 - quadrants independent of status and unknown is not false
+  ---
+  duration_ms: 3.938091
+  type: 'test'
+  ...
+# Subtest: movement preserves identity and priority, sets completion
+ok 2 - movement preserves identity and priority, sets completion
+  ---
+  duration_ms: 0.285322
+  type: 'test'
+  ...
+# Subtest: reorder without duplicates
+ok 3 - reorder without duplicates
+  ---
+  duration_ms: 0.42961
+  type: 'test'
+  ...
+# Subtest: project completion excludes archive
+ok 4 - project completion excludes archive
+  ---
+  duration_ms: 0.738396
+  type: 'test'
+  ...
+# Subtest: focus excludes blocked, inbox and archived projects
+ok 5 - focus excludes blocked, inbox and archived projects
+  ---
+  duration_ms: 12.20214
+  type: 'test'
+  ...
+# Subtest: only safe web URL schemes
+ok 6 - only safe web URL schemes
+  ---
+  duration_ms: 0.154754
+  type: 'test'
+  ...
+# Subtest: fixtures validate and missing project rejected
+ok 7 - fixtures validate and missing project rejected
+  ---
+  duration_ms: 1.439065
+  type: 'test'
+  ...
+# Subtest: Cairo date boundary and day arithmetic
+ok 8 - Cairo date boundary and day arithmetic
+  ---
+  duration_ms: 0.268436
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 82.965498
+
+2026-12-09 re-run (delivery): 12/12 pass — 8 starter tests + section reorder, section safe removal, extended search, invalid calendar dates.

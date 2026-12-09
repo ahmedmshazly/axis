@@ -1,0 +1,142 @@
+# Axis · Delivery record — 2026-12-09
+
+## What was shipped
+A working, verified production build of Axis deployed to Vercel (free Hobby tier, $0),
+from the starter ZIP Ahmed supplied. The shipped mode is **local workspace**:
+the app runs as a static Vite + React 18 site, data lives in the browser's
+localStorage, there is no backend, no account, and no data leaves the device
+except when Ahmed exports JSON himself.
+
+- Live URL: https://axis-ahmdmshazly.vercel.app (production alias; deployment URL https://axis-jtn37l3mj-ahmdmshazly.vercel.app)
+- Vercel project: `axis` (`prj_6sQN9sZAR29ePZMirsRJIcXpXgeb`, team `ahmdmshazly`), production deployment `dpl_6wCQtAanwXGiGidVarMkyzD9ktr7`, state READY.
+- Live browser verification (signed-out device browser, 2026-12-09 14:55-14:56 EET):
+  the URL loads directly with no Vercel login/SSO redirect; the board renders
+  ("Your board", five columns, Priority Lens, sidebar); a task "Browser check
+  task" was created, moved from Inbox to the board, and was still in To do
+  after a reload (15 tasks, up from 14), confirming localStorage persistence
+  on the live site. A PDF of the rendered board is kept in the browser task
+  record. Note: that test task now sits in that browser's local storage for
+  this site — delete it from the board, or use Settings → Clear demo data to
+  start empty.
+- Repository: https://github.com/ahmedmshazly/axis (created by Ahmed 2026-12-09; **public**, not private — see note below). First push: the full text snapshot from `~/workspace/axis-studio/`, branch `main`. Vercel project `axis` is Git-linked to it; pushes to `main` deploy automatically.
+
+## Baseline (starter, as received)
+- Domain tests 8/8 passed, syntax checks passed, strict contracts typecheck passed.
+- `npm install` had never run (no lockfile, no node_modules); npm registry was
+  reachable from this machine, unlike in the generation container.
+- Modern Vite build passed, but the production build rendered only
+  "Cloud configuration required" — local mode was dev-only. That was the P0
+  blocker for any free deployment.
+
+## Changes made in this delivery
+1. **Production local mode** (`src/main.js`): production now renders the app
+   in local mode by default. Cloud mode remains opt-in via
+   `VITE_AXIS_MODE=cloud` + Firebase config. No cloud behaviour was faked.
+2. **Lockfile + CI**: `npm install` ran clean (294 packages), `package-lock.json`
+   committed, CI switched from `npm install` to `npm ci`.
+3. **Section reorder / safe remove** (SRS FR-09, was pending): `moveSection` and
+   `removeSection` in `src/domain.mjs`, with ↑ / ↓ / Remove controls in each
+   project section. Removing a section moves its tasks to Unsectioned; no
+   task is deleted. Covered by new domain tests.
+4. **Search widened** (SRS FR-16, was partial): `matchTask` now also matches
+   project description / objective / notes, section name, and link URLs.
+5. **Calendar-date validation**: `isValidCalendarDate` — `2026-02-30` and
+   similar impossible dates are now rejected by `validateWorkspace`.
+6. **Corrupt-storage safety**: if stored workspace JSON is corrupt, the raw
+   value is preserved under `axis.workspace.v1.corrupt.<timestamp>` and the
+   app starts empty instead of silently replacing the user's data with demo
+   data. First launch with no stored data still shows the demo workspace.
+7. **Copy**: footer and Settings now say "Local workspace", not "Local preview".
+8. **Vercel config**: `vercel.json` (Vite, `npm run build`, `dist`, `npm ci`).
+9. **Verification script**: `scripts/verify-dist.mjs` — Playwright/Chromium
+   check of the production `dist/` build (board render, capture → Inbox →
+   promote → reload persistence, project + section controls, search, 390px
+   overflow, page errors).
+
+## Verification evidence (local, production build, 2026-12-09)
+- `npm test`: 12/12 pass (8 starter + 4 new: section reorder, section safe
+  remove, extended search, invalid calendar dates).
+- `npm run check`: source syntax checks passed.
+- `npm run typecheck`: strict contracts pass.
+- `npm run build`: Vite 6.4.6, 38 modules, `dist/` 187 kB JS (60 kB gzip).
+- `scripts/verify-dist.mjs` against served `dist/`: board renders, capture →
+  Inbox → promote → reload persistence OK, Trace project opens, section
+  Move up/down and Remove present, Remove modal opens with the right title,
+  search "timeline" returns 4 results, mobile 390px overflow 0px, **0 page
+  errors**. Desktop and mobile screenshots reviewed (see `media/` baseline;
+  new screenshots were captured to /tmp during verification).
+
+## Deployment notes (how the link was produced)
+- First production deployment (`dpl_Ai41ovmho8N3uDDoiLQL3meQzE3B`) failed
+  with `missing_lock_file`: the project was created with install command
+  `npm ci`, but the uploaded files were the prebuilt `dist/` output with no
+  `package.json`/lockfile, so Vercel tried to build and failed. Fix: the
+  project was changed to a static prebuilt deployment (framework null, empty
+  install/build commands) and redeployed from the same uploaded files; the
+  second deployment is READY.
+- **First deployment used a CDN for React; the Git-linked build does not.**
+  The Vercel connector caps a single tool argument at 128KB, and the bundled
+  React 18 runtime alone is ~140KB, so the 187KB self-contained bundle could
+  not be uploaded through it for the first deployment. That build
+  externalised React 18.3.1 (pinned) via an importmap to esm.sh. Once Ahmed
+  created the GitHub repo, the code was reverted to the fully bundled build
+  (187KB JS, no CDN) and pushed to GitHub, and Vercel builds from Git — so
+  the live site no longer depends on esm.sh.
+- **GitHub repo, resolved.** `create_repository` for `ahmedmshazly/axis`
+  failed on 2026-12-09 with `403 Resource not accessible by integration`
+  (the integration can use repos Ahmed selects but cannot create one).
+  Ahmed then created the repo himself. Note: it is **public**, not private
+  as the master prompt specified — Ahmed can flip it to private in GitHub
+  Settings → General → Danger Zone if he wants it private; nothing in the
+  code depends on the visibility. The first push was the text snapshot
+  (55 files; the 12 PNGs cannot go through the connector, which accepts
+  UTF-8 text only — see below).
+
+## Firebase cloud setup (2026-12-09, Spark free plan)
+- Firebase project `axis-ahmdmshazly` (project number 712022088473), Spark
+  $0/month, Analytics off. Firestore Native mode, europe-west1, production
+  mode, deny-all rules published. Google sign-in enabled (support email
+  ahmdmshazly@gmail.com). Authorized domains: axis-ahmdmshazly.vercel.app,
+  localhost, axis-ahmdmshazly.firebaseapp.com. Web app `axis-web` registered;
+  its client config lives in the Firebase console and (once wired) in Vercel
+  env vars — it is not written into this repo or this file.
+- Not done, and why: the Express API (`api/server.mjs`) is designed to run
+  on Cloud Run behind a Firebase Hosting rewrite, and Cloud Run requires a
+  billing account (Blaze plan) even for free-tier usage. No billing was
+  enabled. The owner's Firebase Auth UID (AXIS_OWNER_UID) is also still
+  unknown — it appears in the console only after the first Google sign-in.
+  The live site was deliberately left in local mode; switching it to cloud
+  mode before the API exists would break it (sign-in would work, the
+  workspace fetch would fail).
+
+## What was NOT done / honest limits
+- **No Firebase cloud sync.** The cloud path (Firebase Auth + Express +
+  Firestore) is source starter only, unverified, and needs Ahmed's Firebase
+  project, owner UID, and service-account setup — plus a billing decision for
+  Cloud Run/Hosting. Nothing was created, no credentials were requested or
+  invented, and no billing was enabled. The shipped app is single-browser
+  local storage: data does not sync between devices, and clearing browser
+  data without an export loses it. Export JSON regularly (Settings → Export).
+- **No custom domain.** `axis.ahmdmshazly.me` was not set up; that needs DNS
+  authorisation. The live link is the Vercel `*.vercel.app` URL.
+- **PNG assets not in the GitHub repo.** The GitHub connector only accepts
+  UTF-8 text, so the 12 PNG files (`media/*.png` screenshots and
+  `public/brand/icon-*.png`, `wordmark.png`) could not be pushed through it.
+  The SVG brand sources (`mark.svg`, `wordmark.svg`, `mark-mono.svg`,
+  `empty-orbit.svg`) are in the repo and are all the running app references.
+  The PNGs remain in the local workspace copy; nothing in the deployed app
+  depends on them.
+- **No two-account isolation / emulator tests.** Those gates belong to the
+  cloud path and remain untested, as in the starter QA report.
+- **Done hygiene age policy, Matrix drag, recurrence, reminders, PWA**:
+  still deferred, as in SRS FR-25/FR-26 and QA gaps.
+- **No performance benchmark / formal WCAG claim.** Targets in SRS NFR-01/02
+  are unmeasured; the 390px and keyboard checks above are smoke-level only.
+- **Trace was not changed.** Trace was used only as a design reference in
+  the starter docs; no Trace repo, site, or DNS was touched.
+
+## How to use the live app
+Open the link, explore the demo workspace, then Settings → Clear demo data
+for an empty workspace. Export JSON before clearing or importing. `N`
+captures a task, `Ctrl/Cmd+K` searches, drag cards between columns or use
+the status control in the task drawer.

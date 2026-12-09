@@ -1,0 +1,3 @@
+PASS: board, projects, detail, priority edits, capture, inbox promotion, reload persistence, theme, mobile layout; no page errors
+
+2026-12-09 dist verification (scripts/verify-dist.mjs, Chromium): board renders, capture -> Inbox -> promote -> reload persistence OK, Trace project + section controls OK, search "timeline" 4 results, 390px overflow 0px, 0 page errors.
