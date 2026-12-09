@@ -21,6 +21,14 @@
   color:var(--accent);
 }
 
+/* Slice 10 (F-07/G-02, §3.19): drawer open → toast on the left, never
+   overlapping the drawer footer. Desktop only: the ≤620px rule in
+   responsive.css keeps the mobile toast full-width. */
+.toast.toast-left {
+  left:20px;
+  right:auto;
+}
+
 .error-banner,.saving-bar {
   padding:9px 30px;
   font-size:12px;

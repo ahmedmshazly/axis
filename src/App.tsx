@@ -27,7 +27,7 @@ import { SettingsView } from './features/settings/SettingsView.js';
 const UiHarness = lazy(() => import('./features/ui/UiHarness.js').then((m) => ({ default: m.UiHarness })));
 
 function Shell() {
-  const { error, saving, corrupt, toast, remote, dismissError, dismissToast } = useAxis();
+  const { error, saving, corrupt, toast, remote, detail, dismissError, dismissToast, pauseToast, resumeToast } = useAxis();
   const skipToMain = (e: React.MouseEvent<HTMLAnchorElement>) => {
     // Anchor href="#main" is the no-JS path; with JS, move focus explicitly
     // (G-06 is verified by focus, not just scroll).
@@ -88,7 +88,18 @@ function Shell() {
       <TaskDrawer />
       <Modals />
       {toast ? (
-        <div className="toast" role="status">
+        // Slice 10 (F-07/G-02, §3.19): while the drawer is open the toast
+        // docks to the left so it can never cover the drawer footer or the
+        // Archive button; the timer pauses on hover/focus so an Undo toast
+        // cannot vanish before the user reaches it.
+        <div
+          className={detail ? 'toast toast-left' : 'toast'}
+          role="status"
+          onMouseEnter={pauseToast}
+          onMouseLeave={resumeToast}
+          onFocus={pauseToast}
+          onBlur={resumeToast}
+        >
           <Icon name="check" />
           <span>{toast.message}</span>
           {toast.undo ? (

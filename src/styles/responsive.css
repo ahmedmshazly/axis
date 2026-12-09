@@ -282,6 +282,14 @@
     right:10px;
     bottom:10px;
   }
+  /* Slice 10: the mobile toast stays full-width even with the drawer open
+     (§3.19 mobile rule). Known limitation, recorded in the slice log: on a
+     phone the full-width drawer leaves no bottom corner free, so a toast
+     can still cover the drawer footer at ≤620px. */
+  .toast.toast-left {
+    left:10px;
+    right:10px;
+  }
   .modal-layer {
     padding-top:6vh;
   }

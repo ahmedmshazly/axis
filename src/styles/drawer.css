@@ -80,6 +80,14 @@
   margin:18px 0 8px;
 }
 
+/* Slice 10 (G-04): inline validation errors under the drawer title and
+   description — block layout, danger text (the `.error-text` token rule),
+   announced via role="alert" on the element itself. */
+.drawer-body>.error-text {
+  display:block;
+  margin:6px 0 12px;
+}
+
 .check-row {
   display:flex;
   align-items:center;

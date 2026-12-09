@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, demoWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace } from '../domain.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
+import { classifySave, SAVE_HOLD_MESSAGE } from './save-queue.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
 import type { Accent, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
 import { labelQ, statusLabel } from '../components/format.js';
@@ -156,6 +157,10 @@ export interface AxisContextValue {
   importData: (e: React.ChangeEvent<HTMLInputElement>) => void;
   dismissError: () => void;
   dismissToast: () => void;
+  // Slice 10 (G-02, §3.19): the Undo toast timer pauses while the user
+  // hovers or focuses the toast, so it cannot vanish before it is reached.
+  pauseToast: () => void;
+  resumeToast: () => void;
 }
 
 const AxisContext = createContext<AxisContextValue | null>(null);
@@ -219,6 +224,14 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const revisionRef = useRef(revisionProp);
   const notifiedRef = useRef(new Set<string>());
   const timerRef = useRef<number | undefined>(undefined);
+  // Slice 10 toast pause (§3.19): the auto-dismiss deadline and the time
+  // left on it, so hover/focus can pause the 6 s timer and resume it.
+  const toastDeadlineRef = useRef(0);
+  const toastRemainingRef = useRef(0);
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    toastRef.current = toast;
+  });
   const reminderTimerRef = useRef<number | undefined>(undefined);
   const lastFocusRef = useRef<Element | null>(null);
   const lastMenuFocusRef = useRef<Element | null>(null);
@@ -233,13 +246,39 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const notify = useCallback((message: string, undo: (() => void) | null = null) => {
     if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
     setToast({ message, undo });
+    toastRemainingRef.current = 6000;
+    toastDeadlineRef.current = Date.now() + 6000;
     timerRef.current = window.setTimeout(() => setToast(null), 6000);
+  }, []);
+
+  // Slice 10 (G-02, §3.19): pause the auto-dismiss timer while the toast
+  // is hovered or focused; resume it with the remaining time on leave/blur.
+  // A toast with no time left dismisses instead of lingering.
+  const pauseToast = useCallback(() => {
+    if (timerRef.current === undefined || !toastRef.current) return;
+    window.clearTimeout(timerRef.current);
+    timerRef.current = undefined;
+    toastRemainingRef.current = Math.max(0, toastDeadlineRef.current - Date.now());
+  }, []);
+
+  const resumeToast = useCallback(() => {
+    if (!toastRef.current || timerRef.current !== undefined) return;
+    const remaining = toastRemainingRef.current;
+    if (remaining <= 0) {
+      setToast(null);
+      return;
+    }
+    toastDeadlineRef.current = Date.now() + remaining;
+    timerRef.current = window.setTimeout(() => setToast(null), remaining);
   }, []);
 
   const commit = useCallback(
     (updater: Workspace | ((w: Workspace) => Workspace), message: string | null = '', undo = false) => {
-      if (remote && savingRef.current) {
-        notify('A cloud write is pending. Try again shortly.');
+      // Slice 10: the save-queue decision lives in `save-queue.mjs` so it
+      // is unit-tested; a held edit is refused with a message, never
+      // silently dropped, and the drawer keeps the draft for a retry.
+      if (classifySave(!!remote, savingRef.current) === 'hold') {
+        notify(SAVE_HOLD_MESSAGE);
         return;
       }
       const before = dataRef.current;
@@ -342,7 +381,15 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
 
   const closeModal = useCallback(() => {
     setModal(null);
-    (lastFocusRef.current as HTMLElement | null)?.focus?.();
+    // Slice 10: restore focus on the next tick, not synchronously. When
+    // the modal sits above the drawer, the drawer is inert until the modal
+    // unmounts and the drawer's inert-clearing effect runs; a synchronous
+    // focus() on the trigger inside the still-inert drawer is a no-op and
+    // focus lands on <body> instead. Deferring past the commit lets the
+    // drawer become interactive again first. (The Radix Dialog's own
+    // unmount restore has the same deferral in `DialogImpl.tsx`.)
+    const el = lastFocusRef.current;
+    window.setTimeout(() => (el as HTMLElement | null)?.focus?.(), 0);
   }, []);
 
   const openModal = useCallback((m: ModalState) => {
@@ -726,6 +773,8 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     importData,
     dismissError: () => setError(null),
     dismissToast: () => setToast(null),
+    pauseToast,
+    resumeToast,
   };
 
   return <AxisContext.Provider value={value}>{children}</AxisContext.Provider>;
