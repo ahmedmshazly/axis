@@ -48,6 +48,32 @@ lost — but production saves will fail until the merge lands.
   it back to Q2, reloaded — still in Q2, zero page errors.
 - Not yet browser-verified on a preview deployment.
 
+### Slice 3 — Recurrence (FR-26), done 2026-12-09
+- Task gains optional `recurrence: {freq: daily|weekly|monthly,
+  interval: 1–365}`. Completing a recurring task (any path: card button,
+  drawer, status select, drag to Done) marks it done and spawns the next
+  instance: same title/project/section/priority/links, checklist reset to
+  unchecked, due advanced past the completion day (overdue recurring tasks
+  skip forward, never spawn in the past), monthly clamps to month-end
+  (Jan 31 → Feb 28, Feb 29 in leap years). Non-recurring completion is
+  unchanged. No end date in v1 — recorded as a known limit.
+- Drawer gains Repeats (Never/Daily/Weekly/Monthly) and "Repeat every"
+  fields; cards show a repeat indicator (Daily / Every 2 weeks / …).
+  Old tasks without `recurrence` validate and load fine (field optional
+  client- and server-side); new tasks default to no recurrence.
+- Tests: 23/23 domain tests pass (4 new: next-occurrence math incl.
+  month-end clamp, spawn semantics, completion spawning, recurrence
+  validation). Syntax, typecheck, Vite build pass. Local Chromium check
+  of the built app: completed a daily task due today → original in Done,
+  new instance in To do due Dec 10 with Daily indicator; changed the new
+  instance to Monthly in the drawer; a fresh page (true reload, no
+  re-seed) showed both instances with Monthly + Daily, zero page errors.
+  (Also re-ran slice 2's check with the fixed reload method: matrix drag
+  persists across a fresh page.)
+- Not yet browser-verified on a preview deployment. Note: dragging a
+  recurring task onto a specific Done card completes it but ignores the
+  drop position (lands at the end of Done) — minor, accepted.
+
 ## What was shipped
 A working, verified production build of Axis deployed to Vercel (free Hobby tier, $0),
 from the starter ZIP Ahmed supplied. The shipped mode is **local workspace**:

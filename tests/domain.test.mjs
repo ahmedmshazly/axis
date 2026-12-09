@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
@@ -80,4 +80,56 @@ test('matrix drag is a no-op for unknown quadrant or task',()=>{
   const arr=[t];
   assert.equal(setQuadrant(arr,t.id,'q9'),arr);
   assert.equal(setQuadrant(arr,'missing','q1'),arr);
+});
+
+test('next occurrence steps daily, weekly and monthly with month-end clamp',()=>{
+  assert.equal(nextOccurrence('2026-12-09',{freq:'daily',interval:1}),'2026-12-10');
+  assert.equal(nextOccurrence('2026-12-09',{freq:'daily',interval:3}),'2026-12-12');
+  assert.equal(nextOccurrence('2026-12-09',{freq:'weekly',interval:1}),'2026-12-16');
+  assert.equal(nextOccurrence('2026-12-09',{freq:'weekly',interval:2}),'2026-12-23');
+  assert.equal(nextOccurrence('2026-12-09',{freq:'monthly',interval:1}),'2027-01-09');
+  assert.equal(nextOccurrence('2026-01-31',{freq:'monthly',interval:1}),'2026-02-28');
+  assert.equal(nextOccurrence('2024-01-31',{freq:'monthly',interval:1}),'2024-02-29');
+  assert.equal(nextOccurrence('2026-12-31',{freq:'monthly',interval:2}),'2027-02-28');
+});
+test('recurrence spawns a fresh instance advanced past the completion day',()=>{
+  const t=task({title:'Water plants',due:'2026-12-01',recurrence:{freq:'daily',interval:1},checklist:[{id:'c',title:'Check soil',done:true}],links:[{id:'l',title:'Guide',url:'https://example.com/'}],important:true});
+  const next=spawnRecurrence(t,'2026-12-09');
+  assert.equal(next.due,'2026-12-10');
+  assert.equal(next.status,'todo');
+  assert.equal(next.completedAt,null);
+  assert.equal(next.id===t.id,false);
+  assert.equal(next.checklist[0].done,false);
+  assert.equal(next.links[0].url,'https://example.com/');
+  assert.equal(next.important,true);
+  assert.deepEqual(next.recurrence,{freq:'daily',interval:1});
+  assert.equal(spawnRecurrence(task({title:'Once'})),null);
+  const weekly=spawnRecurrence(task({title:'W',due:'2026-12-07',recurrence:{freq:'weekly',interval:1}}),'2026-12-09');
+  assert.equal(weekly.due,'2026-12-14');
+});
+test('completing a recurring task marks it done and appends the next instance',()=>{
+  const r=task({title:'Daily',due:'2026-12-09',recurrence:{freq:'daily',interval:1},order:1024});
+  const once=task({title:'Once',order:2048});
+  const out=completeTask([r,once],r.id,'2026-12-09');
+  assert.equal(out.length,3);
+  assert.equal(out.find(t=>t.id===r.id).status,'done');
+  assert.ok(out.find(t=>t.id===r.id).completedAt);
+  const next=out.find(t=>t.title==='Daily'&&t.id!==r.id);
+  assert.equal(next.status,'todo');
+  assert.equal(next.due,'2026-12-10');
+  assert.ok(next.order>2048);
+  assert.deepEqual(completeTask([once],once.id,'2026-12-09').map(t=>t.id),[once.id]);
+  const arr=[once];
+  assert.equal(completeTask(arr,'missing','2026-12-09'),arr);
+});
+test('recurrence validation accepts missing recurrence and rejects bad values',()=>{
+  const w=emptyWorkspace();
+  w.tasks.push(task({title:'Old shape'}));
+  assert.ok(validateWorkspace(w));
+  const bad=task({title:'Bad',recurrence:{freq:'yearly',interval:1}});
+  assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[bad]}));
+  const bad2=task({title:'Bad',recurrence:{freq:'daily',interval:0}});
+  assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[bad2]}));
+  const bad3=task({title:'Bad',recurrence:{freq:'daily',interval:400}});
+  assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[bad3]}));
 });
