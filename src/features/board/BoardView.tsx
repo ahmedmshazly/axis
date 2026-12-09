@@ -344,8 +344,11 @@ export function BoardView() {
             <small>Your next best moves</small>
           </div>
         </div>
+        {/* Slice 12 (F-06/G-14, §3.31): up to 3 focus items, each with
+            a reason generated from that task's actual properties by
+            `focus()` in the domain — never a quadrant label. */}
         {recs.length ? (
-          recs.slice(0, 2).map(({ task: t, reason }) => (
+          recs.slice(0, 3).map(({ task: t, reason }) => (
             <button key={t.id} className="focus-item" onClick={() => openDetail(t.id)}>
               <span className="focus-task">{t.title}</span>
               <small>{reason}</small>

@@ -68,7 +68,7 @@ export const AccentSchema = z.enum(['mint', 'blue', 'violet', 'amber', 'rose', '
 export const ResourceSchema = z.object({ id, title: short, url: z.string().refine((v) => !!safeUrl(v)) }).strict();
 export const SectionSchema = z.object({ id, name: short }).strict();
 export const ChecklistItemSchema = z.object({ id, title: short, done: z.boolean() }).strict();
-export const RecurrenceSchema = z.object({ freq: z.enum(['daily', 'weekly', 'monthly']), interval: z.number().int().min(1).max(365) }).strict();
+export const RecurrenceSchema = z.object({ freq: z.enum(['daily', 'weekly', 'monthly']), interval: z.number().int().min(1).max(365), endsOn: date.optional() }).strict();
 
 export const TaskSchema = z.object({
   id, title: short, description: text, projectId: id.nullable(), sectionId: id.nullable(),
