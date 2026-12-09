@@ -1,0 +1,41 @@
+// Axis Select (Slice 8, `components/ui`). Thin wrapper over Radix Select
+// (D-26) — the ONLY select any surface imports; the native `<select>` is
+// retired. This is the public component; the Radix implementation loads
+// behind `React.lazy` so the Radix chunk is not in the entry bundle
+// (budget: entry JS must stay ≤110 KB gzip — see the slice log).
+//
+// While the chunk loads, the fallback is a non-interactive lookalike with
+// the same dimensions and the current value's label, so the layout does
+// not shift and no duplicate accessible name appears (it is aria-hidden).
+import { Suspense, lazy } from 'react';
+import { Icon } from '../icons.js';
+
+const SelectImpl = lazy(() => import('./SelectImpl.js').then((m) => ({ default: m.SelectImpl })));
+
+export interface SelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: ReadonlyArray<readonly [string, string]>;
+  /** Accessible name (set by `Field` via cloneElement, or directly). */
+  'aria-label'?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
+  placeholder?: string;
+}
+
+export function Select({ value, onChange, options, disabled, placeholder, ...rest }: SelectProps) {
+  const label = rest['aria-label'] ?? rest.ariaLabel;
+  const selected = options.find(([v]) => v === value)?.[1] ?? placeholder ?? '';
+  return (
+    <Suspense
+      fallback={
+        <span className="ui-select-fallback" aria-hidden="true">
+          <span className="ui-select-fallback-label">{selected}</span>
+          <Icon name="down" size={13} />
+        </span>
+      }
+    >
+      <SelectImpl value={value} onChange={onChange} options={options} ariaLabel={label} disabled={disabled} placeholder={placeholder} />
+    </Suspense>
+  );
+}

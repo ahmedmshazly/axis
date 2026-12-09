@@ -8,7 +8,7 @@ import { PROJECT_STATES, STATUSES, progress, quadrant, today } from '../../domai
 import type { Project, Section, Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
-import { Button, Field, SelectInput } from '../../components/controls.js';
+import { Button, Field, Select } from '../../components/ui/index.js';
 import { ProjectMenu, TaskMenu } from '../../components/Menus.js';
 import { EmptyState, LinkRow } from '../../components/rows.js';
 import { dateLabel, labelQ, pretty } from '../../components/format.js';
@@ -30,7 +30,7 @@ function TaskRow({ task: t }: { task: Task }) {
         <small>{p?.name || 'Personal'}</small>
       </button>
       {q !== 'none' ? <span className={`priority-pill ${q}`}>{labelQ(q)}</span> : null}
-      <SelectInput value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />
+      <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />
       {t.due ? <span className="date-meta">{dateLabel(t.due)}</span> : null}
       <TaskMenu task={t} />
     </div>
@@ -184,8 +184,8 @@ export function ProjectPage() {
           </div>
           <aside className="project-context" aria-label="Project context">
             <h3>Project context</h3>
-            <Field label="Status">
-              <SelectInput
+            <Field label="Project status">
+              <Select
                 value={p.status}
                 onChange={(v) => patchProject(p.id, { status: v as Project['status'] }, 'Project updated')}
                 options={PROJECT_STATES.map((v) => [v, pretty(v)] as readonly [string, string])}

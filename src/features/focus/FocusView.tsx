@@ -1,7 +1,7 @@
 // Focus (Slice 7). Same DOM as the class's `simplePage()` 'focus' branch.
 import { dueGroups, focus } from '../../domain.mjs';
 import { useAxis } from '../../state/axis.js';
-import { Button } from '../../components/controls.js';
+import { Button } from '../../components/ui/index.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { dateLabel } from '../../components/format.js';
 

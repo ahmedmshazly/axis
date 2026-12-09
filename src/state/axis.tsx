@@ -330,13 +330,10 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const openModal = useCallback((m: ModalState) => {
     lastFocusRef.current = document.activeElement;
     setModal(m);
-    window.setTimeout(() => {
-      if (m.type === 'confirm-delete') {
-        (document.querySelector('.modal-footer .cancel-btn') as HTMLElement | null)?.focus?.();
-        return;
-      }
-      (document.querySelector('.modal input, .modal textarea, .modal button') as HTMLElement | null)?.focus?.();
-    }, 30);
+    // No focus timeout here: the Radix Dialog implementation focuses the
+    // first field (or Cancel for confirmations) when it mounts (Slice 8).
+    // The old 30ms timeout focused the header close button — the first
+    // `button` in DOM order — not the first field.
   }, []);
 
   const modalPatch = useCallback((patch: Partial<ModalState>) => {

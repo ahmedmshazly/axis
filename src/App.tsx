@@ -4,11 +4,12 @@
 // through to Settings; the redirect is the router equivalent of "land
 // somewhere sane"). The drawer, modals and toast render above the routed
 // view, exactly as the class rendered them above the view switch.
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AxisProvider, useAxis } from './state/axis.js';
 import type { AxisProps } from './state/axis.js';
 import { CorruptError, Sidebar, Topbar } from './components/Shell.js';
-import { Button } from './components/controls.js';
+import { Button } from './components/ui/index.js';
 import { Icon } from './components/icons.js';
 import { Modals } from './components/Modals.js';
 import { TaskDrawer } from './features/tasks/TaskDrawer.js';
@@ -19,6 +20,11 @@ import { FocusView } from './features/focus/FocusView.js';
 import { InboxView } from './features/inbox/InboxView.js';
 import { ArchiveView } from './features/archive/ArchiveView.js';
 import { SettingsView } from './features/settings/SettingsView.js';
+
+// Slice 8 component harness (test bed for the hand-built five, not part of
+// the product, not linked from the nav). Lazy so its code — the DnD list
+// and sortable table — stays out of the entry bundle.
+const UiHarness = lazy(() => import('./features/ui/UiHarness.js').then((m) => ({ default: m.UiHarness })));
 
 function Shell() {
   const { error, saving, corrupt, toast, remote, dismissError, dismissToast } = useAxis();
@@ -52,6 +58,14 @@ function Shell() {
             <Route path="/projects/:id" element={<ProjectPage />} />
             <Route path="/archive" element={<ArchiveView />} />
             <Route path="/settings" element={<SettingsView />} />
+            <Route
+              path="/ui"
+              element={
+                <Suspense fallback={null}>
+                  <UiHarness />
+                </Suspense>
+              }
+            />
             <Route path="*" element={<Navigate to="/board" replace />} />
           </Routes>
         )}
