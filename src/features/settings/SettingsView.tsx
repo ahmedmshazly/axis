@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { applyDoneAgePolicy, emptyWorkspace } from '../../domain.mjs';
 import { useAxis } from '../../state/axis.js';
-import { Button, Field, SelectInput, TextInput } from '../../components/controls.js';
+import { Button, Field, Select, TextInput } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/rows.js';
 
 export function SettingsView() {
@@ -50,10 +50,10 @@ export function SettingsView() {
       <section className="settings-panel">
         <h2>Appearance</h2>
         <Field label="Theme">
-          <SelectInput value={theme} onChange={() => toggleTheme()} options={[['dark', 'Dark'], ['light', 'Light']]} />
+          <Select value={theme} onChange={() => toggleTheme()} options={[['dark', 'Dark'], ['light', 'Light']]} />
         </Field>
         <Field label="Board density">
-          <SelectInput
+          <Select
             value={density}
             onChange={(v) => setDensity(v)}
             options={[
@@ -67,7 +67,7 @@ export function SettingsView() {
         <h2>Done hygiene</h2>
         <p className="muted">Completed tasks older than this move to the Archive, where they can be restored.</p>
         <Field label="Archive completed tasks older than">
-          <SelectInput
+          <Select
             value={data.settings?.doneAgeDays === null ? '' : String(data.settings?.doneAgeDays ?? 30)}
             onChange={(v) => {
               const days = v === '' ? null : Number(v);

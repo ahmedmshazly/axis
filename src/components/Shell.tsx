@@ -6,7 +6,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAxis } from '../state/axis.js';
 import { Icon } from './icons.js';
-import { Button } from './controls.js';
+import { Button } from './ui/index.js';
 import { pretty } from './format.js';
 
 function NavItem({ to, icon, label, count }: { to: string; icon: string; label: string; count?: number }) {

@@ -1,13 +1,29 @@
-// Task drawer (Slice 7). Same DOM as the class's `drawer()`: editable
-// title, field grid, priority note, description, checklist (with the
-// Slice 1 `namedItem` fix), resources, pin, footer actions.
+// Task drawer (Slice 7, Slice 8: Radix Selects, hand-built DatePicker for
+// Due/Scheduled, "Task status" label per G-18). Same DOM as the class's
+// `drawer()`: editable title, field grid, priority note, description,
+// checklist (with the Slice 1 `namedItem` fix), resources, pin, footer actions.
+import { Suspense, lazy } from 'react';
 import { STATUSES, addChecklistItem, quadrant, stamp } from '../../domain.mjs';
 import type { Recurrence, Status } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
-import { Button, Field, SelectInput, TextInput } from '../../components/controls.js';
+import { Button, Field, Select, TextInput } from '../../components/ui/index.js';
 import { LinkRow } from '../../components/rows.js';
 import { boolOpts, boolVal, labelQ, parseBool } from '../../components/format.js';
+
+// The DatePicker (and its Radix Popover shell) loads behind `React.lazy`
+// so the Popover/`@floating-ui` code is not in the entry bundle; the
+// fallback is the current value as read-only text in the same box.
+const DatePicker = lazy(() => import('../../components/ui/DatePicker.js').then((m) => ({ default: m.DatePicker })));
+
+function DrawerDatePicker({ value, onChange, ...rest }: { value: string; onChange: (v: string) => void; 'aria-label'?: string }) {
+  const label = rest['aria-label'];
+  return (
+    <Suspense fallback={<input type="text" value={value} readOnly aria-label={label} />}>
+      <DatePicker value={value} onChange={onChange} aria-label={label} />
+    </Suspense>
+  );
+}
 
 export function TaskDrawer() {
   const { data, detail, closeDetail, patchTask, move, askDelete, openModal } = useAxis();
@@ -39,11 +55,11 @@ export function TaskDrawer() {
             }}
           />
           <div className="drawer-fields">
-            <Field label="Status">
-              <SelectInput value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} />
+            <Field label="Task status">
+              <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} />
             </Field>
             <Field label="Project">
-              <SelectInput
+              <Select
                 value={t.projectId || ''}
                 onChange={(v) => patch({ projectId: v || null, sectionId: null })}
                 options={[
@@ -54,7 +70,7 @@ export function TaskDrawer() {
             </Field>
             {p ? (
               <Field label="Section">
-                <SelectInput
+                <Select
                   value={t.sectionId || ''}
                   onChange={(v) => patch({ sectionId: v || null })}
                   options={[
@@ -65,19 +81,19 @@ export function TaskDrawer() {
               </Field>
             ) : null}
             <Field label="Importance">
-              <SelectInput value={boolVal(t.important)} onChange={(v) => patch({ important: parseBool(v) })} options={boolOpts} />
+              <Select value={boolVal(t.important)} onChange={(v) => patch({ important: parseBool(v) })} options={boolOpts} />
             </Field>
             <Field label="Urgency">
-              <SelectInput value={boolVal(t.urgent)} onChange={(v) => patch({ urgent: parseBool(v) })} options={boolOpts} />
+              <Select value={boolVal(t.urgent)} onChange={(v) => patch({ urgent: parseBool(v) })} options={boolOpts} />
             </Field>
             <Field label="Due date">
-              <TextInput value={t.due} onChange={(v) => patch({ due: v })} type="date" />
+              <DrawerDatePicker value={t.due} onChange={(v) => patch({ due: v })} />
             </Field>
             <Field label="Scheduled">
-              <TextInput value={t.scheduled} onChange={(v) => patch({ scheduled: v })} type="date" />
+              <DrawerDatePicker value={t.scheduled} onChange={(v) => patch({ scheduled: v })} />
             </Field>
             <Field label="Repeats">
-              <SelectInput
+              <Select
                 value={t.recurrence?.freq || ''}
                 onChange={(v) =>
                   patch({ recurrence: v ? { freq: v as Recurrence['freq'], interval: t.recurrence?.interval || 1 } : null })

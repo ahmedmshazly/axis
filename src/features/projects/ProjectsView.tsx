@@ -2,7 +2,7 @@
 import { progress } from '../../domain.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
-import { Button } from '../../components/controls.js';
+import { Button } from '../../components/ui/index.js';
 import { ProjectMenu } from '../../components/Menus.js';
 import { PageTitle } from '../../components/rows.js';
 import { pretty } from '../../components/format.js';

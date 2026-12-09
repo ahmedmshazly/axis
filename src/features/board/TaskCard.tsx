@@ -7,7 +7,7 @@ import { quadrant, today } from '../../domain.mjs';
 import type { Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
-import { Button } from '../../components/controls.js';
+import { Button } from '../../components/ui/index.js';
 import { TaskMenu } from '../../components/Menus.js';
 import { dateLabel, labelQ } from '../../components/format.js';
 

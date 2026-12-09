@@ -1,6 +1,6 @@
 // Archive (Slice 7). Same DOM as the class's `simplePage()` 'archive' branch.
 import { useAxis } from '../../state/axis.js';
-import { Button } from '../../components/controls.js';
+import { Button } from '../../components/ui/index.js';
 import { ProjectMenu, TaskMenu } from '../../components/Menus.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 

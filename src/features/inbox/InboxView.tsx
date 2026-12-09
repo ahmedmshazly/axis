@@ -1,7 +1,7 @@
 // Inbox (Slice 7). Same DOM as the class's `simplePage()` 'inbox' branch.
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
-import { Button } from '../../components/controls.js';
+import { Button } from '../../components/ui/index.js';
 import { TaskMenu } from '../../components/Menus.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 

@@ -1,0 +1,366 @@
+/* components/ui — Radix wrappers + hand-built five (Slice 8, D-26).
+   No hex literals here: every colour is a token. Imported last so the
+   `.menu-pop` positioning override below beats `states.css`. */
+
+/* Visually hidden (live regions, table captions). */
+.ui-visually-hidden {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
+/* --- Select (Radix) --- */
+
+.ui-select-trigger,.ui-select-fallback {
+  display:inline-flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-width:0;
+  max-width:100%;
+  min-height:34px;
+  border:1px solid var(--border-strong);
+  background:var(--bg);
+  border-radius:7px;
+  padding:7px 9px;
+  color:var(--text);
+  font-size:12px;
+  cursor:pointer;
+}
+
+.ui-select-fallback {
+  cursor:default;
+}
+
+.ui-select-trigger>span:first-child,.ui-select-fallback-label {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+.ui-select-chevron {
+  flex:none;
+  display:inline-flex;
+  color:var(--muted);
+}
+
+.ui-select-content,.ui-popover-content {
+  background:var(--sidebar);
+  border:1px solid var(--border);
+  border-radius:10px;
+  box-shadow:var(--shadow-overlay);
+  padding:4px;
+  min-width:var(--radix-select-trigger-width, 180px);
+  max-width:320px;
+}
+
+.ui-popover-content {
+  min-width:0;
+  padding:8px;
+}
+
+.ui-select-viewport {
+  max-height:280px;
+}
+
+.ui-select-item {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:9px 10px;
+  border-radius:6px;
+  font-size:13px;
+  color:var(--text);
+  cursor:default;
+  outline:none;
+}
+
+.ui-select-item[data-highlighted] {
+  background:var(--surface2);
+}
+
+.ui-select-item[data-state="checked"] {
+  font-weight:600;
+}
+
+.ui-select-check {
+  margin-left:auto;
+  display:inline-flex;
+  color:var(--accent);
+}
+
+/* --- DropdownMenu (Radix) --- */
+/* Radix positions the Content (side bottom, align end); the old hand-rolled
+   absolute positioning is neutralised here, visuals are kept. */
+.menu-pop {
+  position:static;
+  top:auto;
+  right:auto;
+}
+
+.menu-item[data-highlighted] {
+  background:var(--surface2);
+  outline:none;
+}
+
+.menu-item:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+/* --- DatePicker / calendar (hand-built) --- */
+
+.ui-datepicker-row {
+  display:flex;
+  gap:4px;
+  align-items:stretch;
+}
+
+.ui-datepicker-row>input {
+  flex:1;
+}
+
+.ui-datepicker .error-text {
+  display:block;
+  margin-top:6px;
+}
+
+.ui-calendar {
+  min-width:264px;
+}
+
+.ui-calendar-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:6px;
+}
+
+.ui-calendar-head>strong {
+  font-size:13px;
+  font-weight:610;
+}
+
+[dir="rtl"] .ui-calendar-head .icon-button svg {
+  transform:scaleX(-1);
+}
+
+.ui-calendar-grid {
+  width:100%;
+  border-collapse:collapse;
+}
+
+.ui-calendar-grid th {
+  font-size:11px;
+  font-weight:500;
+  color:var(--faint);
+  padding:4px 0;
+  text-align:center;
+}
+
+.ui-calendar-grid td {
+  padding:1px;
+  text-align:center;
+}
+
+.ui-calendar-day {
+  width:100%;
+  min-height:32px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:var(--text);
+  font-size:12px;
+  cursor:pointer;
+  padding:0;
+}
+
+.ui-calendar-day:hover {
+  background:var(--surface2);
+}
+
+.ui-calendar-day.today {
+  box-shadow:inset 0 0 0 1px var(--accent);
+}
+
+.ui-calendar-day.selected {
+  background:var(--accent);
+  color:var(--accent-ink);
+  font-weight:600;
+}
+
+/* --- ComboBox (hand-built) --- */
+
+.ui-combobox-anchor {
+  display:block;
+}
+
+.ui-combobox-anchor>input {
+  width:100%;
+}
+
+.ui-combobox-list {
+  list-style:none;
+  margin:0;
+  padding:4px;
+  min-width:220px;
+  max-height:240px;
+  overflow:auto;
+}
+
+.ui-combobox-option {
+  padding:9px 10px;
+  border-radius:6px;
+  font-size:13px;
+  cursor:default;
+}
+
+.ui-combobox-option.active {
+  background:var(--surface2);
+}
+
+.ui-combobox-option.selected {
+  font-weight:600;
+}
+
+.ui-combobox-empty {
+  padding:9px 10px;
+  font-size:12px;
+  color:var(--muted);
+}
+
+/* --- Command palette (hand-built) --- */
+
+.ui-palette>input {
+  width:100%;
+}
+
+.ui-palette-results {
+  max-height:360px;
+  overflow:auto;
+  display:grid;
+  gap:2px;
+  margin-top:10px;
+}
+
+.ui-palette-results .eyebrow {
+  margin:8px 2px 2px;
+}
+
+.ui-palette-results .search-result {
+  cursor:pointer;
+}
+
+.search-result.active {
+  background:var(--surface2);
+  color:var(--text);
+}
+
+/* --- Drag-and-drop list (hand-built) --- */
+
+.ui-drag-list ul {
+  list-style:none;
+  margin:0;
+  padding:0;
+  display:grid;
+  gap:6px;
+}
+
+.ui-drag-item {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:8px 10px;
+  font-size:13px;
+}
+
+.ui-drag-item.dragging {
+  opacity:.35;
+}
+
+.ui-drag-item.drop-target {
+  outline:2px solid var(--accent);
+  outline-offset:1px;
+}
+
+.ui-drag-handle {
+  cursor:grab;
+}
+
+.ui-drag-position {
+  margin-left:auto;
+  font-size:11px;
+  color:var(--faint);
+}
+
+.ui-drag-announce {
+  font-size:12px;
+  color:var(--muted);
+  min-height:1.2em;
+}
+
+/* --- Sortable table (hand-built) --- */
+
+.ui-table-wrap {
+  overflow-x:auto;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--card);
+}
+
+.ui-table {
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+
+.ui-table th,.ui-table td {
+  padding:9px 10px;
+  text-align:left;
+  border-bottom:1px solid var(--line);
+  white-space:nowrap;
+}
+
+.ui-table tbody tr:last-child td {
+  border-bottom:0;
+}
+
+.ui-table th {
+  font-size:12px;
+  color:var(--muted);
+  font-weight:600;
+}
+
+.ui-table-sort {
+  background:none;
+  border:0;
+  padding:0;
+  color:inherit;
+  font:inherit;
+  cursor:pointer;
+  display:inline-flex;
+  gap:4px;
+  align-items:center;
+}
+
+/* --- /ui harness --- */
+
+.ui-harness section {
+  margin-bottom:28px;
+}
+
+.ui-harness section>h2 {
+  margin-bottom:10px;
+}
+
+.ui-harness .field {
+  max-width:360px;
+}

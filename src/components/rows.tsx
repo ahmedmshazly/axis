@@ -6,7 +6,7 @@ import { safeUrl } from '../domain.mjs';
 import type { Resource } from '../schema.js';
 import { useAxis } from '../state/axis.js';
 import { Icon } from './icons.js';
-import { Button } from './controls.js';
+import { Button } from './ui/index.js';
 
 export function LinkRow({ link, onRemove }: { link: Resource; onRemove?: () => void }) {
   const url = safeUrl(link.url);

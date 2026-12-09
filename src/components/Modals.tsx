@@ -1,16 +1,23 @@
-// All dialogs (Slice 7). Same DOM as the class's `modal()`: one overlay,
-// scrim, focus/close behaviour owned by the provider (`openModal` focuses
-// the first field, or Cancel for the delete confirmation). The capture
-// Status select still clears "Capture into Inbox" on change, as the class
-// did (the F-09 contradiction is Slice 17's rebuild, not this slice's).
+// All dialogs (Slice 8). Same nine dialog types as Slice 7, now rendered
+// through the Axis `Dialog` wrapper over Radix (D-26): Radix owns the
+// focus trap, Esc, outside-dismiss and focus restore; the hand-rolled
+// scrim button + `role="dialog"` section are retired (the `.modal-layer`
+// div and `.modal` styles are kept, so the visuals do not change).
+// The search modal is rebuilt as the hand-built command palette (§3.12).
+// G-18: the capture Status field is now labelled "Task status" (the
+// project-page context select is "Project status") so no view has two
+// controls named "Status".
+import { Suspense, lazy } from 'react';
 import { COLORS, STATUSES, matchTask, removeSection, safeUrl, uid } from '../domain.mjs';
 import type { Status } from '../schema.js';
 import { useAxis } from '../state/axis.js';
-import { Button, Field, SelectInput, TextArea, TextInput } from './controls.js';
+import { Button, Dialog, Field, Select, TextArea, TextInput } from './ui/index.js';
 import { pretty } from './format.js';
 
+const CommandPalette = lazy(() => import('./ui/CommandPalette.js').then((m) => ({ default: m.CommandPalette })));
+
 export function Modals() {
-  const { modal, modalPatch, closeModal, createTask, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, data } =
+  const { modal, modalPatch, closeModal, createTask, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, openCapture, data } =
     useAxis();
   if (!modal) return null;
   const m = modal;
@@ -28,10 +35,10 @@ export function Modals() {
       body = (
         <div>
           <Field label="Task title">
-            <TextInput value={m.title ?? ''} onChange={(v) => set({ title: v })} placeholder="What needs doing?" required autoFocus />
+            <TextInput value={m.title ?? ''} onChange={(v) => set({ title: v })} placeholder="What needs doing?" required />
           </Field>
           <Field label="Project">
-            <SelectInput
+            <Select
               value={m.projectId || ''}
               onChange={(v) => set({ projectId: v || null, sectionId: null })}
               options={[
@@ -40,8 +47,8 @@ export function Modals() {
               ]}
             />
           </Field>
-          <Field label="Status">
-            <SelectInput value={m.status ?? 'todo'} onChange={(v) => set({ status: v as Status, inbox: false })} options={STATUSES} />
+          <Field label="Task status">
+            <Select value={m.status ?? 'todo'} onChange={(v) => set({ status: v as Status, inbox: false })} options={STATUSES} />
           </Field>
           <label className="check-row">
             <input type="checkbox" checked={m.inbox ?? true} onChange={(e) => set({ inbox: e.target.checked })} />
@@ -74,7 +81,7 @@ export function Modals() {
             </Field>
           ) : null}
           <Field label="Accent">
-            <SelectInput value={m.color ?? 'mint'} onChange={(v) => set({ color: v as typeof m.color })} options={COLORS.map((c) => [c, pretty(c)] as readonly [string, string])} />
+            <Select value={m.color ?? 'mint'} onChange={(v) => set({ color: v as typeof m.color })} options={COLORS.map((c) => [c, pretty(c)] as readonly [string, string])} />
           </Field>
         </div>
       );
@@ -165,42 +172,74 @@ export function Modals() {
       break;
     case 'search': {
       title = 'Search workspace';
-      const q = m.query || '';
-      const items = data.tasks.filter((t) => !t.archivedAt && matchTask(t, q, data.projects)).slice(0, 12);
-      const ps = data.projects.filter((p) => p.status !== 'archived' && p.name.toLowerCase().includes(q.toLowerCase())).slice(0, 5);
       body = (
-        <div>
-          <TextInput value={q} onChange={(v) => set({ query: v })} placeholder="Find a task or project…" aria-label="Search query" autoFocus />
-          <div className="search-results">
-            {ps.map((p) => (
-              <Button
-                key={p.id}
-                className="search-result"
-                icon="folder"
-                onClick={() => {
+        <Suspense fallback={null}>
+          <CommandPalette
+            actions={[
+              {
+                id: 'new-task',
+                label: 'New task',
+                run: () => {
                   closeModal();
-                  navigateTo(`/projects/${p.id}`);
-                }}
-              >
-                {p.name}
-              </Button>
-            ))}
-            {items.map((t) => (
-              <Button
-                key={t.id}
-                className="search-result"
-                icon="check"
-                onClick={() => {
+                  openCapture();
+                },
+              },
+              ...(
+                [
+                  ['board', 'Go to Board', '/board'],
+                  ['inbox', 'Go to Inbox', '/inbox'],
+                  ['focus', 'Go to Focus', '/focus'],
+                  ['projects', 'Go to Projects', '/projects'],
+                  ['archive', 'Go to Archive', '/archive'],
+                  ['settings', 'Go to Settings', '/settings'],
+                ] as Array<[string, string, string]>
+              ).map(([id, label, path]) => ({
+                id,
+                label,
+                run: () => {
                   closeModal();
-                  openDetail(t.id);
-                }}
-              >
-                {t.title}
-              </Button>
-            ))}
-            {!items.length && !ps.length ? <p className="muted">No matches.</p> : null}
-          </div>
-        </div>
+                  navigateTo(path);
+                },
+              })),
+            ]}
+            tasks={data.tasks
+              .filter((t) => !t.archivedAt)
+              .map((t) => {
+                // Same searchable fields as `matchTask` in the domain
+                // (title, description, project fields, section, link
+                // titles/URLs, checklist titles).
+                const p = data.projects.find((x) => x.id === t.projectId);
+                const section = p?.sections.find((s) => s.id === t.sectionId);
+                return {
+                  id: t.id,
+                  title: t.title,
+                  haystack: [
+                    t.description,
+                    p?.name,
+                    p?.description,
+                    p?.objective,
+                    p?.notes,
+                    section?.name,
+                    ...t.links.map((l) => l.title),
+                    ...t.links.map((l) => l.url),
+                    ...t.checklist.map((c) => c.title),
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
+                };
+              })}
+            projects={data.projects.filter((p) => p.status !== 'archived').map((p) => ({ id: p.id, name: p.name }))}
+            onSelectTask={(id) => {
+              closeModal();
+              openDetail(id);
+            }}
+            onSelectProject={(id) => {
+              closeModal();
+              navigateTo(`/projects/${id}`);
+            }}
+            onClose={closeModal}
+          />
+        </Suspense>
       );
       break;
     }
@@ -218,39 +257,33 @@ export function Modals() {
       break;
   }
 
+  const isConfirm = m.type === 'confirm-delete';
   return (
-    <div className="modal-layer">
-      <button className="scrim" tabIndex={-1} onClick={closeModal} aria-label="Close dialog" />
-      <section
-        className="modal"
-        role={m.type === 'confirm-delete' ? 'alertdialog' : 'dialog'}
-        aria-modal="true"
-        aria-label={title}
-        {...(m.type === 'confirm-delete' ? { 'aria-describedby': 'confirm-delete-desc' } : {})}
+    <Dialog
+      title={title}
+      alert={isConfirm}
+      describedBy={isConfirm ? 'confirm-delete-desc' : undefined}
+      initialFocus={isConfirm ? 'cancel' : 'first-field'}
+      onClose={closeModal}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (action) action();
+        }}
       >
-        <div className="modal-header">
-          <h2>{title}</h2>
-          <Button className="icon-button" icon="x" ariaLabel="Close dialog" onClick={closeModal} />
-        </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (action) action();
-          }}
-        >
-          {body}
-          {action ? (
-            <div className="modal-footer">
-              <Button className={m.type === 'confirm-delete' ? 'button cancel-btn' : 'button'} onClick={closeModal}>
-                Cancel
-              </Button>
-              <button type="submit" className={m.type === 'confirm-delete' ? 'button danger' : 'button primary'}>
-                {submit}
-              </button>
-            </div>
-          ) : null}
-        </form>
-      </section>
-    </div>
+        {body}
+        {action ? (
+          <div className="modal-footer">
+            <Button className={isConfirm ? 'button cancel-btn' : 'button'} onClick={closeModal}>
+              Cancel
+            </Button>
+            <button type="submit" className={isConfirm ? 'button danger' : 'button primary'}>
+              {submit}
+            </button>
+          </div>
+        ) : null}
+      </form>
+    </Dialog>
   );
 }

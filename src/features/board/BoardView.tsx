@@ -14,7 +14,7 @@ import { QUADRANTS, STATUSES, focus, matchTask, quadrant } from '../../domain.mj
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
-import { Button, SelectInput } from '../../components/controls.js';
+import { Button, Select } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
 
@@ -157,8 +157,8 @@ export function BoardView() {
 
       <div className="board-toolbar">
         <div className="toolbar-left">
-          <SelectInput value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} aria-label="Filter projects" />
-          <SelectInput value={priority} onChange={(v) => updateParams({ priority: v })} options={priorityOptions} aria-label="Filter priorities" />
+          <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} aria-label="Filter projects" />
+          <Select value={priority} onChange={(v) => updateParams({ priority: v })} options={priorityOptions} aria-label="Filter priorities" />
           <span className="muted count-label">{`${filtered.length} tasks`}</span>
         </div>
         <div className="toolbar-right">
@@ -224,7 +224,7 @@ export function BoardView() {
       ) : (
         <div className="board-area">
           <div className="mobile-status">
-            <SelectInput value={mobileStatus} onChange={setMobileStatus} options={statuses} aria-label="Mobile column" />
+            <Select value={mobileStatus} onChange={setMobileStatus} options={statuses} aria-label="Mobile column" />
           </div>
           <div className={`kanban ${density === 'compact' ? 'compact' : ''}`} style={{ '--columns': statuses.length } as React.CSSProperties}>
             {statuses.map(([v, l]) => {
