@@ -26,6 +26,6 @@ export type { ComboBoxProps } from './ComboBox.js';
 export { CommandPalette } from './CommandPalette.js';
 export type { CommandPaletteProps, PaletteAction, PaletteTask, PaletteProject } from './CommandPalette.js';
 export { DragList } from './DragDrop.js';
-export type { DragItem, DragListProps } from './DragDrop.js';
+export type { DragItem, DragListProps, DragRenderApi } from './DragDrop.js';
 export { SortableTable } from './SortableTable.js';
 export type { TableColumn, SortableTableProps } from './SortableTable.js';

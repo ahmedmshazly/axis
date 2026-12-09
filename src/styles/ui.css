@@ -12,6 +12,19 @@
   white-space:nowrap;
 }
 
+/* Drag announcements on the board (Slice 9): visually hidden like the
+   class above, but a distinct class — five board lists each carry one,
+   and sharing `.ui-visually-hidden` would make the command palette's
+   result-count region unselectable by that class (ui.spec.js Ctrl+K). */
+.ui-drag-announce-hidden {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
 /* --- Select (Radix) --- */
 
 .ui-select-trigger,.ui-select-fallback {
@@ -29,6 +42,22 @@
   color:var(--text);
   font-size:12px;
   cursor:pointer;
+}
+
+/* G-05: select triggers are buttons, not <select>s, so the responsive
+   input/select rules never reach them. This file is imported last, so the
+   44 px rule lives here (a copy in responsive.css would lose to the
+   34 px rule above). */
+@media(max-width:620px) {
+  .ui-select-trigger,.ui-select-fallback {
+    min-height:44px;
+  }
+}
+
+@media(pointer:coarse) {
+  .ui-select-trigger,.ui-select-fallback {
+    min-height:44px;
+  }
 }
 
 .ui-select-fallback {

@@ -35,6 +35,20 @@
     grid-template-columns:repeat(var(--columns,5),minmax(148px,1fr));
     overflow:auto;
     padding-bottom:8px;
+    /* G-03: the horizontal scrollbar is a visible affordance, not a
+       hairline — thin but high-contrast thumb (Slice 9). */
+    scrollbar-width:thin;
+    scrollbar-color:var(--border-strong) transparent;
+  }
+  .kanban::-webkit-scrollbar {
+    height:8px;
+  }
+  .kanban::-webkit-scrollbar-thumb {
+    background:var(--border-strong);
+    border-radius:4px;
+  }
+  .kanban::-webkit-scrollbar-track {
+    background:transparent;
   }
   .project-layout {
     grid-template-columns:minmax(0,1fr) 220px;
@@ -43,7 +57,7 @@
     min-width:125px;
   }
   .backlog-toggle {
-    font-size:10px;
+    font-size:11px;
     padding:4px 6px;
   }
 }
@@ -131,6 +145,22 @@
   }
   .focus-item {
     padding:6px 3px;
+    min-height:44px;
+  }
+  /* G-05 at 390 px: every interactive element ≥44 px. The add-card
+     button and the Radix menu items are not `.button`, so they need
+     their own rule here (and in the coarse block below). The select
+     trigger rule lives in ui.css — that file is imported last and would
+     beat a copy here. */
+  .add-card {
+    min-height:44px;
+  }
+  .menu-item {
+    min-height:44px;
+    align-items:center;
+  }
+  .matrix-cell .ui-drag-list ul {
+    grid-template-columns:1fr;
   }
   .priority-grid {
     grid-template-columns:repeat(2,1fr);
@@ -141,7 +171,7 @@
     padding:8px 10px;
   }
   .priority-tile small {
-    font-size:10px;
+    font-size:11px;
   }
   .inline-note,.count-label,.backlog-toggle {
     display:none;
@@ -274,6 +304,10 @@
 @media (pointer:coarse) {
   .button,.icon-button,.text-button {
     min-height:44px;
+  }
+  .menu-item {
+    min-height:44px;
+    align-items:center;
   }
   .button,.icon-button {
     min-width:44px;

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addMonths, buildMonthGrid, daysInMonth, formatDateISO, isLeapYear, parseStrictDate } from '../src/components/ui/date-utils.mjs';
-import { reorderList } from '../src/components/ui/dnd-utils.mjs';
+import { reorderDiff, reorderList, windowItems } from '../src/components/ui/dnd-utils.mjs';
 import { defaultCompare } from '../src/components/ui/table-utils.mjs';
 
 test('parseStrictDate accepts real dates, rejects impossible ones', () => {
@@ -58,6 +58,25 @@ test('reorderList moves an item and leaves the input untouched', () => {
   assert.deepEqual(reorderList(items, 5, 0), items);
   assert.deepEqual(reorderList(items, 0, 5), items);
   assert.deepEqual(items, ['a', 'b', 'c']);
+});
+
+test('reorderDiff: moved id + successor, null when nothing moved', () => {
+  assert.deepEqual(reorderDiff(['a', 'b', 'c', 'd'], ['b', 'c', 'a', 'd']), { id: 'a', beforeId: 'd' });
+  assert.deepEqual(reorderDiff(['a', 'b', 'c', 'd'], ['c', 'a', 'b', 'd']), { id: 'c', beforeId: 'a' });
+  assert.deepEqual(reorderDiff(['a', 'b', 'c'], ['a', 'b', 'c']), null);
+  assert.deepEqual(reorderDiff(['a', 'b'], ['b', 'a']), { id: 'a', beforeId: null });
+  assert.deepEqual(reorderDiff(['a'], ['a']), null);
+  assert.equal(reorderDiff(['a', 'b'], ['a', 'b', 'c']), null);
+  assert.equal(reorderDiff(['a', 'b'], ['a', 'c']), null);
+  assert.equal(reorderDiff(['a', 'a'], ['a', 'a']), null);
+});
+
+test('windowItems: caps at the limit until expanded', () => {
+  const items = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(windowItems(items, 2, false), ['a', 'b']);
+  assert.deepEqual(windowItems(items, 2, true), items);
+  assert.deepEqual(windowItems(items, 10, false), items);
+  assert.deepEqual(windowItems([], 2, false), []);
 });
 
 test('defaultCompare: numbers numeric, strings plain `<`, nulls first', () => {

@@ -5,7 +5,7 @@ import { ProjectMenu, TaskMenu } from '../../components/Menus.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 
 export function ArchiveView() {
-  const { data, patchTask, patchProject } = useAxis();
+  const { data, patchTask, patchProject, openDetail, askDelete } = useAxis();
   const ts = data.tasks;
   const archivedTasks = ts.filter((t) => t.archivedAt);
   const archivedProjects = data.projects.filter((p) => p.status === 'archived');
@@ -19,7 +19,7 @@ export function ArchiveView() {
             <Button className="button" onClick={() => patchTask(t.id, { archivedAt: null }, 'Task restored')}>
               Restore
             </Button>
-            <TaskMenu task={t} />
+            <TaskMenu task={t} onOpen={openDetail} onDelete={askDelete} />
           </div>
         ))}
         {archivedProjects.map((p) => (

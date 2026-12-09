@@ -6,7 +6,7 @@ import { TaskMenu } from '../../components/Menus.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 
 export function InboxView() {
-  const { data, move, openCapture, openDetail } = useAxis();
+  const { data, move, openCapture, openDetail, askDelete } = useAxis();
   const items = data.tasks.filter((t) => t.inbox && !t.archivedAt);
   return (
     <div className="page narrow">
@@ -30,7 +30,7 @@ export function InboxView() {
             <Button className="button" onClick={() => move(t.id, 'todo')}>
               Move to board
             </Button>
-            <TaskMenu task={t} />
+            <TaskMenu task={t} onOpen={openDetail} onDelete={askDelete} />
           </div>
         ))}
         {!items.length ? <EmptyState title="Inbox clear" sub="New ideas have a place to land." /> : null}

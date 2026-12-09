@@ -14,7 +14,7 @@ import { EmptyState, LinkRow } from '../../components/rows.js';
 import { dateLabel, labelQ, pretty } from '../../components/format.js';
 
 function TaskRow({ task: t }: { task: Task }) {
-  const { data, move, openDetail } = useAxis();
+  const { data, move, openDetail, askDelete } = useAxis();
   const p = data.projects.find((x) => x.id === t.projectId);
   const q = quadrant(t);
   return (
@@ -32,7 +32,7 @@ function TaskRow({ task: t }: { task: Task }) {
       {q !== 'none' ? <span className={`priority-pill ${q}`}>{labelQ(q)}</span> : null}
       <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />
       {t.due ? <span className="date-meta">{dateLabel(t.due)}</span> : null}
-      <TaskMenu task={t} />
+      <TaskMenu task={t} onOpen={openDetail} onDelete={askDelete} />
     </div>
   );
 }

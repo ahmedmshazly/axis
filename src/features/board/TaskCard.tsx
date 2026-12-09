@@ -1,41 +1,50 @@
-// Task card (Slice 7). Same DOM as the class's `card(t)`: project label,
-// complete toggle, ⋯ menu, title button, meta row. Drag-and-drop is the
-// existing HTML5 DnD (Slice 9 replaces it with the hand-built DnD +
-// keyboard "Move to…" path); the drag state lives in the board view and is
-// passed in as props.
+// Task card (Slice 7; rebuilt Slice 9). Same DOM as the class's `card(t)`:
+// project label, complete toggle, ⋯ menu, title button, meta row.
+//
+// Slice 9 changes (DESIGN_SYSTEM.md §3.33):
+// - `React.memo` with a custom comparator: the card re-renders only when
+//   its task object, its project, its view, or its drag state changes.
+//   Everything it needs arrives as props — it never calls `useAxis`, so a
+//   workspace commit that touches another column does not re-render it.
+//   (The axis provider value is a fresh object every render, so any
+//   context subscription inside the card would defeat the memo.)
+// - No HTML5 DnD on the card itself. Pointer drag is owned by the
+//   `DragList` `<li>` wrapping the card; the keyboard path is the drag
+//   handle below (the DragList protocol: Enter picks up, arrows choose the
+//   drop position, Enter drops, Esc cancels, announced via a live region)
+//   plus the "Move to…" menu (keyboard + touch, WCAG 2.5.7).
+// - The drag handle is visually quiet (revealed on hover / focus-within)
+//   so 500 cards do not gain 500 visible grips; it is always focusable
+//   and its hit area is 24 px desktop / 44 px coarse, like the other
+//   card controls.
+import { memo } from 'react';
 import { quadrant, today } from '../../domain.mjs';
-import type { Task } from '../../schema.js';
-import { useAxis } from '../../state/axis.js';
+import type { Project, Status, Task } from '../../schema.js';
 import { Icon } from '../../components/icons.js';
 import { Button } from '../../components/ui/index.js';
+import type { DragRenderApi } from '../../components/ui/index.js';
 import { TaskMenu } from '../../components/Menus.js';
 import { dateLabel, labelQ } from '../../components/format.js';
 
 export interface TaskCardProps {
   task: Task;
+  project?: Project;
+  view: 'board' | 'matrix';
   dragging: boolean;
-  onDragStart: (id: string, e: React.DragEvent) => void;
-  onDragEnd: () => void;
-  onDropOnTask: (target: Task) => void;
+  dropTarget: boolean;
+  drag: DragRenderApi | null;
+  move: (id: string, status: Status) => void;
+  setQuadrant: (id: string, q: string) => void;
+  openDetail: (id: string) => void;
+  askDelete: (kind: 'task' | 'project', id: string) => void;
 }
 
-export function TaskCard({ task: t, dragging, onDragStart, onDragEnd, onDropOnTask }: TaskCardProps) {
-  const { data, move, openDetail } = useAxis();
-  const p = data.projects.find((x) => x.id === t.projectId);
+function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, move, setQuadrant, openDetail, askDelete }: TaskCardProps) {
   const q = quadrant(t);
   const done = t.checklist.filter((x) => x.done).length;
   return (
     <article
-      className={`task-card ${t.status === 'done' ? 'completed' : ''} ${dragging ? 'dragging' : ''}`}
-      draggable={true}
-      onDragStart={(e) => onDragStart(t.id, e)}
-      onDragEnd={onDragEnd}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onDropOnTask(t);
-      }}
+      className={`task-card ${t.status === 'done' ? 'completed' : ''} ${dragging ? 'dragging' : ''} ${dropTarget ? 'drop-target' : ''}`}
     >
       <div className="card-top">
         <span className="project-label">
@@ -43,13 +52,25 @@ export function TaskCard({ task: t, dragging, onDragStart, onDragEnd, onDropOnTa
           {p?.name || 'Personal'}
         </span>
         <div className="card-actions">
+          {drag ? (
+            <button
+              type="button"
+              className="icon-button drag-handle"
+              aria-label={drag.handleProps['aria-label']}
+              aria-describedby={drag.handleProps['aria-describedby']}
+              onClick={drag.handleProps.onClick}
+              onKeyDown={drag.handleProps.onKeyDown}
+            >
+              <Icon name="menu" />
+            </button>
+          ) : null}
           <Button
             className={`complete-button ${t.status === 'done' ? 'checked' : ''}`}
             icon={t.status === 'done' ? 'check' : undefined}
             ariaLabel={t.status === 'done' ? `Reopen ${t.title}` : `Complete ${t.title}`}
             onClick={() => move(t.id, t.status === 'done' ? 'todo' : 'done')}
           />
-          <TaskMenu task={t} />
+          <TaskMenu task={t} view={view} onOpen={openDetail} onDelete={askDelete} onMoveToStatus={move} onMoveToQuadrant={setQuadrant} />
         </div>
       </div>
       <button className="task-title" onClick={() => openDetail(t.id)} dir="auto">
@@ -96,3 +117,20 @@ export function TaskCard({ task: t, dragging, onDragStart, onDragEnd, onDropOnTa
     </article>
   );
 }
+
+function taskCardEqual(prev: TaskCardProps, next: TaskCardProps): boolean {
+  // Function props are the stable axis callbacks, except `drag.handleProps`
+  // (rebuilt per DragList render but ref-stable underneath — see
+  // DragDrop.tsx); the booleans carry the drag state that matters.
+  return (
+    prev.task === next.task &&
+    prev.project === next.project &&
+    prev.view === next.view &&
+    prev.dragging === next.dragging &&
+    prev.dropTarget === next.dropTarget &&
+    prev.drag?.active === next.drag?.active &&
+    prev.drag?.dropTarget === next.drag?.dropTarget
+  );
+}
+
+export const TaskCard = memo(TaskCardInner, taskCardEqual);
