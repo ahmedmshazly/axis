@@ -9,15 +9,22 @@ except when Ahmed exports JSON himself.
 
 - Live URL: https://axis-ahmdmshazly.vercel.app (production alias; deployment URL https://axis-jtn37l3mj-ahmdmshazly.vercel.app)
 - Vercel project: `axis` (`prj_6sQN9sZAR29ePZMirsRJIcXpXgeb`, team `ahmdmshazly`), production deployment `dpl_6wCQtAanwXGiGidVarMkyzD9ktr7`, state READY.
-- Live browser verification (signed-out device browser, 2026-12-09 14:55-14:56 EET):
-  the URL loads directly with no Vercel login/SSO redirect; the board renders
-  ("Your board", five columns, Priority Lens, sidebar); a task "Browser check
-  task" was created, moved from Inbox to the board, and was still in To do
-  after a reload (15 tasks, up from 14), confirming localStorage persistence
-  on the live site. A PDF of the rendered board is kept in the browser task
-  record. Note: that test task now sits in that browser's local storage for
-  this site — delete it from the board, or use Settings → Clear demo data to
-  start empty.
+- Live browser verification (device browser, 2026-12-09 14:55-14:56 EET):
+  the board renders ("Your board", five columns, Priority Lens, sidebar); a
+  task "Browser check task" was created, moved from Inbox to the board, and
+  was still in To do after a reload (15 tasks, up from 14), confirming
+  localStorage persistence on the live site. A PDF of the rendered board is
+  kept in the browser task record. Note: that test task now sits in that
+  browser's local storage for this site — delete it from the board, or use
+  Settings → Clear demo data to start empty.
+- CORRECTION — Vercel login gate (found 2026-12-09 ~15:35 EET): anonymous
+  requests to the site (root, assets, API) get a 302 to Vercel SSO login.
+  The project has SSO deployment protection enabled, so the link only opens
+  directly for someone signed into Vercel on the team. The earlier
+  "no login wall" claim was wrong: those checks ran in the device browser,
+  which carries Ahmed's Vercel session, so the gate never showed. For a
+  private personal app the gate may be wanted; disabling it (axis project
+  only) is Ahmed's decision, not yet made.
 - Repository: https://github.com/ahmedmshazly/axis (created by Ahmed 2026-12-09; **public**, not private — see note below). First push landed 2026-12-09 via the GitHub CLI in the VM (the connector's push kept failing with 403 despite the App having all-repo access): commit `e3f1e88` on `main`, 67 files including all 12 PNGs, verified by reading the commit and `package.json` back through the connector.
 - Vercel Git link: connected 2026-12-09 via the dashboard (the connector's
   create_git_project returns 409 because the project already exists).
@@ -27,14 +34,15 @@ except when Ahmed exports JSON himself.
   `dpl_7jSMhrCKEqQ2gGFCVxae35VSTAkr` (commit `ecec4af`, production, READY).
   The prebuilt CDN deployment `dpl_6wCQtAanwXGiGidVarMkyzD9ktr7` is superseded;
   the live site is now the Git-built bundled app (no esm.sh dependency).
-  Signed-out browser verification of the Git deployment (2026-12-09
-  15:29-15:31 EET): the board loads with no login redirect and no page
+  Browser verification of the Git deployment (2026-12-09 15:29-15:31 EET,
+  device browser with Ahmed's Vercel session): the board loads with no page
   errors; a new task ("Git deploy check") was created and was still present
   after a reload. Note: the browser reports in this delivery contain some
   paraphrased task titles and a paraphrased subtitle that do not match the
   source; the load / create / persist / no-error facts are the verified
   substance, and they match the earlier PDF-corroborated check and the local
-  Chromium verification of the same build.
+  Chromium verification of the same build. The same SSO-gate correction
+  above applies: this check did not prove anonymous access.
 
 ## Baseline (starter, as received)
 - Domain tests 8/8 passed, syntax checks passed, strict contracts typecheck passed.
@@ -90,6 +98,16 @@ except when Ahmed exports JSON himself.
   project was changed to a static prebuilt deployment (framework null, empty
   install/build commands) and redeployed from the same uploaded files; the
   second deployment is READY.
+- Serverless API (2026-12-09, commit `cbed4e2`, deployment
+  `dpl_AF7HSiJydUGeVvizbSHrqQb1ShVP` READY): the Express API was refactored
+  into a shared module (`api/_app.mjs`) with the local server
+  (`api/server.mjs`) and Vercel functions (`api/v1/workspace.mjs`,
+  `api/v1/health.mjs`) on top. Local tests: 12/12 domain tests, health
+  returns ok, workspace without a token returns 401, bogus token returns
+  401. The functions are deployed but not yet wired: they need env vars
+  (service-account key, project, origin, owner UID) and the client still
+  runs in local mode. Live `/api/v1/health` cannot be checked anonymously
+  (SSO gate, see above); it needs a browser check with a Vercel session.
 - **First deployment used a CDN for React; the Git-linked build does not.**
   The Vercel connector caps a single tool argument at 128KB, and the bundled
   React 18 runtime alone is ~140KB, so the 187KB self-contained bundle could
