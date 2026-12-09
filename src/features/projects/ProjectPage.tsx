@@ -1,14 +1,14 @@
-// Project page (Slice 7). Same DOM as the class's `projectPage()`: hero,
-// summary, Work/Resources/Notes tabs, section rows, context sidebar.
-// The tab is local state and resets when the project id changes (the
-// class's `nav()` reset it on every navigation).
+// Project page (Slice 11). Hero, summary, Work/Resources/Notes tabs on the
+// hand-built `Tabs` (D-34 — roving tabindex, Arrow/Home/End), section rows,
+// context sidebar. The tab is local state and resets when the project id
+// changes (the class's `nav()` reset it on every navigation).
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { PROJECT_STATES, STATUSES, progress, quadrant, today } from '../../domain.mjs';
 import type { Project, Section, Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
-import { Button, Field, Select } from '../../components/ui/index.js';
+import { Button, Field, Select, Tabs } from '../../components/ui/index.js';
 import { ProjectMenu, TaskMenu } from '../../components/Menus.js';
 import { EmptyState, LinkRow } from '../../components/rows.js';
 import { dateLabel, labelQ, pretty } from '../../components/format.js';
@@ -146,7 +146,14 @@ export function ProjectPage() {
             <strong>{`${pr.percent}%`}</strong>
             <span>{`${pr.done} of ${pr.total} tasks`}</span>
           </div>
-          <div className="progress-track">
+          <div
+            className="progress-track"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pr.percent}
+            aria-label="Project progress"
+          >
             <div style={{ width: `${pr.percent}%` }} />
           </div>
         </div>
@@ -163,78 +170,81 @@ export function ProjectPage() {
           </div>
         ))}
       </div>
-      <div className="project-tabs">
-        {['work', 'resources', 'notes'].map((v) => (
-          <Button key={v} className={tab === v ? 'selected' : ''} onClick={() => setTab(v)}>
-            {pretty(v)}
-          </Button>
-        ))}
-      </div>
-      {tab === 'work' ? (
-        <div className="project-layout">
-          <div className="project-main">
-            <div className="section-line">
-              <h2>Work breakdown</h2>
-              <Button className="button" icon="plus" onClick={() => openModal({ type: 'section', projectId: p.id, name: '' })}>
-                Add section
-              </Button>
-            </div>
-            {p.sections.map((section, i) => rows(section, i))}
-            {rows(null)}
-          </div>
-          <aside className="project-context" aria-label="Project context">
-            <h3>Project context</h3>
-            <Field label="Project status">
-              <Select
-                value={p.status}
-                onChange={(v) => patchProject(p.id, { status: v as Project['status'] }, 'Project updated')}
-                options={PROJECT_STATES.map((v) => [v, pretty(v)] as readonly [string, string])}
-              />
-            </Field>
-            <p className="eyebrow">OBJECTIVE</p>
-            <p className="context-text">{p.objective || 'No objective set.'}</p>
-            <p className="eyebrow">TARGET DATE</p>
-            <p className="context-text">{p.target || 'Not scheduled'}</p>
-            <div className="section-line">
-              <h3>Resources</h3>
-              <Button className="text-button" onClick={() => setTab('resources')}>
-                View all
-              </Button>
-            </div>
-            {p.links.slice(0, 3).map((l) => (
-              <LinkRow key={l.id} link={l} />
-            ))}
-            {!p.links.length ? <p className="muted">No resources yet.</p> : null}
-          </aside>
-        </div>
-      ) : tab === 'resources' ? (
-        <div className="resource-panel">
+      <Tabs
+        tabs={[
+          { id: 'work', label: 'Work' },
+          { id: 'resources', label: 'Resources' },
+          { id: 'notes', label: 'Notes' },
+        ]}
+        value={tab}
+        onChange={setTab}
+        ariaLabel="Project views"
+        idPrefix="project-tabs"
+      />
+      {/* All three panels stay mounted (hidden when inactive) so each tab's
+          aria-controls always resolves; `hidden` keeps inactive panels out
+          of the tab order and the accessibility tree. */}
+      <div className="project-layout" role="tabpanel" id="project-tabs-panel-work" aria-labelledby="project-tabs-tab-work" hidden={tab !== 'work'}>
+        <div className="project-main">
           <div className="section-line">
-            <h2>Project resources</h2>
-            <Button className="button primary" icon="plus" onClick={() => openModal({ type: 'link', owner: 'project', id: p.id, title: '', url: '' })}>
-              Add link
+            <h2>Work breakdown</h2>
+            <Button className="button" icon="plus" onClick={() => openModal({ type: 'section', projectId: p.id, name: '' })}>
+              Add section
             </Button>
           </div>
-          {p.links.map((l) => (
-            <LinkRow key={l.id} link={l} onRemove={() => patchProject(p.id, { links: p.links.filter((x) => x.id !== l.id) }, 'Resource removed')} />
+          {p.sections.map((section, i) => rows(section, i))}
+          {rows(null)}
+        </div>
+        <aside className="project-context" aria-label="Project context">
+          <h3>Project context</h3>
+          <Field label="Project status">
+            <Select
+              value={p.status}
+              onChange={(v) => patchProject(p.id, { status: v as Project['status'] }, 'Project updated')}
+              options={PROJECT_STATES.map((v) => [v, pretty(v)] as readonly [string, string])}
+            />
+          </Field>
+          <p className="eyebrow">OBJECTIVE</p>
+          <p className="context-text">{p.objective || 'No objective set.'}</p>
+          <p className="eyebrow">TARGET DATE</p>
+          <p className="context-text">{p.target || 'Not scheduled'}</p>
+          <div className="section-line">
+            <h3>Resources</h3>
+            <Button className="text-button" onClick={() => setTab('resources')}>
+              View all
+            </Button>
+          </div>
+          {p.links.slice(0, 3).map((l) => (
+            <LinkRow key={l.id} link={l} />
           ))}
-          {!p.links.length ? <EmptyState title="No resources yet" sub="Keep useful links close to your work." /> : null}
+          {!p.links.length ? <p className="muted">No resources yet.</p> : null}
+        </aside>
+      </div>
+      <div className="resource-panel" role="tabpanel" id="project-tabs-panel-resources" aria-labelledby="project-tabs-tab-resources" hidden={tab !== 'resources'}>
+        <div className="section-line">
+          <h2>Project resources</h2>
+          <Button className="button primary" icon="plus" onClick={() => openModal({ type: 'link', owner: 'project', id: p.id, title: '', url: '' })}>
+            Add link
+          </Button>
         </div>
-      ) : (
-        <div className="resource-panel">
-          <h2>Project notes</h2>
-          <p className="muted">A little context can save a lot of time.</p>
-          <textarea
-            key={p.id}
-            defaultValue={p.notes || ''}
-            className="notes-area"
-            onBlur={(e) => {
-              if (e.target.value !== p.notes) patchProject(p.id, { notes: e.target.value }, 'Notes saved');
-            }}
-            placeholder="Write project notes…"
-          />
-        </div>
-      )}
+        {p.links.map((l) => (
+          <LinkRow key={l.id} link={l} onRemove={() => patchProject(p.id, { links: p.links.filter((x) => x.id !== l.id) }, 'Resource removed')} />
+        ))}
+        {!p.links.length ? <EmptyState title="No resources yet" sub="Keep useful links close to your work." /> : null}
+      </div>
+      <div className="resource-panel" role="tabpanel" id="project-tabs-panel-notes" aria-labelledby="project-tabs-tab-notes" hidden={tab !== 'notes'}>
+        <h2>Project notes</h2>
+        <p className="muted">A little context can save a lot of time.</p>
+        <textarea
+          key={p.id}
+          defaultValue={p.notes || ''}
+          className="notes-area"
+          onBlur={(e) => {
+            if (e.target.value !== p.notes) patchProject(p.id, { notes: e.target.value }, 'Notes saved');
+          }}
+          placeholder="Write project notes…"
+        />
+      </div>
     </div>
   );
 }

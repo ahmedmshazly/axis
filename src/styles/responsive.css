@@ -251,6 +251,13 @@
   .project-section {
     padding:10px;
   }
+  /* Slice 11: section-head title takes its own line at phone widths, so
+     the Rename / move / Remove / add controls sit together on the next
+     line instead of pushing the last icon-button off the page (was 21px
+     overflow at 390px, 51px at 360px). */
+  .section-head>div {
+    flex-basis:100%;
+  }
   .task-row {
     gap:6px;
     flex-wrap:wrap;

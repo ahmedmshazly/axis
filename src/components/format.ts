@@ -4,6 +4,9 @@
 import { QUADRANTS, STATUSES, today } from '../domain.mjs';
 
 export const pretty = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+// "1 section" / "2 sections" (F-10). The irregular form is the caller's
+// job; the default plural is the singular + "s".
+export const pluralize = (n: number, one: string, many?: string) => (n === 1 ? one : many ?? `${one}s`);
 export const statusLabel = (s: string) => STATUSES.find((x) => x[0] === s)?.[1] || s;
 export const labelQ = (q: string) => QUADRANTS.find((x) => x[0] === q)?.[1];
 export const dateLabel = (d: string) =>
