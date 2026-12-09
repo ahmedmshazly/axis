@@ -74,6 +74,29 @@ lost — but production saves will fail until the merge lands.
   recurring task onto a specific Done card completes it but ignores the
   drop position (lands at the end of Done) — minor, accepted.
 
+### Slice 4 — Reminders (FR-26), done 2026-12-09
+- Settings gain `remindersEnabled` (default off — notifications are
+  opt-in). Focus page gains a "Due soon" section (overdue, due today, due
+  tomorrow; done/archived/dateless excluded; inbox tasks with a due date
+  included). While the app is open, it checks on load and every 5 minutes
+  and fires one browser notification per overdue / due-today task (once
+  per session per task; click focuses the tab). Enabling the toggle
+  requests Notification permission from the user gesture; the Settings
+  panel shows the current permission and explains when it is blocked.
+- Honest limit: no push service and no server scheduler — notifications
+  only fire while the app is open in a tab. A free Vercel Cron route was
+  considered and not built: with no push infrastructure there is nothing
+  a cron job could deliver to; that remains deferred, not silently
+  downgraded.
+- Tests: 26/26 domain tests pass (3 new: due-group boundaries/sorting,
+  reminders-flag validation). Syntax, typecheck, Vite build pass. Local
+  Chromium check with a stubbed Notification API: on load it fired
+  exactly "Axis — overdue" and "Axis — due today" for the right tasks;
+  Focus listed overdue/today/tomorrow and excluded done/dateless; the
+  Settings toggle turned reminders off and the off state persisted on a
+  fresh page; zero page errors.
+- Not yet browser-verified on a preview deployment.
+
 ## What was shipped
 A working, verified production build of Axis deployed to Vercel (free Hobby tier, $0),
 from the starter ZIP Ahmed supplied. The shipped mode is **local workspace**:

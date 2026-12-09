@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
@@ -37,9 +37,12 @@ test('done-age policy is a no-op for never, missing dates and already archived',
   const out=applyDoneAgePolicy(w2,now);
   assert.equal(out,w2);
 });
-test('settings default to 30 days and normalize repairs missing or bad settings',()=>{
-  assert.deepEqual(defaultSettings(),{doneAgeDays:30});
+test('settings default to 30 days and reminders off, and normalize repairs missing or bad settings',()=>{
+  assert.deepEqual(defaultSettings(),{doneAgeDays:30,remindersEnabled:false});
   assert.equal(normalizeWorkspace({schemaVersion:1,projects:[],tasks:[]}).settings.doneAgeDays,30);
+  assert.equal(normalizeWorkspace({schemaVersion:1,projects:[],tasks:[]}).settings.remindersEnabled,false);
+  assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:7,remindersEnabled:true},projects:[],tasks:[]}).settings.remindersEnabled,true);
+  assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:7},projects:[],tasks:[]}).settings.remindersEnabled,false);
   assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:7},projects:[],tasks:[]}).settings.doneAgeDays,7);
   assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:null},projects:[],tasks:[]}).settings.doneAgeDays,null);
   assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:400},projects:[],tasks:[]}).settings.doneAgeDays,30);
@@ -132,4 +135,22 @@ test('recurrence validation accepts missing recurrence and rejects bad values',(
   assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[bad2]}));
   const bad3=task({title:'Bad',recurrence:{freq:'daily',interval:400}});
   assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[bad3]}));
+});
+
+test('due groups split overdue, today and tomorrow and exclude done, archived and dateless',()=>{
+  const day='2026-12-09';
+  const mk=(title,due,status='todo',extra={})=>task({title,due,status,...extra});
+  const tasks=[mk('Overdue','2026-12-08'),mk('Today','2026-12-09'),mk('Tomorrow','2026-12-10'),mk('Later','2026-12-11'),mk('Done overdue','2026-12-01','done',{completedAt:'2026-12-01T09:00:00Z'}),mk('Archived overdue','2026-12-01','todo',{archivedAt:'2026-12-02T00:00:00Z'}),mk('No due',''),mk('Inbox due','2026-12-09','todo',{inbox:true})];
+  const g=dueGroups(tasks,day);
+  assert.deepEqual(g.overdue.map(t=>t.title),['Overdue']);
+  assert.deepEqual(g.today.map(t=>t.title),['Today','Inbox due']);
+  assert.deepEqual(g.tomorrow.map(t=>t.title),['Tomorrow']);
+});
+test('due groups sort by due date then order',()=>{
+  const a=task({title:'B',due:'2026-12-08',order:2048}),b=task({title:'A',due:'2026-12-07',order:1024}),c=task({title:'C',due:'2026-12-08',order:1024});
+  assert.deepEqual(dueGroups([a,b,c],'2026-12-09').overdue.map(t=>t.title),['A','C','B']);
+});
+test('settings validation rejects non-boolean reminders flag',()=>{
+  assert.throws(()=>validateWorkspace({schemaVersion:1,settings:{doneAgeDays:30,remindersEnabled:'yes'},projects:[],tasks:[]}));
+  assert.ok(validateWorkspace({schemaVersion:1,settings:{doneAgeDays:30,remindersEnabled:true},projects:[],tasks:[]}));
 });
