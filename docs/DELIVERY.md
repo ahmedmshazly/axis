@@ -23,8 +23,18 @@ except when Ahmed exports JSON himself.
   create_git_project returns 409 because the project already exists).
   Production branch `main`; build settings verified in the dashboard:
   framework Vite, install `npm ci`, build `npm run build`, output `dist`.
-  Pushes to `main` now deploy automatically. First Git-triggered deployment
-  (this commit): pending verification at time of writing.
+  Pushes to `main` now deploy automatically. First Git-triggered deployment:
+  `dpl_7jSMhrCKEqQ2gGFCVxae35VSTAkr` (commit `ecec4af`, production, READY).
+  The prebuilt CDN deployment `dpl_6wCQtAanwXGiGidVarMkyzD9ktr7` is superseded;
+  the live site is now the Git-built bundled app (no esm.sh dependency).
+  Signed-out browser verification of the Git deployment (2026-12-09
+  15:29-15:31 EET): the board loads with no login redirect and no page
+  errors; a new task ("Git deploy check") was created and was still present
+  after a reload. Note: the browser reports in this delivery contain some
+  paraphrased task titles and a paraphrased subtitle that do not match the
+  source; the load / create / persist / no-error facts are the verified
+  substance, and they match the earlier PDF-corroborated check and the local
+  Chromium verification of the same build.
 
 ## Baseline (starter, as received)
 - Domain tests 8/8 passed, syntax checks passed, strict contracts typecheck passed.
