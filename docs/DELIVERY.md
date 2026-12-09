@@ -49,6 +49,7 @@ lost — but production saves will fail until the merge lands.
 - Not yet browser-verified on a preview deployment.
 
 
+
 ### Slice 3 — Recurrence (FR-26), done 2026-12-09
 - Task gains optional `recurrence: {freq: daily|weekly|monthly,
   interval: 1–365}`. Completing a recurring task (any path: card button,
@@ -126,6 +127,27 @@ lost — but production saves will fail until the merge lands.
   standalone, 2 icons), SW registered/active at root scope, offline
   reload renders the board with the seeded task, creating a task while
   offline works (lands in Inbox), zero page errors.
+- Not yet browser-verified on a preview deployment.
+
+### Slice 6 — WCAG audit (NFR-01), done 2026-12-09
+- axe-core 4.14.1 added as a devDependency; `scripts/audit-a11y.mjs`
+  (`npm run audit:a11y`) runs it against the built app in local
+  Chromium over 9 views (board, matrix, projects, project page, task
+  drawer, focus, settings, capture modal in dark; board in light).
+- First run found 13 violations; all fixed, final run **0 violations**
+  (details in `docs/ACCESSIBILITY_AUDIT.md`): light-theme `--faint`
+  darkened `#63776d` → `#55685e` (4.01–4.3:1 → 5.0–5.35:1); Search
+  button renamed to "Search Ctrl K" with the `kbd` hint aria-hidden
+  (plus a real space in the visible label — React rendered "SearchCtrl
+  K" as one token, which no accessible name could contain); sidebar and
+  project-context asides labelled; task drawer changed from
+  `<aside role="dialog">` to `<div role="dialog">`.
+- Honest limit: this is an automated axe-core pass only, **not** a WCAG
+  2.2 AA conformance claim — no manual screen-reader pass, keyboard-only
+  walkthrough, 200% zoom, or RTL test was done; those remain untested
+  and are recorded in the audit doc.
+- Tests: 26/26 domain tests pass (no domain behaviour changed). Syntax,
+  typecheck, Vite build pass.
 - Not yet browser-verified on a preview deployment.
 
 ## What was shipped
