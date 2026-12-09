@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
@@ -12,3 +12,52 @@ test('section reorder moves one step and stops at ends',()=>{const a={id:'a',nam
 test('section safe removal unsections its tasks, keeps the tasks',()=>{const w={schemaVersion:1,projects:[project({id:'p',name:'P',sections:[{id:'s1',name:'One'},{id:'s2',name:'Two'}]})],tasks:[task({title:'T1',projectId:'p',sectionId:'s1'}),task({title:'T2',projectId:'p',sectionId:'s2'})]};const out=removeSection(w,'p','s1');assert.deepEqual(out.projects[0].sections.map(s=>s.id),['s2']);assert.equal(out.tasks[0].sectionId,null);assert.equal(out.tasks[1].sectionId,'s2');assert.equal(out.tasks.length,2);});
 test('search covers project notes, section name and link url',()=>{const ps=[project({id:'p',name:'P',notes:'zebra notes',sections:[{id:'s',name:'Giraffe phase'}]})];const a=task({title:'Plain',projectId:'p',sectionId:'s',links:[{id:'l',title:'Docs',url:'https://example.com/hippo'}]});assert.ok(matchTask(a,'zebra',ps));assert.ok(matchTask(a,'giraffe',ps));assert.ok(matchTask(a,'hippo',ps));assert.ok(!matchTask(a,'lion',ps));});
 test('invalid calendar dates are rejected',()=>{assert.equal(isValidCalendarDate('2026-02-30'),false);assert.equal(isValidCalendarDate('2026-12-09'),true);assert.equal(isValidCalendarDate(''),true);const w=emptyWorkspace();w.tasks.push(task({title:'Bad date',due:'2026-02-30'}));assert.throws(()=>validateWorkspace(w));});
+
+test('done-age policy archives only completions older than the cutoff',()=>{
+  const now=new Date('2026-12-09T12:00:00Z');
+  const old=task({title:'Old',status:'done',completedAt:'2026-11-01T09:00:00Z'});
+  const recent=task({title:'Recent',status:'done',completedAt:'2026-12-01T09:00:00Z'});
+  const open=task({title:'Open',status:'todo'});
+  const w={schemaVersion:1,settings:{doneAgeDays:30},projects:[],tasks:[old,recent,open]};
+  const out=applyDoneAgePolicy(w,now);
+  assert.equal(out.tasks[0].archivedAt,'2026-12-09T12:00:00.000Z');
+  assert.equal(out.tasks[1].archivedAt,null);
+  assert.equal(out.tasks[2].archivedAt,null);
+  assert.equal(out.settings.doneAgeDays,30);
+  assert.equal(w.tasks[0].archivedAt,null);
+});
+test('done-age policy is a no-op for never, missing dates and already archived',()=>{
+  const now=new Date('2026-12-09T12:00:00Z');
+  const old=task({title:'Old',status:'done',completedAt:'2026-01-01T09:00:00Z'});
+  const nodate=task({title:'No date',status:'done',completedAt:null});
+  const gone=task({title:'Gone',status:'done',completedAt:'2026-01-01T09:00:00Z',archivedAt:'2026-02-01T00:00:00Z'});
+  const w={schemaVersion:1,settings:{doneAgeDays:null},projects:[],tasks:[old]};
+  assert.equal(applyDoneAgePolicy(w,now),w);
+  const w2={schemaVersion:1,settings:{doneAgeDays:30},projects:[],tasks:[nodate,gone]};
+  const out=applyDoneAgePolicy(w2,now);
+  assert.equal(out,w2);
+});
+test('settings default to 30 days and normalize repairs missing or bad settings',()=>{
+  assert.deepEqual(defaultSettings(),{doneAgeDays:30});
+  assert.equal(normalizeWorkspace({schemaVersion:1,projects:[],tasks:[]}).settings.doneAgeDays,30);
+  assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:7},projects:[],tasks:[]}).settings.doneAgeDays,7);
+  assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:null},projects:[],tasks:[]}).settings.doneAgeDays,null);
+  assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:400},projects:[],tasks:[]}).settings.doneAgeDays,30);
+  assert.equal(normalizeWorkspace({schemaVersion:1,settings:'nope',projects:[],tasks:[]}).settings.doneAgeDays,30);
+  assert.equal(normalizeWorkspace(emptyWorkspace()).settings.doneAgeDays,30);
+  assert.equal(normalizeWorkspace(demoWorkspace()).settings.doneAgeDays,30);
+});
+test('settings validation accepts absent settings and rejects bad values',()=>{
+  assert.ok(validateWorkspace({schemaVersion:1,projects:[],tasks:[]}));
+  assert.ok(validateWorkspace({schemaVersion:1,settings:{doneAgeDays:null},projects:[],tasks:[]}));
+  assert.throws(()=>validateWorkspace({schemaVersion:1,settings:{doneAgeDays:400},projects:[],tasks:[]}));
+  assert.throws(()=>validateWorkspace({schemaVersion:1,settings:{doneAgeDays:-1},projects:[],tasks:[]}));
+  assert.throws(()=>validateWorkspace({schemaVersion:1,settings:{doneAgeDays:'soon'},projects:[],tasks:[]}));
+  assert.throws(()=>validateWorkspace({schemaVersion:1,settings:'soon',projects:[],tasks:[]}));
+});
+test('section removal preserves workspace settings',()=>{
+  const w={schemaVersion:1,settings:{doneAgeDays:14},projects:[project({id:'p',name:'P',sections:[{id:'s1',name:'One'}]})],tasks:[task({title:'T1',projectId:'p',sectionId:'s1'})]};
+  const out=removeSection(w,'p','s1');
+  assert.equal(out.settings.doneAgeDays,14);
+  assert.equal(out.tasks[0].sectionId,null);
+});

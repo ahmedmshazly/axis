@@ -1,5 +1,38 @@
 # Axis · Delivery record — 2026-12-09
 
+## Gaps-2 work (branch `axis/gaps-2`, preview only — NOT merged to main)
+
+**Shared-doc hazard — read before verifying a preview:** preview and
+production share the one live Firestore workspace document
+(`users/<uid>/private/workspace`). A preview save writes the new schema;
+production on old code will reject its next save (400, "Invalid workspace
+fields") until the slice is merged, because the server Zod schema is
+strict. Merge promptly after verifying each slice. The app surfaces the
+400 as a visible error and keeps the pre-save data, so nothing is silently
+lost — but production saves will fail until the merge lands.
+
+### Slice 1 — Done-age policy (FR-25), done 2026-12-09
+- Workspace gains `settings: {doneAgeDays}` (default 30; 7/14/30/90 or
+  Never). Missing or invalid settings are normalized to the default, so
+  the live document (no settings yet) loads fine.
+- `applyDoneAgePolicy` archives done tasks whose `completedAt` is older
+  than the cutoff (done tasks without `completedAt` are left alone; already
+  archived tasks untouched). It runs once on app mount (silent unless it
+  archives something, then a toast says how many) and immediately when the
+  setting changes in Settings → Done hygiene. Archived tasks are visible
+  and restorable in the Archive view.
+- Server Zod schema accepts optional `settings`; `removeSection` now
+  preserves workspace keys it used to drop. Contracts updated.
+- Tests: 17/17 domain tests pass (5 new). Syntax, typecheck, Vite build
+  pass. Local Chromium check of the built app: seeded an old done task
+  (Oct 1), a 10-day-old done task and an open task — mount archived only
+  the old one (toast shown), Archive listed it, Settings showed Done
+  hygiene, switching 30 → 7 days archived the 10-day-old one, board kept
+  only the open task, zero page errors.
+- Not yet browser-verified on a preview deployment; server-side Zod
+  acceptance of `settings` will be proven when the preview client saves
+  (see hazard note above).
+
 ## What was shipped
 A working, verified production build of Axis deployed to Vercel (free Hobby tier, $0),
 from the starter ZIP Ahmed supplied. The shipped mode is **local workspace**:
