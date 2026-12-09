@@ -48,6 +48,7 @@ lost — but production saves will fail until the merge lands.
   it back to Q2, reloaded — still in Q2, zero page errors.
 - Not yet browser-verified on a preview deployment.
 
+
 ### Slice 3 — Recurrence (FR-26), done 2026-12-09
 - Task gains optional `recurrence: {freq: daily|weekly|monthly,
   interval: 1–365}`. Completing a recurring task (any path: card button,
@@ -95,6 +96,36 @@ lost — but production saves will fail until the merge lands.
   Focus listed overdue/today/tomorrow and excluded done/dateless; the
   Settings toggle turned reminders off and the off state persisted on a
   fresh page; zero page errors.
+- Not yet browser-verified on a preview deployment.
+
+### Slice 5 — PWA (FR-26), done 2026-12-09
+- `public/manifest.webmanifest` (name Axis, standalone, theme #111716,
+  192/512 icons from `public/brand`), `public/sw.js`, manifest +
+  apple-touch-icon links in `index.html`, production-only SW
+  registration in `src/main.js` (a failed registration never breaks the
+  app).
+- SW strategy: precache the shell (/, index.html, brand art, manifest)
+  plus the hashed JS/CSS bundles; navigation is network-first with a
+  cached-shell fallback; static assets are cache-first with background
+  revalidation; `/api/*` is never cached. The hashed bundles are
+  injected at build time by `scripts/build-sw.mjs` (runs in `npm run
+  build` after Vite; refuses to run if its marker is missing). First
+  version of this slice failed the offline test for exactly that reason
+  — the SW installed before the bundles were ever fetched, so they were
+  never cached — and the build-time precache is the fix.
+- Honest limit: the offline shell and local mode work fully offline
+  (tasks can be created while offline); cloud mode still needs
+  connectivity to load the workspace, and there is no background sync of
+  cloud writes made offline. Installability itself (the browser's install
+  prompt) is not asserted here — the manifest + SW + icons are the
+  installable baseline, and the parent can confirm the prompt in a real
+  browser.
+- Tests: no new domain tests (no domain behaviour changed). Syntax,
+  typecheck, Vite build pass (build now prints the precache list).
+  Local Chromium check of the built app: manifest serves (name Axis,
+  standalone, 2 icons), SW registered/active at root scope, offline
+  reload renders the board with the seeded task, creating a task while
+  offline works (lands in Inbox), zero page errors.
 - Not yet browser-verified on a preview deployment.
 
 ## What was shipped
