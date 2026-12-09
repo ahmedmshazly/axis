@@ -58,7 +58,10 @@ await page.getByRole('button', { name: 'New task', exact: true }).click();
 await page.locator('.modal').waitFor();
 results.push(await runAxe('capture-modal-dark'));
 await page.keyboard.press('Escape');
-// Light theme board
+// Light theme board (Slice 7: reload keeps the current route, so go
+// back to the board first — the old class always rebooted to the board).
+await page.locator('.nav-item').filter({ hasText: 'Board' }).click();
+await page.getByRole('heading', { name: 'Your board' }).waitFor();
 await page.evaluate(() => localStorage.setItem('axis.theme', 'light'));
 await page.reload({ waitUntil: 'networkidle' });
 await page.getByRole('heading', { name: 'Your board' }).waitFor({ timeout: 10000 });
