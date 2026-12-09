@@ -107,10 +107,27 @@ except when Ahmed exports JSON himself.
   (`api/server.mjs`) and Vercel functions (`api/v1/workspace.mjs`,
   `api/v1/health.mjs`) on top. Local tests: 12/12 domain tests, health
   returns ok, workspace without a token returns 401, bogus token returns
-  401. The functions are deployed but not yet wired: they need env vars
-  (service-account key, project, origin, owner UID) and the client still
-  runs in local mode. Live `/api/v1/health` cannot be checked anonymously
-  (SSO gate, see above); it needs a browser check with a Vercel session.
+  401. **Wired and verified end to end 2026-12-09:** env vars set via the
+  Vercel API — `FIREBASE_SERVICE_ACCOUNT_JSON` (Sensitive, Production +
+  Preview, set from the key Ahmed created; uploaded file deleted, key value
+  never in chat/repo/memory; Ahmed will rotate it himself),
+  `GOOGLE_CLOUD_PROJECT=axis-ahmdmshazly`, `AXIS_ORIGIN` (production URL,
+  plus a preview-branch-scoped preview URL), `AXIS_OWNER_UID` (real UID,
+  see below), client `VITE_FIREBASE_*` vars and `VITE_AXIS_MODE=cloud`
+  (preview branch first, then production). First preview sign-in exposed a
+  real failure — the preview deployment had been built before the key and
+  preview origin existed, and Vercel snapshots env vars at deploy time, so
+  the function crashed at startup ("Workspace unavailable / Unexpected
+  token 'A'..."). Fixed by redeploying after all vars existed. Preview
+  end-to-end test passed (task "Cloud sync test" created, moved to board,
+  survived reload; Firestore document
+  `users/lYDeQK7dePSEFUJWo9JFWEzzfdn2/private/workspace` exists, revision
+  2). Production flipped to cloud mode 2026-12-09 (commit `342f4c3`,
+  deployment `dpl_A6eGfgHttQKLfHoFdDVfEtEFTe3K` READY) and verified in the
+  browser: the preview task appeared on production, a second task
+  ("Production cloud check") was created and both persisted after reload.
+  The two test tasks remain in the live cloud workspace until Ahmed deletes
+  them. Live `/api/v1/health` is behind the same SSO gate (see above).
 - **First deployment used a CDN for React; the Git-linked build does not.**
   The Vercel connector caps a single tool argument at 128KB, and the bundled
   React 18 runtime alone is ~140KB, so the 187KB self-contained bundle could
@@ -141,25 +158,30 @@ except when Ahmed exports JSON himself.
   mode, deny-all rules published. Google sign-in enabled (support email
   ahmdmshazly@gmail.com). Authorized domains: axis-ahmdmshazly.vercel.app,
   localhost, axis-ahmdmshazly.firebaseapp.com. Web app `axis-web` registered;
-  its client config lives in the Firebase console and (once wired) in Vercel
-  env vars — it is not written into this repo or this file.
-- Not done, and why: the Express API (`api/server.mjs`) is designed to run
-  on Cloud Run behind a Firebase Hosting rewrite, and Cloud Run requires a
-  billing account (Blaze plan) even for free-tier usage. No billing was
-  enabled. The owner's Firebase Auth UID (AXIS_OWNER_UID) is also still
-  unknown — it appears in the console only after the first Google sign-in.
-  The live site was deliberately left in local mode; switching it to cloud
-  mode before the API exists would break it (sign-in would work, the
-  workspace fetch would fail).
+  its client config lives in the Firebase console and in Vercel env vars —
+  it is not written into this repo or this file. Authorized domains now also
+  include `axis-git-cloud-preview-ahmdmshazly.vercel.app` (added for the
+  preview sign-in test). Owner UID: `lYDeQK7dePSEFUJWo9JFWEzzfdn2` (first
+  Google sign-in 2026-12-09 ~15:50 EET, ahmdmshazly@gmail.com; first
+  character is a lowercase L). Cloud Run was not used: the API runs as
+  Vercel serverless functions on the free Hobby tier, so no billing was
+  enabled anywhere. The live site runs in cloud mode since 2026-12-09 (see
+  Serverless API above). Local mode still exists in the code
+  (`VITE_AXIS_MODE` unset) but production no longer uses it; the old
+  local-storage data (demo tasks and the "Browser check task" / "Git deploy
+  check" test tasks) stays in the browser's local storage and is not
+  migrated to the cloud workspace.
 
 ## What was NOT done / honest limits
-- **No Firebase cloud sync.** The cloud path (Firebase Auth + Express +
-  Firestore) is source starter only, unverified, and needs Ahmed's Firebase
-  project, owner UID, and service-account setup — plus a billing decision for
-  Cloud Run/Hosting. Nothing was created, no credentials were requested or
-  invented, and no billing was enabled. The shipped app is single-browser
-  local storage: data does not sync between devices, and clearing browser
-  data without an export loses it. Export JSON regularly (Settings → Export).
+- **Cloud sync is live and verified end to end (2026-12-09).** Firebase
+  Auth (Google sign-in) + Vercel serverless API + Firestore, all on free
+  tiers, no billing anywhere. Verified in the browser on the preview copy
+  and on production: sign in, create a task, move it to the board, reload —
+  it persists, and the Firestore workspace document exists. The live site
+  runs in cloud mode; local storage is no longer the source of truth on
+  production, and the old local data was not migrated (see Firebase section).
+  Remaining cloud gaps: no two-account isolation / emulator tests, and no
+  Firestore backup/restore configured or tested.
 - **No custom domain.** `axis.ahmdmshazly.me` was not set up; that needs DNS
   authorisation. The live link is the Vercel `*.vercel.app` URL.
 - **PNG assets not in the GitHub repo.** The GitHub connector only accepts
@@ -179,7 +201,10 @@ except when Ahmed exports JSON himself.
   the starter docs; no Trace repo, site, or DNS was touched.
 
 ## How to use the live app
-Open the link, explore the demo workspace, then Settings → Clear demo data
-for an empty workspace. Export JSON before clearing or importing. `N`
-captures a task, `Ctrl/Cmd+K` searches, drag cards between columns or use
-the status control in the task drawer.
+Open the link and sign in with Google (ahmdmshazly@gmail.com) — the app
+now runs in cloud mode, so your tasks are stored in Firestore and sync
+across devices. `N` captures a task, `Ctrl/Cmd+K` searches, drag cards
+between columns or use the status control in the task drawer. The cloud
+workspace starts empty; the two test tasks ("Cloud sync test",
+"Production cloud check") are in it until deleted. Export JSON from
+Settings for a local backup.
