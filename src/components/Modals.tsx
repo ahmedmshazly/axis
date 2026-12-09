@@ -8,7 +8,7 @@
 // project-page context select is "Project status") so no view has two
 // controls named "Status".
 import { Suspense, lazy } from 'react';
-import { COLORS, STATUSES, matchTask, removeSection, safeUrl, uid } from '../domain.mjs';
+import { COLORS, STATUSES, emptyWorkspace, matchTask, removeSection, safeUrl, uid } from '../domain.mjs';
 import type { Status } from '../schema.js';
 import { useAxis } from '../state/axis.js';
 import { Button, Dialog, Field, Select, TextArea, TextInput } from './ui/index.js';
@@ -27,6 +27,7 @@ export function Modals() {
   let body: React.ReactNode = null;
   let action: (() => void) | null = null;
   let submit = 'Save';
+  let submitDisabled = false;
 
   switch (m.type) {
     case 'capture':
@@ -243,6 +244,32 @@ export function Modals() {
       );
       break;
     }
+    case 'confirm-clear-demo':
+      // Slice 14, §3.29: Clear demo data is a most-destructive action, so
+      // the confirmation names the consequence AND requires the explicit
+      // "I understand" acknowledgement before the verb-labelled confirm
+      // enables. Initial focus is Cancel (Dialog `alert` + `initialFocus`).
+      title = 'Clear demo data?';
+      submit = 'Clear demo data';
+      submitDisabled = !m.acknowledged;
+      body = (
+        <div>
+          <p id="confirm-clear-desc" className="muted">
+            This permanently deletes every task and project in this workspace. This can&apos;t be undone. It is restorable only from a backup — export
+            your data first if you want to keep it.
+          </p>
+          <label className="check-row">
+            <input type="checkbox" checked={m.acknowledged ?? false} onChange={(e) => set({ acknowledged: e.target.checked })} />I understand this
+            can&apos;t be undone
+          </label>
+        </div>
+      );
+      action = () => {
+        if (!m.acknowledged) return;
+        commit(emptyWorkspace(), 'Demo data cleared');
+        closeModal();
+      };
+      break;
     case 'confirm-delete':
       title = `Delete "${m.name}"?`;
       submit = m.kind === 'task' ? 'Delete task' : 'Delete project';
@@ -257,12 +284,13 @@ export function Modals() {
       break;
   }
 
-  const isConfirm = m.type === 'confirm-delete';
+  const isConfirm = m.type === 'confirm-delete' || m.type === 'confirm-clear-demo';
+  const confirmDescId = m.type === 'confirm-clear-demo' ? 'confirm-clear-desc' : 'confirm-delete-desc';
   return (
     <Dialog
       title={title}
       alert={isConfirm}
-      describedBy={isConfirm ? 'confirm-delete-desc' : undefined}
+      describedBy={isConfirm ? confirmDescId : undefined}
       initialFocus={isConfirm ? 'cancel' : 'first-field'}
       onClose={closeModal}
     >
@@ -278,7 +306,7 @@ export function Modals() {
             <Button className={isConfirm ? 'button cancel-btn' : 'button'} onClick={closeModal}>
               Cancel
             </Button>
-            <button type="submit" className={isConfirm ? 'button danger' : 'button primary'}>
+            <button type="submit" className={isConfirm ? 'button danger' : 'button primary'} disabled={submitDisabled}>
               {submit}
             </button>
           </div>

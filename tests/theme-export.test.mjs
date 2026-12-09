@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { resolveTheme, isValidTheme, isReducedMotionStored, THEMES } from '../src/theme.mjs';
+import { workspaceToMarkdown, markdownFilename } from '../src/export-markdown.mjs';
+import { demoWorkspace, emptyWorkspace, project, task } from '../src/domain.mjs';
+
+test('theme resolves explicit dark/light regardless of the OS', () => {
+  assert.equal(resolveTheme('dark', true), 'dark');
+  assert.equal(resolveTheme('dark', false), 'dark');
+  assert.equal(resolveTheme('light', false), 'light');
+  assert.equal(resolveTheme('light', true), 'light');
+});
+
+test('theme System follows the OS live value', () => {
+  assert.equal(resolveTheme('system', true), 'light');
+  assert.equal(resolveTheme('system', false), 'dark');
+});
+
+test('theme falls back to dark for missing or invalid stored values', () => {
+  assert.equal(resolveTheme(null, true), 'dark');
+  assert.equal(resolveTheme(undefined, true), 'dark');
+  assert.equal(resolveTheme('', true), 'dark');
+  assert.equal(resolveTheme('sepia', true), 'dark');
+  assert.deepEqual(THEMES, ['dark', 'light', 'system']);
+  assert.equal(isValidTheme('system'), true);
+  assert.equal(isValidTheme('sepia'), false);
+});
+
+test('reduced-motion toggle is on only for the stored "reduced" value', () => {
+  assert.equal(isReducedMotionStored('reduced'), true);
+  assert.equal(isReducedMotionStored('auto'), false);
+  assert.equal(isReducedMotionStored(null), false);
+  assert.equal(isReducedMotionStored(''), false);
+});
+
+test('markdown export mirrors the demo workspace', () => {
+  const md = workspaceToMarkdown(demoWorkspace(), '2026-12-09');
+  assert.match(md, /^# Axis workspace export\n/);
+  assert.match(md, /Exported 2026-12-09 · 15 active tasks · 4 projects/);
+  // Every project and every task title appears.
+  for (const p of demoWorkspace().projects) assert.ok(md.includes(`## ${p.name}`), `missing project ${p.name}`);
+  for (const t of demoWorkspace().tasks) assert.ok(md.includes(t.title), `missing task ${t.title}`);
+  // Spot checks: status + priority + due date on one line, checklist state, link.
+  assert.ok(md.includes('- [ ] Review API error handling — To do · Do now · Due '));
+  assert.ok(md.includes('- [x] Audit breakpoints'));
+  assert.ok(md.includes('- [ ] Refine spacing'));
+  assert.ok(md.includes('[Trace website](https://trace.ahmdmshazly.me/)'));
+  assert.ok(md.includes('- [x] Define design tokens — Done'));
+});
+
+test('markdown export handles empty, personal and archived tasks', () => {
+  const w = emptyWorkspace();
+  assert.match(workspaceToMarkdown(w, '2026-12-09'), /Exported 2026-12-09 · 0 active tasks · 0 projects/);
+  const p = project({ id: 'p', name: 'Solo', sections: [{ id: 's', name: 'Phase' }] });
+  const personal = task({ title: 'Buy milk', status: 'todo', important: false, urgent: false });
+  const inSection = task({ title: 'In section', projectId: 'p', sectionId: 's', status: 'progress', important: true, urgent: false });
+  const doneArchived = task({ title: 'Old one', status: 'done', archivedAt: '2026-12-01T00:00:00Z' });
+  w.projects.push(p);
+  w.tasks.push(personal, inSection, doneArchived);
+  const md = workspaceToMarkdown(w, '2026-12-09');
+  assert.ok(md.includes('## Solo'));
+  assert.ok(md.includes('### Phase'));
+  assert.ok(md.includes('- [ ] In section — In progress · Plan'));
+  assert.ok(md.includes('## Personal'));
+  assert.ok(md.includes('- [ ] Buy milk — To do · Reconsider'));
+  assert.ok(md.includes('## Archived'));
+  assert.ok(md.includes('- [x] Old one — Done'));
+});
+
+test('markdown export escapes brackets and flattens newlines in titles', () => {
+  const w = emptyWorkspace();
+  w.tasks.push(task({ title: 'Fix [urgent] thing\nsecond line', status: 'todo', important: true, urgent: true }));
+  const md = workspaceToMarkdown(w, '2026-12-09');
+  assert.ok(md.includes('Fix \\[urgent\\] thing second line'));
+  assert.ok(!md.includes('Fix [urgent]'));
+});
+
+test('markdown filename uses the axis date', () => {
+  assert.equal(markdownFilename('2026-12-09'), 'axis-2026-12-09.md');
+  assert.match(markdownFilename(), /^axis-\d{4}-\d{2}-\d{2}\.md$/);
+});

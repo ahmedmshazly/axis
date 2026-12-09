@@ -22,13 +22,13 @@ function NavItem({ to, icon, label, count }: { to: string; icon: string; label: 
 }
 
 export function Sidebar() {
-  const { data, theme, menu, setMenu, toggleTheme, remote, openModal } = useAxis();
+  const { data, resolvedTheme, menu, setMenu, toggleTheme, remote, openModal } = useAxis();
   const ps = data.projects.filter((p) => p.status !== 'archived');
   const inboxCount = data.tasks.filter((t) => t.inbox && !t.archivedAt).length;
   return (
     <aside className={`sidebar ${menu ? 'mobile-open' : ''}`} aria-label="Workspace navigation">
       <div className="brand">
-        <img src={'/brand/logomark-' + (theme === 'light' ? 'light' : 'dark') + '.svg'} alt="" />
+        <img src={'/brand/logomark-' + (resolvedTheme === 'light' ? 'light' : 'dark') + '.svg'} alt="" />
         <div>
           <strong>axis.</strong>
           <small>WORK WITH DIRECTION</small>
@@ -77,7 +77,7 @@ export function Sidebar() {
         <div className="sidebar-footer">
           <span className="online-dot" />
           {remote ? 'Cloud workspace' : 'Stored on this device'}
-          <Button className="icon-button" icon={theme === 'dark' ? 'sun' : 'moon'} ariaLabel="Toggle theme" onClick={toggleTheme} />
+          <Button className="icon-button" icon={resolvedTheme === 'dark' ? 'sun' : 'moon'} ariaLabel="Toggle theme" onClick={toggleTheme} />
         </div>
       </div>
     </aside>

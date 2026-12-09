@@ -28,10 +28,21 @@ const UiHarness = lazy(() => import('./features/ui/UiHarness.js').then((m) => ({
 
 function Shell() {
   const { error, saving, corrupt, toast, remote, dismissError, dismissToast } = useAxis();
+  const skipToMain = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    // Anchor href="#main" is the no-JS path; with JS, move focus explicitly
+    // (G-06 is verified by focus, not just scroll).
+    e.preventDefault();
+    const main = document.getElementById('main');
+    main?.focus();
+    main?.scrollIntoView();
+  };
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main" onClick={skipToMain}>
+        Skip to main content
+      </a>
       <Sidebar />
-      <main className="main">
+      <main id="main" tabIndex={-1} className="main">
         <Topbar />
         {error ? (
           <div className="error-banner" role="alert">

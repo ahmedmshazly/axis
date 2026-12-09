@@ -55,13 +55,15 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
 
   // The auth shell honours the stored theme (same key the app uses) so the
   // v2 logomark variant matches the shell's colours; dark is the default.
+  // 'system' resolves against the OS here, as in the app (Slice 14).
   let storedTheme: string | null = null;
   try {
     storedTheme = localStorage.getItem('axis.theme');
   } catch {
     /* private mode: stay dark */
   }
-  const authTheme = storedTheme === 'light' ? 'light' : 'dark';
+  const authTheme =
+    storedTheme === 'light' || (storedTheme === 'system' && !!window.matchMedia?.('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
   document.documentElement.dataset.theme = authTheme;
   const markSrc = authTheme === 'light' ? '/brand/logomark-light.svg' : '/brand/logomark-dark.svg';
 

@@ -28,10 +28,10 @@ export function LinkRow({ link, onRemove }: { link: Resource; onRemove?: () => v
 }
 
 export function EmptyState({ title, sub }: { title: string; sub: string }) {
-  const { theme } = useAxis();
+  const { resolvedTheme } = useAxis();
   return (
     <div className="empty-state">
-      <img src={'/brand/empty-orbit' + (theme === 'light' ? '-light' : '') + '.svg'} alt="" />
+      <img src={'/brand/empty-orbit' + (resolvedTheme === 'light' ? '-light' : '') + '.svg'} alt="" />
       <h2>{title}</h2>
       <p>{sub}</p>
     </div>
