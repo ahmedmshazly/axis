@@ -17,8 +17,11 @@ import {emptyWorkspace, validateWorkspace, safeUrl} from '../src/domain.mjs';
 // never in the repo, chat, or files.
 export function createApp(env = process.env) {
   const owner = env.AXIS_OWNER_UID;
-  const origin = env.AXIS_ORIGIN;
-  if (!owner || !origin) throw Error('AXIS_OWNER_UID and AXIS_ORIGIN required');
+  // AXIS_ORIGIN is a comma-separated allow-list (production serves the
+  // Vercel URL and the custom domain). PUTs check the request Origin
+  // against it; GETs are authenticated by token and need no origin check.
+  const origins = (env.AXIS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (!owner || !origins.length) throw Error('AXIS_OWNER_UID and AXIS_ORIGIN required');
   const projectId = env.GOOGLE_CLOUD_PROJECT;
   if (!projectId) throw Error('GOOGLE_CLOUD_PROJECT required');
 
@@ -72,7 +75,7 @@ export function createApp(env = process.env) {
   });
 
   app.put('/api/v1/workspace', auth, async (req, res) => {
-    if (req.get('origin') && req.get('origin') !== origin) return res.status(403).json({error: 'Origin not allowed'});
+    if (req.get('origin') && !origins.includes(req.get('origin'))) return res.status(403).json({error: 'Origin not allowed'});
     const parsed = payload.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({error: 'Invalid workspace fields'});
     try { validateWorkspace(parsed.data.workspace); } catch { return res.status(400).json({error: 'Invalid workspace relationships'}); }
