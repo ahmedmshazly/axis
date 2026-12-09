@@ -184,6 +184,25 @@
     display:grid;
     grid-template-columns:1fr 1fr;
   }
+  /* Slice 16 (§3.15): the search field spans the toolbar on mobile;
+     the count is the one element the ≤620px hide rule above must not
+     hide while a search is active — it is the "N results for '…'"
+     announcement. */
+  .toolbar-left .board-search {
+    grid-column:1 / -1;
+    max-width:none;
+    min-height:44px;
+  }
+  .board-search input {
+    min-height:44px;
+  }
+  .board-search-clear {
+    width:44px;
+    height:44px;
+  }
+  .board-toolbar .count-label.searching {
+    display:inline;
+  }
   .toolbar-right {
     width:100%;
     justify-content:flex-end;
@@ -348,6 +367,15 @@
   }
   .search-result {
     min-height:44px;
+  }
+  /* Slice 16 (§3.15): the board search field and its clear button are
+     44px targets on coarse pointers, like the other toolbar controls. */
+  .board-search {
+    min-height:44px;
+  }
+  .board-search-clear {
+    width:44px;
+    height:44px;
   }
   .focus-item {
     min-height:44px;

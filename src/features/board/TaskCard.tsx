@@ -18,7 +18,7 @@
 //   and its hit area is 24 px desktop / 44 px coarse, like the other
 //   card controls.
 import { memo } from 'react';
-import { quadrant, today } from '../../domain.mjs';
+import { quadrant, splitHighlight, today } from '../../domain.mjs';
 import type { Project, Status, Task } from '../../schema.js';
 import { Icon } from '../../components/icons.js';
 import { Button } from '../../components/ui/index.js';
@@ -37,9 +37,12 @@ export interface TaskCardProps {
   setQuadrant: (id: string, q: string) => void;
   openDetail: (id: string) => void;
   askDelete: (kind: 'task' | 'project', id: string) => void;
+  /** Settled board-search query — the matching title span is wrapped in
+   * `<mark>` (§3.15). Empty/undefined means no highlight. */
+  highlight?: string;
 }
 
-function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, move, setQuadrant, openDetail, askDelete }: TaskCardProps) {
+function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, move, setQuadrant, openDetail, askDelete, highlight }: TaskCardProps) {
   const q = quadrant(t);
   const done = t.checklist.filter((x) => x.done).length;
   return (
@@ -74,7 +77,9 @@ function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, 
         </div>
       </div>
       <button className="task-title" onClick={() => openDetail(t.id)} dir="auto">
-        {t.title}
+        {highlight
+          ? splitHighlight(t.title, highlight).map((seg, i) => (seg.match ? <mark key={i}>{seg.text}</mark> : <span key={i}>{seg.text}</span>))
+          : t.title}
       </button>
       <div className="task-meta">
         {q !== 'none' ? (
@@ -128,6 +133,7 @@ function taskCardEqual(prev: TaskCardProps, next: TaskCardProps): boolean {
     prev.view === next.view &&
     prev.dragging === next.dragging &&
     prev.dropTarget === next.dropTarget &&
+    prev.highlight === next.highlight &&
     prev.drag?.active === next.drag?.active &&
     prev.drag?.dropTarget === next.drag?.dropTarget
   );

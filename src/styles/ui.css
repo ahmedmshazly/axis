@@ -285,6 +285,52 @@
   cursor:pointer;
 }
 
+/* Slice 16 (§3.12): palette rows are title + meta line (project,
+   priority pill, due date). The title is primary text; the meta line
+   is muted, so the row reads as one result, not two. */
+.ui-palette-results .search-result {
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+}
+
+.palette-row-title {
+  color:var(--text);
+}
+
+.palette-meta {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  font-size:11px;
+  color:var(--muted);
+}
+
+.ui-palette-results .eyebrow {
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+}
+
+.palette-clear-recents {
+  text-transform:none;
+  letter-spacing:0;
+  font-family:var(--font-sans);
+  font-size:11px;
+  font-weight:400;
+}
+
+.ui-palette-footer {
+  margin:10px 2px 0;
+  font-size:11px;
+  color:var(--faint);
+}
+
+.palette-no-results {
+  padding:9px 10px;
+}
+
 .search-result.active {
   background:var(--surface2);
   color:var(--text);

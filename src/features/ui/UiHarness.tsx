@@ -117,6 +117,7 @@ export function UiHarness() {
               projects={PALETTE_PROJECTS}
               onSelectTask={(id) => { setPaletteAction(`Open task ${id}`); setPaletteOpen(false); }}
               onSelectProject={(id) => { setPaletteAction(`Open project ${id}`); setPaletteOpen(false); }}
+              onCreateTask={(title) => { setPaletteAction(`Create task ${title}`); setPaletteOpen(false); }}
               onClose={() => setPaletteOpen(false)}
             />
           </Dialog>

@@ -42,7 +42,7 @@ import { reorderDiff, windowItems } from '../../components/ui/dnd-utils.mjs';
 import { PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
 
-const DEFAULTS: Record<string, string> = { project: 'all', priority: 'all', view: 'board', backlog: '1', done: '1' };
+const DEFAULTS: Record<string, string> = { project: 'all', priority: 'all', view: 'board', backlog: '1', done: '1', q: '' };
 
 // Windowing (§3.33): start windowing above this many visible tasks; each
 // column/cell then renders its first COLUMN_WINDOW cards + a "Show all".
@@ -69,22 +69,55 @@ export function BoardView() {
 
   const updateParams = useCallback(
     (patch: Record<string, string | null>) => {
-      const next = new URLSearchParams(params);
-      for (const [k, v] of Object.entries(patch)) {
-        if (v === null || v === DEFAULTS[k]) next.delete(k);
-        else next.set(k, v);
-      }
-      setParams(next, { replace: true });
+      // Functional form: the write is computed from the params live at
+      // apply time, never from a stale closure (a debounced search sync
+      // must not clobber a filter changed in the same 150 ms window).
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(patch)) {
+            if (v === null || v === DEFAULTS[k]) next.delete(k);
+            else next.set(k, v);
+          }
+          return next;
+        },
+        { replace: true },
+      );
     },
-    [params, setParams],
+    [setParams],
   );
+
+  // Slice 16 (§3.15): board search filter. The query lives in the URL
+  // (`q`) like the other board filters (G-17 deep links), but the input
+  // itself is local state: driving a controlled input straight from the
+  // URL param drops keystrokes under fast typing (the param round-trip
+  // re-renders between keypresses). Filtering applies on the debounced
+  // value (150 ms, same as the palette) so a fast typist does not
+  // re-filter — and re-render 200 windowed cards — on every keystroke,
+  // and the URL is written on settle only.
+  const searchParam = params.get('q') ?? '';
+  const [query, setQuery] = useState(searchParam);
+  const [settledQuery, setSettledQuery] = useState(searchParam);
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setSettledQuery(query);
+      if (query !== searchParam) updateParams({ q: query || null });
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [query, searchParam, updateParams]);
+  // Back/forward (or another tab) changes the URL param — the field
+  // follows it. Writing the same value back is a no-op.
+  useEffect(() => {
+    setQuery(searchParam);
+  }, [searchParam]);
 
   const ps = data.projects;
   const projectById = useMemo(() => new Map(ps.map((p) => [p.id, p])), [ps]);
   const taskById = useMemo(() => new Map(data.tasks.map((t) => [t.id, t])), [data.tasks]);
-  // `search` was always '' in the class (nothing ever set it); the
-  // matchTask call is kept so the board search-filter slot Slice 16
-  // rebuilds has its input in the same place.
+  // Slice 16 (§3.15): the board search filter — `matchTask` over the
+  // same field list as the palette (title, description, project fields,
+  // section name, link titles+URLs, checklist titles), applied on the
+  // settled (debounced) query.
   const all = useMemo(
     () =>
       data.tasks.filter(
@@ -93,9 +126,9 @@ export function BoardView() {
           !t.inbox &&
           (!t.projectId || !['archived', 'on hold', 'completed'].includes(ps.find((p) => p.id === t.projectId)?.status ?? '')) &&
           (filterProject === 'all' || (filterProject === 'personal' ? !t.projectId : t.projectId === filterProject)) &&
-          matchTask(t, '', ps),
+          matchTask(t, settledQuery, ps),
       ),
-    [data.tasks, ps, filterProject],
+    [data.tasks, ps, filterProject, settledQuery],
   );
   const filtered = useMemo(() => all.filter((t) => priority === 'all' || quadrant(t) === priority), [all, priority]);
   // G-16: the Hide toggles apply in Matrix view too — the filtered list
@@ -223,10 +256,11 @@ export function BoardView() {
           setQuadrant={setQuadrant}
           openDetail={openDetail}
           askDelete={askDelete}
+          highlight={settledQuery}
         />
       );
     },
-    [taskById, projectById, matrix, draggingId, move, setQuadrant, openDetail, askDelete],
+    [taskById, projectById, matrix, draggingId, move, setQuadrant, openDetail, askDelete, settledQuery],
   );
 
   const onDropColumn = (status: string) => (e: React.DragEvent) => {
@@ -369,7 +403,39 @@ export function BoardView() {
         <div className="toolbar-left">
           <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} aria-label="Filter projects" />
           <Select value={priority} onChange={(v) => updateParams({ priority: v })} options={priorityOptions} aria-label="Filter priorities" />
-          <span className="muted count-label" aria-live="polite">{`${filtered.length} tasks`}</span>
+          {/* Slice 16 (§3.15): board search filter. The input never takes
+              focus on load; the count is the single `aria-live="polite"`
+              region for both filter and search changes (§3.16). */}
+          <div className="board-search" role="search">
+            <Icon name="search" size={16} />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search tasks"
+              aria-label="Search tasks"
+              autoComplete="off"
+            />
+            {query ? (
+              <button
+                type="button"
+                className="board-search-clear"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQuery('');
+                  updateParams({ q: null });
+                }}
+              >
+                <Icon name="x" size={15} />
+              </button>
+            ) : null}
+            <kbd aria-hidden="true">Ctrl K</kbd>
+          </div>
+          <span className={`muted count-label${settledQuery ? ' searching' : ''}`} aria-live="polite">
+            {settledQuery
+              ? `${filtered.length} ${filtered.length === 1 ? 'result' : 'results'} for '${settledQuery}'`
+              : `${filtered.length} tasks`}
+          </span>
         </div>
         <div className="toolbar-right">
           <div className="view-switch">
@@ -401,7 +467,23 @@ export function BoardView() {
         </div>
       </div>
 
-      {matrix ? (
+      {settledQuery && filtered.length === 0 ? (
+        // §3.15 no-results state: the count above already says
+        // "0 results for '…'" — this is the recovery action, not a
+        // second count.
+        <div className="board-empty">
+          <p>No tasks match &apos;{settledQuery}&apos;.</p>
+          <Button
+            className="button subtle"
+            onClick={() => {
+              setQuery('');
+              updateParams({ q: null });
+            }}
+          >
+            Clear search
+          </Button>
+        </div>
+      ) : matrix ? (
         <div className="matrix-grid">
           {QUADRANTS.slice(0, 4).map(([q, l, d]) => {
             const ts = cellTasks[q] ?? [];
