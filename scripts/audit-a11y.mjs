@@ -1,0 +1,77 @@
+import { chromium } from 'playwright-core';
+import fs from 'node:fs';
+import path from 'node:path';
+// Accessibility audit: runs axe-core against the built app's main views
+// (dark + light theme) and writes /tmp/axe-results.json. Usage:
+//   npm run build && node scripts/audit-a11y.mjs   (serve dist on :4173 first)
+// Exit code 0 always — this script reports, it does not gate. Read the JSON
+// and fix what it finds; do not claim conformance from this run alone.
+const AXE = path.resolve('node_modules/axe-core/axe.min.js');
+const exe = fs.readdirSync(process.env.HOME + '/.cache/ms-playwright').find((d) => d.startsWith('chromium-') && !d.includes('headless'));
+const exePath = `${process.env.HOME}/.cache/ms-playwright/${exe}/chrome-linux64/chrome`;
+const browser = await chromium.launch({ executablePath: exePath, args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+async function runAxe(view) {
+  await page.addScriptTag({ path: AXE });
+  const res = await page.evaluate(async () => {
+    const r = await window.axe.run(document, { resultTypes: ['violations'] });
+    return r.violations.map((v) => ({
+      id: v.id, impact: v.impact, description: v.description,
+      nodes: v.nodes.map((n) => ({ target: n.target, summary: n.failureSummary })),
+    }));
+  });
+  return { view, violations: res };
+}
+
+const results = [];
+await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
+await page.getByRole('heading', { name: 'Your board' }).waitFor({ timeout: 10000 });
+results.push(await runAxe('board-dark'));
+await page.getByRole('button', { name: 'Matrix', exact: true }).click();
+await page.locator('.matrix-grid').waitFor();
+results.push(await runAxe('matrix-dark'));
+await page.locator('.view-switch').getByRole('button', { name: 'Board', exact: true }).click();
+await page.locator('.nav-item').filter({ hasText: 'Projects' }).click();
+await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
+results.push(await runAxe('projects-dark'));
+await page.locator('.project-card').filter({ hasText: 'Trace' }).click();
+await page.getByRole('heading', { name: 'Trace', exact: true }).waitFor();
+results.push(await runAxe('project-dark'));
+// Task drawer
+await page.locator('.task-row .row-title').first().click();
+await page.locator('.drawer').waitFor();
+results.push(await runAxe('drawer-dark'));
+await page.keyboard.press('Escape');
+await page.locator('.nav-item').filter({ hasText: 'Focus' }).click();
+await page.getByRole('heading', { name: 'Focus', exact: true }).waitFor();
+results.push(await runAxe('focus-dark'));
+await page.locator('.nav-item').filter({ hasText: 'Settings' }).click();
+await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+results.push(await runAxe('settings-dark'));
+// Capture modal
+await page.getByRole('button', { name: 'New task', exact: true }).click();
+await page.locator('.modal').waitFor();
+results.push(await runAxe('capture-modal-dark'));
+await page.keyboard.press('Escape');
+// Light theme board
+await page.evaluate(() => localStorage.setItem('axis.theme', 'light'));
+await page.reload({ waitUntil: 'networkidle' });
+await page.getByRole('heading', { name: 'Your board' }).waitFor({ timeout: 10000 });
+results.push(await runAxe('board-light'));
+
+const total = results.reduce((n, r) => n + r.violations.length, 0);
+const byImpact = {};
+for (const r of results) for (const v of r.violations) byImpact[v.impact] = (byImpact[v.impact] || 0) + 1;
+fs.writeFileSync('/tmp/axe-results.json', JSON.stringify(results, null, 2));
+console.log(`VIEWS: ${results.length}, TOTAL VIOLATIONS: ${total}, BY IMPACT: ${JSON.stringify(byImpact)}`);
+for (const r of results) {
+  console.log(`--- ${r.view}: ${r.violations.length} violation(s)`);
+  for (const v of r.violations) console.log(`  [${v.impact}] ${v.id}: ${v.description} (${v.nodes.length} node(s))`);
+}
+console.log('PAGE ERRORS:', JSON.stringify(errors));
+await browser.close();

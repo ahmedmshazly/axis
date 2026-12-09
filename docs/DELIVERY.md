@@ -1,5 +1,213 @@
 # Axis · Delivery record — 2026-12-09
 
+## Gaps-2 work (branch `axis/gaps-2`, preview only — NOT merged to main)
+
+**Shared-doc hazard — read before verifying a preview:** preview and
+production share the one live Firestore workspace document
+(`users/<uid>/private/workspace`). A preview save writes the new schema;
+production on old code will reject its next save (400, "Invalid workspace
+fields") until the slice is merged, because the server Zod schema is
+strict. Merge promptly after verifying each slice. The app surfaces the
+400 as a visible error and keeps the pre-save data, so nothing is silently
+lost — but production saves will fail until the merge lands.
+
+### Slice 1 — Done-age policy (FR-25), done 2026-12-09
+- Workspace gains `settings: {doneAgeDays}` (default 30; 7/14/30/90 or
+  Never). Missing or invalid settings are normalized to the default, so
+  the live document (no settings yet) loads fine.
+- `applyDoneAgePolicy` archives done tasks whose `completedAt` is older
+  than the cutoff (done tasks without `completedAt` are left alone; already
+  archived tasks untouched). It runs once on app mount (silent unless it
+  archives something, then a toast says how many) and immediately when the
+  setting changes in Settings → Done hygiene. Archived tasks are visible
+  and restorable in the Archive view.
+- Server Zod schema accepts optional `settings`; `removeSection` now
+  preserves workspace keys it used to drop. Contracts updated.
+- Tests: 17/17 domain tests pass (5 new). Syntax, typecheck, Vite build
+  pass. Local Chromium check of the built app: seeded an old done task
+  (Oct 1), a 10-day-old done task and an open task — mount archived only
+  the old one (toast shown), Archive listed it, Settings showed Done
+  hygiene, switching 30 → 7 days archived the 10-day-old one, board kept
+  only the open task, zero page errors.
+- Not yet browser-verified on a preview deployment; server-side Zod
+  acceptance of `settings` will be proven when the preview client saves
+  (see hazard note above).
+
+### Slice 2 — Matrix drag (FR-05), done 2026-12-09
+- Cards are now draggable in the Matrix view (they were not). Dropping a
+  card on a quadrant cell — or on another card — sets its priority to that
+  quadrant (Do now = important+urgent, Plan = important, Simplify =
+  urgent, Reconsider = neither, Unclassified = both null). Status and
+  order are untouched; the move is undoable via the toast. Keyboard
+  alternative already existed (task drawer Importance/Urgency selects)
+  and is unchanged.
+- Domain `setQuadrant` is pure and tested per quadrant plus no-ops.
+- Tests: 19/19 domain tests pass (2 new). Syntax, typecheck, Vite build
+  pass. Local Chromium check of the built app: seeded a Q2 and a Q3 task,
+  dragged Q2 → Q3 (toast "Priority set to Simplify", task moved), dragged
+  it back to Q2, reloaded — still in Q2, zero page errors.
+- Not yet browser-verified on a preview deployment.
+
+
+
+### Slice 3 — Recurrence (FR-26), done 2026-12-09
+- Task gains optional `recurrence: {freq: daily|weekly|monthly,
+  interval: 1–365}`. Completing a recurring task (any path: card button,
+  drawer, status select, drag to Done) marks it done and spawns the next
+  instance: same title/project/section/priority/links, checklist reset to
+  unchecked, due advanced past the completion day (overdue recurring tasks
+  skip forward, never spawn in the past), monthly clamps to month-end
+  (Jan 31 → Feb 28, Feb 29 in leap years). Non-recurring completion is
+  unchanged. No end date in v1 — recorded as a known limit.
+- Drawer gains Repeats (Never/Daily/Weekly/Monthly) and "Repeat every"
+  fields; cards show a repeat indicator (Daily / Every 2 weeks / …).
+  Old tasks without `recurrence` validate and load fine (field optional
+  client- and server-side); new tasks default to no recurrence.
+- Tests: 23/23 domain tests pass (4 new: next-occurrence math incl.
+  month-end clamp, spawn semantics, completion spawning, recurrence
+  validation). Syntax, typecheck, Vite build pass. Local Chromium check
+  of the built app: completed a daily task due today → original in Done,
+  new instance in To do due Dec 10 with Daily indicator; changed the new
+  instance to Monthly in the drawer; a fresh page (true reload, no
+  re-seed) showed both instances with Monthly + Daily, zero page errors.
+  (Also re-ran slice 2's check with the fixed reload method: matrix drag
+  persists across a fresh page.)
+- Not yet browser-verified on a preview deployment. Note: dragging a
+  recurring task onto a specific Done card completes it but ignores the
+  drop position (lands at the end of Done) — minor, accepted.
+
+### Slice 4 — Reminders (FR-26), done 2026-12-09
+- Settings gain `remindersEnabled` (default off — notifications are
+  opt-in). Focus page gains a "Due soon" section (overdue, due today, due
+  tomorrow; done/archived/dateless excluded; inbox tasks with a due date
+  included). While the app is open, it checks on load and every 5 minutes
+  and fires one browser notification per overdue / due-today task (once
+  per session per task; click focuses the tab). Enabling the toggle
+  requests Notification permission from the user gesture; the Settings
+  panel shows the current permission and explains when it is blocked.
+- Honest limit: no push service and no server scheduler — notifications
+  only fire while the app is open in a tab. A free Vercel Cron route was
+  considered and not built: with no push infrastructure there is nothing
+  a cron job could deliver to; that remains deferred, not silently
+  downgraded.
+- Tests: 26/26 domain tests pass (3 new: due-group boundaries/sorting,
+  reminders-flag validation). Syntax, typecheck, Vite build pass. Local
+  Chromium check with a stubbed Notification API: on load it fired
+  exactly "Axis — overdue" and "Axis — due today" for the right tasks;
+  Focus listed overdue/today/tomorrow and excluded done/dateless; the
+  Settings toggle turned reminders off and the off state persisted on a
+  fresh page; zero page errors.
+- Not yet browser-verified on a preview deployment.
+
+### Slice 5 — PWA (FR-26), done 2026-12-09
+- `public/manifest.webmanifest` (name Axis, standalone, theme #111716,
+  192/512 icons from `public/brand`), `public/sw.js`, manifest +
+  apple-touch-icon links in `index.html`, production-only SW
+  registration in `src/main.js` (a failed registration never breaks the
+  app).
+- SW strategy: precache the shell (/, index.html, brand art, manifest)
+  plus the hashed JS/CSS bundles; navigation is network-first with a
+  cached-shell fallback; static assets are cache-first with background
+  revalidation; `/api/*` is never cached. The hashed bundles are
+  injected at build time by `scripts/build-sw.mjs` (runs in `npm run
+  build` after Vite; refuses to run if its marker is missing). First
+  version of this slice failed the offline test for exactly that reason
+  — the SW installed before the bundles were ever fetched, so they were
+  never cached — and the build-time precache is the fix.
+- Honest limit: the offline shell and local mode work fully offline
+  (tasks can be created while offline); cloud mode still needs
+  connectivity to load the workspace, and there is no background sync of
+  cloud writes made offline. Installability itself (the browser's install
+  prompt) is not asserted here — the manifest + SW + icons are the
+  installable baseline, and the parent can confirm the prompt in a real
+  browser.
+- Tests: no new domain tests (no domain behaviour changed). Syntax,
+  typecheck, Vite build pass (build now prints the precache list).
+  Local Chromium check of the built app: manifest serves (name Axis,
+  standalone, 2 icons), SW registered/active at root scope, offline
+  reload renders the board with the seeded task, creating a task while
+  offline works (lands in Inbox), zero page errors.
+- Not yet browser-verified on a preview deployment.
+
+### Slice 6 — WCAG audit (NFR-01), done 2026-12-09
+- axe-core 4.14.1 added as a devDependency; `scripts/audit-a11y.mjs`
+  (`npm run audit:a11y`) runs it against the built app in local
+  Chromium over 9 views (board, matrix, projects, project page, task
+  drawer, focus, settings, capture modal in dark; board in light).
+- First run found 13 violations; all fixed, final run **0 violations**
+  (details in `docs/ACCESSIBILITY_AUDIT.md`): light-theme `--faint`
+  darkened `#63776d` → `#55685e` (4.01–4.3:1 → 5.0–5.35:1); Search
+  button renamed to "Search Ctrl K" with the `kbd` hint aria-hidden
+  (plus a real space in the visible label — React rendered "SearchCtrl
+  K" as one token, which no accessible name could contain); sidebar and
+  project-context asides labelled; task drawer changed from
+  `<aside role="dialog">` to `<div role="dialog">`.
+- Honest limit: this is an automated axe-core pass only, **not** a WCAG
+  2.2 AA conformance claim — no manual screen-reader pass, keyboard-only
+  walkthrough, 200% zoom, or RTL test was done; those remain untested
+  and are recorded in the audit doc.
+- Tests: 26/26 domain tests pass (no domain behaviour changed). Syntax,
+  typecheck, Vite build pass.
+- Not yet browser-verified on a preview deployment.
+
+### Slice 7 — Performance benchmarks (NFR-02), done 2026-12-09
+- Lighthouse 13.7.0 added as a devDependency;
+  `scripts/benchmark-perf.mjs` (`npm run benchmark:perf`) runs Lighthouse
+  (desktop + mobile presets) on the demo workspace and a Playwright
+  scaling harness at 10/50/200/500 tasks. Full numbers in
+  `docs/PERFORMANCE_BENCHMARKS.md` (two runs each — the VM is noisy, so
+  ranges are reported, not single numbers).
+- Results: LCP 0.2–0.9 s (target ≤2.5 s, **pass**), CLS 0 (target ≤0.1,
+  **pass**), bundle 194 KB JS / 25 KB CSS, load-to-board ≤1.4 s even at
+  500 tasks. INP **unmeasured in the lab** (a cold Lighthouse run has
+  no real interaction; TBT as proxy swings 28 ms–2,328 ms on this VM);
+  matrix-switch interaction is ≤112 ms up to 200 tasks but ~290–580 ms
+  at 500 tasks on this hardware. 60 fps not proven (no frame-rate
+  profile; worst long task 688 ms at 500 tasks).
+- Tests: 26/26 domain tests pass (no domain behaviour changed). Syntax,
+  typecheck, Vite build pass.
+- Not yet browser-verified on a preview deployment.
+
+### Slice 8 — Firestore backup/restore (FR-26), done 2026-12-09
+- `scripts/backup-workspace.mjs` (read-only, writes a timestamped JSON
+  backup under gitignored `backups/`) and
+  `scripts/restore-workspace.mjs` (`--dry-run` by default; `--force`
+  required to write; refuses wrong-uid/wrong-project/invalid-workspace
+  backups; bumps revision to `max(current, backup)+1` so stale app
+  sessions fail their next save and reload instead of overwriting the
+  restore; verifies by read-back). Key comes from env only, never from a
+  file in the repo. Docs: `docs/BACKUP_RESTORE.md`.
+- Tested against the local Firestore emulator (Java 21 + firebase-tools,
+  `FIRESTORE_EMULATOR_HOST`; the VM needs
+  `JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true"` or the emulator
+  serves 503s — see `docs/EMULATOR_TESTS.md`): `scripts/test-backup-restore.mjs`
+  passes **10/10** — backup, simulated loss, dry-run no-op, restore to
+  revision 9 with both tasks, both refusals, nothing changed by refusals.
+- Honest limit: the live backup path was not run from this VM — it needs
+  the real service-account key, which is never copied into the VM or
+  chat. A live backup is read-only; the command is in the docs.
+- Tests: 26/26 domain tests pass. Syntax, typecheck, Vite build pass.
+- Not yet browser-verified on a preview deployment.
+
+### Slice 9 — Two-account isolation / emulator tests, done 2026-12-09
+- `scripts/test-isolation.mjs` runs against the local firestore+auth
+  emulators (Java 21 + firebase-tools; `firebase.json` gained an
+  `emulators` block — firestore 8080, auth 9099, UI 4000 — without
+  which the CLI silently skips the auth emulator). Result: **20/20
+  checks pass** (details in `docs/EMULATOR_TESTS.md`).
+- Rules layer: deny-all rules deny direct reads/writes to either user's
+  doc for nobody, user-a, and user-b alike — only the Admin SDK (the
+  API) can touch the data. API layer (real `api/server.mjs`, owner
+  user-a, Auth-emulator tokens): owner GET 200 with own workspace,
+  other-user GET/PUT 403, no token 401, garbage token 401, wrong-Origin
+  PUT 403, owner PUT 200 (revision 3→4), stale-revision PUT 409.
+- Not installed: `@firebase/rules-unit-testing` (v6 needs firebase ^13,
+  v3 does not resolve against the app's firebase 11.10.0). The rules
+  layer is instead tested through the emulator's real REST API with
+  real Auth-emulator tokens — same rules engine, no extra dependency.
+- Tests: 26/26 domain tests pass. Syntax, typecheck, Vite build pass.
+- Not yet browser-verified on a preview deployment.
+
 ## What was shipped
 A working, verified production build of Axis deployed to Vercel (free Hobby tier, $0),
 from the starter ZIP Ahmed supplied. The shipped mode is **local workspace**:
