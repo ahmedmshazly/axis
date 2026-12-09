@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
@@ -153,4 +153,17 @@ test('due groups sort by due date then order',()=>{
 test('settings validation rejects non-boolean reminders flag',()=>{
   assert.throws(()=>validateWorkspace({schemaVersion:1,settings:{doneAgeDays:30,remindersEnabled:'yes'},projects:[],tasks:[]}));
   assert.ok(validateWorkspace({schemaVersion:1,settings:{doneAgeDays:30,remindersEnabled:true},projects:[],tasks:[]}));
+});
+
+test('checklist adding trims, appends unchecked, and ignores empty input',()=>{
+  const t=task({title:'T',checklist:[{id:'a',title:'Done',done:true}]});
+  const out=addChecklistItem(t,'  New item  ');
+  assert.equal(out.length,2);
+  assert.equal(out[1].title,'New item');
+  assert.equal(out[1].done,false);
+  assert.notEqual(out[1].id,'a');
+  assert.equal(t.checklist.length,1);
+  assert.equal(addChecklistItem(t,''),t.checklist);
+  assert.equal(addChecklistItem(t,'   '),t.checklist);
+  assert.equal(addChecklistItem(t,null),t.checklist);
 });
