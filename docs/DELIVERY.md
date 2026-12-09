@@ -18,7 +18,13 @@ except when Ahmed exports JSON himself.
   record. Note: that test task now sits in that browser's local storage for
   this site — delete it from the board, or use Settings → Clear demo data to
   start empty.
-- Repository: https://github.com/ahmedmshazly/axis (created by Ahmed 2026-12-09; **public**, not private — see note below). First push: the full text snapshot from `~/workspace/axis-studio/`, branch `main`. Vercel project `axis` is Git-linked to it; pushes to `main` deploy automatically.
+- Repository: https://github.com/ahmedmshazly/axis (created by Ahmed 2026-12-09; **public**, not private — see note below). First push landed 2026-12-09 via the GitHub CLI in the VM (the connector's push kept failing with 403 despite the App having all-repo access): commit `e3f1e88` on `main`, 67 files including all 12 PNGs, verified by reading the commit and `package.json` back through the connector.
+- Vercel Git link: connected 2026-12-09 via the dashboard (the connector's
+  create_git_project returns 409 because the project already exists).
+  Production branch `main`; build settings verified in the dashboard:
+  framework Vite, install `npm ci`, build `npm run build`, output `dist`.
+  Pushes to `main` now deploy automatically. First Git-triggered deployment
+  (this commit): pending verification at time of writing.
 
 ## Baseline (starter, as received)
 - Domain tests 8/8 passed, syntax checks passed, strict contracts typecheck passed.
@@ -88,9 +94,15 @@ except when Ahmed exports JSON himself.
   Ahmed then created the repo himself. Note: it is **public**, not private
   as the master prompt specified — Ahmed can flip it to private in GitHub
   Settings → General → Danger Zone if he wants it private; nothing in the
-  code depends on the visibility. The first push was the text snapshot
-  (55 files; the 12 PNGs cannot go through the connector, which accepts
-  UTF-8 text only — see below).
+  code depends on the visibility. The connector's push also kept failing
+  with the same 403 even after Ahmed's screenshot showed the App set to
+  "All repositories" with read/write access, so the push went through the
+  GitHub CLI in the VM instead (device-flow authorization approved in
+  Ahmed's browser; a second authorization added the `workflow` scope so the
+  CI file could be pushed). The CLI sign-in lives in the VM
+  (`~/.config/gh/hosts.yml`); Ahmed can revoke it any time from GitHub
+  Settings → Applications → Authorized OAuth Apps, or with
+  `gh auth logout`.
 
 ## Firebase cloud setup (2026-12-09, Spark free plan)
 - Firebase project `axis-ahmdmshazly` (project number 712022088473), Spark
