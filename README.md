@@ -44,7 +44,7 @@ Read `docs/DEPLOYMENT.md` before setting `.env`. The cloud path is Google Sign-I
 - `docs/SRS.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/DEPLOYMENT.md`, `docs/QA_AND_GAPS.md`: product and engineering direction.
 - `src/`: actual React UI, pure domain logic, design tokens, Firebase adapter, TypeScript contracts.
 - `api/`: Express/Firebase Admin integration starter.
-- `public/brand/`: original assets; `media/`: captured application screenshots and visual references.
+- `public/brand/`: v2 brand assets (Phase 2 identity, dot at (32,27)); `media/`: captured application screenshots and visual references.
 - `tests/`: runnable domain tests; `scripts/browser-smoke.py`: browser checks against the inline preview (Python Playwright + Chromium).
 
 ## Status

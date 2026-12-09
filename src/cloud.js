@@ -34,11 +34,19 @@ export async function mountCloud(root, App) {
   const auth = getAuth(initializeApp(config));
   await setPersistence(auth, browserSessionPersistence);
 
+  // The auth shell honours the stored theme (same key the app uses) so the
+  // v2 logomark variant matches the shell's colours; dark is the default.
+  let storedTheme = null;
+  try { storedTheme = localStorage.getItem('axis.theme'); } catch { /* private mode: stay dark */ }
+  const authTheme = storedTheme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = authTheme;
+  const markSrc = authTheme === 'light' ? '/brand/logomark-light.svg' : '/brand/logomark-dark.svg';
+
   // The auth shell: one card, re-rendered as the sign-in state changes.
   const card = (title, text, children) => root.render(
     h('main', {className: 'auth-shell'},
       h('div', {className: 'auth-card'},
-        h('img', {src: '/brand/mark.svg', alt: 'Axis'}),
+        h('img', {src: markSrc, alt: 'Axis'}),
         h('h1', null, title),
         text && h('p', null, text),
         children)));
