@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,foldSearch,splitHighlight,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem,tryRestoreWorkspace,pickRestorableCopy,deleteTask,deleteProject} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,foldSearch,splitHighlight,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem,tryRestoreWorkspace,pickRestorableCopy,deleteTask,deleteProject,validateRecurrenceEnd,daysBetween} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
@@ -218,4 +218,95 @@ test('delete task removes only that task; delete project removes the project and
   assert.deepEqual(out2.tasks.map(t=>t.id),[c.id,d.id]);
   assert.deepEqual(deleteProject(w,'missing'),w);
   assert.equal(w.tasks.length,4);
+});
+
+// ---- Slice 12 (D-21): recurrence end date `endsOn` --------------------
+test('recurrence endsOn: spawn stops at the end, inclusive of the end date',()=>{
+  const t=task({title:'Water plants',due:'2026-12-01',recurrence:{freq:'daily',interval:1,endsOn:'2026-12-10'}});
+  const last=spawnRecurrence(t,'2026-12-09');
+  assert.equal(last.due,'2026-12-10');
+  assert.deepEqual(last.recurrence,{freq:'daily',interval:1,endsOn:'2026-12-10'});
+  // Past the end there is no next instance at all.
+  assert.equal(spawnRecurrence(t,'2026-12-10'),null);
+  // An end before the next spawnable occurrence ends the series now.
+  const short=task({title:'Short',due:'2026-12-01',recurrence:{freq:'daily',interval:1,endsOn:'2026-12-05'}});
+  assert.equal(spawnRecurrence(short,'2026-12-09'),null);
+  // Weekly: end on the next occurrence spawns once, then stops.
+  const w=task({title:'Weekly',due:'2026-12-07',recurrence:{freq:'weekly',interval:1,endsOn:'2026-12-14'}});
+  assert.equal(spawnRecurrence(w,'2026-12-09').due,'2026-12-14');
+  assert.equal(spawnRecurrence(w,'2026-12-14'),null);
+});
+test('recurrence endsOn: completing the last instance appends nothing',()=>{
+  const r=task({title:'Daily',due:'2026-12-09',recurrence:{freq:'daily',interval:1,endsOn:'2026-12-10'},order:1024});
+  const once=task({title:'Once',order:2048});
+  const out=completeTask([r,once],r.id,'2026-12-09');
+  assert.equal(out.length,3);
+  const next=out.find(t=>t.title==='Daily'&&t.id!==r.id);
+  assert.equal(next.due,'2026-12-10');
+  const done=completeTask(out,next.id,'2026-12-10');
+  assert.equal(done.length,3);
+  assert.equal(done.filter(t=>t.title==='Daily').length,2);
+});
+test('recurrence schema: endsOn accepted, bad endsOn and endsAfter rejected',()=>{
+  const w=emptyWorkspace();
+  w.tasks.push(task({title:'Ends',recurrence:{freq:'daily',interval:1,endsOn:'2026-12-31'}}));
+  w.tasks.push(task({title:'No end',recurrence:{freq:'weekly',interval:2}}));
+  assert.ok(validateWorkspace(w));
+  const bad=task({title:'Bad',recurrence:{freq:'daily',interval:1,endsOn:'2026-02-30'}});
+  assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[bad]}));
+  // `endsAfter` is deferred (D-21) — the strict schema rejects it, so no
+  // workspace can smuggle in the unbuilt end condition.
+  const after=task({title:'After',recurrence:{freq:'daily',interval:1,endsAfter:5}});
+  assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[after]}));
+});
+test('validateRecurrenceEnd rejects an end before the next occurrence',()=>{
+  const day='2026-12-09';
+  const t=task({title:'Daily',due:'2026-12-09',recurrence:{freq:'daily',interval:1}});
+  assert.match(validateRecurrenceEnd(t,'2026-12-09',day),/2026-12-10/);
+  assert.equal(validateRecurrenceEnd(t,'2026-12-10',day),null);
+  assert.equal(validateRecurrenceEnd(t,'2026-12-15',day),null);
+  assert.equal(validateRecurrenceEnd(t,'',day),null);
+  assert.match(validateRecurrenceEnd(t,'2026-02-30',day),/real date/);
+  // The "next occurrence" is the next instance that would actually spawn
+  // (advanced past today), not the one right after a stale due date.
+  const stale=task({title:'Stale',due:'2026-12-01',recurrence:{freq:'daily',interval:1}});
+  assert.match(validateRecurrenceEnd(stale,'2026-12-05',day),/2026-12-10/);
+  assert.equal(validateRecurrenceEnd(stale,'2026-12-10',day),null);
+  assert.equal(daysBetween('2026-12-08','2026-12-10'),2);
+  assert.equal(daysBetween('2026-12-10','2026-12-10'),0);
+});
+
+// ---- Slice 12 (F-06/G-14): Focus reasons from actual properties ------
+test('focus reasons come from the task, never the quadrant',()=>{
+  const day='2026-12-10';
+  const reasonOf=(t,projects=[])=>focus([t],projects,day)[0].reason;
+  assert.equal(reasonOf(task({title:'Overdue 2',due:'2026-12-08'})),'Overdue by 2 days');
+  assert.equal(reasonOf(task({title:'Overdue 1',due:'2026-12-09'})),'Overdue by 1 day');
+  assert.equal(reasonOf(task({title:'Today',due:'2026-12-10'})),'Due today');
+  assert.equal(reasonOf(task({title:'Pinned',pinned:true})),'Pinned by you');
+  assert.equal(reasonOf(task({title:'Sched',scheduled:'2026-12-10'})),'Scheduled today');
+  assert.equal(reasonOf(task({title:'Doing',status:'progress'})),'In progress');
+  assert.equal(reasonOf(task({title:'Future',due:'2026-12-20'})),'Due 2026-12-20');
+  const p=project({id:'p',name:'Trace'});
+  assert.equal(reasonOf(task({title:'Proj',projectId:'p'}),[p]),'In Trace');
+  assert.equal(reasonOf(task({title:'Plain'})),'Ready to work on');
+  // Most time-specific reason wins when several apply.
+  assert.equal(reasonOf(task({title:'Both',due:'2026-12-08',pinned:true})),'Overdue by 2 days');
+  assert.equal(reasonOf(task({title:'Both',due:'2026-12-10',pinned:true})),'Due today');
+  // No reason is ever a quadrant label, whatever the task's priority is.
+  const banned=['Important and urgent','Important','Urgent','Do now','Plan','Simplify','Reconsider'];
+  const many=[
+    task({title:'Q1',important:true,urgent:true,due:'2026-12-20'}),
+    task({title:'Q2',important:true,urgent:false}),
+    task({title:'Q3',important:false,urgent:true,status:'progress'}),
+    task({title:'Q4',important:false,urgent:false,pinned:true}),
+    task({title:'None',important:null,urgent:null}),
+  ];
+  for(const {reason} of focus(many,[],day)) assert.ok(!banned.includes(reason),`banned reason: ${reason}`);
+  // Ranking still puts a pinned task first even though its reason is not
+  // the quadrant — the quadrant ranks, it does not label.
+  const ranked=focus([task({title:'Overdue Q1',important:true,urgent:true,due:'2026-12-08'}),task({title:'Pinned plain',pinned:true})],[],day);
+  assert.equal(ranked[0].task.title,'Pinned plain');
+  assert.equal(ranked[0].reason,'Pinned by you');
+  assert.equal(ranked[1].reason,'Overdue by 2 days');
 });

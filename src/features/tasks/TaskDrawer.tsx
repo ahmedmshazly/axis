@@ -4,12 +4,14 @@
 // per DESIGN_SYSTEM.md §3.8 — with inline validation that keeps the user's
 // input (G-04), toast-safe placement via the App-level `toast-left` class
 // (G-02), and the drawer inert while a confirmation opened from it sits
-// above it (one overlay at a time, §3.8). Same fields as before: editable
-// title, field grid, priority note, description, checklist (with the Slice 1
-// `namedItem` fix), resources, pin, footer actions. No new fields, no
-// recurrence end-date UI (Slice 12), no onboarding content (Slice 17).
+// above it (one overlay at a time, §3.8). Slice 12: recurrence end date
+// (D-21 — one §3.23 DatePicker, "Repeat ends"; `endsAfter` and interval
+// editing are deferred and are NOT built here). Same fields as before:
+// editable title, field grid, priority note, description, checklist (with
+// the Slice 1 `namedItem` fix), resources, pin, footer actions. No
+// onboarding content (Slice 17).
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { STATUSES, addChecklistItem, quadrant, stamp } from '../../domain.mjs';
+import { STATUSES, addChecklistItem, quadrant, stamp, validateRecurrenceEnd } from '../../domain.mjs';
 import type { Recurrence, Status } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
@@ -40,11 +42,22 @@ export function TaskDrawer() {
   // value that validates. Reset when a different task opens.
   const [titleError, setTitleError] = useState<string | null>(null);
   const [descError, setDescError] = useState<string | null>(null);
+  // Slice 12: end-date error. Set when the user picks an end before the
+  // next occurrence (the value is NOT patched, so the picker keeps the
+  // typed value — the G-04 contract). Cleared on a valid patch/clear.
+  const [endsError, setEndsError] = useState<string | null>(null);
   useEffect(() => {
     setTitleError(null);
     setDescError(null);
+    setEndsError(null);
   }, [detail]);
   if (!t) return null;
+  // The STORED end can also become invalid without the user touching it
+  // (due date or frequency changed after the end was set). That conflict
+  // is shown too — the spawn guard in the domain would silently end the
+  // series, so the drawer must surface it instead.
+  const storedEndsError = t.recurrence?.endsOn ? validateRecurrenceEnd(t, t.recurrence.endsOn) : null;
+  const endsErrorShown = endsError || storedEndsError;
   const p = data.projects.find((x) => x.id === t.projectId);
   const patch = (v: Partial<typeof t>, m?: string) => patchTask(t.id, v, m);
 
@@ -126,7 +139,19 @@ export function TaskDrawer() {
             <Select
               value={t.recurrence?.freq || ''}
               onChange={(v) =>
-                patch({ recurrence: v ? { freq: v as Recurrence['freq'], interval: t.recurrence?.interval || 1 } : null })
+                patch({
+                  recurrence: v
+                    ? {
+                        freq: v as Recurrence['freq'],
+                        interval: t.recurrence?.interval || 1,
+                        // Keep a set end across a frequency change; if it
+                        // is now before the next occurrence the stored-end
+                        // error below surfaces it instead of silently
+                        // dropping the user's end date.
+                        ...(t.recurrence?.endsOn ? { endsOn: t.recurrence.endsOn } : {}),
+                      }
+                    : null,
+                })
               }
               options={[
                 ['', 'Never'],
@@ -150,7 +175,47 @@ export function TaskDrawer() {
               />
             </Field>
           ) : null}
+          {/* Slice 12 (D-21): ONE end-date control, the existing §3.23
+              DatePicker reused through the lazy DrawerDatePicker — the
+              drawer stays lazy, no new first-paint dependency. Empty =
+              no end (the pre-Slice-12 behaviour: recur forever). */}
+          {t.recurrence ? (
+            <Field label="Repeat ends">
+              <DrawerDatePicker
+                value={t.recurrence.endsOn || ''}
+                onChange={(v) => {
+                  // Narrow once: the closure runs later, after the outer
+                  // `{t.recurrence ? …}` narrowing has expired.
+                  const r = t.recurrence;
+                  if (!r) return;
+                  if (!v) {
+                    // Clearing the end: drop the key entirely, back to
+                    // "no end" — do not store an empty string.
+                    setEndsError(null);
+                    const rest: Recurrence = { freq: r.freq, interval: r.interval };
+                    patch({ recurrence: rest });
+                    return;
+                  }
+                  const err = validateRecurrenceEnd(t, v);
+                  if (err) {
+                    // Invalid: show the error and keep the typed value in
+                    // the picker. Do NOT patch — the stored end stays
+                    // valid and no instance is lost.
+                    setEndsError(err);
+                    return;
+                  }
+                  setEndsError(null);
+                  patch({ recurrence: { ...r, endsOn: v } });
+                }}
+              />
+            </Field>
+          ) : null}
         </div>
+        {endsErrorShown ? (
+          <span id="drawer-ends-error" role="alert" className="error-text">
+            {endsErrorShown}
+          </span>
+        ) : null}
         <div className="drawer-priority">
           <span className={`priority-pill ${quadrant(t)}`}>{labelQ(quadrant(t))}</span>
           <span className="muted">Priority is independent of status.</span>

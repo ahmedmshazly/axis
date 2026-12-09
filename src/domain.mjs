@@ -35,7 +35,25 @@ export function deleteProject(workspace,id){return {...workspace,projects:worksp
 /** @param {string} dateStr @param {Recurrence} r @returns {string} */
 export function nextOccurrence(dateStr,r){const [y,m,d]=dateStr.split('-').map(Number);if(r.freq==='daily'){return new Date(Date.UTC(y,m-1,d+r.interval)).toISOString().slice(0,10);}if(r.freq==='weekly'){return new Date(Date.UTC(y,m-1,d+7*r.interval)).toISOString().slice(0,10);}const total=(m-1)+r.interval,ty=y+Math.floor(total/12),tm=total%12,last=new Date(Date.UTC(ty,tm+1,0)).getUTCDate();return new Date(Date.UTC(ty,tm,Math.min(d,last))).toISOString().slice(0,10);}
 /** @param {Task} t @param {string} [day] @returns {Task | null} */
-export function spawnRecurrence(t,day=today()){if(!t.recurrence)return null;const base=t.due||day;let next=nextOccurrence(base,t.recurrence),guard=0;while(next<=day&&guard++<366)next=nextOccurrence(next,t.recurrence);return task({title:t.title,description:t.description,projectId:t.projectId,sectionId:t.sectionId,status:'todo',important:t.important,urgent:t.urgent,due:next,scheduled:'',checklist:t.checklist.map(c=>({...c,done:false})),links:t.links.map(l=>({...l})),waitingReason:'',inbox:false,pinned:false,recurrence:t.recurrence});}
+export function spawnRecurrence(t,day=today()){if(!t.recurrence)return null;const base=t.due||day;let next=nextOccurrence(base,t.recurrence),guard=0;while(next<=day&&guard++<366)next=nextOccurrence(next,t.recurrence);
+// Slice 12 (D-21): `endsOn` bounds the recurrence — no instance spawns
+// after the end. An instance due ON the end date still spawns (the end
+// is inclusive); the first occurrence past it ends the series.
+if(t.recurrence.endsOn&&next>t.recurrence.endsOn)return null;
+return task({title:t.title,description:t.description,projectId:t.projectId,sectionId:t.sectionId,status:'todo',important:t.important,urgent:t.urgent,due:next,scheduled:'',checklist:t.checklist.map(c=>({...c,done:false})),links:t.links.map(l=>({...l})),waitingReason:'',inbox:false,pinned:false,recurrence:t.recurrence});}
+/** Whole days from `from` (ISO date) to `to` (ISO date); negative when `to` is earlier. */
+export function daysBetween(from,to){const [fy,fm,fd]=from.split('-').map(Number);const [ty,tm,td]=to.split('-').map(Number);return Math.round((Date.UTC(ty,tm-1,td)-Date.UTC(fy,fm-1,fd))/86400000);}
+/** @param {Task} t @param {string} endsOn @param {string} [day] @returns {string | null} */
+// Slice 12 (D-21): the drawer end date must be a real calendar date on or
+// after the next occurrence — an end before the next occurrence would end
+// a series that has no next instance, so it is rejected with the recovery
+// (the next occurrence date) named. Empty means "no end" and is valid.
+export function validateRecurrenceEnd(t,endsOn,day=today()){if(!endsOn)return null;if(!isValidCalendarDate(endsOn))return 'Enter a real date, e.g. 2026-12-10.';if(!t.recurrence)return null;
+// The "next occurrence" is the next instance that would actually spawn:
+// the first occurrence after today, advanced the same way
+// `spawnRecurrence` advances it — not the occurrence right after a
+// stale due date, which may already be in the past.
+let next=nextOccurrence(t.due||day,t.recurrence),guard=0;while(next<=day&&guard++<366)next=nextOccurrence(next,t.recurrence);if(endsOn<next)return `End date must be on or after the next occurrence (${next}) — pick ${next} or later, or clear the end date.`;return null;}
 /** @param {Task[]} tasks @param {string} id @param {string} [day] @returns {Task[]} */
 export function completeTask(tasks,id,day=today()){const t=tasks.find(t=>t.id===id);if(!t)return tasks;const done=moveTask(tasks,id,'done');const next=spawnRecurrence(t,day);if(!next)return done;const maxOrder=Math.max(0,...done.map(x=>x.order));return [...done,{...next,order:maxOrder+1024}];}
 /** @param {Partial<Project>} [input] @returns {Project} */
@@ -45,7 +63,18 @@ export function progress(tasks,projectId){/** @type {Array<[string, string | nul
 const ts=tasks.filter(t=>activeTask(t)&&t.projectId===projectId);const done=ts.filter(t=>t.status==='done').length;return {done,total:ts.length,percent:ts.length?Math.round(done/ts.length*100):0};}
 export function isActionable(t,projects){const p=projects.find(p=>p.id===t.projectId);return activeTask(t)&&!t.inbox&&!['done','waiting','backlog'].includes(t.status)&&(!p||p.status==='active');}
 /** @param {Task[]} tasks @param {Project[]} projects @param {string} [day] @returns {Array<{task: Task, score: number, reason: string}>} */
-export function focus(tasks,projects,day=today()){return tasks.filter(t=>isActionable(t,projects)).map(t=>{let score=0;const reasons=[];if(t.pinned){score+=100;reasons.push('Pinned by you');}if(quadrant(t)==='q1'){score+=40;reasons.push('Important and urgent');}else if(t.important){score+=20;reasons.push('Important');}else if(t.urgent){score+=10;reasons.push('Urgent');}if(t.due&&t.due<=day){score+=30;reasons.push(t.due===day?'Due today':'Overdue');}if(t.scheduled===day){score+=25;reasons.push('Scheduled today');}if(t.status==='progress'){score+=15;reasons.push('Already in progress');}return {task:t,score,reason:reasons[0]||'Ready to work on'};}).sort((a,b)=>b.score-a.score||a.task.order-b.task.order).slice(0,3);}
+// Slice 12 (F-06/G-14, DESIGN_SYSTEM.md §3.31): every reason is
+// generated from the task's ACTUAL properties — due date, pinned state,
+// scheduled date, status, project — and is true of that task. Quadrant
+// labels as reasons are BANNED: a reason that is just the quadrant
+// ("Important and urgent", "Important", "Urgent") is filler. The
+// quadrant still contributes to the RANKING score (it decides which
+// tasks make the top 3), but it never appears as the displayed reason.
+// When several reasons apply, the most time-specific wins (overdue >
+// due today > scheduled today > pinned > in progress); a task with no
+// distinguishing reason falls back to its due date, then its project —
+// something true and specific, never a bare quadrant label.
+export function focus(tasks,projects,day=today()){return tasks.filter(t=>isActionable(t,projects)).map(t=>{let score=0;const q=quadrant(t);if(q==='q1')score+=40;else if(t.important)score+=20;else if(t.urgent)score+=10;if(t.pinned)score+=100;if(t.due&&t.due<=day)score+=30;if(t.scheduled===day)score+=25;if(t.status==='progress')score+=15;let reason;if(t.due&&t.due<day){const n=daysBetween(t.due,day);reason=`Overdue by ${n} day${n===1?'':'s'}`;}else if(t.due&&t.due===day){reason='Due today';}else if(t.scheduled===day){reason='Scheduled today';}else if(t.pinned){reason='Pinned by you';}else if(t.status==='progress'){reason='In progress';}else if(t.due){reason=`Due ${t.due}`;}else{const p=projects.find(p=>p.id===t.projectId);reason=p?`In ${p.name}`:'Ready to work on';}return {task:t,score,reason};}).sort((a,b)=>b.score-a.score||a.task.order-b.task.order).slice(0,3);}
 /** @param {Task[]} tasks @param {string} id @param {Status} status @param {string | null} [beforeId] @returns {Task[]} */
 export function moveTask(tasks,id,status,beforeId=null){if(!STATUSES.some(s=>s[0]===status))return tasks;const original=tasks.find(t=>t.id===id);if(!original)return tasks;const list=tasks.filter(t=>t.id!==id&&t.status===status&&activeTask(t)&&!t.inbox).sort((a,b)=>a.order-b.order);const index=beforeId?list.findIndex(t=>t.id===beforeId):-1;list.splice(index<0?list.length:index,0,{...original,status,inbox:false,completedAt:status==='done'?(original.completedAt||stamp()):null,updatedAt:stamp()});const positions=new Map(list.map((t,i)=>[t.id,{...t,order:(i+1)*1024}]));return tasks.map(t=>positions.get(t.id)||t);}
 /** @param {Task[]} tasks @param {string} id @param {string} q @returns {Task[]} */
