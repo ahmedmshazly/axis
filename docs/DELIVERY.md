@@ -150,6 +150,24 @@ lost — but production saves will fail until the merge lands.
   typecheck, Vite build pass.
 - Not yet browser-verified on a preview deployment.
 
+### Slice 7 — Performance benchmarks (NFR-02), done 2026-12-09
+- Lighthouse 13.7.0 added as a devDependency;
+  `scripts/benchmark-perf.mjs` (`npm run benchmark:perf`) runs Lighthouse
+  (desktop + mobile presets) on the demo workspace and a Playwright
+  scaling harness at 10/50/200/500 tasks. Full numbers in
+  `docs/PERFORMANCE_BENCHMARKS.md` (two runs each — the VM is noisy, so
+  ranges are reported, not single numbers).
+- Results: LCP 0.2–0.9 s (target ≤2.5 s, **pass**), CLS 0 (target ≤0.1,
+  **pass**), bundle 194 KB JS / 25 KB CSS, load-to-board ≤1.4 s even at
+  500 tasks. INP **unmeasured in the lab** (a cold Lighthouse run has
+  no real interaction; TBT as proxy swings 28 ms–2,328 ms on this VM);
+  matrix-switch interaction is ≤112 ms up to 200 tasks but ~290–580 ms
+  at 500 tasks on this hardware. 60 fps not proven (no frame-rate
+  profile; worst long task 688 ms at 500 tasks).
+- Tests: 26/26 domain tests pass (no domain behaviour changed). Syntax,
+  typecheck, Vite build pass.
+- Not yet browser-verified on a preview deployment.
+
 ## What was shipped
 A working, verified production build of Axis deployed to Vercel (free Hobby tier, $0),
 from the starter ZIP Ahmed supplied. The shipped mode is **local workspace**:
