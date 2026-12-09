@@ -135,7 +135,7 @@ export interface AxisContextValue {
   openModal: (modal: ModalState) => void;
   closeModal: () => void;
   modalPatch: (patch: Partial<ModalState>) => void;
-  openCapture: (status?: Status, projectId?: string | null, sectionId?: string | null, inbox?: boolean) => void;
+  openCapture: (status?: Status, projectId?: string | null, sectionId?: string | null, inbox?: boolean, title?: string) => void;
   createTask: () => void;
   createProject: () => void;
   openDetail: (id: string) => void;
@@ -359,8 +359,8 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   }, []);
 
   const openCapture = useCallback(
-    (status: Status = 'todo', projectId: string | null = null, sectionId: string | null = null, inbox = true) =>
-      openModal({ type: 'capture', title: '', status, projectId, sectionId, inbox }),
+    (status: Status = 'todo', projectId: string | null = null, sectionId: string | null = null, inbox = true, title = '') =>
+      openModal({ type: 'capture', title, status, projectId, sectionId, inbox }),
     [openModal],
   );
 

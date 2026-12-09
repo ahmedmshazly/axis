@@ -50,7 +50,55 @@ export function focus(tasks,projects,day=today()){return tasks.filter(t=>isActio
 export function moveTask(tasks,id,status,beforeId=null){if(!STATUSES.some(s=>s[0]===status))return tasks;const original=tasks.find(t=>t.id===id);if(!original)return tasks;const list=tasks.filter(t=>t.id!==id&&t.status===status&&activeTask(t)&&!t.inbox).sort((a,b)=>a.order-b.order);const index=beforeId?list.findIndex(t=>t.id===beforeId):-1;list.splice(index<0?list.length:index,0,{...original,status,inbox:false,completedAt:status==='done'?(original.completedAt||stamp()):null,updatedAt:stamp()});const positions=new Map(list.map((t,i)=>[t.id,{...t,order:(i+1)*1024}]));return tasks.map(t=>positions.get(t.id)||t);}
 /** @param {Task[]} tasks @param {string} id @param {string} q @returns {Task[]} */
 export function setQuadrant(tasks,id,q){const map={q1:[true,true],q2:[true,false],q3:[false,true],q4:[false,false],none:[null,null]};const pair=map[q];if(!pair)return tasks;if(!tasks.some(t=>t.id===id))return tasks;return tasks.map(t=>t.id===id?{...t,important:pair[0],urgent:pair[1],updatedAt:stamp()}:t);}
-export function matchTask(t,query,projects){const p=projects.find(p=>p.id===t.projectId);const section=p?.sections.find(s=>s.id===t.sectionId);return [t.title,t.description,p?.name,p?.description,p?.objective,p?.notes,section?.name,...t.links.map(l=>l.title),...t.links.map(l=>l.url),...t.checklist.map(c=>c.title)].join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase().trim());}
+// Slice 16 (DESIGN_SYSTEM.md §3.15): search is case-insensitive AND
+// diacritic-insensitive — "cafe" finds "café". Folding is NFD +
+// combining-mark strip + lowercase; it is defined here so `matchTask`
+// and `splitHighlight` share one implementation, and the palette
+// (which may not import the domain, D-22) carries its own copy.
+export function foldSearch(s) {
+  return (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+}
+export function matchTask(t,query,projects){const p=projects.find(p=>p.id===t.projectId);const section=p?.sections.find(s=>s.id===t.sectionId);const q=foldSearch(query).trim();if(!q)return true;return foldSearch([t.title,t.description,p?.name,p?.description,p?.objective,p?.notes,section?.name,...t.links.map(l=>l.title),...t.links.map(l=>l.url),...t.checklist.map(c=>c.title)].join(' ')).includes(q);}
+// Slice 16 (§3.15): split `text` into {text, match} segments for the
+// <mark> highlight in card titles. Matching uses the same folding as
+// `matchTask`, but the segments keep the ORIGINAL characters — so a
+// query "cafe" highlights "café" whole. Folding is applied per original
+// character and the folded offsets are mapped back, because NFD
+// stripping changes string length. Only the first match is marked
+// (one mark per title keeps the board quiet).
+// @param {string} text @param {string} query @returns {Array<{text: string, match: boolean}>}
+export function splitHighlight(text, query) {
+  const q = foldSearch(query).trim();
+  if (!q) return [{ text, match: false }];
+  // `starts[i]` = folded-string offset where original char i begins.
+  let folded = '';
+  const starts = [];
+  for (let i = 0; i < text.length; i++) {
+    starts.push(folded.length);
+    folded += foldSearch(text[i]);
+  }
+  const at = folded.indexOf(q);
+  if (at < 0) return [{ text, match: false }];
+  // Start char: the last original char whose folded start is <= at.
+  let start = 0;
+  for (let i = 0; i < starts.length; i++) {
+    if (starts[i] <= at) start = i;
+    else break;
+  }
+  // End char: the first original char whose folded start is >= at + q.length.
+  let end = text.length;
+  for (let i = 0; i < starts.length; i++) {
+    if (starts[i] >= at + q.length) {
+      end = i;
+      break;
+    }
+  }
+  const out = [];
+  if (start > 0) out.push({ text: text.slice(0, start), match: false });
+  out.push({ text: text.slice(start, end), match: true });
+  if (end < text.length) out.push({ text: text.slice(end), match: false });
+  return out;
+}
 /** @param {Project[]} projects @param {string} projectId @param {string} sectionId @param {number} direction @returns {Project[]} */
 export function moveSection(projects,projectId,sectionId,direction){return projects.map(p=>{if(p.id!==projectId)return p;const i=p.sections.findIndex(s=>s.id===sectionId);const j=i+direction;if(i<0||j<0||j>=p.sections.length)return p;const sections=[...p.sections];const [moved]=sections.splice(i,1);sections.splice(j,0,moved);return {...p,sections};});}
 /** @param {Workspace} workspace @param {string} projectId @param {string} sectionId @returns {Workspace} */

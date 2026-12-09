@@ -8,16 +8,16 @@
 // project-page context select is "Project status") so no view has two
 // controls named "Status".
 import { Suspense, lazy } from 'react';
-import { COLORS, STATUSES, emptyWorkspace, matchTask, removeSection, safeUrl, uid } from '../domain.mjs';
+import { COLORS, STATUSES, emptyWorkspace, matchTask, quadrant, removeSection, safeUrl, uid } from '../domain.mjs';
 import type { Status } from '../schema.js';
 import { useAxis } from '../state/axis.js';
 import { Button, Dialog, Field, Select, TextArea, TextInput } from './ui/index.js';
-import { pretty } from './format.js';
+import { dateLabel, labelQ, pretty } from './format.js';
 
 const CommandPalette = lazy(() => import('./ui/CommandPalette.js').then((m) => ({ default: m.CommandPalette })));
 
 export function Modals() {
-  const { modal, modalPatch, closeModal, createTask, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, openCapture, data } =
+  const { modal, modalPatch, closeModal, createTask, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, openCapture, toggleTheme, data } =
     useAxis();
   if (!modal) return null;
   const m = modal;
@@ -185,6 +185,14 @@ export function Modals() {
                   openCapture();
                 },
               },
+              {
+                id: 'toggle-theme',
+                label: 'Toggle theme',
+                run: () => {
+                  closeModal();
+                  toggleTheme();
+                },
+              },
               ...(
                 [
                   ['board', 'Go to Board', '/board'],
@@ -211,6 +219,7 @@ export function Modals() {
                 // titles/URLs, checklist titles).
                 const p = data.projects.find((x) => x.id === t.projectId);
                 const section = p?.sections.find((s) => s.id === t.sectionId);
+                const q = quadrant(t);
                 return {
                   id: t.id,
                   title: t.title,
@@ -227,6 +236,11 @@ export function Modals() {
                   ]
                     .filter(Boolean)
                     .join(' '),
+                  // §3.12 Axis variant: results show the task's project +
+                  // priority pill + due date.
+                  meta: p?.name,
+                  priority: q === 'none' ? undefined : { code: q, label: `${q.toUpperCase()} · ${labelQ(q) ?? ''}` },
+                  due: t.due ? dateLabel(t.due) : undefined,
                 };
               })}
             projects={data.projects.filter((p) => p.status !== 'archived').map((p) => ({ id: p.id, name: p.name }))}
@@ -237,6 +251,12 @@ export function Modals() {
             onSelectProject={(id) => {
               closeModal();
               navigateTo(`/projects/${id}`);
+            }}
+            onCreateTask={(title) => {
+              // §3.12 no-results state: Enter creates the task with the
+              // query as its title (Inbox, Backlog — the capture default).
+              closeModal();
+              openCapture('todo', null, null, true, title);
             }}
             onClose={closeModal}
           />
