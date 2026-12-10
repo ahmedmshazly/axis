@@ -385,11 +385,15 @@ test('local mode board has no Admin sidebar entry', async ({ page }) => {
 test('cloud admin: overview renders mocked totals and the honest revenue state', async ({ page }) => {
   const { errors } = await signInAsAdmin(page);
   const overview = page.locator('section', { has: page.getByRole('heading', { name: 'Overview', exact: true }) }).first();
-  await expect(overview.locator('.admin-stat', { hasText: 'Accounts' })).toContainText('4');
-  await expect(overview.locator('.admin-stat', { hasText: 'Free' })).toContainText('2');
-  await expect(overview.locator('.admin-stat', { hasText: 'Trial' })).toContainText('1');
-  await expect(overview.locator('.admin-stat', { hasText: 'Pro' })).toContainText('1');
-  await expect(overview.locator('.admin-stat', { hasText: 'Active tasks' })).toContainText('18');
+  // Scope each stat by its exact label: `hasText: 'Trial'` is a
+  // substring match and also hits "Trials active" / "Trials expired".
+  const stat = (label) =>
+    overview.locator('.admin-stat').filter({ has: page.locator('.admin-stat-label', { hasText: new RegExp(`^${label}$`) }) });
+  await expect(stat('Accounts')).toContainText('4');
+  await expect(stat('Free')).toContainText('2');
+  await expect(stat('Trial')).toContainText('1');
+  await expect(stat('Pro')).toContainText('1');
+  await expect(stat('Active tasks')).toContainText('18');
   const revenue = page.locator('section', { has: page.getByRole('heading', { name: 'Revenue', exact: true }) });
   await expect(revenue).toContainText('Not yet available — billing lands in Phase 7');
   await expect(revenue).toContainText('No revenue is tracked yet');
@@ -479,7 +483,7 @@ test('cloud admin: workspace deletion needs the acknowledgement and states the c
   await expect(dialog).toContainText('This permanently deletes 5 active tasks and 1 projects');
   const confirm = dialog.getByRole('button', { name: 'Delete workspace', exact: true });
   await expect(confirm).toBeDisabled();
-  await dialog.getByRole('checkbox', { name: /I understand this can’t be undone/ }).check();
+  await dialog.getByRole('checkbox', { name: /I understand this can't be undone/ }).check();
   await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(page.getByRole('status')).toContainText('Workspace for ada@example.test deleted');
@@ -547,7 +551,7 @@ test('cloud admin: account deletion removes the user from the list', async ({ pa
   const dialog = page.getByRole('alertdialog', { name: 'Delete this account?' });
   await expect(dialog).toContainText('Delete the account for ada@example.test?');
   await expect(dialog).toContainText('There is no recovery afterwards');
-  await dialog.getByRole('checkbox', { name: /I understand this can’t be undone/ }).check();
+  await dialog.getByRole('checkbox', { name: /I understand this can't be undone/ }).check();
   await dialog.getByRole('button', { name: 'Delete account', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Account ada@example.test deleted');
   await expect(page.locator('.drawer')).toHaveCount(0);
