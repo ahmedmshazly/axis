@@ -249,6 +249,7 @@ export function normalizeBillingEvent(provider, payload, eventIdOverride) {
       axisUid: typeof data.metadata?.axisUid === 'string' ? data.metadata.axisUid : null,
       status: typeof data.status === 'string' ? data.status : null,
       cancelAtPeriodEnd: data.cancel_at_period_end === true,
+      endedAt: typeof data.ended_at === 'string' ? data.ended_at : null,
       currentPeriodEnd: typeof data.current_period_end === 'string' ? data.current_period_end : null,
     };
   }
@@ -263,6 +264,7 @@ export function normalizeBillingEvent(provider, payload, eventIdOverride) {
       axisUid: typeof object.metadata?.axisUid === 'string' ? object.metadata.axisUid : null,
       status: typeof object.status === 'string' ? object.status : null,
       cancelAtPeriodEnd: object.cancel_at_period_end === true,
+      endedAt: typeof object.ended_at === 'string' ? object.ended_at : null,
       currentPeriodEnd: typeof object.current_period_end === 'string' ? object.current_period_end : null,
     };
   }
@@ -277,6 +279,9 @@ export function normalizeBillingEvent(provider, payload, eventIdOverride) {
     axisUid: typeof data.custom_data?.axisUid === 'string' ? data.custom_data.axisUid : null,
     status: typeof data.status === 'string' ? data.status : null,
     cancelAtPeriodEnd: data.scheduled_change?.action === 'cancel',
+    // Paddle marks an immediate cancel with `canceled_at`; a scheduled
+    // cancel leaves it null and sets `scheduled_change` instead.
+    endedAt: typeof data.canceled_at === 'string' ? data.canceled_at : null,
     currentPeriodEnd: typeof data.current_billing_period?.ends_at === 'string' ? data.current_billing_period.ends_at : null,
   };
 }
@@ -299,10 +304,12 @@ export function normalizeBillingEvent(provider, payload, eventIdOverride) {
 //   cancel would never downgrade (Slice B, D-119).
 // - Cancelled at period end: plan UNCHANGED (the customer paid through
 //   the period) — audit `billing.subscription_cancelled` records the
-//   scheduled end. KNOWN GAP: nothing downgrades the plan when the
-//   period actually ends — that needs a `billingEndsAt` meta field plus
-//   a scheduled check (Phase 8 / ops decision, recorded in the build
-//   log, not papered over here).
+//   scheduled end. The downgrade happens when the period actually ends:
+//   Polar sends `subscription.revoked` with status `canceled` and
+//   `ended_at` set, and that is terminal (D-124). Nothing downgrades a
+//   scheduled cancel whose provider never sends a terminal event — that
+//   still needs a `billingEndsAt` meta field plus a scheduled check
+//   (Phase 8 / ops decision, recorded in the build log).
 // - Payment failed: plan unchanged (dunning happens at the provider),
 //   audit `billing.payment_failed`.
 const ACTIVATED = new Set([
@@ -319,11 +326,25 @@ export function billingPlanChange(event) {
     return { plan: null, action: 'billing.payment_failed' };
   }
   if (CANCELLED.has(eventType)) {
-    if (event.cancelAtPeriodEnd) return { plan: null, action: 'billing.subscription_cancelled' };
-    if (status === 'canceled' || status === 'expired' || eventType === 'subscription.expired') {
-      return { plan: 'free', action: 'billing.subscription_cancelled' };
-    }
-    return { plan: null, action: 'billing.subscription_cancelled' };
+    // Terminal first (D-124, found by the Slice B truth test): Polar keeps
+    // `cancel_at_period_end: true` on the payload that ENDS an immediately
+    // revoked subscription, so the "customer paid through the period"
+    // shortcut must never be checked before the terminal state. When it was,
+    // a revoked subscription audited the cancel and left the plan on Pro
+    // forever — the account never returned to Free.
+    //
+    // Terminal = the subscription is over, not merely scheduled to end:
+    //   - event type revoked/expired, or
+    //   - status canceled/expired, or
+    //   - an end timestamp is present (`ended_at`, Paddle `canceled_at`).
+    // A scheduled cancel arrives as status `active` with `ended_at: null`
+    // and only a `canceled_at`, so it still audits without downgrading.
+    const terminal = eventType === 'subscription.revoked'
+      || eventType === 'subscription.expired'
+      || status === 'canceled'
+      || status === 'expired'
+      || Boolean(event.endedAt);
+    return { plan: terminal ? 'free' : null, action: 'billing.subscription_cancelled' };
   }
   if (ACTIVATED.has(eventType)) {
     // A `subscription.updated` that merely changes quantity/metadata
