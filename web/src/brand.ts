@@ -12,21 +12,27 @@
 export const BRAND_NAME = 'axis.';
 export const BRAND_TAGLINE = 'Work with direction';
 
-// Canonical app URL. TEMPORARY: the app answers on axis.ahmdmshazly.me
-// today, because app.axis.ahmdmshazly.me has no DNS record yet. Every
-// "Start free" on this site goes here, so it has to be a host that resolves.
-// When the domain split lands (site on axis, app on app.axis), this line and
-// SITE_URL below flip together, in one commit, with the DNS record proven
-// first. Do not ship the temporary pair by accident.
-export const APP_URL = 'https://axis.ahmdmshazly.me/';
+// Both origins are resolved at build time by web/scripts/site-url.mjs, which
+// reads the environment and falls back to the deployment's own host. Nothing
+// here carries a host of its own, so a preview, a first deploy and the real
+// domain are the same build with a different value in one place.
+//
+// APP_URL is the application's origin, which is deliberately not this site's:
+// every "Start free" goes there, so it has to be a host that resolves.
+declare const __APP_URL__: string | undefined;
+declare const __SITE_URL__: string | undefined;
+
+export const APP_URL = typeof __APP_URL__ === 'string' && __APP_URL__ ? __APP_URL__ : 'https://axis.ahmdmshazly.me/';
 
 // Canonical public origin of this website, used for canonical links, og:url,
-// absolute og:image URLs (scrapers ignore relative ones) and the sitemap.
-// TEMPORARY: it becomes the site project's own production host at the first
-// deploy, so canonicals point at a host that answers tonight. It flips with
-// APP_URL above when the domain split lands. prerender.mjs carries the same
-// value; change both in the same commit.
-export const SITE_URL = 'https://axis.ahmdmshazly.me';
+// absolute og:image URLs (scrapers ignore relative ones) and the sitemap. The
+// same value prerender.mjs writes into the built HTML.
+export const SITE_URL =
+  typeof __SITE_URL__ === 'string' && __SITE_URL__
+    ? __SITE_URL__
+    : typeof window !== 'undefined'
+      ? window.location.origin
+      : '';
 
 // The one public address, and the switch that keeps it off the site until it
 // has been tested for delivery. A dead address on a contact page is worse

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROUTES } from '../src/routes.mjs';
+import { resolveSiteUrl } from './site-url.mjs';
 
 // Post-build step for the public website (web/dist).
 //
@@ -14,7 +15,10 @@ import { ROUTES } from '../src/routes.mjs';
 // The route table below must match the `Seo` call in each page.
 // web/scripts/check-seo.mjs fails the build if they drift.
 
-const SITE = 'https://axis.ahmdmshazly.me';
+// One value, from web/scripts/site-url.mjs: the environment when it names a
+// host, otherwise the deployment's own host. A preview therefore builds with
+// its own address instead of claiming to be production.
+const SITE = resolveSiteUrl();
 const BRAND = 'axis.';
 const TAGLINE = 'Work with direction';
 const OG_IMAGE = `${SITE}/art/og/home.png`;
