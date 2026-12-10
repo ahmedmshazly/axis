@@ -5,7 +5,7 @@
 // server's plain-language message with its `code` attached.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAccount, startTrial, endTrial, revokeSessions, deleteAccount } from '../src/account-api.mjs';
+import { getAccount, startTrial, endTrial, revokeSessions, deleteAccount, getBillingStatus, startCheckout } from '../src/account-api.mjs';
 
 const TOKEN = 'test-id-token';
 
@@ -112,4 +112,35 @@ test('an error without a body still throws a generic message', async () => {
     assert.equal(e.status, 500);
     return true;
   });
+});
+
+// Billing (Phase 7, D-117): the client seam for the sandbox billing
+// status + checkout. Until Slice E wires a provider, checkout throws
+// the server's honest 503 — the client never invents a checkout URL.
+test('getBillingStatus GETs /api/v1/billing/status', async () => {
+  const calls = [];
+  mockFetch(calls, { status: 200, json: { provider: null, sandbox: true, subscription: null } });
+  const out = await getBillingStatus(async () => TOKEN);
+  assert.equal(calls[0].path, '/api/v1/billing/status');
+  assert.equal(calls[0].init.method, 'GET');
+  assert.equal(out.provider, null);
+  assert.equal(out.sandbox, true);
+  assert.equal(out.subscription, null);
+});
+
+test('startCheckout POSTs provider + interval and surfaces the 503 until wired', async () => {
+  const calls = [];
+  mockFetch(calls, { status: 503, json: { error: 'Billing is not configured yet.', code: 'billing-not-configured' } });
+  await assert.rejects(
+    startCheckout(async () => TOKEN, 'polar', 'monthly'),
+    (e) => {
+      assert.equal(calls[0].path, '/api/v1/billing/checkout');
+      assert.equal(calls[0].init.method, 'POST');
+      assert.equal(calls[0].init.body, JSON.stringify({ provider: 'polar', interval: 'monthly' }));
+      assert.equal(e.message, 'Billing is not configured yet.');
+      assert.equal(e.code, 'billing-not-configured');
+      assert.equal(e.status, 503);
+      return true;
+    },
+  );
 });

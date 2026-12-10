@@ -35,6 +35,12 @@ export const AUDIT_ACTIONS = new Set([
   'admin.workspace_deleted',
   'admin.account_deleted',
   'admin.workspace_exported',
+  // Phase 7 (D-118): billing actions — only the actions the webhook
+  // handler actually writes in sandbox. No checkout/renewal entries
+  // until a sandbox delivery actually produces them.
+  'billing.subscription_activated',
+  'billing.subscription_cancelled',
+  'billing.payment_failed',
 ]);
 
 // Build a validated audit entry. `at` defaults to now (ISO string —

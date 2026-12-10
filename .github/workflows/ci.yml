@@ -57,6 +57,6 @@ jobs:
       # `emulators:exec` starts firestore+auth, exports the
       # FIRESTORE_EMULATOR_HOST / FIREBASE_AUTH_EMULATOR_HOST vars to the
       # child, runs both suites, and shuts the emulators down.
-      - run: npx firebase emulators:exec --only firestore,auth --project axis-ahmdmshazly "npm run test:isolation && npm run test:backup-restore && npm run test:account && npm run test:admin"
+      - run: npx firebase emulators:exec --only firestore,auth --project axis-ahmdmshazly "npm run test:isolation && npm run test:backup-restore && npm run test:account && npm run test:admin && npm run test:billing"
         env:
           JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true

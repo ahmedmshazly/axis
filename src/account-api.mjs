@@ -75,3 +75,16 @@ export function revokeSessions(getToken) {
 export function deleteAccount(getToken) {
   return request(getToken, 'DELETE', '/api/v1/account', { confirm: true });
 }
+
+// Billing (Phase 7, D-117) — same `request` pattern. SANDBOX ONLY: until
+// Slice E wires a provider, `startCheckout` throws the server's honest
+// 503 (`billing-not-configured`) and `getBillingStatus` reports
+// `{provider: null, sandbox: true, subscription: null}`. Callers must
+// surface the server's error, never invent a checkout URL or a price.
+export function getBillingStatus(getToken) {
+  return request(getToken, 'GET', '/api/v1/billing/status');
+}
+
+export function startCheckout(getToken, provider, interval) {
+  return request(getToken, 'POST', '/api/v1/billing/checkout', { provider, interval });
+}

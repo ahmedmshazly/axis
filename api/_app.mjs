@@ -19,8 +19,10 @@ import {chargeWrite, findIdempotencyKey, normalizeDoc, recordIdempotencyKey, utc
 // Phase 5 (D-84/D-85): entitlements — plan resolution, trial windows,
 // usage summaries, and the caps (re-exported from `src/domain.mjs`).
 import {planCapViolation, resolvePlan, trialWindow, usageSummary} from '../src/entitlements.mjs';
-// Phase 6 (D-105/D-106): audit log + admin platform — pure entry
-// builders, user-row shaping, overview aggregation, and cursor helpers.
+// Phase 7 (D-117): provider-neutral billing seam — pure signature
+// verifiers, event normalisation, and plan mapping. The API layer owns
+// the env-var secrets, the raw body, and the Firestore writes.
+import {BILLING_EVENTS_COLLECTION, BILLING_PROVIDERS, BILLING_WEBHOOK_SECRET_ENV, billingPlanChange, normalizeBillingEvent, verifyBillingSignature} from '../src/billing.mjs';
 import {AUDIT_COLLECTION, auditEntry, normalizeAuditEntry} from '../src/audit.mjs';
 import {ADMIN_AUDIT_DEFAULT_LIMIT, ADMIN_AUDIT_MAX_LIMIT, ADMIN_OVERVIEW_MAX_USERS, ADMIN_USERS_DEFAULT_LIMIT, ADMIN_USERS_MAX_LIMIT, adminPlanMeta, decodeAuditCursor, encodeAuditCursor, overviewTotals, parseLimit, userRow} from '../src/admin.mjs';
 
@@ -77,6 +79,56 @@ export function createApp(env = process.env) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
+  // Phase 7 (D-117): the billing webhook MUST be registered before the
+  // JSON parser — signature verification needs the exact bytes the
+  // provider sent, and a parsed-then-reserialised body never matches.
+  // No auth middleware here: the HMAC signature IS the authentication.
+  // The route is inert until the provider's secret env var is set.
+  app.post('/api/v1/billing/webhook/:provider', express.raw({type: 'application/json', limit: '750kb'}), async (req, res) => {
+    const provider = req.params.provider;
+    if (!BILLING_PROVIDERS.includes(provider)) return res.status(404).json({error: 'Unknown billing provider.'});
+    const secret = env[BILLING_WEBHOOK_SECRET_ENV[provider]];
+    if (!secret) return res.status(503).json({error: 'Billing is not configured yet.', code: 'billing-not-configured'});
+    const rawBody = req.body;
+    if (!Buffer.isBuffer(rawBody)) return res.status(400).json({error: 'Webhook body must be raw JSON.'});
+    if (!verifyBillingSignature(provider, {rawBody, headers: req.headers, secret})) {
+      return res.status(401).json({error: 'Webhook signature could not be verified.'});
+    }
+    let payload;
+    try { payload = JSON.parse(rawBody.toString('utf8')); } catch { return res.status(400).json({error: 'Webhook body is not valid JSON.'}); }
+    const event = normalizeBillingEvent(provider, payload);
+    if (!event) return res.json({received: true, ignored: true});
+    // Idempotency (D-117): the event doc, the plan change, and the audit
+    // entry commit in one transaction — a replayed delivery finds its
+    // event doc and changes nothing. Firestore transactions read before
+    // they write, so both reads happen before any set. Ignored
+    // deliveries (no axis uid, no workspace doc) do NOT consume an
+    // event id — a corrected redelivery can still apply.
+    const eventRef = db.doc(`${BILLING_EVENTS_COLLECTION}/${provider}:${event.eventId}`);
+    const change = billingPlanChange(event);
+    const result = await db.runTransaction(async (tx) => {
+      const eventSnap = await tx.get(eventRef);
+      if (eventSnap.exists) return {replayed: true};
+      if (!event.axisUid) return {ignored: true};
+      const ref = db.doc(`users/${event.axisUid}/private/workspace`);
+      const snap = await tx.get(ref);
+      if (!snap.exists) return {ignored: true};
+      const current = normalizeDoc(snap.data());
+      tx.set(eventRef, {provider, eventId: event.eventId, eventType: event.eventType, receivedAt: new Date().toISOString()});
+      if (change && change.plan && resolvePlan(current.meta) !== change.plan) {
+        const meta = {...current.meta, plan: change.plan};
+        if (change.plan === 'free') meta.trialEndsAt = null;
+        tx.set(ref, {...current, meta});
+      }
+      if (change && change.action) {
+        tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: change.action, actorUid: 'billing', targetUid: event.axisUid, detail: `Billing event ${event.eventType} from ${provider} (subscription ${event.status ?? 'unknown'}).`}));
+      }
+      return {applied: true};
+    });
+    if (result.replayed) return res.json({received: true, replayed: true});
+    if (result.ignored) return res.json({received: true, ignored: true});
+    res.json({received: true});
+  });
   app.use(express.json({limit: '750kb'}));
   app.use('/api', (_, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
@@ -351,6 +403,26 @@ export function createApp(env = process.env) {
     await db.doc(`users/${req.uid}/private/workspace`).delete();
     await getAuth().deleteUser(req.uid);
     res.json({deleted: true});
+  });
+
+  // Phase 7 (D-117): billing status + checkout seam. SANDBOX ONLY —
+  // no provider is wired in Slice A, so checkout always answers 503
+  // `billing-not-configured` and status always reports no subscription.
+  // Slice E wires the winning sandbox prototype behind these exact
+  // shapes; the client must not invent a checkout URL or a price.
+  app.get('/api/v1/billing/status', auth, async (req, res) => {
+    const provider = typeof env.BILLING_PROVIDER === 'string' && BILLING_PROVIDERS.includes(env.BILLING_PROVIDER) ? env.BILLING_PROVIDER : null;
+    res.json({provider, sandbox: true, subscription: null});
+  });
+
+  app.post('/api/v1/billing/checkout', auth, async (req, res) => {
+    const provider = req.body?.provider;
+    const interval = req.body?.interval;
+    if (!BILLING_PROVIDERS.includes(provider)) return res.status(400).json({error: 'Provider must be polar, creem, or paddle.'});
+    if (interval !== 'monthly' && interval !== 'annual') return res.status(400).json({error: 'Interval must be monthly or annual.'});
+    // No provider is wired yet (Slice E). A 503 here is the honest
+    // answer — never a fabricated checkout URL.
+    return res.status(503).json({error: 'Billing is not configured yet.', code: 'billing-not-configured'});
   });
 
   // Phase 6 (D-103–D-112): the admin + business platform API. Every

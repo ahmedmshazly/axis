@@ -42,7 +42,9 @@ test('auditEntry: every action in the enum builds', () => {
   }
   // The enum is the vocabulary the admin UI renders — it must stay
   // small and every action must keep its writer (see the plan).
-  assert.equal(AUDIT_ACTIONS.size, 12);
+  // Phase 7 (D-118) adds the 3 billing actions the webhook handler
+  // writes in sandbox: 12 + 3 = 15.
+  assert.equal(AUDIT_ACTIONS.size, 15);
 });
 
 test('auditEntry: unknown action, missing actor, bad detail are refused', () => {

@@ -559,7 +559,7 @@ export function AccountView() {
 
       <section className="settings-panel" aria-labelledby="account-billing-h">
         <h2 id="account-billing-h">Billing</h2>
-        <p>Billing is not available yet — billing connects in Phase 7 (sandbox). No payment method is stored and no invoices exist.</p>
+        <p>Billing is in sandbox testing — no live billing yet. No payment method is stored and no invoices exist.</p>
       </section>
     </div>
   );
