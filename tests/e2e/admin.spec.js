@@ -395,8 +395,8 @@ test('cloud admin: overview renders mocked totals and the honest revenue state',
   await expect(stat('Pro')).toContainText('1');
   await expect(stat('Active tasks')).toContainText('18');
   const revenue = page.locator('section', { has: page.getByRole('heading', { name: 'Revenue', exact: true }) });
-  await expect(revenue).toContainText('Not yet available — billing lands in Phase 7');
-  await expect(revenue).toContainText('No revenue is tracked yet');
+  await expect(revenue).toContainText('Billing runs against the provider\'s sandbox');
+  await expect(revenue).toContainText('no money is taken and no invoice exists');
   expect(errors).toEqual([]);
 });
 

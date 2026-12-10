@@ -37,10 +37,14 @@ test('Billing is honestly sandbox-only — no fake invoices or payment methods',
   await expect(billing.locator('table')).toHaveCount(0);
 });
 
-test('Support links to the website FAQ / Getting started and says no channel exists yet', async ({ page }) => {
-  await expect(page.getByRole('link', { name: 'Frequently asked questions' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Getting started' })).toBeVisible();
+test('Support says there is no channel yet and links to no page that does not exist', async ({ page }) => {
+  // The FAQ and Getting started links pointed at /faq and /getting-started,
+  // which the app does not serve (clicking FAQ landed on the board). The
+  // section now tells the truth and links nowhere until the website ships.
+  await expect(page.getByRole('link', { name: 'Frequently asked questions' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Getting started' })).toHaveCount(0);
   await expect(page.getByText('There is no support channel yet')).toBeVisible();
+  await expect(page.getByText('no help pages are published')).toBeVisible();
 });
 
 test('Security shows the MFA note and no MFA control in local mode', async ({ page }) => {
@@ -76,7 +80,7 @@ test('Account export downloads one JSON file with account null + full workspace'
 
 test('local-mode deletion needs the acknowledgement, then clears the workspace', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete local data', exact: true }).click();
-  await expect(page.getByText('Export your data first')).toBeVisible();
+  await expect(page.getByText('export first if you want a copy')).toBeVisible();
   const confirm = page.getByRole('button', { name: 'Delete my local data', exact: true });
   await expect(confirm).toBeDisabled();
   await page.getByRole('checkbox', { name: /I understand this can’t be undone/ }).check();

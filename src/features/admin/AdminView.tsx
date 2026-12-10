@@ -9,7 +9,8 @@
 // mode only" (no fetch is attempted, no fake data); cloud mode + the
 // server says 403 `admin-forbidden` → "Admin is only available to the
 // founder"; any other gate failure → the server's message + retry.
-// Revenue is "Not yet available — billing lands in Phase 7" (D-107).
+// Revenue says what is true (D-107): billing runs against the provider
+// sandbox, so no money is taken and no invoice exists.
 import { useEffect, useState } from 'react';
 import { Button, Tabs } from '../../components/ui/index.js';
 import { useAxis } from '../../state/axis.js';

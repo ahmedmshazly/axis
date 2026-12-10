@@ -1,8 +1,8 @@
 // Admin overview (Phase 6, Slice B, D-107/D-109). The founder's
 // business numbers, all from the API — nothing here is computed
-// client-side and nothing is invented. Revenue is honestly "not yet
-// available": billing lands in Phase 7, so the card says so instead of
-// showing a number. When the scan was truncated the totals cover only
+// client-side and nothing is invented. Revenue is honestly empty: billing
+// runs against the provider's sandbox, so the card says that instead of
+// showing a number nobody could act on. When the scan was truncated the totals cover only
 // the first 1,000 accounts, and the note says so.
 import { Button } from '../../components/ui/index.js';
 import type { AdminOverview } from '../../schema.js';
@@ -84,8 +84,11 @@ export function AdminOverview({ overview, error, onRetry }: { overview: AdminOve
       </section>
       <section className="settings-panel" aria-labelledby="admin-revenue-h">
         <h2 id="admin-revenue-h">Revenue</h2>
-        <p>Not yet available — billing lands in Phase 7.</p>
-        <p className="muted">No revenue is tracked yet — there is no billing, no charges, and no payment method on file for any account.</p>
+        <p>No revenue yet. Billing runs against the provider's sandbox, so no money is taken and no invoice exists.</p>
+        <p className="muted">
+          When live billing is switched on, this card is where charges, refunds and plan revenue will be read from. Until then it stays empty
+          rather than showing a number nobody can act on.
+        </p>
       </section>
     </>
   );
