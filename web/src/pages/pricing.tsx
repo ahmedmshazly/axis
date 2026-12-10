@@ -2,10 +2,10 @@ import { Link } from 'react-router-dom';
 import { APP_URL, BRAND_NAME } from '../brand.js';
 import { CtaRow, Lede, PageShell } from './shared.js';
 
-// Pricing. The prices are decided: Free at $0, Pro at $6 a month or $48 a
-// year with a 14-day trial. Billing is not connected yet, so the page states
-// plainly that nothing is charged today. No figure here is a proposal any
-// more, and no figure appears in a currency other than USD.
+// Pricing. Four things and nothing else: what it costs, what each tier gives
+// you, what happens if you cancel, and how to start. Prices are decided:
+// Free at $0, Pro at $6 a month or $48 a year with a 14-day trial. Billing is
+// not connected yet, so the page says plainly that nothing is charged today.
 
 export function PricingPage() {
   return (
@@ -36,8 +36,8 @@ export function PricingPage() {
       <p className="price-figure">$0</p>
       <p className="price-note">No card required. No trial clock. No ads.</p>
       <p>
-        Free covers a real working set, not a demo: <strong>5 projects</strong> and <strong>200 active tasks</strong>. Those caps are not
-        yet enforced in the app, so today you get the whole product either way.
+        5 projects and 200 active tasks, with the whole core loop: capture, Inbox, board, Matrix, Focus, recurrence, search, export and
+        archive. The caps are not yet enforced in the app, so today you get the whole product either way.
       </p>
 
       <h3>Pro</h3>
@@ -46,13 +46,11 @@ export function PricingPage() {
         $48 a year works out at $4 a month, so the annual plan saves $24 over paying monthly. Prices in USD only.
       </p>
       <p>
-        Pro lifts the workspace caps to <strong>500 tasks</strong> and <strong>100 projects</strong>, and adds a configurable done-age
-        policy. Advanced filters, saved views and Focus history are planned for Pro, and are not listed as included until they ship.
+        100 projects and 500 tasks, and a configurable done-age policy. Everything in Free is included.
       </p>
       <p>
-        <strong>14-day trial, no card.</strong> Fourteen days covers two full work weeks — enough for the habit to form or fail honestly.
-        No card is taken for the trial, and a trial converts to paid only if you explicitly choose to pay. There is no silent
-        auto-conversion from a card taken &ldquo;for verification&rdquo;.
+        <strong>14-day trial, no card.</strong> Fourteen days covers two full work weeks. No card is taken for the trial, and a trial
+        converts to paid only if you explicitly choose to pay.
       </p>
 
       <h2>Free vs Pro</h2>
@@ -93,12 +91,12 @@ export function PricingPage() {
           </tr>
           <tr>
             <td>Export (JSON and Markdown), task and project delete</td>
-            <td>Yes — free forever, never gated</td>
+            <td>Yes</td>
             <td>Yes</td>
           </tr>
           <tr>
             <td>Email verification, password reset, accessibility (keyboard, focus, contrast)</td>
-            <td>Yes — free forever, never gated</td>
+            <td>Yes</td>
             <td>Yes</td>
           </tr>
           <tr>
@@ -107,14 +105,9 @@ export function PricingPage() {
             <td>Configurable policy</td>
           </tr>
           <tr>
-            <td>Advanced filters, saved views, Focus history / weekly review</td>
-            <td>No</td>
-            <td>Planned, not yet built — not included until it ships</td>
-          </tr>
-          <tr>
-            <td>Support</td>
-            <td>Documentation on this site</td>
-            <td>Email support once a support channel exists — no response time is promised before then</td>
+            <td>Documentation</td>
+            <td>This site</td>
+            <td>This site</td>
           </tr>
           <tr>
             <td>Ads, sale of your data</td>
@@ -125,35 +118,21 @@ export function PricingPage() {
       </table>
       </div>
 
-      <h2>Free forever, whatever happens to the price</h2>
       <p>
-        Export, delete, password reset, email verification, and accessibility are rights, not features. Gating them would make the tool
-        hard to leave, and a tool that is hard to leave is eventually hard to stay with. They are never gated behind payment — not now,
-        not in a later pricing change.
+        Export, delete, password reset, email verification and accessibility are never gated behind payment.
       </p>
 
       <h2>Downgrade and cancellation</h2>
       <ul>
-        <li>Cancel anytime, in the app, in one place, without contacting support.</li>
+        <li>Cancel anytime, in the app, in one place.</li>
         <li>Paid access continues until the end of the current billing period.</li>
-        <li>
-          <strong>On downgrade, no data is lost.</strong> Projects and tasks above the free caps become view-only until you upgrade
-          again or archive or delete content down to the caps. Export stays fully available after downgrade and after cancellation.
-        </li>
-        <li>
-          Deletion happens only when you ask for it. A cancelled account&apos;s data is not deleted after a fixed period — that pattern
-          is explicitly rejected.
-        </li>
-        <li>A failed payment never silently deletes data: the account drops to Free (view-only over the caps) and you are told.</li>
+        <li>On downgrade, nothing is deleted: projects and tasks above the free caps become view-only.</li>
+        <li>Export stays fully available after downgrade and after cancellation.</li>
+        <li>Data is deleted only when you ask for it.</li>
+        <li>A failed payment never deletes data: the account drops to Free and you are told.</li>
       </ul>
 
-      <h2>What this page does not contain</h2>
-      <p>
-        No customer counts, no testimonials, no ratings, no &ldquo;most popular&rdquo; badge, no feature listed as included before it ships,
-        and no price in any currency other than USD.
-      </p>
-
-      <h2>What to do now</h2>
+      <h2>How to start</h2>
       <p>
         There is no payment to make — billing is not connected yet. The way to try {BRAND_NAME} today is the{' '}
         <Link to="/demo">interactive demo</Link> — fictional example data, nothing you type leaves your browser — or{' '}
