@@ -216,11 +216,31 @@
 }
 
 /* Narrow screens: the table keeps its columns and scrolls inside its own
-   card (the wrapper owns the overflow), with the action column pinned
-   readable rather than squeezed. */
+   card (the wrapper owns the overflow). Without the min-width the title
+   column collapsed to a few characters per line at 390px, because the
+   metadata and action columns are nowrap and the table is width:100%. */
 @media (max-width: 620px) {
-  .inbox-archive .ui-table th:nth-child(2),
-  .inbox-archive .ui-table td:nth-child(2) {
-    display: none;
+  .inbox-archive .ui-table {
+    min-width: 460px;
+  }
+
+  /* The title is the row: it gets a floor, so the metadata columns cannot
+     squeeze it to a few characters per line and the wrapper scrolls
+     instead. */
+  .inbox-archive .ui-table th:first-child,
+  .inbox-archive .ui-table td:first-child {
+    min-width: 220px;
+  }
+
+  .inbox-archive .ui-table td {
+    padding: 11px 12px;
+  }
+
+  /* The scroll affordance: a hairline on the side that has more table. */
+  .inbox-archive .ui-table-wrap {
+    background-image: linear-gradient(to right, transparent, var(--line));
+    background-size: 14px 100%;
+    background-position: right;
+    background-repeat: no-repeat;
   }
 }
