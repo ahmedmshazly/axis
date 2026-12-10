@@ -1,0 +1,176 @@
+// Plain words for a save that did not land.
+//
+// Every failure path in the app used to hand the raw adapter message to the
+// banner ("Cloud request failed", "Failed to fetch"), which tells a person
+// nothing about what happened to their work. This module turns an error into
+// four things the banner can use: what happened, whether the change is kept,
+// what the person can do next, and the label for that action.
+//
+// Two rules for the copy here:
+//   - say what happened to their work ("your change is still on this screen")
+//     before saying anything about the system;
+//   - never use an em dash, and never use a word a person would not say out
+//     loud ("persistence", "sync failure", "quota").
+//
+// The action is a keyword the caller maps to a real handler:
+//   retry   send the current workspace again
+//   reload  reload the page (a newer copy exists elsewhere)
+//   export  download the workspace first, then make room
+//   signin  the session is gone, sign in again
+//   none    nothing the person can do from here
+export const SAVE_FAILURE_KINDS = ['offline', 'session', 'limit', 'conflict', 'storage', 'server', 'unknown'];
+
+const COPY = {
+  offline: {
+    title: 'You are offline',
+    body: 'Your change is still on this screen. It saves by itself as soon as the connection is back.',
+    action: 'retry',
+    actionLabel: 'Try now',
+  },
+  session: {
+    title: 'Your sign-in has ended',
+    body: 'Your change is still on this screen, and a copy is kept on this device. Sign in again to keep it.',
+    action: 'signin',
+    actionLabel: 'Sign in again',
+  },
+  limit: {
+    title: 'Saves are paused for now',
+    body: 'Your change is still on this screen. Saving resumes when the daily limit resets.',
+    action: 'retry',
+    actionLabel: 'Try now',
+  },
+  conflict: {
+    title: 'This changed somewhere else',
+    body: 'Another tab or device saved first. Reload to see the latest, then make this change again.',
+    action: 'reload',
+    actionLabel: 'Reload',
+  },
+  storage: {
+    title: 'This browser is full',
+    body: 'Axis could not write to this browser. Export your workspace first, then free some space.',
+    action: 'export',
+    actionLabel: 'Export',
+  },
+  server: {
+    title: 'That did not save',
+    body: 'Your change is still on this screen. The server had a problem, so try again in a moment.',
+    action: 'retry',
+    actionLabel: 'Try again',
+  },
+  unknown: {
+    title: 'That did not save',
+    body: 'Your change is still on this screen. Try again in a moment.',
+    action: 'retry',
+    actionLabel: 'Try again',
+  },
+};
+
+function messageOf(error) {
+  if (!error) return '';
+  if (typeof error === 'string') return error;
+  if (typeof error === 'object' && typeof error.message === 'string') return error.message;
+  return String(error);
+}
+
+// A status is the most reliable signal when the server answered at all, so
+// it is checked before the message text.
+export function classifySaveFailure(error) {
+  const message = messageOf(error);
+  const name = error && typeof error === 'object' && typeof error.name === 'string' ? error.name : '';
+  const status = error && typeof error === 'object' && typeof error.status === 'number' ? error.status : null;
+
+  if (name === 'QuotaExceededError' || /quota|storage is full|out of space/i.test(message)) return 'storage';
+  if (status === 401 || status === 403) return 'session';
+  if (status === 409) return 'conflict';
+  if (status === 429) return 'limit';
+  if (status !== null && status >= 500) return 'server';
+  if (/failed to fetch|networkerror|network error|load failed|offline|err_internet|err_network|err_connection/i.test(message)) return 'offline';
+  if (/unauthor|not signed in|sign in again|session (has )?ended|id token|token expired/i.test(message)) return 'session';
+  if (/conflict|another device|revision/i.test(message)) return 'conflict';
+  if (/too many|rate limit|daily (save|write) limit/i.test(message)) return 'limit';
+  if (/cloud request failed|internal|unavailable|server error|\b5\d\d\b/i.test(message)) return 'server';
+  return 'unknown';
+}
+
+export function describeSaveFailure(error) {
+  const kind = classifySaveFailure(error);
+  const copy = COPY[kind] ?? COPY.unknown;
+  return { kind, ...copy };
+}
+
+
+// A change that has not reached the server is also kept on this device, so a
+// reload, a closed tab or a sign-in that ended does not throw the work away.
+// The cloud adapter writes this key when a save fails and removes it when one
+// lands; the app offers the copy back on the next load.
+export const PENDING_DRAFT_KEY = 'axis.pending-draft.v1';
+
+export function rememberDraft(workspace, at = Date.now()) {
+  try {
+    localStorage.setItem(PENDING_DRAFT_KEY, JSON.stringify({ at, workspace }));
+    return true;
+  } catch {
+    // A full browser is one of the failures this copy is for. The banner
+    // already says to export, so there is nothing else to do here.
+    return false;
+  }
+}
+
+export function readDraft() {
+  try {
+    const raw = localStorage.getItem(PENDING_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.workspace) return null;
+    return { at: typeof parsed.at === 'number' ? parsed.at : 0, workspace: parsed.workspace };
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraft() {
+  try {
+    localStorage.removeItem(PENDING_DRAFT_KEY);
+  } catch {
+    // Nothing to do: a browser that cannot remove the key cannot read it
+    // back either.
+  }
+}
+
+// Key order must not decide whether two workspaces are "the same": one comes
+// from this browser, the other from the server, and the two serialisers do
+// not promise the same order. Compare a canonical form instead, so the app
+// never offers a draft back that is not actually a different change.
+function canonical(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return (
+      '{' +
+      Object.keys(value)
+        .sort()
+        .map((k) => JSON.stringify(k) + ':' + canonical(value[k]))
+        .join(',') +
+      '}'
+    );
+  }
+  return JSON.stringify(value === undefined ? null : value);
+}
+
+export function sameWorkspace(a, b) {
+  try {
+    return canonical(a) === canonical(b);
+  } catch {
+    return false;
+  }
+}
+
+// The banner shown on the next load when a copy was left behind. "Put it
+// back" re-applies it and saves it; dismissing throws it away on purpose, and
+// the body says so before the person clicks.
+export const DRAFT_FAILURE = {
+  kind: 'draft',
+  title: 'A change did not reach the server',
+  body: 'Work you did here earlier never saved. It is still on this device. Put it back to keep it, or dismiss this to throw it away.',
+  action: 'restore',
+  actionLabel: 'Put it back',
+};

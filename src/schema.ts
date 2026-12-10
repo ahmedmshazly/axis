@@ -198,4 +198,9 @@ export interface WorkspaceAdapter {
   // failure (e.g. a 409 after one rebase); the provider keeps the local
   // state in that case, never reverts it.
   save(workspace: Workspace, revision: number): Promise<{ revision: number; notice?: { message: string } }>;
+  // Optional: called after any save lands, including one the adapter sent by
+  // itself (a connection that came back, a tab that came back). The provider
+  // uses it to clear a banner that said the change did not save. Returns an
+  // unsubscribe function.
+  onSynced?(cb: () => void): () => void;
 }

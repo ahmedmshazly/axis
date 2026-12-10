@@ -51,6 +51,7 @@ import type { User } from 'firebase/auth';
 import type { AxisProps } from './state/axis.js';
 import type { AccountApi, AccountSession, AdminApi, Workspace } from './schema.js';
 import { authMessage } from './auth-messages.mjs';
+import { clearDraft, rememberDraft } from './save-failure.mjs';
 import { getAccount, startTrial, endTrial, revokeSessions, deleteAccount, getBillingStatus, startCheckout, openCustomerPortal } from './account-api.mjs';
 import {
   getMe as adminGetMe,
@@ -72,6 +73,16 @@ import { Button, Field } from './components/ui/index.js';
 // builds the plain-language 429 toast from the `Retry-After` seconds.
 import { deltaEntityCount, diffWorkspaces, isEmptyDelta } from './cloud-diff.mjs';
 import { budgetNotice } from './workspace-doc.mjs';
+
+// A failed request keeps the server's own words for the console, and carries
+// the status so the banner can say something true about what to do next
+// (offline, signed out, changed elsewhere, server trouble) instead of showing
+// one generic message for all of them.
+function httpError(r: { status: number; json: any }, fallback: string) {
+  const error = Error(r.json?.error || fallback) as Error & { status?: number };
+  error.status = r.status;
+  return error;
+}
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -201,6 +212,9 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       reject: (e: unknown) => void;
     };
     let deferreds: Deferred[] = [];
+    // The provider subscribes here so a background save that lands can clear
+    // a banner that said the change did not save.
+    const syncedListeners = new Set<() => void>();
 
     // D-47: mark seen once a first save lands (fire-and-forget — the
     // endpoint is idempotent, and a failed POST must never block a save).
@@ -247,18 +261,18 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         if (r.status === 200) return { revision: r.json.revision };
         if (r.status === 409 && !isRetry) return rebaseAndRetry();
         if (r.status === 429) throw new BudgetExceeded(retryAfterOf(r));
-        throw Error(r.json?.error || 'Cloud request failed');
+        throw httpError(r, 'Cloud request failed');
       }
       const r = await requestRaw(user, 'PATCH', '/api/v1/workspace', { baseRevision, changes }, { 'Idempotency-Key': crypto.randomUUID() });
       if (r.status === 200) return { revision: r.json.revision };
       if (r.status === 409 && !isRetry) return rebaseAndRetry();
       if (r.status === 429) throw new BudgetExceeded(retryAfterOf(r));
-      throw Error(r.json?.error || 'Cloud request failed');
+      throw httpError(r, 'Cloud request failed');
     };
 
     const rebaseAndRetry = async (): Promise<{ revision: number }> => {
       const fresh = await requestRaw(user, 'GET', '/api/v1/workspace');
-      if (fresh.status !== 200) throw Error(fresh.json?.error || 'Cloud request failed');
+      if (fresh.status !== 200) throw httpError(fresh, 'Cloud request failed');
       lastSynced = fresh.json.workspace;
       lastRevision = fresh.json.revision;
       // Rebase = the user's changes (pending vs fresh), not the stale
@@ -289,7 +303,11 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         lastSynced = sent;
         lastRevision = result.revision;
         inFlight = false;
+        // The server has it now, so the copy kept on this device is no
+        // longer the only place the change exists.
+        clearDraft();
         resolveAll({ revision: result.revision });
+        syncedListeners.forEach((fn) => fn());
         markFirstRunSeen();
         // Edits that arrived while this batch was in flight go out as
         // the next batch immediately (D-48: queued, never refused).
@@ -306,9 +324,26 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           resolveAll({ revision: lastRevision, notice: { message: budgetNotice(e.retryAfterSeconds) } });
           return;
         }
+        // Keep a copy on this device before telling the app: a reload, a
+        // closed tab or a sign-in that ended must not throw the work away.
+        rememberDraft(sent);
         rejectAll(e);
       }
     };
+
+    // A connection that comes back, or a tab that comes back, sends what is
+    // queued instead of waiting for the next edit. Without this the offline
+    // message ("it saves by itself as soon as the connection is back") would
+    // promise something nothing does.
+    const kick = () => {
+      if (inFlight) return;
+      if (isEmptyDelta(diffWorkspaces(lastSynced, pending))) return;
+      scheduleFlush(0);
+    };
+    window.addEventListener('online', kick);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) kick();
+    });
 
     return {
       // The `rev` argument is the provider's revision at commit time; the
@@ -323,6 +358,12 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         return promise;
       },
       markFirstRunSeen,
+      onSynced: (cb: () => void) => {
+        syncedListeners.add(cb);
+        return () => {
+          syncedListeners.delete(cb);
+        };
+      },
     };
   };
 
@@ -780,7 +821,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           key={user.uid}
           initial={workspace}
           revision={revision}
-          remote={{ save: (ws, rev) => adapter.save(ws, rev) }}
+          remote={{ save: (ws, rev) => adapter.save(ws, rev), onSynced: (cb) => adapter.onSynced(cb) }}
           firstRunSeen={firstRunSeen === true}
           onMarkFirstRunSeen={() => adapter.markFirstRunSeen()}
           signOut={() => signOut(auth)}
