@@ -96,8 +96,7 @@ export function PricingPage() {
               <div className="ed-body">
                 <p>Your paid time runs to the end of the period you paid for.</p>
                 <p>
-                  Nothing is deleted. Work above the Free limits becomes read only: you can still open it, edit it, complete it,
-                  archive it and export it, but you cannot add past the cap until you are back under it.
+                  Nothing is deleted: everything you already have stays yours to open, edit, complete, archive and export, and what the cap stops is adding more, so you cannot create a task or a project past it until you are back under the limit.
                 </p>
                 <p>If a payment fails, the account drops to Free and tells you. The work stays.</p>
                 <p>Export is never gated, on any plan, at any point, including after you cancel.</p>

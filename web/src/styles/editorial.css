@@ -164,6 +164,9 @@ html[data-theme="dark"] {
   background: var(--ed-accent-deep);
 }
 
+/* A setting, not a destination: it lives in the footer with the fine print,
+   reads as "Theme Light", and its label names the state while its title and
+   accessible name name the action. */
 .ed-theme {
   border: 0;
   background: none;
@@ -172,12 +175,24 @@ html[data-theme="dark"] {
   font-size: var(--ed-label);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 8px 4px;
+  padding: 0;
   cursor: pointer;
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.ed-theme b {
+  font-weight: 500;
+  color: var(--ed-ink);
 }
 
 .ed-theme:hover {
   color: var(--ed-ink);
+}
+
+.ed-theme:hover b {
+  color: var(--ed-accent-deep);
 }
 
 .ed-menu {

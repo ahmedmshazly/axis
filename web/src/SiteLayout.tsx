@@ -51,6 +51,12 @@ const FOOTER: Array<{ heading: string; links: Array<{ to: string; label: string 
   },
 ];
 
+/** The theme a press would move to, so the label can name the action. */
+function nextThemeLabel(current: StoredTheme): string {
+  const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
+  return next === 'dark' ? 'dark' : next === 'light' ? 'light' : 'system';
+}
+
 function readStoredTheme(): StoredTheme {
   try {
     const stored = localStorage.getItem(THEME_KEY);
@@ -116,9 +122,6 @@ export function SiteLayout() {
             ))}
           </nav>
           <div className="masthead-actions">
-            <button className="ed-theme" onClick={cycleTheme} title={`Theme: ${theme}`} aria-label={`Theme: ${theme}. Switch theme.`}>
-              {theme === 'dark' ? 'Dark' : theme === 'light' ? 'Light' : 'System'}
-            </button>
             <a className="masthead-start" href={APP_URL}>
               Start free
             </a>
@@ -173,6 +176,17 @@ export function SiteLayout() {
           </div>
           <div className="ed-footer-base">
             <span>{HONEST_LIMITS_LINE}</span>
+            {/* The theme is a setting, so it reads as one and sits with the
+                fine print. In the masthead it read as a fifth page, labelled
+                with its state instead of its action. */}
+            <button
+              className="ed-theme"
+              onClick={cycleTheme}
+              title={`Theme: ${theme}. Switch to ${nextThemeLabel(theme)}.`}
+              aria-label={`Theme: ${theme}. Switch to ${nextThemeLabel(theme)}.`}
+            >
+              Theme <b>{theme === 'dark' ? 'Dark' : theme === 'light' ? 'Light' : 'System'}</b>
+            </button>
             <span>{BRAND_NAME} {new Date().getFullYear()}</span>
           </div>
         </div>

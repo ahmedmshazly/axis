@@ -28,7 +28,7 @@ Fourteen days of Pro limits, no card. Start it from your account page in the app
 ## What happens if you stop paying
 
 - Your paid time runs to the end of the period you paid for.
-- Nothing is deleted. Work above the Free limits becomes read only: you can still open it, edit it, complete it, archive it and export it, but you cannot add past the cap until you are back under it.
+- Nothing is deleted: everything you already have stays yours to open, edit, complete, archive and export, and what the cap stops is adding more, so you cannot create a task or a project past it until you are back under the limit.
 - If a payment fails, the account drops to Free and tells you. The work stays.
 - Export is never gated, on any plan, at any point, including after you cancel.
 
