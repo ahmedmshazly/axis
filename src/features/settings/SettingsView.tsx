@@ -142,7 +142,7 @@ export function SettingsView() {
         </Field>
         {doneAgeProNote ? (
           <p className="error-text" role="alert">
-            Done hygiene beyond 30 days is a Pro feature. This change was not saved — your setting stays at{' '}
+            Done hygiene beyond 30 days is a Pro feature. This change was not saved. Your setting stays at{' '}
             {data.settings?.doneAgeDays === null ? 'Never' : `${data.settings?.doneAgeDays ?? 30} days`}.
           </p>
         ) : null}
@@ -158,7 +158,7 @@ export function SettingsView() {
           {typeof Notification === 'undefined'
             ? 'Notifications are not supported in this browser.'
             : `Notification permission: ${Notification.permission}${
-                Notification.permission === 'denied' ? ' — blocked for this site; allow it in the browser site settings to use reminders.' : ''
+                Notification.permission === 'denied' ? '. Blocked for this site; allow it in the browser site settings to use reminders.' : ''
               }`}
         </p>
       </section>
@@ -189,7 +189,7 @@ export function SettingsView() {
       {remote && linkEmail ? (
         <section className="settings-panel">
           <h2>Email sign-in</h2>
-          <p className="muted">Add a password so you can sign in with email instead of Google. Same account, same workspace — nothing is copied or moved.</p>
+          <p className="muted">Add a password so you can sign in with email instead of Google. Same account, same workspace. Nothing is copied or moved.</p>
           {linked || authInfo?.hasPassword ? (
             <p>{`Email sign-in is set up for ${authInfo?.email || 'your account'}.`}</p>
           ) : (
@@ -208,9 +208,9 @@ export function SettingsView() {
       ) : null}
       <section className="settings-panel">
         <h2>Keyboard shortcuts</h2>
-        <p>N — capture task</p>
-        <p>Ctrl / Cmd + K — search</p>
-        <p>Esc — close overlay</p>
+        <p>N, capture task</p>
+        <p>Ctrl / Cmd + K, search</p>
+        <p>Esc, close overlay</p>
       </section>
     </div>
   );

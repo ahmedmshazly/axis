@@ -16,13 +16,13 @@
 //
 // Env vars (the preview deployment needs these; see the slice log):
 //   POLAR_ACCESS_TOKEN   — sandbox organisation access token (SECRET)
-//   POLAR_PRODUCT_MONTHLY — product id for the $5/month plan (not secret)
+//   POLAR_PRODUCT_MONTHLY — product id for the $6/month plan (not secret)
 //   POLAR_PRODUCT_ANNUAL  — product id for the $48/year plan (not secret)
 //   BILLING_PROVIDER=polar — selects Polar in the billing routes
 //   POLAR_API_BASE_URL   — test override only (see above)
 //
-// Products (PROPOSED prices, sandbox only — the Phase 1 proposal,
-// $5/month or $48/year, labelled proposal-pending-P-05). The parent
+// Products (sandbox: $6/month or $48/year, after a free 14-day
+// trial). The parent
 // creates these two products in the sandbox dashboard; the product ids
 // come back as env vars. `createPolarProduct` below builds the exact
 // request body for that step (and is unit-tested with mocked fetch).
@@ -35,16 +35,16 @@ export const POLAR_API_BASE_URL_ENV = 'POLAR_API_BASE_URL';
 
 export const POLAR_PRODUCTS = {
   monthly: {
-    name: 'Axis Pro — Monthly',
-    description: 'Axis Pro, billed monthly. Sandbox test product — proposed price, not final commercial terms.',
+    name: 'Axis Pro (Monthly)',
+    description: 'Axis Pro, billed monthly: $6 a month after a free 14-day trial.',
     interval: 'month',
-    priceCents: 500,
+    priceCents: 600,
     currency: 'usd',
     metadata: { axisPlan: 'pro', axisInterval: 'monthly' },
   },
   annual: {
-    name: 'Axis Pro — Annual',
-    description: 'Axis Pro, billed annually. Sandbox test product — proposed price, not final commercial terms.',
+    name: 'Axis Pro (Annual)',
+    description: 'Axis Pro, billed annually: $48 a year after a free 14-day trial.',
     interval: 'year',
     priceCents: 4800,
     currency: 'usd',

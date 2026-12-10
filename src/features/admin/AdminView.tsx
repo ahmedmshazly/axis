@@ -86,12 +86,12 @@ export function AdminView() {
 
   return (
     <div className="page narrow">
-      <PageTitle k="08 / ADMIN" title="Admin" sub="Founder console — accounts, plans, and the audit log." />
+      <PageTitle k="08 / ADMIN" title="Admin" sub="Founder console: accounts, plans, and the audit log." />
       {!remote ? (
         <section className="settings-panel" aria-labelledby="admin-local-h">
           <h2 id="admin-local-h">Admin is available in cloud mode only</h2>
           <p>
-            This workspace lives in this browser only — there is no server, no list of accounts, and no audit log to show here. Sign in from
+            This workspace lives in this browser only. There is no server, no list of accounts, and no audit log to show here. Sign in from
             cloud mode as the founder to use the admin console.
           </p>
         </section>
@@ -103,7 +103,7 @@ export function AdminView() {
         <section className="settings-panel" aria-labelledby="admin-forbidden-h">
           <h2 id="admin-forbidden-h">Admin is only available to the founder</h2>
           <p>
-            This account is signed in, but it is not the founder account. Admin access is granted by the founder — there is no request form
+            This account is signed in, but it is not the founder account. Admin access is granted by the founder. There is no request form
             here.
           </p>
         </section>

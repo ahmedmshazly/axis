@@ -36,7 +36,7 @@ export function AdminOverview({ overview, error, onRetry }: { overview: AdminOve
         <h2 id="admin-overview-h">Overview</h2>
         {overview.truncated ? (
           <p className="muted" role="note">
-            Showing the first 1,000 accounts — these totals cover those accounts only. More accounts exist than the overview scan covers.
+            Showing the first 1,000 accounts. These totals cover those accounts only. More accounts exist than the overview scan covers.
           </p>
         ) : null}
         <div className="admin-stats">
@@ -84,6 +84,7 @@ export function AdminOverview({ overview, error, onRetry }: { overview: AdminOve
       </section>
       <section className="settings-panel" aria-labelledby="admin-revenue-h">
         <h2 id="admin-revenue-h">Revenue</h2>
+        <p>Axis Pro is $6 a month or $48 a year, after a free 14-day trial. The free plan is unchanged.</p>
         <p>No revenue yet. Billing runs against the provider's sandbox, so no money is taken and no invoice exists.</p>
         <p className="muted">
           When live billing is switched on, this card is where charges, refunds and plan revenue will be read from. Until then it stays empty
