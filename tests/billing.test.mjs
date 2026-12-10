@@ -212,6 +212,46 @@ test('plan mapping: cancel-at-period-end audits but does not downgrade yet', () 
   );
 });
 
+// D-124: found by the Slice B truth test against a real Polar sandbox
+// delivery. Polar's `subscription.revoked` payload keeps
+// `cancel_at_period_end: true` even when the subscription was ended
+// immediately, so the scheduled-cancel shortcut used to swallow the one
+// event that should downgrade the plan: the account stayed Pro after the
+// subscription was over. Terminal must win over cancelAtPeriodEnd.
+test('plan mapping: a revoked subscription downgrades even with cancel_at_period_end true', () => {
+  assert.deepEqual(
+    billingPlanChange({ eventType: 'subscription.revoked', status: 'canceled', cancelAtPeriodEnd: true, endedAt: '2026-12-10T18:23:55.296950Z' }),
+    { plan: 'free', action: 'billing.subscription_cancelled' },
+  );
+  // Same shape without a status or an end stamp: the event type alone is terminal.
+  assert.deepEqual(
+    billingPlanChange({ eventType: 'subscription.revoked', cancelAtPeriodEnd: true }),
+    { plan: 'free', action: 'billing.subscription_cancelled' },
+  );
+  // An end stamp is terminal on its own, for a provider that leaves the status stale.
+  assert.deepEqual(
+    billingPlanChange({ eventType: 'subscription.canceled', status: 'active', cancelAtPeriodEnd: true, endedAt: '2026-12-10T18:23:55.296950Z' }),
+    { plan: 'free', action: 'billing.subscription_cancelled' },
+  );
+});
+
+test('normalize: polar carries ended_at, so a scheduled cancel stays distinguishable from a revocation', () => {
+  const scheduled = normalizeBillingEvent('polar', {
+    type: 'subscription.canceled',
+    data: { id: 'sub_1', status: 'active', cancel_at_period_end: true, canceled_at: '2026-12-10T18:22:14.286431Z', ended_at: null, metadata: { axisUid: 'user-1' } },
+  }, 'msg_sched');
+  assert.equal(scheduled.cancelAtPeriodEnd, true);
+  assert.equal(scheduled.endedAt, null);
+  assert.deepEqual(billingPlanChange(scheduled), { plan: null, action: 'billing.subscription_cancelled' });
+
+  const revoked = normalizeBillingEvent('polar', {
+    type: 'subscription.revoked',
+    data: { id: 'sub_1', status: 'canceled', cancel_at_period_end: true, canceled_at: '2026-12-10T18:23:55.296950Z', ended_at: '2026-12-10T18:23:55.296950Z', metadata: { axisUid: 'user-1' } },
+  }, 'msg_revoked');
+  assert.equal(revoked.endedAt, '2026-12-10T18:23:55.296950Z');
+  assert.deepEqual(billingPlanChange(revoked), { plan: 'free', action: 'billing.subscription_cancelled' });
+});
+
 test('plan mapping: payment failure audits but does not downgrade', () => {
   assert.deepEqual(billingPlanChange({ eventType: 'subscription.past_due', status: 'past_due' }), { plan: null, action: 'billing.payment_failed' });
 });
