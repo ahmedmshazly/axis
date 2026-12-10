@@ -62,9 +62,12 @@ export function planCapViolation(stored, merged, plan) {
   if (newActiveTasks > 0 && mergedActiveTasks > caps.activeTasks) {
     return `Your ${label} plan allows up to ${caps.activeTasks} active tasks. Archive or delete some tasks${plan === 'free' ? ', or start a free trial to add more' : ''}.`;
   }
+  // D-100: archived projects do not occupy a slot — the over-cap message
+  // promises archiving frees one, so enforcement must agree with it.
   const storedProjectIds = new Set((stored?.projects || []).map((p) => p.id));
-  const newProjects = (merged?.projects || []).filter((p) => !storedProjectIds.has(p.id)).length;
-  if (newProjects > 0 && (merged?.projects || []).length > caps.projects) {
+  const mergedActiveProjects = (merged?.projects || []).filter((p) => p.status !== 'archived');
+  const newActiveProjects = mergedActiveProjects.filter((p) => !storedProjectIds.has(p.id)).length;
+  if (newActiveProjects > 0 && mergedActiveProjects.length > caps.projects) {
     return `Your ${label} plan allows up to ${caps.projects} projects. Archive or delete a project${plan === 'free' ? ', or start a free trial to add more' : ''}.`;
   }
   // `doneAgeDays` is an integer or null (never auto-archive) when
@@ -84,8 +87,10 @@ export function planCapViolation(stored, merged, plan) {
 
 // Usage summary for a workspace + meta (+ the doc's write counter when
 // known). `activeTasks` counts non-archived tasks only — archived tasks
-// do not consume the active-task cap (D-84). `writesToday` is 0 when no
-// counter is supplied or the stored day is not today.
+// do not consume the active-task cap (D-84). `projects` counts
+// non-archived projects only (D-100): an archived project is not a slot,
+// so the displayed usage always matches the create gate. `writesToday`
+// is 0 when no counter is supplied or the stored day is not today.
 export function usageSummary(workspace, meta, usage = null, now = new Date()) {
   const plan = resolvePlan(meta, now);
   const caps = PLAN_CAPS[plan] || PLAN_CAPS.free;
@@ -98,7 +103,7 @@ export function usageSummary(workspace, meta, usage = null, now = new Date()) {
       : 0;
   return {
     activeTasks: tasks.filter((t) => !t.archivedAt).length,
-    projects: projects.length,
+    projects: projects.filter((p) => p.status !== 'archived').length,
     taskCap: caps.activeTasks,
     projectCap: caps.projects,
     writesToday,

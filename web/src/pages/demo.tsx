@@ -10,7 +10,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageShell, QuadrantChip, useFixture } from './shared.js';
-import { BRAND_NAME } from '../brand.js';
+import { APP_URL, BRAND_NAME } from '../brand.js';
 import { quadrant } from '../../../src/domain.mjs';
 
 type QuadrantId = 'q1' | 'q2' | 'q3' | 'q4' | 'none';
@@ -190,8 +190,9 @@ export function DemoPage() {
       </section>
 
       <p>
-        There is no sign-up yet: this demo is the way to try {BRAND_NAME} today. When you are ready for the shortest path into the
-        real app, see <Link to="/getting-started">Getting started</Link>. Pricing is proposed, not final — see{' '}
+        This demo is the way to try {BRAND_NAME} without an account. When you are ready for the shortest path into the
+        real app, <a href={APP_URL}>create an account or sign in</a>, or see <Link to="/getting-started">Getting started</Link>.
+        Pricing is proposed, not final — see{' '}
         <Link to="/pricing">proposed pricing</Link>.
       </p>
       <p>

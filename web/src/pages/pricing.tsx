@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BRAND_NAME } from '../brand.js';
+import { APP_URL, BRAND_NAME } from '../brand.js';
 import { CtaRow, Lede, PageShell } from './shared.js';
 
 // Pricing — Phase 1 PROPOSAL (PRICING.md §§6–7; D-04, P-05 pending).
@@ -167,8 +167,9 @@ export function PricingPage() {
 
       <h2>What to do now</h2>
       <p>
-        There is no sign-up yet and no payment to make. The way to try {BRAND_NAME} today is the{' '}
-        <Link to="/demo">interactive demo</Link> — fictional example data, nothing you type leaves your browser — and the{' '}
+        There is no payment to make — billing is not connected yet. The way to try {BRAND_NAME} today is the{' '}
+        <Link to="/demo">interactive demo</Link> — fictional example data, nothing you type leaves your browser — or{' '}
+        <a href={APP_URL}>create an account</a> in the app, and the{' '}
         <Link to="/getting-started">getting-started guide</Link> walks through the loop step by step.
       </p>
       <CtaRow />

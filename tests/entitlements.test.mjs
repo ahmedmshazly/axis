@@ -129,6 +129,17 @@ test('planCapViolation: project caps on free and trial', () => {
   assert.equal(planCapViolation(trialStored, ws([], nProjects(100)), 'trial'), null);
 });
 
+test('planCapViolation: archived projects do not occupy a slot (D-100)', () => {
+  const archived = { id: 'p-arch', status: 'archived' };
+  const stored = ws([], [...nProjects(4), archived]);
+  // 4 active + 1 archived: adding a 5th active project fits.
+  assert.equal(planCapViolation(stored, ws([], [...nProjects(4), archived, project('p-new')]), 'free'), null);
+  // ...but a 6th active project is refused.
+  assert.match(planCapViolation(stored, ws([], [...nProjects(5), archived, project('p-new')]), 'free'), /Free plan allows up to 5 projects/);
+  // usageSummary counts non-archived projects.
+  assert.equal(usageSummary(ws([], [...nProjects(4), archived]), { plan: 'free' }, null, NOW).projects, 4);
+});
+
 test('planCapViolation: doneAgeDays — free plan, default, and grandfathering', () => {
   // Free, stored 30 → changing to 60 is refused.
   assert.match(planCapViolation(ws([], [], 30), ws([], [], 60), 'free'), /needs a Pro plan/);

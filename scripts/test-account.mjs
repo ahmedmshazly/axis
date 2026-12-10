@@ -48,7 +48,9 @@ const isoDays = (days) => new Date(now.getTime() + days * 24 * 60 * 60 * 1000).t
 // Seed docs. acct-free sits exactly at the free caps (5 projects, 200
 // active tasks); acct-trial sits exactly at the trial project cap (100);
 // acct-free-gf carries a grandfathered doneAgeDays of 90; acct-expired
-// holds a trial that ended yesterday; acct-v1 is a v1 doc with no meta.
+// holds a trial that ended yesterday; acct-v1 is a v1 doc with no meta;
+// acct-free-arch has 4 active + 1 archived project (D-100: archived
+// projects do not occupy a slot).
 const freeTasks = Array.from({ length: 200 }, (_, i) => task(`f${i}`, `Free task ${i}`));
 const freeProjects = Array.from({ length: 5 }, (_, i) => project(`fp${i}`, `Free project ${i}`));
 await db.doc('users/acct-free/private/workspace').set({
@@ -96,8 +98,15 @@ await db.doc('users/acct-susp/private/workspace').set({
 });
 // v1 doc: no usage/meta/docVersion at all — the API must read it as free.
 await db.doc('users/acct-v1/private/workspace').set({ workspace: ws([task('v1', 'V1 task')]), revision: 2 });
+// D-100: 4 active + 1 archived project — an archived project is not a slot.
+const archProjects = [...Array.from({ length: 4 }, (_, i) => project(`ap${i}`, `Arch project ${i}`)), { ...project('ap-arch', 'Archived project'), status: 'archived', archivedAt: '2026-12-09T09:00:00Z' }];
+await db.doc('users/acct-free-arch/private/workspace').set({
+  workspace: ws([], archProjects), revision: 1,
+  usage: { day: today, writes: 0 }, meta: { firstRunSeen: true, plan: 'free', trialEndsAt: null, trialStartedAt: null, trialUsed: false },
+  docVersion: 2, recentKeys: [],
+});
 
-for (const u of ['acct-free', 'acct-free-gf', 'acct-trial', 'acct-expired', 'acct-life', 'acct-del', 'acct-revoke', 'acct-susp', 'acct-v1']) {
+for (const u of ['acct-free', 'acct-free-gf', 'acct-trial', 'acct-expired', 'acct-life', 'acct-del', 'acct-revoke', 'acct-susp', 'acct-v1', 'acct-free-arch']) {
   try { await auth.createUser({ uid: u, email: `${u}@example.com`, password: 'test-password-123' }); } catch { /* already exists */ }
 }
 const signIn = async (u) => {
@@ -110,10 +119,10 @@ const signIn = async (u) => {
   return j.idToken;
 };
 const tokens = {};
-for (const u of ['acct-free', 'acct-free-gf', 'acct-trial', 'acct-expired', 'acct-life', 'acct-del', 'acct-revoke', 'acct-susp', 'acct-v1']) {
+for (const u of ['acct-free', 'acct-free-gf', 'acct-trial', 'acct-expired', 'acct-life', 'acct-del', 'acct-revoke', 'acct-susp', 'acct-v1', 'acct-free-arch']) {
   tokens[u] = await signIn(u);
 }
-check('tokens minted for all nine users', Object.values(tokens).every(Boolean));
+check('tokens minted for all ten users', Object.values(tokens).every(Boolean));
 
 const apiEnv = { ...process.env, PORT: '18081', AXIS_ORIGIN: ORIGIN, GOOGLE_CLOUD_PROJECT: PROJECT };
 const server = spawn('node', ['api/server.mjs'], { env: apiEnv, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -189,6 +198,16 @@ if (apiReady) {
   const putProjOver = await apiPut(tokens['acct-free'], { workspace: ws(freeTasks, [...freeProjects, project('fp5', 'Sixth project')]), revision: revFree });
   const putProjOverJ = await putProjOver.json();
   check('caps: PUT with a 6th project is 403 plan-cap', putProjOver.status === 403 && putProjOverJ.code === 'plan-cap' && /5 projects/.test(putProjOverJ.error));
+  // D-100: archived projects do not occupy a slot — 4 active + 1 archived,
+  // adding a 5th active project succeeds; a 6th active one is refused.
+  const wArch = await (await apiGet('/api/v1/workspace', tokens['acct-free-arch'])).json();
+  check('caps: usage.projects counts non-archived only (D-100)', wArch.usage.projects === 4 && wArch.usage.projectCap === 5);
+  const revArch = await getRev('acct-free-arch');
+  const putArchFit = await apiPut(tokens['acct-free-arch'], { workspace: ws([], [...archProjects, project('ap4', 'Fifth active project')]), revision: revArch });
+  check('caps: PUT adding a 5th active project with 1 archived succeeds (D-100)', putArchFit.status === 200);
+  const revArch2 = await getRev('acct-free-arch');
+  const putArchOver = await apiPut(tokens['acct-free-arch'], { workspace: ws([], [...archProjects, project('ap4', 'Fifth active project'), project('ap5', 'Sixth active project')]), revision: revArch2 });
+  check('caps: PUT adding a 6th active project with 1 archived is 403 (D-100)', putArchOver.status === 403 && (await putArchOver.json()).code === 'plan-cap');
   // PUT that only edits existing entities at the cap → allowed.
   const editedTasks = freeTasks.map((t) => (t.id === 'f0' ? { ...t, title: 'Free task 0, edited' } : t));
   const putEdit = await apiPut(tokens['acct-free'], { workspace: ws(editedTasks, freeProjects), revision: revFree });

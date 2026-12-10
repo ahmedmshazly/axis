@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BRAND_NAME } from '../brand.js';
+import { APP_URL, BRAND_NAME } from '../brand.js';
 import { CtaRow, Lede, PageShell } from './shared.js';
 
 // FAQ — real questions with honest answers only. Native <details> /
@@ -22,7 +22,7 @@ const QA: Array<{ q: string; a: React.ReactNode }> = [
     q: 'Can I sign up yet?',
     a: (
       <p>
-        No. Public sign-up is not open — the customer platform that would let you create an account is the next phase of work. What you
+        Yes — <a href={APP_URL}>create an account in the app</a> (email or Google). If you would rather look first, what you
         can do today is the <Link to="/demo">interactive demo</Link>: a fictional example workspace running in your browser, with no
         account and nothing you type leaving your browser.
       </p>

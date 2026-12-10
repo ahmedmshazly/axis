@@ -5,7 +5,7 @@
 // proposed-pricing pointer.
 import { Link } from 'react-router-dom';
 import { Seo } from '../Seo.js';
-import { BRAND_NAME, HONEST_LIMITS_LINE, VALUE_PROPOSITION } from '../brand.js';
+import { APP_URL, BRAND_NAME, HONEST_LIMITS_LINE, VALUE_PROPOSITION } from '../brand.js';
 
 const HIGHLIGHTS: Array<{ to: string; title: string; line: string }> = [
   { to: '/features/inbox', title: 'Inbox', line: 'Capture anything in seconds, with no filing up front.' },
@@ -91,7 +91,8 @@ export function HomePage() {
       </section>
 
       <p className="page-scope">
-        {BRAND_NAME} is a personal task board for one person, built to be calm and fast. There is no sign-up yet — the demo on this site
+        {BRAND_NAME} is a personal task board for one person, built to be calm and fast. You can{' '}
+        <a href={APP_URL}>create an account or sign in</a> in the app, or try the demo on this site — it
         runs on fictional example data, and nothing you type into it leaves your browser. Pricing shown anywhere on this site is a proposal,
         not a final price.
       </p>
