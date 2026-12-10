@@ -150,13 +150,13 @@ test('Density Compact does not reduce font sizes or touch targets (§1.4)', asyn
   expect(parseFloat(after.cardPad)).toBeLessThan(parseFloat(before.cardPad));
 });
 
-test('Clear sample data needs the §3.29 acknowledgement, then clears', async ({ page }) => {
-  await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Clear sample data?' });
+test('Clear workspace needs the §3.29 acknowledgement, then clears', async ({ page }) => {
+  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Clear this workspace?' });
   await expect(dialog).toBeVisible();
   // Initial focus is Cancel, never the destructive action.
   expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Cancel');
-  const confirm = page.getByRole('button', { name: 'Clear sample data', exact: true });
+  const confirm = page.getByRole('button', { name: 'Clear workspace', exact: true });
   await expect(confirm).toBeDisabled();
   await page.getByRole('checkbox', { name: /I understand this deletes everything here/ }).check();
   await expect(confirm).toBeEnabled();

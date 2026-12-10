@@ -425,14 +425,14 @@ export function Modals() {
       break;
     }
     case 'confirm-clear-demo':
-      // Slice 14, §3.29: Clear sample data is a most-destructive action,
+      // Slice 14, §3.29: Clear workspace is a most-destructive action,
       // so the confirmation names the consequence AND requires the explicit
       // "I understand" acknowledgement before the verb-labelled confirm
       // enables. Initial focus is Cancel (Dialog `alert` + `initialFocus`).
       // Slice 17: "demo data" is renamed "sample data" with the fixture
       // (F-04/G-13) — the button, title and toast all use the new name.
-      title = 'Clear sample data?';
-      submit = 'Clear sample data';
+      title = 'Clear this workspace?';
+      submit = 'Clear workspace';
       submitDisabled = !m.acknowledged;
       body = (
         <div>

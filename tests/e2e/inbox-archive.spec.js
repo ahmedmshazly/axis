@@ -226,9 +226,9 @@ test('F-11: footer counts are live — no stale sample-data claim after clearing
   await expect(page.getByTestId('workspace-footer')).not.toContainText('demo data');
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
   await page.getByRole('checkbox', { name: /I understand this deletes everything here/ }).check();
-  await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Workspace cleared');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 active tasks');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 archived');

@@ -117,7 +117,15 @@ export function ArchiveView() {
         <SortableTable caption="Archived items" columns={columns} rows={rows} rowKey={(r) => `${r.kind}:${r.id}`} />
       ) : (
         <div className="list-panel">
-          <EmptyState title="Nothing archived yet." sub="Archived work will appear here." />
+          <EmptyState
+            title="Nothing archived yet."
+            sub="Archived work will appear here, with a date and a way to put it back."
+            action={
+              <Button className="button" onClick={() => navigateTo('/board')}>
+                Go to the board
+              </Button>
+            }
+          />
         </div>
       )}
       <p className="list-count" aria-live="polite" data-testid="archive-count">

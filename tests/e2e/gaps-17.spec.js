@@ -191,9 +191,9 @@ test('D-126: an emptied workspace shows no panel; the empty board keeps its one 
   // Clear the samples: the board becomes a real empty state, and it
   // survives a reload.
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
   await page.getByRole('checkbox', { name: /I understand this deletes everything here/ }).check();
-  await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Workspace cleared');
   await page.goto('/board');
   await expect(page.locator('.first-run')).toHaveCount(0);

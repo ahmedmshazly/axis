@@ -109,7 +109,10 @@ export function ProjectsView() {
       </div>
       ) : (
         <div className="list-panel">
-          <EmptyState title="No projects yet" sub="Give the work that needs more than a task a place of its own." />
+          {/* No button here: the page header already carries New project and
+              the template strip sits right above. A third control doing the
+              same thing is noise, so the line names both instead. */}
+          <EmptyState title="No projects yet" sub="Give the work that needs more than a task a place of its own. Start one above, or pick a template." />
         </div>
       )}
     </div>

@@ -376,7 +376,10 @@ export function BoardView() {
           ))
         ) : (
           <span className="muted">
-            {isTrulyEmpty ? 'No tasks yet. Capture your first task and it will show up here.' : 'No actionable tasks yet.'}
+            {/* The empty board below already carries the capture promise and
+                the button. This line explains how the board fills instead of
+                repeating it. */}
+            {isTrulyEmpty ? 'No tasks yet. Work fills the four quadrants as you add it.' : 'No actionable tasks yet.'}
           </span>
         )}
         {/* D-126 (audit item 1): the getting-started checklist, compact and

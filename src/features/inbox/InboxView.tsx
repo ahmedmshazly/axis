@@ -103,7 +103,9 @@ export function InboxView() {
         <SortableTable caption="Inbox tasks" columns={columns} rows={items} rowKey={(t) => t.id} />
       ) : (
         <div className="list-panel">
-          <EmptyState title="Your inbox is empty" sub="Nothing waiting for you. Capture the next thing when it arrives." />
+          {/* Capture is the header's primary button, so the empty state
+              does not repeat it; it says what the inbox is for instead. */}
+          <EmptyState title="Your inbox is empty" sub="Nothing waiting for you. Anything you capture lands here first, before it has a place." />
         </div>
       )}
     </div>

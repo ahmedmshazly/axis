@@ -18,7 +18,7 @@ import { dateLabel } from '../../components/format.js';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export function FocusView() {
-  const { data, openDetail } = useAxis();
+  const { data, openDetail, navigateTo } = useAxis();
   const ts = data.tasks;
   const items = focus(ts, data.projects);
   const due = dueGroups(ts);
@@ -63,7 +63,17 @@ export function FocusView() {
           </div>
           );
         })}
-        {!items.length ? <EmptyState title="Nothing pressing" sub="Enjoy the room to plan." /> : null}
+        {!items.length ? (
+          <EmptyState
+            title="Nothing pressing"
+            sub="Nothing is due or urgent right now. When something is, it appears here first."
+            action={
+              <Button className="button" onClick={() => navigateTo('/board')}>
+                Go to the board
+              </Button>
+            }
+          />
+        ) : null}
       </div>
       {dueItems.length > 0 ? (
         <div className="list-panel focus-due">
