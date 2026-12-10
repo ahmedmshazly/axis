@@ -27,16 +27,16 @@ export const URL_MAX_LENGTH = 2048;
  */
 export function validateShortName(value, noun) {
   const trimmed = (value ?? '').trim();
-  if (!trimmed) return `Enter a name — a ${noun} needs one.`;
+  if (!trimmed) return `Enter a name. A ${noun} needs one.`;
   if (trimmed.length > NAME_MAX_LENGTH)
-    return `Name must be ${NAME_MAX_LENGTH} characters or fewer — it is ${trimmed.length} characters. Shorten it to save.`;
+    return `Name must be ${NAME_MAX_LENGTH} characters or fewer. It is ${trimmed.length} characters. Shorten it to save.`;
   return null;
 }
 
 /** A resource URL: required, at most 2048 characters, http(s) only. */
 export function validateLinkUrl(value) {
   const trimmed = (value ?? '').trim();
-  if (!trimmed) return 'Enter a URL — the resource needs one.';
+  if (!trimmed) return 'Enter a URL. The resource needs one.';
   if (trimmed.length > URL_MAX_LENGTH || !safeUrl(trimmed)) return 'Use a valid HTTP or HTTPS URL.';
   return null;
 }

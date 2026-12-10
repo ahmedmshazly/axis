@@ -437,7 +437,7 @@ export function Modals() {
       body = (
         <div>
           <p id="confirm-clear-desc" className="muted">
-            This permanently deletes every task and project in this workspace. This can&apos;t be undone. It is restorable only from a backup — export
+            This permanently deletes every task and project in this workspace. This can&apos;t be undone. It is restorable only from a backup. Export
             your data first if you want to keep it.
           </p>
           <label className="check-row">

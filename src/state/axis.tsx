@@ -808,7 +808,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const restoreCorrupt = useCallback(() => {
     const found = pickRestorableCopy(corruptEntries());
     if (!found) {
-      setRestoreError('That saved copy could not be read either. It has been kept — you can start fresh below.');
+      setRestoreError('That saved copy could not be read either. It has been kept. You can start fresh below.');
       return;
     }
     if (commit(found.data, 'Workspace restored', true)) {
@@ -853,7 +853,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       if (notifiedRef.current.has(t.id)) continue;
       notifiedRef.current.add(t.id);
       try {
-        const n = new Notification(t.due < today() ? 'Axis — overdue' : 'Axis — due today', { body: t.title });
+        const n = new Notification(t.due < today() ? 'Axis: overdue' : 'Axis: due today', { body: t.title });
         n.onclick = () => window.focus();
       } catch {
         // Notification construction can throw (e.g. blocked origin).

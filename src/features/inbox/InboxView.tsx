@@ -64,7 +64,7 @@ export function InboxView() {
         t.due ? (
           <span className={`date-meta ${t.due < today() ? 'overdue' : ''}`}>{dateLabel(t.due)}</span>
         ) : (
-          <span className="muted">—</span>
+          <span className="muted">-</span>
         ),
     },
     {

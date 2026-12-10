@@ -15,15 +15,15 @@ export const DESCRIPTION_MAX_LENGTH = 20000;
 /** Returns the inline error for a task title, or null when it can save. */
 export function validateTaskTitle(value) {
   const trimmed = value.trim();
-  if (!trimmed) return 'Enter a title — a task needs a name.';
+  if (!trimmed) return 'Enter a title. A task needs a name.';
   if (trimmed.length > TITLE_MAX_LENGTH)
-    return `Title must be ${TITLE_MAX_LENGTH} characters or fewer — it is ${trimmed.length} characters. Shorten it to save.`;
+    return `Title must be ${TITLE_MAX_LENGTH} characters or fewer. It is ${trimmed.length} characters. Shorten it to save.`;
   return null;
 }
 
 /** Returns the inline error for a task description, or null when it can save. */
 export function validateTaskDescription(value) {
   if (value.length > DESCRIPTION_MAX_LENGTH)
-    return `Description must be ${DESCRIPTION_MAX_LENGTH.toLocaleString('en-US')} characters or fewer — it is ${value.length.toLocaleString('en-US')} characters. Shorten it to save.`;
+    return `Description must be ${DESCRIPTION_MAX_LENGTH.toLocaleString('en-US')} characters or fewer. It is ${value.length.toLocaleString('en-US')} characters. Shorten it to save.`;
   return null;
 }

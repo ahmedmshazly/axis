@@ -8,8 +8,8 @@ import { NAME_MAX_LENGTH, URL_MAX_LENGTH, validateLinkUrl, validateShortName } f
 import { validateTaskTitle } from '../src/features/tasks/validate-drawer.mjs';
 
 test('validateShortName: empty and whitespace rejected, 500 accepted, 501 rejected', () => {
-  assert.equal(validateShortName('', 'project'), 'Enter a name — a project needs one.');
-  assert.equal(validateShortName('   ', 'section'), 'Enter a name — a section needs one.');
+  assert.equal(validateShortName('', 'project'), 'Enter a name. A project needs one.');
+  assert.equal(validateShortName('   ', 'section'), 'Enter a name. A section needs one.');
   assert.equal(validateShortName('x'.repeat(NAME_MAX_LENGTH), 'resource'), null);
   assert.match(validateShortName('x'.repeat(NAME_MAX_LENGTH + 1), 'project'), /501 characters/);
   // Leading/trailing space trims: valid.
@@ -17,8 +17,8 @@ test('validateShortName: empty and whitespace rejected, 500 accepted, 501 reject
 });
 
 test('validateLinkUrl: empty, non-http(s), overlong rejected; https accepted', () => {
-  assert.equal(validateLinkUrl(''), 'Enter a URL — the resource needs one.');
-  assert.equal(validateLinkUrl('   '), 'Enter a URL — the resource needs one.');
+  assert.equal(validateLinkUrl(''), 'Enter a URL. The resource needs one.');
+  assert.equal(validateLinkUrl('   '), 'Enter a URL. The resource needs one.');
   assert.equal(validateLinkUrl('ftp://example.com/x'), 'Use a valid HTTP or HTTPS URL.');
   assert.equal(validateLinkUrl('not a url'), 'Use a valid HTTP or HTTPS URL.');
   assert.equal(validateLinkUrl('javascript:alert(1)'), 'Use a valid HTTP or HTTPS URL.');
@@ -28,8 +28,8 @@ test('validateLinkUrl: empty, non-http(s), overlong rejected; https accepted', (
 });
 
 test('capture title reuses the drawer validator (same register, same 500 cap)', () => {
-  assert.equal(validateTaskTitle(''), 'Enter a title — a task needs a name.');
-  assert.equal(validateTaskTitle('   '), 'Enter a title — a task needs a name.');
+  assert.equal(validateTaskTitle(''), 'Enter a title. A task needs a name.');
+  assert.equal(validateTaskTitle('   '), 'Enter a title. A task needs a name.');
   assert.equal(validateTaskTitle('Refine the garden timeline layout'), null);
   assert.match(validateTaskTitle('x'.repeat(501)), /501 characters/);
 });

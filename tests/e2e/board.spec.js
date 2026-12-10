@@ -46,10 +46,10 @@ test('Move to… menu moves a task between quadrants in Matrix view', async ({ p
   await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
   await page.locator('.matrix-grid').waitFor();
   // 'Read the next chapter' is Q2 (important, not urgent).
-  await expect(page.getByRole('region', { name: /Plan — Important, not urgent/ }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Plan: Important, not urgent. / }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'More actions for Read the next chapter' }).click();
   await page.getByRole('menuitem', { name: 'Move to Do now' }).click();
-  await expect(page.getByRole('region', { name: /Do now — Important \+ urgent/ }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Do now: Important \+ urgent/ }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
   await expect(page.getByText('Priority set to Do now')).toBeVisible();
 });
 
@@ -106,13 +106,13 @@ test('Matrix: Hide done hides done tasks from matrix cells (G-16)', async ({ pag
   await page.locator('.matrix-grid').waitFor();
   // 'Define the planting zones' is Q2 (important, not urgent); Q2 holds 7
   // tasks with done shown, 5 with done hidden (two are done).
-  const q2 = page.getByRole('region', { name: 'Plan — Important, not urgent — 7 tasks' });
+  const q2 = page.getByRole('region', { name: 'Plan: Important, not urgent. 7 tasks' });
   await expect(q2.getByRole('button', { name: 'Define the planting zones', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Hide done', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Plan — Important, not urgent — 5 tasks' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Plan: Important, not urgent. 5 tasks' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Define the planting zones', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Show done', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Plan — Important, not urgent — 7 tasks' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Plan: Important, not urgent. 7 tasks' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Define the planting zones', exact: true })).toBeVisible();
 });
 

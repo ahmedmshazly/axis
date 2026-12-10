@@ -28,7 +28,7 @@ function taskMeta(t) {
 }
 
 function taskLines(t, indent) {
-  const lines = [`${indent}- [${t.status === 'done' ? 'x' : ' '}] ${mdText(t.title)} — ${taskMeta(t)}`];
+  const lines = [`${indent}- [${t.status === 'done' ? 'x' : ' '}] ${mdText(t.title)}: ${taskMeta(t)}`];
   if (t.description) lines.push(`${indent}  - ${mdText(t.description)}`);
   for (const item of t.checklist ?? []) lines.push(`${indent}  - [${item.done ? 'x' : ' '}] ${mdText(item.title)}`);
   for (const link of t.links ?? []) lines.push(`${indent}  - [${mdText(link.title)}](${link.url})`);
