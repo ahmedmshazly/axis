@@ -3,79 +3,100 @@
 // interactive elements. The link wraps the body (title, purpose, progress,
 // footer) but NOT the top row, so the menu button sits outside the link.
 // Footer counts use pluralize ("1 section", F-10).
+//
+// Light-theme pass: the grid used to leave a dead half-column at 1440 and
+// the cards never lined up because the description carried a fixed
+// min-height while the state pill, the favourite star and the menu all
+// crowded one top row. The top row now holds identity only (glyph, state),
+// the star sits with the title it belongs to, and the description clamps to
+// two lines so every card's progress bar and footer sit on the same line.
+// An empty portfolio now says so instead of showing a lone dashed card.
 import { Link } from 'react-router-dom';
 import { progress } from '../../domain.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
 import { Button } from '../../components/ui/index.js';
 import { ProjectMenu } from '../../components/Menus.js';
-import { PageTitle } from '../../components/rows.js';
+import { EmptyState, PageTitle } from '../../components/rows.js';
 import { pluralize, pretty } from '../../components/format.js';
 import { TemplatePicker } from '../onboarding/TemplatePicker.js';
 
 export function ProjectsView() {
   const { data, openModal, navigateTo } = useAxis();
+  const active = data.projects.filter((p) => p.status !== 'archived');
+  const taskCount = data.tasks.filter((t) => !t.archivedAt && t.projectId).length;
+  const newProject = () => openModal({ type: 'project', name: '', description: '', color: 'mint' });
   return (
-    <div className="page">
+    <div className="page projects-page">
       <PageTitle
         k="02 / ORGANIZATION"
         title="Projects"
         sub="Give every meaningful piece of work a place."
         actions={
-          <Button className="button primary" icon="plus" onClick={() => openModal({ type: 'project', name: '', description: '', color: 'mint' })}>
+          <Button className="button primary" icon="plus" onClick={newProject}>
             New project
           </Button>
         }
       />
-      <div className="projects-templates">
-        {/* Phase 5 (§14): templates are also applicable here. Applying one
-            navigates to the new project, like creating a project does. */}
-        <TemplatePicker onApplied={(p) => navigateTo(`/projects/${p.id}`)} />
+      {/* One quiet strip: the template disclosure on the left, the portfolio
+          count on the right, so the space above the grid carries information
+          instead of being an empty band. */}
+      <div className="projects-toolbar">
+        <div className="projects-templates">
+          {/* Phase 5 (§14): templates are also applicable here. Applying one
+              navigates to the new project, like creating a project does. */}
+          <TemplatePicker onApplied={(p) => navigateTo(`/projects/${p.id}`)} />
+        </div>
+        <p className="projects-meta">
+          {`${active.length} ${pluralize(active.length, 'project')} · ${taskCount} ${pluralize(taskCount, 'task')}`}
+        </p>
       </div>
+      {active.length ? (
       <div className="project-grid">
-        {data.projects
-          .filter((p) => p.status !== 'archived')
-          .map((p) => {
-            const pr = progress(data.tasks, p.id);
-            return (
-              <article key={p.id} className={`project-card color-${p.color}`}>
-                <div className="project-card-top">
-                  <span className="project-glyph">
-                    <Icon name="folder" size={24} />
-                  </span>
-                  <span className="state-pill">{pretty(p.status)}</span>
-                  {p.favorite ? <span className="favorite">★</span> : null}
-                  <ProjectMenu project={p} />
+        {active.map((p) => {
+          const pr = progress(data.tasks, p.id);
+          return (
+            <article key={p.id} className={`project-card color-${p.color}`}>
+              <div className="project-card-top">
+                <span className="project-glyph">
+                  <Icon name="folder" size={24} />
+                </span>
+                <span className="state-pill">{pretty(p.status)}</span>
+                <ProjectMenu project={p} />
+              </div>
+              <Link to={`/projects/${p.id}`} className="project-card-body">
+                <h2>
+                  {p.name}
+                  {p.favorite ? (
+                    <span className="favorite" aria-label="Favorite project">
+                      ★
+                    </span>
+                  ) : null}
+                </h2>
+                <p>{p.description || 'No description yet.'}</p>
+                <div className="project-progress-label">
+                  <span>{`${pr.done} of ${pr.total} tasks`}</span>
+                  <strong>{`${pr.percent}%`}</strong>
                 </div>
-                <Link to={`/projects/${p.id}`} className="project-card-body">
-                  <h2>{p.name}</h2>
-                  <p>{p.description || 'No description yet.'}</p>
-                  <div className="project-progress-label">
-                    <span>{`${pr.done} of ${pr.total} tasks`}</span>
-                    <strong>{`${pr.percent}%`}</strong>
-                  </div>
-                  <div
-                    className="progress-track"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={pr.percent}
-                    aria-label={`Progress for ${p.name}`}
-                  >
-                    <div style={{ width: `${pr.percent}%` }} />
-                  </div>
-                  <div className="project-card-footer">
-                    <span>{`${p.sections.length} ${pluralize(p.sections.length, 'section')} · ${p.links.length} ${pluralize(p.links.length, 'link')}`}</span>
-                    <Icon name="arrow" />
-                  </div>
-                </Link>
-              </article>
-            );
-          })}
-        <button
-          className="project-card new-project"
-          onClick={() => openModal({ type: 'project', name: '', description: '', color: 'mint' })}
-        >
+                <div
+                  className="progress-track"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={pr.percent}
+                  aria-label={`Progress for ${p.name}`}
+                >
+                  <div style={{ width: `${pr.percent}%` }} />
+                </div>
+                <div className="project-card-footer">
+                  <span>{`${p.sections.length} ${pluralize(p.sections.length, 'section')} · ${p.links.length} ${pluralize(p.links.length, 'link')}`}</span>
+                  <Icon name="arrow" />
+                </div>
+              </Link>
+            </article>
+          );
+        })}
+        <button className="project-card new-project" onClick={newProject}>
           <span className="project-glyph">
             <Icon name="plus" size={24} />
           </span>
@@ -83,6 +104,11 @@ export function ProjectsView() {
           <p>Start with a name. Organize it as you go.</p>
         </button>
       </div>
+      ) : (
+        <div className="list-panel">
+          <EmptyState title="No projects yet" sub="Give the work that needs more than a task a place of its own." />
+        </div>
+      )}
     </div>
   );
 }
