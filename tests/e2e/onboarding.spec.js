@@ -272,13 +272,17 @@ test('D-126: no welcome panel above the board; the first task starts on the firs
   // Local mode is the fixture, not a new account: no checklist either.
   await expect(page.locator('.focus-checklist')).toHaveCount(0);
   await expect(page.locator('.focus-strip')).toBeVisible();
-  // Measured before this change: the first task card sat ~1,030px down at
-  // 390x844, below the fold. Removing the panel takes it to ~858. The
-  // audit's < 640 target still needs the priority lens (172px) and the
-  // toolbar (156px) compacted on a phone — an open design decision, not
-  // something this item silently changes. The assertion guards the gain.
-  const top = await page.locator('.kanban-column .task-card').first().evaluate((el) => Math.round(el.getBoundingClientRect().top));
-  expect(top, 'first task card top at 390x844').toBeLessThan(900);
+  // Measured before D-126: the first task card sat ~1,030px down at
+  // 390x844, below the fold. Removing the panel took it to 836. D-133
+  // (one-row priority lens + the lane picker moved onto the view-switch
+  // row) took it to 657, so the first card now clears the fold with room.
+  //
+  // The locator used to be `.kanban-column .task-card`, which matched a
+  // card in a column the phone hides (`display:none`), so its rect was
+  // 0x0 and the assertion passed at any bound. It now measures the card
+  // in the lane the phone is actually showing.
+  const top = await page.locator('.kanban-column.mobile-visible .task-card').first().evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  expect(top, 'first task card top at 390x844').toBeLessThan(700);
   expect(errors).toEqual([]);
 });
 

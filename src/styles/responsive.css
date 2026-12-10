@@ -169,16 +169,32 @@
   .matrix-cell .ui-drag-list ul {
     grid-template-columns:1fr;
   }
+  /* D-133: on a phone the lens is one row of four. The old two-row grid
+     carried the quadrant description in every tile and took 172px above the
+     first column; one row takes ~50px and keeps the same four targets (each
+     still >=44px tall). The description stays in each tile's aria-label, so
+     a screen reader still hears "Important + urgent". */
   .priority-grid {
-    grid-template-columns:repeat(2,1fr);
-    gap:7px;
-    margin-bottom:16px;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:6px;
+    margin-bottom:14px;
   }
   .priority-tile {
-    padding:8px 10px;
+    padding:7px 8px;
+    min-height:44px;
   }
   .priority-tile small {
+    display:none;
+  }
+  .priority-tile strong {
     font-size:11px;
+    margin-top:2px;
+  }
+  .priority-count {
+    font-size:16px;
+  }
+  .priority-heading {
+    margin-bottom:5px;
   }
   .inline-note,.count-label,.backlog-toggle {
     display:none;
@@ -210,17 +226,39 @@
   .board-toolbar .count-label.searching {
     display:inline;
   }
+  /* D-133: the lane picker shares the view-switch row instead of taking a
+     44px line of its own above the columns. The "Lane" label is what stops
+     it reading as a stray control; the trigger shrinks and ellipses rather
+     than pushing the toggle off the row when a lane name is long. */
   .toolbar-right {
     width:100%;
-    justify-content:flex-end;
+    justify-content:space-between;
+    flex-wrap:nowrap;
+  }
+  .view-switch {
+    flex:none;
   }
   .mobile-status {
-    display:block;
-    margin-bottom:10px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex:1 1 auto;
+    min-width:0;
+    margin:0;
   }
-  .mobile-status select {
-    width:100%;
+  .mobile-status-label {
+    flex:none;
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:.7px;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .mobile-status .ui-select-trigger {
+    flex:1 1 auto;
+    min-width:0;
     min-height:44px;
+    background:var(--surface);
   }
   .kanban {
     display:block;
