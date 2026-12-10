@@ -530,13 +530,17 @@ export function BoardView() {
         </div>
       ) : isTrulyEmpty ? (
         // Slice 17 (F-04/G-13, §3.25): the real empty board — the §3.25
-        // empty state with one action. Not shown during the first run
-        // (the welcome panel owns that state) and not shown when a
-        // search/filter is narrowing the board (those have their own
-        // empty states above).
+        // empty state with one action. Shown for a genuinely empty workspace
+        // in every mode (D-126 removed the panel that owned the first-run
+        // case), and never when a search or filter is narrowing the board
+        // (those have their own empty states above).
+        // D-128: the heading no longer repeats the page title: it used to
+        // read "Your board is empty" under an h1 that already says "Your
+        // board", giving the board two headings whose accessible names both
+        // began with the page name.
         <EmptyState
-          title="Your board is empty"
-          sub="Nothing here yet — capture your first task to get started."
+          title="Nothing here yet"
+          sub="Capture your first task and it will show up on this board."
           action={
             <Button className="button primary" onClick={() => openCapture()}>
               Capture your first task
