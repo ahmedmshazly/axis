@@ -55,6 +55,34 @@ const isoDays = (days) => new Date(now.getTime() + days * 24 * 60 * 60 * 1000).t
 // customer). Docs are seeded straight into Firestore, so NO audit
 // entries exist for them yet — the suite creates entries through the
 // API only, which is exactly what it is testing.
+// Clean slate: the suite shares ONE emulator with the isolation /
+// backup-restore / account suites in the CI chain
+// (`emulators:exec ... "npm run test:isolation && npm run test:backup-restore && npm run test:account && npm run test:admin"`),
+// and the overview/users checks below assert ABSOLUTE totals (11
+// accounts, 12 tasks, 4 projects). Without this, the earlier suites'
+// Auth users and workspace docs leak into those totals (observed:
+// 23 accounts, 224 tasks) and 9 checks fail — in CI as well as
+// locally. The emulator holds disposable test state only, so delete
+// every Auth user and every users/*/private/* + audit doc before
+// seeding; this makes the suite order-independent.
+const cleanSlate = async () => {
+  let page = await auth.listUsers(1000);
+  for (const u of page.users) await auth.deleteUser(u.uid);
+  while (page.pageToken) {
+    page = await auth.listUsers(1000, page.pageToken);
+    for (const u of page.users) await auth.deleteUser(u.uid);
+  }
+  const userDocs = await db.collection('users').listDocuments();
+  for (const userDoc of userDocs) {
+    const privDocs = await userDoc.collection('private').listDocuments();
+    for (const d of privDocs) await d.delete();
+    await userDoc.delete();
+  }
+  const auditDocs = await db.collection('audit').listDocuments();
+  for (const d of auditDocs) await d.delete();
+};
+await cleanSlate();
+
 const seedDoc = async (uid, workspace, meta) => {
   await db.doc(`users/${uid}/private/workspace`).set({
     workspace, revision: 1,
