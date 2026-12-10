@@ -33,7 +33,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { QUADRANTS, STATUSES, focus, matchTask, quadrant } from '../../domain.mjs';
-import { deriveChecklist, firstRunCopy } from '../../onboarding.mjs';
+import { deriveChecklist } from '../../onboarding.mjs';
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
@@ -42,7 +42,6 @@ import type { DragItem, DragRenderApi } from '../../components/ui/index.js';
 import { reorderDiff, windowItems } from '../../components/ui/dnd-utils.mjs';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
-import { TemplatePicker } from '../onboarding/TemplatePicker.js';
 
 const DEFAULTS: Record<string, string> = { project: 'all', priority: 'all', view: 'board', backlog: '1', done: '1', q: '' };
 
@@ -52,7 +51,7 @@ const VIRTUALIZE_AT = 200;
 const COLUMN_WINDOW = 40;
 
 export function BoardView() {
-  const { data, density, move, reorder, setQuadrant, navigateTo, openCapture, openDetail, askDelete, firstRun, dismissFirstRun, resolvedTheme, remote } = useAxis();
+  const { data, density, move, reorder, setQuadrant, navigateTo, openCapture, openDetail, askDelete, remote } = useAxis();
   const [params, setParams] = useSearchParams();
   const [mobileStatus, setMobileStatus] = useState('todo');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -163,6 +162,10 @@ export function BoardView() {
   // panel points at (`aria-current="step"`).
   const checklist = useMemo(() => deriveChecklist(data.tasks), [data.tasks]);
   const nextIncomplete = checklist.findIndex((s) => !s.done);
+  // D-126 (audit item 1): the checklist moved into the start-here strip.
+  // It is cloud-only (the local fixture pre-completes every step) and it
+  // disappears once the account has done all three.
+  const showChecklist = !!remote && checklist.some((s) => !s.done);
 
   const columnTasks = useMemo(() => {
     const byStatus: Record<string, Task[]> = {};
@@ -352,49 +355,6 @@ export function BoardView() {
         }
       />
 
-      {firstRun ? (
-        // Slice 17 (F-04/G-13, §3.25): the first-run state — in-flow, built
-        // from the empty-state primitives (orbit + title + one sentence +
-        // one action), not a tour overlay. It shows only while the seeded
-        // sample workspace is untouched; dismissing it, clearing the
-        // samples, importing, or recovering from corrupt data ends the
-        // first run. Never announced as an error.
-        // Phase 5 (D-47 wrinkle): the copy branches on MODE — a genuinely
-        // new cloud account sees the empty-workspace copy, never the
-        // "sample workspace" copy, which is only true for the local
-        // fixture. Cloud accounts also get the getting-started checklist
-        // (live-data derived) and both modes get the template picker.
-        <section className="first-run" aria-labelledby="first-run-title">
-          <img src={'/brand/empty-orbit' + (resolvedTheme === 'light' ? '-light' : '') + '.svg'} alt="" aria-hidden="true" />
-          <div className="first-run-copy">
-            <h2 id="first-run-title">Welcome to Axis</h2>
-            <p>{firstRunCopy(remote).body}</p>
-            {remote ? (
-              <>
-                <p className="first-run-checklist-label">Getting started</p>
-                <ol className="first-run-checklist">
-                  {checklist.map((step, i) => (
-                    <li key={step.id} className={step.done ? 'done' : ''} aria-current={!step.done && i === nextIncomplete ? 'step' : undefined}>
-                      <span className="checklist-mark" aria-hidden="true">
-                        {step.done ? '✓' : ''}
-                      </span>
-                      <span>{step.label}</span>
-                      {step.done ? <span className="ui-visually-hidden"> (done)</span> : null}
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : null}
-            <div className="first-run-actions">
-              <Button className="button primary" onClick={() => openCapture()}>
-                Capture your first task
-              </Button>
-              <TemplatePicker />
-            </div>
-          </div>
-          <Button className="icon-button first-run-dismiss" icon="x" ariaLabel="Dismiss welcome" onClick={dismissFirstRun} />
-        </section>
-      ) : null}
 
       <div className="focus-strip">
         <div className="focus-label">
@@ -415,8 +375,26 @@ export function BoardView() {
             </button>
           ))
         ) : (
-          <span className="muted">No actionable tasks yet.</span>
+          <span className="muted">
+            {isTrulyEmpty ? 'No tasks yet. Capture your first task and it will show up here.' : 'No actionable tasks yet.'}
+          </span>
         )}
+        {/* D-126 (audit item 1): the getting-started checklist, compact and
+            inside the strip. Nothing stacks above the work any more; the
+            steps tick from live data as the person acts. */}
+        {showChecklist ? (
+          <ol className="focus-checklist" aria-label="Getting started">
+            {checklist.map((step, i) => (
+              <li key={step.id} className={step.done ? 'done' : ''} aria-current={!step.done && i === nextIncomplete ? 'step' : undefined}>
+                <span className="checklist-mark" aria-hidden="true">
+                  {step.done ? '✓' : ''}
+                </span>
+                <span>{step.label}</span>
+                {step.done ? <span className="ui-visually-hidden"> (done)</span> : null}
+              </li>
+            ))}
+          </ol>
+        ) : null}
         {/* Slice 19 (G-18): the sidebar nav already has a "Focus" link, so
             this button's accessible name must not be "Focus" too. */}
         <Button className="button subtle" icon="arrow" ariaLabel="Focus view" onClick={() => navigateTo('/focus')}>
@@ -550,7 +528,7 @@ export function BoardView() {
             Clear search
           </Button>
         </div>
-      ) : !firstRun && isTrulyEmpty ? (
+      ) : isTrulyEmpty ? (
         // Slice 17 (F-04/G-13, §3.25): the real empty board — the §3.25
         // empty state with one action. Not shown during the first run
         // (the welcome panel owns that state) and not shown when a

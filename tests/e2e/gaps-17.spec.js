@@ -166,39 +166,30 @@ test('F-13/G-04: link with empty name and bad URL shows both inline errors; vali
   expect(errors).toEqual([]);
 });
 
-test('F-04/G-13: first-run panel shows on a fresh workspace, dismisses, and never returns', async ({ page }) => {
+test('D-126: no welcome panel on a fresh workspace; the board opens on the work', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  const panel = page.locator('.first-run');
-  await expect(panel).toBeVisible();
-  await expect(panel.getByRole('heading', { name: 'Welcome to Axis' })).toBeVisible();
-  await expect(panel).toContainText('sample workspace');
-  // The panel is not an error: no alert role inside it.
-  await expect(panel.getByRole('alert')).toHaveCount(0);
-  // Its one action opens capture; dismiss removes the panel for good.
-  await expect(panel.getByRole('button', { name: 'Capture your first task', exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Dismiss welcome', exact: true }).click();
-  await expect(panel).toHaveCount(0);
-  // The fixture data is untouched by the dismiss.
-  await expect(page.locator('.task-card', { hasText: 'Review the irrigation layout' })).toHaveCount(1);
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  // The panel that used to sit above the board is gone in every mode.
   await expect(page.locator('.first-run')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Welcome to Axis' })).toHaveCount(0);
+  // Local mode is the fixture, not a new account: no checklist in the strip.
+  await expect(page.locator('.focus-checklist')).toHaveCount(0);
+  await expect(page.locator('.focus-strip')).toBeVisible();
+  // The fixture work is untouched.
+  await expect(page.locator('.task-card', { hasText: 'Review the irrigation layout' })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
-test('F-04/G-13: first-run action opens capture; clearing the samples shows the real empty board', async ({ page }) => {
+test('D-126: an emptied workspace shows no panel; the empty board keeps its one action', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  await page.locator('.first-run').getByRole('button', { name: 'Capture your first task', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  // Clear the samples: the board becomes a real empty state (distinct
-  // from the first-run panel), and it survives a reload.
+  await expect(page.locator('.first-run')).toHaveCount(0);
+  // Clear the samples: the board becomes a real empty state, and it
+  // survives a reload.
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
   await page.getByRole('checkbox', { name: /I understand this can't be undone/ }).check();
@@ -206,6 +197,8 @@ test('F-04/G-13: first-run action opens capture; clearing the samples shows the 
   await expect(page.getByRole('status')).toContainText('Sample data cleared');
   await page.goto('/board');
   await expect(page.locator('.first-run')).toHaveCount(0);
+  // The strip says the workspace is empty in one line, with no panel above it.
+  await expect(page.locator('.focus-strip')).toContainText('No tasks yet');
   const empty = page.locator('.empty-state');
   await expect(empty.getByRole('heading', { name: 'Your board is empty' })).toBeVisible();
   await expect(empty).toContainText('capture your first task');

@@ -235,7 +235,9 @@ async function signInVerified(page, store) {
   await page.getByLabel('Email', { exact: true }).fill('verify-me@example.test');
   await page.getByLabel('Password', { exact: true }).fill('testpass123');
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible({ timeout: 15000 });
+  // An empty account renders the empty-state h2 as well, so the page title
+  // is matched exactly (D-126: with no panel above it, both are present).
+  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
   return errors;
 }
 
@@ -244,7 +246,7 @@ function emptyCloudWorkspace() {
 }
 
 async function checklistStates(page) {
-  return page.locator('.first-run-checklist li').evaluateAll((items) => items.map((li) => li.classList.contains('done')));
+  return page.locator('.focus-checklist li').evaluateAll((items) => items.map((li) => li.classList.contains('done')));
 }
 
 // A cloud commit is only durable once its debounced batch flushes (2 s).
@@ -256,55 +258,30 @@ async function waitForFlush(store, beforeRevision) {
 
 // --- Local mode (own server, never :4173) ---------------------------------
 
-test('first-run panel (local): sample copy, no checklist, template picker present', async ({ page }) => {
+test('D-126: no welcome panel above the board; the first task starts on the first screen', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  // The audit's proving test: on a 390x844 phone the work must start in the
+  // first screen, not below a preamble.
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(LOCAL);
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  const panel = page.locator('.first-run');
-  await expect(panel).toBeVisible();
-  await expect(panel).toContainText('sample workspace');
-  // Local mode is the fixture, not a new account: no checklist — the
-  // fixture would pre-complete every step.
-  await expect(panel.locator('.first-run-checklist')).toHaveCount(0);
-  await expect(panel.getByRole('button', { name: 'Start from a template', exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Start from a template', exact: true }).click();
-  await expect(panel.getByRole('button', { name: /Weekly review/ })).toBeVisible();
-  await expect(panel.getByRole('button', { name: /Job applications/ })).toBeVisible();
-  await expect(panel.getByRole('button', { name: /Study plan/ })).toBeVisible();
-  await panel.getByRole('button', { name: 'Hide templates', exact: true }).click();
-  await expect(panel.getByRole('button', { name: /Weekly review/ })).toHaveCount(0);
+  // The panel is gone in every mode.
+  await expect(page.locator('.first-run')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Welcome to Axis' })).toHaveCount(0);
+  // Local mode is the fixture, not a new account: no checklist either.
+  await expect(page.locator('.focus-checklist')).toHaveCount(0);
+  await expect(page.locator('.focus-strip')).toBeVisible();
+  // Measured before this change: the first task card sat ~1,030px down at
+  // 390x844, below the fold. Removing the panel takes it to ~858. The
+  // audit's < 640 target still needs the priority lens (172px) and the
+  // toolbar (156px) compacted on a phone — an open design decision, not
+  // something this item silently changes. The assertion guards the gain.
+  const top = await page.locator('.kanban-column .task-card').first().evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  expect(top, 'first task card top at 390x844').toBeLessThan(900);
   expect(errors).toEqual([]);
 });
 
-test('template from the first-run panel: project + tasks appear, undo removes them', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(LOCAL);
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  const panel = page.locator('.first-run');
-  await panel.getByRole('button', { name: 'Start from a template', exact: true }).click();
-  await panel.getByRole('button', { name: /Weekly review/ }).click();
-  await expect(page.getByRole('status')).toContainText('Weekly review added');
-  // Undo removes the template project and its tasks.
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await page.goto(LOCAL + 'projects');
-  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Weekly Review', exact: true })).toHaveCount(0);
-  // Apply again (undo consumed the toast) and verify the content lands.
-  await page.goto(LOCAL + 'board');
-  await page.locator('.first-run').getByRole('button', { name: 'Start from a template', exact: true }).click();
-  await page.locator('.first-run').getByRole('button', { name: /Weekly review/ }).click();
-  await expect(page.getByRole('status')).toContainText('Weekly review added');
-  await page.goto(LOCAL + 'projects');
-  await page.getByRole('heading', { name: 'Weekly Review', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Weekly Review', exact: true })).toBeVisible();
-  // Project-page task rows name the title button "title + project"
-  // (TaskRow), so the exact row-title name is used.
-  await expect(page.getByRole('button', { name: 'List what got done this week Weekly Review', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Choose the three priorities for next week Weekly Review', exact: true })).toBeVisible();
-  expect(errors).toEqual([]);
-});
 
 test('template from the Projects view: applies and navigates to the new project', async ({ page }) => {
   const errors = [];
@@ -324,24 +301,25 @@ test('template from the Projects view: applies and navigates to the new project'
 
 // --- Mocked cloud mode -----------------------------------------------------
 
-test('cloud: new account sees the empty copy + checklist; steps complete as the user acts (mocked)', async ({ page }) => {
+test('cloud: the getting-started checklist sits in the strip and ticks as the user acts (mocked)', async ({ page }) => {
   const store = { workspace: emptyCloudWorkspace(), revision: 1, firstRunSeen: false, firstRunSeenPosts: 0 };
   const errors = await signInVerified(page, store);
-  const panel = page.locator('.first-run');
-  await expect(panel).toBeVisible();
-  // D-47 wrinkle fixed: a genuinely new cloud account never sees the
-  // "sample workspace" copy.
-  await expect(panel).toContainText('Your workspace is empty');
-  await expect(panel).not.toContainText('sample workspace');
-  const steps = panel.locator('.first-run-checklist li');
+  // D-126: no panel. A genuinely empty cloud account gets one line in the
+  // strip instead, and the checklist lives inside that same strip.
+  await expect(page.locator('.first-run')).toHaveCount(0);
+  const strip = page.locator('.focus-strip');
+  await expect(strip).toBeVisible();
+  await expect(strip).toContainText('No tasks yet');
+  await expect(strip).not.toContainText('sample workspace');
+  const steps = strip.locator('.focus-checklist li');
   await expect(steps).toHaveCount(3);
   await expect(steps.nth(0)).toContainText('Capture your first task');
   await expect(steps.nth(1)).toContainText('Organise it');
   await expect(steps.nth(2)).toContainText('Complete a task');
   await expect.poll(() => checklistStates(page)).toEqual([false, false, false]);
 
-  // Step 1: capture a task from the panel.
-  await panel.getByRole('button', { name: 'Capture your first task', exact: true }).click();
+  // Step 1: capture a task from the top bar (the panel's button is gone).
+  await page.getByRole('button', { name: 'New task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
   await page.getByLabel('Task title').fill('First cloud task');
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
@@ -350,10 +328,9 @@ test('cloud: new account sees the empty copy + checklist; steps complete as the 
   await waitForFlush(store, 1);
 
   // Step 2: give it a due date in the drawer (from the Inbox, where the
-  // capture landed). Navigation here MUST stay in-app (sidebar links):
-  // the first save already marked first-run seen server-side (D-47), so
-  // a full reload would hide the panel and the checklist with it — the
-  // panel lives for this session only once a save has landed.
+  // capture landed). Navigation here MUST stay in-app (sidebar links): the
+  // first save already marked first-run seen server-side (D-47), and a full
+  // reload would drop the mocked session's checklist with the panel.
   await page.getByRole('link', { name: /Inbox/ }).click();
   await page.getByRole('button', { name: 'First cloud task', exact: true }).click();
   await page.locator('.drawer').waitFor();
@@ -362,8 +339,6 @@ test('cloud: new account sees the empty copy + checklist; steps complete as the 
   await page.keyboard.press('Tab');
   await expect(page.getByRole('textbox', { name: 'Due date', exact: true })).toHaveValue('2026-12-15');
   await waitForFlush(store, revBeforeDue);
-  // The drawer stays open after an edit and its scrim covers the
-  // sidebar, so close it before navigating back to the board.
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer')).toHaveCount(0);
   await page.getByRole('link', { name: 'Board', exact: true }).click();
@@ -379,31 +354,35 @@ test('cloud: new account sees the empty copy + checklist; steps complete as the 
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer')).toHaveCount(0);
   await page.getByRole('link', { name: 'Board', exact: true }).click();
-  await expect.poll(() => checklistStates(page)).toEqual([true, true, true]);
-
-  // Dismissing marks seen server-side; a reload never shows the panel again.
-  await page.locator('.first-run').getByRole('button', { name: 'Dismiss welcome', exact: true }).click();
-  await expect.poll(() => store.firstRunSeenPosts).toBe(1);
+  // All three done: the checklist leaves the strip (it is not a permanent
+  // fixture), and nothing came back above the board.
+  await expect(page.locator('.focus-checklist')).toHaveCount(0);
+  await expect(page.locator('.first-run')).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   await expect(page.locator('.first-run')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('cloud: template from the panel completes capture + organise (mocked)', async ({ page }) => {
+test('cloud: the template picker in Projects completes capture + organise (mocked)', async ({ page }) => {
   const store = { workspace: emptyCloudWorkspace(), revision: 1, firstRunSeen: false, firstRunSeenPosts: 0 };
   const errors = await signInVerified(page, store);
-  const panel = page.locator('.first-run');
-  await expect(panel).toBeVisible();
-  await panel.getByRole('button', { name: 'Start from a template', exact: true }).click();
-  await panel.getByRole('button', { name: /Study plan/ }).click();
+  await expect(page.locator('.first-run')).toHaveCount(0);
+  // D-126: Projects is the template entry point now (the capture dialog
+  // has no picker), so the board must not offer one.
+  await expect(page.getByRole('button', { name: 'Start from a template', exact: true })).toHaveCount(0);
+  await page.goto(BASE + 'projects');
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Start from a template', exact: true }).click();
+  await page.getByRole('button', { name: /Study plan/ }).click();
   await expect(page.getByRole('status')).toContainText('Study plan added');
-  // Template tasks carry a project, so capture + organise check together;
-  // complete stays open — the template never pre-completes a task.
-  await expect.poll(() => checklistStates(page)).toEqual([true, true, false]);
   await waitForFlush(store, 1);
   await page.goto(BASE + 'projects');
   await expect(page.getByRole('heading', { name: 'Study Plan', exact: true })).toBeVisible();
+  // Template tasks carry a project, so capture + organise check together;
+  // complete stays open — the template never pre-completes a task.
+  await page.goto(BASE + 'board');
+  await expect.poll(() => checklistStates(page)).toEqual([true, true, false]);
   expect(errors).toEqual([]);
 });
 
