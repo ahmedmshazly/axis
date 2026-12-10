@@ -89,7 +89,7 @@ export function validateRecurrenceEnd(t,endsOn,day=today()){if(!endsOn)return nu
 // the first occurrence after today, advanced the same way
 // `spawnRecurrence` advances it — not the occurrence right after a
 // stale due date, which may already be in the past.
-let next=nextOccurrence(t.due||day,t.recurrence),guard=0;while(next<=day&&guard++<366)next=nextOccurrence(next,t.recurrence);if(endsOn<next)return `End date must be on or after the next occurrence (${next}) — pick ${next} or later, or clear the end date.`;return null;}
+let next=nextOccurrence(t.due||day,t.recurrence),guard=0;while(next<=day&&guard++<366)next=nextOccurrence(next,t.recurrence);if(endsOn<next)return `End date must be on or after the next occurrence (${next}). Pick ${next} or later, or clear the end date.`;return null;}
 /** @param {Task[]} tasks @param {string} id @param {string} [day] @returns {Task[]} */
 export function completeTask(tasks,id,day=today()){const t=tasks.find(t=>t.id===id);if(!t)return tasks;const done=moveTask(tasks,id,'done');const next=spawnRecurrence(t,day);if(!next)return done;const maxOrder=Math.max(0,...done.map(x=>x.order));return [...done,{...next,order:maxOrder+1024}];}
 /** @param {Partial<Project>} [input] @returns {Project} */

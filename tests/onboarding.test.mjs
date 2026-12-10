@@ -11,10 +11,10 @@ import { isValidCalendarDate } from '../src/schema.mjs';
 // --- First-run copy (D-47 wrinkle, fixed Phase 5) -----------------------
 
 test('first-run copy branches on mode: cloud empty copy, local sample copy', () => {
-  assert.equal(firstRunCopy(true).body, 'Your workspace is empty — capture your first task.');
+  assert.equal(firstRunCopy(true).body, 'Your workspace is empty. Capture your first task.');
   assert.equal(
     firstRunCopy(false).body,
-    'This is a sample workspace — explore it freely, then clear the samples in Settings and make it yours.',
+    'This is a sample workspace. Explore it freely, then clear the samples in Settings and make it yours.',
   );
   // The cloud copy never claims a sample workspace, and the local copy
   // never claims an empty one.
@@ -27,7 +27,7 @@ test('first-run copy branches on mode: cloud empty copy, local sample copy', () 
 test('checklist: empty workspace — all three steps incomplete', () => {
   assert.deepEqual(deriveChecklist([]), [
     { id: 'capture', label: 'Capture your first task', done: false },
-    { id: 'organise', label: 'Organise it — give it a project or a due date', done: false },
+    { id: 'organise', label: 'Organise it: give it a project or a due date', done: false },
     { id: 'complete', label: 'Complete a task', done: false },
   ]);
 });

@@ -424,7 +424,7 @@ export function BoardView() {
             // name must contain the visible text as a contiguous token
             // sequence ("Q1 3 Do now Important + urgent"), so the label
             // leads with the visible text verbatim, then states the action.
-            aria-label={`${q.toUpperCase()} ${quadrantCounts[q] ?? 0} ${l} ${d} — Filter board to this quadrant.`}
+            aria-label={`${q.toUpperCase()} ${quadrantCounts[q] ?? 0} ${l} ${d}. Filter board to this quadrant.`}
           >
             <div className="priority-top">
               <span className="quadrant-id">{q.toUpperCase()}</span>
@@ -569,7 +569,7 @@ export function BoardView() {
               <section
                 key={q}
                 role="region"
-                aria-label={`${l} — ${d} — ${ts.length} tasks`}
+                aria-label={`${l}: ${d}. ${ts.length} tasks`}
                 className={`matrix-cell ${q} ${dropQuadrant === q ? 'drop-target' : ''}`}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -583,7 +583,7 @@ export function BoardView() {
                     <small>{d}</small>
                   </div>
                 </div>
-                {dropQuadrant === q ? <p className="matrix-drop-hint">{`Drop to make this ${q.toUpperCase()} — ${l}`}</p> : null}
+                {dropQuadrant === q ? <p className="matrix-drop-hint">{`Drop to make this ${q.toUpperCase()}: ${l}`}</p> : null}
                 {ts.length === 0 ? (
                   <p className="matrix-empty muted">Nothing here yet. Drag a task here, or set its importance and urgency in the drawer.</p>
                 ) : (

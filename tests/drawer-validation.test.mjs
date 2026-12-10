@@ -14,9 +14,9 @@ import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, validateTaskDescription, vali
 import { isValidCalendarDate } from '../src/schema.mjs';
 
 test('validateTaskTitle: empty and whitespace-only titles are rejected', () => {
-  assert.equal(validateTaskTitle(''), 'Enter a title — a task needs a name.');
-  assert.equal(validateTaskTitle('   '), 'Enter a title — a task needs a name.');
-  assert.equal(validateTaskTitle('\n\t'), 'Enter a title — a task needs a name.');
+  assert.equal(validateTaskTitle(''), 'Enter a title. A task needs a name.');
+  assert.equal(validateTaskTitle('   '), 'Enter a title. A task needs a name.');
+  assert.equal(validateTaskTitle('\n\t'), 'Enter a title. A task needs a name.');
 });
 
 test('validateTaskTitle: a normal title and the 500-character limit pass', () => {

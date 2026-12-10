@@ -122,8 +122,8 @@ export function budgetNotice(retryAfterSeconds) {
   const s = Math.max(1, Math.floor(retryAfterSeconds));
   if (s >= 3600) {
     const hours = Math.floor(s / 3600);
-    return `Daily save limit reached — your changes are kept on this device and will sync after midnight (in about ${hours} hour${hours === 1 ? '' : 's'}).`;
+    return `Daily save limit reached. Your changes are kept on this device and will sync after midnight (in about ${hours} hour${hours === 1 ? '' : 's'}).`;
   }
   const minutes = Math.max(1, Math.ceil(s / 60));
-  return `Daily save limit reached — your changes are kept on this device and will sync in about ${minutes} minute${minutes === 1 ? '' : 's'}.`;
+  return `Daily save limit reached. Your changes are kept on this device and will sync in about ${minutes} minute${minutes === 1 ? '' : 's'}.`;
 }

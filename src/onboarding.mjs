@@ -26,8 +26,8 @@
  */
 export function firstRunCopy(remote) {
   return remote
-    ? { body: 'Your workspace is empty — capture your first task.' }
-    : { body: 'This is a sample workspace — explore it freely, then clear the samples in Settings and make it yours.' };
+    ? { body: 'Your workspace is empty. Capture your first task.' }
+    : { body: 'This is a sample workspace. Explore it freely, then clear the samples in Settings and make it yours.' };
 }
 
 /**
@@ -39,7 +39,7 @@ export function deriveChecklist(tasks) {
   const list = Array.isArray(tasks) ? tasks : [];
   return [
     { id: 'capture', label: 'Capture your first task', done: list.length > 0 },
-    { id: 'organise', label: 'Organise it — give it a project or a due date', done: list.some((t) => !!t.projectId || !!t.due) },
+    { id: 'organise', label: 'Organise it: give it a project or a due date', done: list.some((t) => !!t.projectId || !!t.due) },
     { id: 'complete', label: 'Complete a task', done: list.some((t) => t.status === 'done') },
   ];
 }

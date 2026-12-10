@@ -316,7 +316,7 @@ export function CommandPalette({ actions, tasks, projects, onSelectTask, onSelec
         {noResults ? (
           <p className="muted palette-no-results">
             {onCreateTask
-              ? `No results for '${settledQuery}' — press Enter to create a task called '${settledQuery}'.`
+              ? `No results for '${settledQuery}'. Press Enter to create a task called '${settledQuery}'.`
               : `No results for '${settledQuery}'.`}
           </p>
         ) : null}

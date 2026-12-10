@@ -28,7 +28,7 @@ export function routeTitle(pathname, projects) {
     const list = Array.isArray(projects) ? projects : [];
     const project = list.find((p) => p && p.id === parts[1]);
     const name = project && project.name ? project.name : 'Project';
-    return `${name} — ${BRAND}`;
+    return `${name}: ${BRAND}`;
   }
-  return `${NAMES[first] || NAMES.board} — ${BRAND}`;
+  return `${NAMES[first] || NAMES.board}: ${BRAND}`;
 }

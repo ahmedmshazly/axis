@@ -58,7 +58,7 @@ test('palette no-results Enter creates a task with the query as title', async ({
   await input.fill('zz-no-such-task');
   await page.waitForTimeout(250);
   await expect(page.locator('.ui-visually-hidden[aria-live="polite"]')).toContainText('0 results');
-  await expect(page.getByText("No results for 'zz-no-such-task' — press Enter to create a task called 'zz-no-such-task'.")).toBeVisible();
+  await expect(page.getByText("No results for 'zz-no-such-task'. Press Enter to create a task called 'zz-no-such-task'.")).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
   await expect(page.getByLabel('Task title')).toHaveValue('zz-no-such-task');

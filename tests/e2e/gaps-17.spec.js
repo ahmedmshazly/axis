@@ -75,12 +75,12 @@ test('F-13/G-04: empty capture title shows an inline error, keeps the modal open
   // locate by role scoped to the dialog and assert on the text, never on
   // a name matcher.
   const alert = page.locator('.modal').getByRole('alert');
-  await expect(alert).toContainText('Enter a title — a task needs a name.');
+  await expect(alert).toContainText('Enter a title. A task needs a name.');
   await expect(alert).toBeVisible();
   await expect(title).toHaveAttribute('aria-invalid', 'true');
   const describedBy = await title.getAttribute('aria-describedby');
   expect(describedBy).toBeTruthy();
-  await expect(page.locator('[id="' + describedBy + '"]')).toHaveText('Enter a title — a task needs a name.');
+  await expect(page.locator('[id="' + describedBy + '"]')).toHaveText('Enter a title. A task needs a name.');
   await expect(title).toHaveValue('   ');
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
   await expect(page.locator('.task-card', { hasText: 'a task needs a name' })).toHaveCount(0);
@@ -103,7 +103,7 @@ test('F-13/G-04: empty project name shows an inline error and keeps the modal op
   await expect(page.getByRole('dialog', { name: 'Create a project' })).toBeVisible();
   const name = page.getByLabel('Name');
   await page.getByRole('button', { name: 'Create project', exact: true }).click();
-  await expect(page.locator('.modal').getByRole('alert')).toContainText('Enter a name — a project needs one.');
+  await expect(page.locator('.modal').getByRole('alert')).toContainText('Enter a name. A project needs one.');
   await expect(name).toHaveAttribute('aria-invalid', 'true');
   await expect(name).toHaveValue('');
   await expect(page.getByRole('dialog', { name: 'Create a project' })).toBeVisible();
@@ -123,7 +123,7 @@ test('F-13/G-04: empty section name shows an inline error and keeps the modal op
   await expect(page.getByRole('dialog', { name: 'New section' })).toBeVisible();
   const name = page.getByLabel('Section name');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('.modal').getByRole('alert')).toContainText('Enter a name — a section needs one.');
+  await expect(page.locator('.modal').getByRole('alert')).toContainText('Enter a name. A section needs one.');
   await expect(name).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('dialog', { name: 'New section' })).toBeVisible();
   await name.fill('Compost');
@@ -149,7 +149,7 @@ test('F-13/G-04: link with empty name and bad URL shows both inline errors; vali
   await expect(url).toHaveAttribute('aria-invalid', 'true');
   // Submit with both fields bad: both errors, modal stays open, input kept.
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('.modal').getByRole('alert').filter({ hasText: 'Enter a name — a resource needs one.' })).toBeVisible();
+  await expect(page.locator('.modal').getByRole('alert').filter({ hasText: 'Enter a name. A resource needs one.' })).toBeVisible();
   await expect(page.locator('.modal').getByRole('alert').filter({ hasText: 'Use a valid HTTP or HTTPS URL.' })).toBeVisible();
   await expect(url).toHaveValue('notaurl');
   await expect(page.getByRole('dialog', { name: 'Add resource' })).toBeVisible();

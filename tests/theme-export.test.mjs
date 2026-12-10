@@ -43,11 +43,11 @@ test('markdown export mirrors the fixture workspace', () => {
   for (const p of fixtureWorkspace().projects) assert.ok(md.includes(`## ${p.name}`), `missing project ${p.name}`);
   for (const t of fixtureWorkspace().tasks) assert.ok(md.includes(t.title), `missing task ${t.title}`);
   // Spot checks: status + priority + due date on one line, checklist state, link.
-  assert.ok(md.includes('- [ ] Review the irrigation layout — To do · Do now · Due '));
+  assert.ok(md.includes('- [ ] Review the irrigation layout: To do · Do now · Due '));
   assert.ok(md.includes('- [x] Measure the bed widths'));
   assert.ok(md.includes('- [ ] Sketch the layout'));
   assert.ok(md.includes('[Seed supplier catalogue](https://example.com/seeds)'));
-  assert.ok(md.includes('- [x] Define the planting zones — Done'));
+  assert.ok(md.includes('- [x] Define the planting zones: Done'));
 });
 
 test('markdown export handles empty, personal and archived tasks', () => {
@@ -62,11 +62,11 @@ test('markdown export handles empty, personal and archived tasks', () => {
   const md = workspaceToMarkdown(w, '2026-12-09');
   assert.ok(md.includes('## Solo'));
   assert.ok(md.includes('### Phase'));
-  assert.ok(md.includes('- [ ] In section — In progress · Plan'));
+  assert.ok(md.includes('- [ ] In section: In progress · Plan'));
   assert.ok(md.includes('## Personal'));
-  assert.ok(md.includes('- [ ] Buy milk — To do · Reconsider'));
+  assert.ok(md.includes('- [ ] Buy milk: To do · Reconsider'));
   assert.ok(md.includes('## Archived'));
-  assert.ok(md.includes('- [x] Old one — Done'));
+  assert.ok(md.includes('- [x] Old one: Done'));
 });
 
 test('markdown export escapes brackets and flattens newlines in titles', () => {

@@ -369,7 +369,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     if (countdown) {
       countdown.textContent =
         remaining > 0
-          ? `Resend is on a 60-second cooldown — you can resend again in ${remaining} seconds.`
+          ? `Resend is on a 60-second cooldown. You can resend again in ${remaining} seconds.`
           : 'You can resend the verification email once every 60 seconds.';
     }
     if (remaining === 0) clearCooldown();
@@ -637,7 +637,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   const showForgotSent = () => {
     view = 'forgot-sent';
     clearCooldown();
-    card('Check your email.', `If an account exists for ${email}, a password reset link is on its way. The link expires after a short time — request a new one if it has expired.`, [
+    card('Check your email.', `If an account exists for ${email}, a password reset link is on its way. The link expires after a short time. Request a new one if it has expired.`, [
       <p key="back" className="muted">
         <button
           className="text-button"
@@ -662,12 +662,12 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     }
     view = 'verify';
     const remaining = Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000));
-    card('Verify your email.', `You signed in as ${user.email ?? 'your email'}, but that address is not verified yet. Check your inbox for the verification email — your workspace opens once it is verified.`, [
+    card('Verify your email.', `You signed in as ${user.email ?? 'your email'}, but that address is not verified yet. Check your inbox for the verification email. Your workspace opens once it is verified.`, [
       infoBlock(),
       errorBlock(),
       <p key="cooldown" className="auth-help" data-resend-countdown>
         {remaining > 0
-          ? `Resend is on a 60-second cooldown — you can resend again in ${remaining} seconds.`
+          ? `Resend is on a 60-second cooldown. You can resend again in ${remaining} seconds.`
           : 'You can resend the verification email once every 60 seconds.'}
       </p>,
       <Button
@@ -814,7 +814,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         card('Account suspended', 'This account has been suspended.', (
           <>
             <p className="muted">
-              If you think this is a mistake, there is no support channel to raise it through yet — suspensions are set by hand and can be reversed
+              If you think this is a mistake, there is no support channel to raise it through yet. Suspensions are set by hand and can be reversed
               the same way.
             </p>
             <button className="button primary" type="button" onClick={() => signOut(auth)}>

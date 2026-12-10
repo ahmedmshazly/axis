@@ -83,7 +83,7 @@ export function DatePicker({ value, onChange, disabled, ...rest }: DatePickerPro
     }
     const p = parseStrictDate(next);
     if (!p) {
-      setError(`Invalid date "${next}" — use YYYY-MM-DD with a real calendar date.`);
+      setError(`Invalid date "${next}". Use YYYY-MM-DD with a real calendar date.`);
       return;
     }
     setError(null);
