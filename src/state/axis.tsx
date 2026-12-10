@@ -25,6 +25,7 @@ import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWor
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
 import type { Accent, AccountApi, AdminApi, Plan, PlanUsage, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
+import { captureNow } from '../../web/src/motion/index.js';
 import { labelQ, statusLabel } from '../components/format.js';
 
 const storageKey = 'axis.workspace.v1';
@@ -436,7 +437,12 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       setError(null);
       setToast(null);
       const makeUndo = () => {
-        if (dataRef.current === next) commit(before, 'Change undone');
+        if (dataRef.current === next) {
+          // Measured before the snapshot is restored, so the card that comes
+          // back travels from where it is instead of appearing there.
+          captureNow();
+          commit(before, 'Change undone');
+        }
         else notify('Undo expired after another edit');
       };
       if (remote) {
