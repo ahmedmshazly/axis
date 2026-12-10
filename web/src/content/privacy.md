@@ -21,7 +21,7 @@ Clearing that browser's stored data removes the workspace, which is why export e
 
 **Your account record.** Your email address, whether the address is verified, the plan you are on, your trial dates, and the identifier and status of any subscription. If you sign in with Google, the account record keeps your email address.
 
-**An audit log.** Account events, written by the server: account created, trial started, trial ended, sessions revoked, plan changed, workspace exported, account deleted. Each entry records the account id and the action. These entries are append-only, and there is no retention job for them yet.
+**An audit log.** Account, billing and admin events, written by the server: account created, trial started, trial ended, sessions revoked, data exported, plan changed, subscription activated, subscription cancelled, payment failed, account deleted, and the admin actions of suspending an account, restoring it, exporting a workspace and deleting one. Each entry records the action, the account id it concerns, the time it happened and a short plain-language description. Admin entries also record the email address of the account concerned. Entries are append-only, and there is no retention job for them yet.
 
 Passwords are handled by Firebase Authentication. Axis never sees your password and never stores it. Card details are handled by the payment provider; Axis stores the subscription identifier and its status, never a card number.
 
@@ -41,7 +41,15 @@ No analytics script runs on this site. No advertising network, no tracking pixel
 
 ## Cookies and browser storage
 
-The app stores a small number of preferences in your browser: theme, density, motion, whether you have seen the first-run panel, and, in local mode, the workspace itself. Sign-in uses Firebase's own session storage. There are no advertising cookies.
+The app keeps a small set of things in your browser. There are no advertising cookies.
+
+Preferences: theme, density, motion, whether you have seen the first-run panel, and the last five items you opened from the command palette.
+
+In local mode the workspace itself is stored under axis.workspace.v1, and that copy is the record, so clearing your browser's stored data removes it. That is why export exists. If a stored workspace cannot be read, the app keeps the unreadable copy beside it (axis.workspace.v1.corrupt.*) so it can be recovered rather than silently replaced.
+
+In cloud mode the server holds the workspace, and the browser still keeps one copy that matters. When a save fails, the app writes the whole workspace to this device under axis.pending-draft.v1, so a reload, a closed tab or a sign-in that ended does not throw the change away. It is removed when a save lands, and the app offers the copy back on the next load. If the browser has no room for it, it cannot be written, and the app says so and tells you to export.
+
+Sign-in keeps its session in Firebase's own storage.
 
 ## Keeping it, moving it, deleting it
 
