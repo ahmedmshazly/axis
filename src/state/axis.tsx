@@ -710,13 +710,18 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     // Slice 17 (G-04): only navigate/close when the delete actually
     // applied — an invalid workspace leaves the confirmation open with
     // the task/project (and its drawer) intact for a retry.
+    // A delete is the one edit with no other way back: there is no trash,
+    // so the toast carries the undo and says the task is gone.
     if (m.kind === 'task') {
-      if (commit((w) => deleteTask(w, m.id as string), 'Task deleted')) {
+      if (commit((w) => deleteTask(w, m.id as string), 'Task deleted', true)) {
         if (detail === m.id) closeDetail();
         closeModal();
       }
     } else {
-      if (commit((w) => deleteProject(w, m.id as string), 'Project deleted')) {
+      // Deleting a project takes its tasks with it, so the undo matters
+      // more here, not less: one click puts the project and every task
+      // back in the same place.
+      if (commit((w) => deleteProject(w, m.id as string), 'Project deleted', true)) {
         // Project delete reads the current project from the route: the class
         // compared `this.state.projectId`; the router equivalent is the
         // pathname.
