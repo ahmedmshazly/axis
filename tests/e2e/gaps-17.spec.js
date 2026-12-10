@@ -302,31 +302,44 @@ test.describe('G-02 mobile toast at 390px', () => {
   });
 });
 
-// G-04, cloud half: two fast edits while a cloud save is in flight — the
-// second is explicitly held (toast names it) and the draft is kept in the
-// drawer for a retry. Needs the live preview project (D-33); the local
-// half (classifySave + commit's boolean return) is covered by unit tests.
+// G-04, cloud half (Slice 18, D-48 — the hold is retired): two fast edits
+// while a cloud save is in flight — the second is QUEUED into the next
+// batch, never refused, and BOTH persist. The plan's Slice 17 acceptance
+// already allows "queued OR explicitly held" — this is the queue option.
+// Needs the live preview project (D-33); the same contract is covered
+// without the live project by the mocked test in `tests/e2e/auth.spec.js`
+// ("cloud: two fast drawer edits both persist (mocked workspace API)").
+// The local half (commit's boolean return) is covered by unit tests.
 test.describe('G-04 cloud (live only)', () => {
-  test.skip(!LIVE, 'axis-preview Firebase project does not exist yet (D-33); live e2e is pending');
-  test('G-04 cloud: two fast drawer edits — the second is held, not dropped', async ({ page }) => {
+  test.skip(!LIVE, 'axis-preview Firebase project is not set up yet (D-33); live e2e is pending');
+  test('G-04 cloud: two fast drawer edits — both persist, second queued after the batch', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
-  // First edit starts a cloud save; the second lands while it is in flight.
+  // First edit starts a cloud save (2 s debounce); the second lands
+  // while the first batch is still pending — it is queued, not refused:
+  // no hold toast, the drawer stays open, and both edits persist.
   const title = page.getByLabel('Task title');
   await title.fill('Refine the garden timeline layout, revised');
   await page.getByLabel('Description').click();
   const desc = page.getByLabel('Description');
   await desc.fill('A second edit made while the first save is still in flight.');
   await page.getByLabel('Task title').click();
-  // The hold is explicit: the toast names it, the drawer stays open, and
-  // the second edit's text is still in its field for a retry.
-  await expect(page.getByRole('status')).toContainText('A cloud write is pending. Try again shortly.');
+  // Neither edit is refused: no hold message, drawer still open, both
+  // fields keep their text.
+  await expect(page.getByRole('status')).not.toContainText('A cloud write is pending');
   await expect(page.locator('.drawer')).toBeVisible();
   await expect(desc).toHaveValue('A second edit made while the first save is still in flight.');
+  // Both edits persist: reload and read them back from the cloud doc.
+  await page.waitForTimeout(5000);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await page.getByRole('button', { name: 'Refine the garden timeline layout, revised', exact: true }).first().click();
+  await page.locator('.drawer').waitFor();
+  await expect(page.getByLabel('Description')).toHaveValue('A second edit made while the first save is still in flight.');
   expect(errors).toEqual([]);
   });
 });

@@ -1,2 +1,16 @@
+// Slice 18 (D-43, V-06 defence-in-depth): ownership-scoped rules. Any
+// signed-in user may read ONLY their own `users/{uid}/private/**` subtree;
+// writes are denied for everyone at this layer — all writes go through
+// the API/Admin SDK, so validation, the write budget and idempotency
+// cannot be bypassed by a direct client write. Everything else is
+// default-deny. The client never does direct access today; the read rule
+// opens only what the API already enforces.
 rules_version = '2';
-service cloud.firestore { match /databases/{database}/documents { match /{document=**} { allow read, write: if false; } } }
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/private/{doc=**} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

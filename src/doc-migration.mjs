@@ -1,0 +1,64 @@
+// Pure v1 → v2 migration helpers (Slice 18, D-39/D-46). Node-only (uses
+// node:crypto for the content hash) — imported by
+// `scripts/migrate-v1-to-v2.mjs` and the unit tests, never by browser code.
+//
+// A v1 doc is `{workspace, revision}`. Migration adds the v2 envelope
+// (`usage`, `meta`, `docVersion: 2`, `recentKeys`) and `archivedAt: null`
+// on every project that lacks it — including already-archived ones, where
+// no date was ever recorded and inventing one from `updatedAt` is
+// forbidden (D-46). Workspace contents are otherwise byte-identical: the
+// migration never renames, drops or rewrites a task, project, setting or
+// id. `meta.firstRunSeen` is `true` for a migrated doc — its owner is an
+// existing user, not a first-run user (D-47).
+import { createHash } from 'node:crypto';
+import { canonical } from './cloud-diff.mjs';
+import { utcDay } from './workspace-doc.mjs';
+
+// sha256 of the canonical JSON of a workspace — the content hash the
+// migration script validates before/after. The hash IGNORES `archivedAt`
+// on projects: adding `archivedAt: null` to a project that lacked it is
+// the migration's one intended content change (D-46), and including it
+// would make the hash differ on a correct migration and mask the
+// "nothing else changed" check. The archivedAt rule itself is asserted
+// separately (every migrated project carries `archivedAt`, null unless it
+// already had a value). A hash proves the workspace survived the
+// migration unchanged apart from that field; it proves nothing about the
+// source, which is the pre-migration backup.
+export function workspaceContentHash(workspace) {
+  const stripped = {
+    ...workspace,
+    projects: (workspace.projects || []).map((p) => {
+      const { archivedAt: _archivedAt, ...rest } = p;
+      return rest;
+    }),
+  };
+  return createHash('sha256').update(canonical(stripped)).digest('hex');
+}
+
+// True when the STORED doc is already a v2 doc (envelope present).
+export function isV2Doc(doc) {
+  return !!doc && doc.docVersion === 2 && !!doc.usage && !!doc.meta;
+}
+
+// Migrate one stored doc to the v2 shape. Returns
+// `{doc, changed}` — `changed: false` when the doc was already v2 (the
+// input is returned untouched, so a re-run is a no-op). Never mutates its
+// input. The caller validates the workspace before and after.
+export function migrateDocToV2(doc, now = new Date()) {
+  if (isV2Doc(doc)) return { doc, changed: false };
+  const workspace = {
+    ...doc.workspace,
+    projects: (doc.workspace.projects || []).map((p) => ('archivedAt' in p ? p : { ...p, archivedAt: null })),
+  };
+  return {
+    doc: {
+      workspace,
+      revision: doc.revision,
+      usage: { day: utcDay(now), writes: 0 },
+      meta: { firstRunSeen: true },
+      docVersion: 2,
+      recentKeys: [],
+    },
+    changed: true,
+  };
+}

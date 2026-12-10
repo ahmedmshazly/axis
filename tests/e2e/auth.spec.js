@@ -130,9 +130,12 @@ test.afterAll(async () => {
 // selects the scripted responses: 'wrong-password' (sign-in fails),
 // 'signup-ok' (sign-up succeeds, email unverified), 'signup-send-fails'
 // (sign-up succeeds but the first verification send fails, so Resend is
-// the recovery — the second send succeeds), 'reset-ok'.
+// the recovery — the second send succeeds), 'reset-ok',
+// 'signin-verified' (Slice 18: sign-in succeeds with a VERIFIED email, so
+// the app proceeds to the workspace GET instead of the verification card).
 async function mockAuth(page, behaviour) {
   let sendOobCalls = 0;
+  const verified = behaviour === 'signin-verified';
   await page.route('**/identitytoolkit.googleapis.com/**', async (route) => {
     const url = route.request().url();
     const body = route.request().postDataJSON?.() || {};
@@ -148,7 +151,7 @@ async function mockAuth(page, behaviour) {
           localId: 'test-local-id',
           email: body.email,
           displayName: '',
-          idToken: fakeIdToken(body.email, false),
+          idToken: fakeIdToken(body.email, verified),
           registered: true,
           refreshToken: 'fake-refresh-token',
           expiresIn: '3600',
@@ -180,7 +183,7 @@ async function mockAuth(page, behaviour) {
             {
               localId: 'test-local-id',
               email: body.email || 'verify-me@example.test',
-              emailVerified: false,
+              emailVerified: verified,
               providerUserInfo: [{ providerId: 'password', email: body.email || 'verify-me@example.test', federatedId: body.email || 'verify-me@example.test', rawId: body.email || 'verify-me@example.test' }],
             },
           ],
@@ -212,6 +215,81 @@ async function openAuthCard(page) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 15000 });
+  return errors;
+}
+
+// Slice 18 — mocked workspace API: an in-test fake for
+// /api/v1/workspace (+ first-run-seen) so the cloud adapter's contract
+// (debounce + coalesce + PATCH delta + first-run flag) is verified without
+// the live preview project. The fake keeps a `store` the test reads
+// directly: GET returns it, PATCH applies the delta (409 on a stale
+// baseRevision, exactly like the real API), PUT replaces it, and the
+// first-run POST flips the flag. No request reaches a real server.
+function mockWorkspace(page, store) {
+  const applyDelta = (ws, changes) => {
+    const byId = (list) => new Map(list.map((e) => [e.id, e]));
+    const tasks = byId(ws.tasks);
+    for (const id of changes.deleteTaskIds || []) tasks.delete(id);
+    for (const t of changes.upsertTasks || []) tasks.set(t.id, t);
+    const projects = byId(ws.projects);
+    for (const id of changes.deleteProjectIds || []) projects.delete(id);
+    for (const p of changes.upsertProjects || []) projects.set(p.id, p);
+    return { ...ws, tasks: [...tasks.values()], projects: [...projects.values()], ...(changes.settings ? { settings: changes.settings } : {}) };
+  };
+  page.route('**/api/v1/workspace/first-run-seen', async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 405, contentType: 'application/json', body: '{}' });
+    store.firstRunSeenPosts += 1;
+    store.firstRunSeen = true;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ firstRunSeen: true }) });
+  });
+  page.route('**/api/v1/workspace', async (route) => {
+    const method = route.request().method();
+    if (method === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ workspace: store.workspace, revision: store.revision, firstRunSeen: store.firstRunSeen }) });
+    }
+    if (method === 'PATCH') {
+      const body = route.request().postDataJSON?.() || {};
+      store.patchBodies.push(body);
+      if (body.baseRevision !== store.revision) {
+        return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Workspace changed in another session.' }) });
+      }
+      store.workspace = applyDelta(store.workspace, body.changes);
+      store.revision += 1;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ revision: store.revision }) });
+    }
+    if (method === 'PUT') {
+      const body = route.request().postDataJSON?.() || {};
+      store.putBodies.push(body);
+      if (body.revision !== store.revision) {
+        return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Workspace changed in another session.' }) });
+      }
+      store.workspace = body.workspace;
+      store.revision += 1;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ revision: store.revision }) });
+    }
+    return route.fulfill({ status: 405, contentType: 'application/json', body: '{}' });
+  });
+}
+
+function mockedWorkspace() {
+  return {
+    schemaVersion: 1,
+    settings: { doneAgeDays: 30, remindersEnabled: false },
+    projects: [{ id: 'mp1', name: 'Mocked project', description: '', objective: '', notes: '', color: 'mint', status: 'active', favorite: false, target: '', sections: [], links: [], createdAt: '2026-12-09T09:00:00Z', updatedAt: '2026-12-09T09:00:00Z', archivedAt: null }],
+    tasks: [
+      { id: 'mt1', title: 'Mocked garden task', description: '', projectId: 'mp1', sectionId: null, status: 'todo', important: true, urgent: false, due: '', scheduled: '', checklist: [], links: [], waitingReason: '', inbox: false, pinned: false, recurrence: null, order: 1024, createdAt: '2026-12-09T09:00:00Z', updatedAt: '2026-12-09T09:00:00Z', completedAt: null, archivedAt: null },
+    ],
+  };
+}
+
+async function signInVerified(page, store) {
+  await mockAuth(page, 'signin-verified');
+  mockWorkspace(page, store);
+  const errors = await openAuthCard(page);
+  await page.getByLabel('Email', { exact: true }).fill('verify-me@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('testpass123');
+  await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible({ timeout: 15000 });
   return errors;
 }
 
@@ -299,6 +377,67 @@ test('auth: resend verification recovers a failed first send (mocked) and restar
   await expect(resend).toBeDisabled();
   await expect(resend).toHaveText(/Resend verification email \(\d+s\)/);
   await expect(page.locator('.auth-card')).not.toContainText('auth/');
+  expect(errors).toEqual([]);
+});
+
+// Slice 18 (D-47): the cloud first-run panel — mocked. A new cloud
+// account (firstRunSeen false) sees the same welcome panel as local
+// first-run; dismissing it sends the mark-seen POST, and a reload shows
+// no panel (the mock now answers firstRunSeen true).
+test('cloud: first-run panel shows for a new cloud account; dismiss marks seen (mocked)', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: false, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
+  const errors = await signInVerified(page, store);
+  const panel = page.locator('.first-run');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Welcome to Axis' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Capture your first task', exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Dismiss welcome', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await expect.poll(() => store.firstRunSeenPosts).toBe(1);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.locator('.first-run')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// Slice 18 (D-41/D-48): two fast drawer edits in cloud mode — mocked.
+// Both edits land in ONE coalesced PATCH (2 s debounce), the delta
+// carries only the one changed task, and both edits persist across a
+// reload. No PUT is sent for an ordinary edit.
+test('cloud: two fast drawer edits both persist in one coalesced PATCH (mocked workspace API)', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
+  await page.locator('.drawer').waitFor();
+  // Two fast edits: title blur, then description blur — both inside the
+  // 2 s debounce window, so they must coalesce into one batch.
+  const title = page.getByLabel('Task title');
+  await title.fill('Mocked garden task, revised');
+  await page.getByLabel('Description').click();
+  const desc = page.getByLabel('Description');
+  await desc.fill('A second edit made while the first save is still in flight.');
+  await page.getByLabel('Task title').click();
+  // No hold, no refusal: the drawer stays open and both fields keep
+  // their text while the batch is pending.
+  await expect(page.getByRole('status')).not.toContainText('A cloud write is pending');
+  await expect(page.locator('.drawer')).toBeVisible();
+  await expect(desc).toHaveValue('A second edit made while the first save is still in flight.');
+  // Exactly one PATCH, carrying only the one changed task, no PUT.
+  await expect.poll(() => store.patchBodies.length).toBe(1, { timeout: 10000 });
+  expect(store.putBodies.length).toBe(0);
+  expect(store.patchBodies[0].baseRevision).toBe(3);
+  expect(store.patchBodies[0].changes.upsertTasks.length).toBe(1);
+  expect(store.patchBodies[0].changes.upsertTasks[0].id).toBe('mt1');
+  expect(store.patchBodies[0].changes.deleteTaskIds).toEqual([]);
+  expect(store.revision).toBe(4);
+  expect(store.workspace.tasks[0].title).toBe('Mocked garden task, revised');
+  expect(store.workspace.tasks[0].description).toBe('A second edit made while the first save is still in flight.');
+  // Both edits persist across a reload (the mock GET serves the stored doc).
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await page.getByRole('button', { name: 'Mocked garden task, revised', exact: true }).first().click();
+  await page.locator('.drawer').waitFor();
+  await expect(page.getByLabel('Description')).toHaveValue('A second edit made while the first save is still in flight.');
   expect(errors).toEqual([]);
 });
 

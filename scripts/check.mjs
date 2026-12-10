@@ -20,7 +20,7 @@ if (bad.length) {
   console.error('Hex literal outside src/styles/tokens.css:\n' + bad.join('\n'));
   process.exit(1);
 }
-for (const f of ['src/domain.mjs','src/theme.mjs','src/export-markdown.mjs','src/schema.mjs','api/server.mjs','scripts/preview.mjs','scripts/build-sw.mjs','scripts/audit-a11y.mjs','scripts/benchmark-perf.mjs','scripts/backup-workspace.mjs','scripts/restore-workspace.mjs','scripts/test-backup-restore.mjs','scripts/test-isolation.mjs']) {
+for (const f of ['src/domain.mjs','src/theme.mjs','src/export-markdown.mjs','src/schema.mjs','src/cloud-diff.mjs','src/workspace-doc.mjs','src/doc-migration.mjs','api/server.mjs','api/_app.mjs','scripts/preview.mjs','scripts/build-sw.mjs','scripts/audit-a11y.mjs','scripts/benchmark-perf.mjs','scripts/backup-workspace.mjs','scripts/restore-workspace.mjs','scripts/migrate-v1-to-v2.mjs','scripts/test-backup-restore.mjs','scripts/test-isolation.mjs']) {
   const r = spawnSync(process.execPath, ['--check', f], {stdio: 'inherit'});
   if (r.status !== 0) process.exit(1);
 }

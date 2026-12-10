@@ -47,8 +47,15 @@ import {
 } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import type { AxisProps } from './state/axis.js';
+import type { Workspace } from './schema.js';
 import { authMessage } from './auth-messages.mjs';
 import { Button, Field } from './components/ui/index.js';
+// Slice 18 (D-41/D-48): the workspace diff is a pure module imported ONLY
+// here — never by `src/state/axis.tsx` or anything in the entry chunk, so
+// the delta machinery costs zero board first-paint bytes. `budgetNotice`
+// builds the plain-language 429 toast from the `Retry-After` seconds.
+import { deltaEntityCount, diffWorkspaces, isEmptyDelta } from './cloud-diff.mjs';
+import { budgetNotice } from './workspace-doc.mjs';
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -104,19 +111,196 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     }, 50);
   };
 
-  const request = async (user: User, method = 'GET', body?: unknown) => {
-    const response = await fetch('/api/v1/workspace', {
+  // Low-level fetch returning status + parsed body + headers, so the
+  // cloud adapter can branch on 409/429 instead of throwing a bare
+  // message. `request` below is the throwing wrapper the sign-in flow
+  // keeps using for the initial GET.
+  const requestRaw = async (user: User, method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>) => {
+    const response = await fetch(path, {
       method,
       headers: {
         Authorization: `Bearer ${await user.getIdToken()}`,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...extraHeaders,
       },
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
     });
-    const json = await response.json();
-    if (!response.ok) throw Error(json.error || 'Cloud request failed');
+    let json: any = null;
+    try {
+      json = await response.json();
+    } catch {
+      // Empty body: leave json null; callers check the status first.
+    }
+    return { status: response.status, json, headers: response.headers };
+  };
+
+  const request = async (user: User, method = 'GET', body?: unknown) => {
+    const { status, json } = await requestRaw(user, method, '/api/v1/workspace', body);
+    if (status < 200 || status >= 300) throw Error(json?.error || 'Cloud request failed');
     return json;
+  };
+
+  // Slice 18 (D-40/D-41/D-48): the debounced, coalescing cloud saver.
+  // `commit()` in `src/state/axis.tsx` applies every edit locally and
+  // calls `save()`; this adapter owns the sync. One `save()` call does not
+  // mean one request: edits are coalesced for 2 s (inside D-08's 2–5 s
+  // window) and sent as a single PATCH of the diff between the last
+  // server-acknowledged workspace and the latest local one. An edit made
+  // while a batch is in flight is QUEUED into the next batch, never
+  // refused (D-48 — the Slice 10/17 hold is retired). A `save()` promise
+  // resolves when its batch is acknowledged — or, on a 429, when the
+  // batch is queued for the reset time, with a `notice` carrying the
+  // plain-language toast copy. It rejects only on an unrecoverable
+  // failure (a 409 after one rebase, a 400, a network error); the batch
+  // stays queued and the next edit re-flushes it, and the provider keeps
+  // the local state. Honest limitation (D-48): if the user closes the tab
+  // before a queued flush lands, the un-synced edits are lost — cloud
+  // mode has no local persistence.
+  class BudgetExceeded extends Error {
+    retryAfterSeconds: number;
+    constructor(retryAfterSeconds: number) {
+      super('Daily save limit reached');
+      this.retryAfterSeconds = retryAfterSeconds;
+    }
+  }
+
+  const createCloudSaveAdapter = (user: User, initialRevision: number, initialWorkspace: Workspace, initialFirstRunSeen: boolean) => {
+    let lastSynced: Workspace = initialWorkspace;
+    let lastRevision = initialRevision;
+    let pending: Workspace = initialWorkspace;
+    let inFlight = false;
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    let budgetBlockedUntil = 0;
+    let firstRunSeenPosted = initialFirstRunSeen;
+    type Deferred = {
+      resolve: (v: { revision: number; notice?: { message: string } }) => void;
+      reject: (e: unknown) => void;
+    };
+    let deferreds: Deferred[] = [];
+
+    // D-47: mark seen once a first save lands (fire-and-forget — the
+    // endpoint is idempotent, and a failed POST must never block a save).
+    // Also called on panel dismiss, via the App prop below.
+    const markFirstRunSeen = () => {
+      if (firstRunSeenPosted) return;
+      firstRunSeenPosted = true;
+      requestRaw(user, 'POST', '/api/v1/workspace/first-run-seen', {}).catch(() => {});
+    };
+
+    const retryAfterOf = (r: { headers: Headers }) => {
+      const v = Number(r.headers.get('Retry-After'));
+      return Number.isFinite(v) && v > 0 ? Math.ceil(v) : 3600;
+    };
+
+    const resolveAll = (result: { revision: number; notice?: { message: string } }) => {
+      const ds = deferreds;
+      deferreds = [];
+      ds.forEach((d) => d.resolve(result));
+    };
+    const rejectAll = (error: unknown) => {
+      const ds = deferreds;
+      deferreds = [];
+      ds.forEach((d) => d.reject(error));
+    };
+
+    const scheduleFlush = (delayMs: number) => {
+      if (flushTimer !== null) clearTimeout(flushTimer);
+      flushTimer = setTimeout(() => {
+        flushTimer = null;
+        flush();
+      }, delayMs);
+    };
+
+    // Send one batch. `workspace` is the state being sent (captured at
+    // flush time — NOT the live `pending`, which may already hold newer
+    // edits). On 409, GET the fresh doc, rebase the pending changes onto
+    // it, and retry once; a second 409 throws the existing conflict copy.
+    const sendBatch = async (changes: ReturnType<typeof diffWorkspaces>, baseRevision: number, workspace: Workspace, isRetry = false): Promise<{ revision: number }> => {
+      // PUT fallback (D-41): a delta carrying more entities than the
+      // snapshot itself is a full replace in delta clothing.
+      if (deltaEntityCount(changes) > workspace.tasks.length + workspace.projects.length) {
+        const r = await requestRaw(user, 'PUT', '/api/v1/workspace', { workspace, revision: baseRevision });
+        if (r.status === 200) return { revision: r.json.revision };
+        if (r.status === 409 && !isRetry) return rebaseAndRetry();
+        if (r.status === 429) throw new BudgetExceeded(retryAfterOf(r));
+        throw Error(r.json?.error || 'Cloud request failed');
+      }
+      const r = await requestRaw(user, 'PATCH', '/api/v1/workspace', { baseRevision, changes }, { 'Idempotency-Key': crypto.randomUUID() });
+      if (r.status === 200) return { revision: r.json.revision };
+      if (r.status === 409 && !isRetry) return rebaseAndRetry();
+      if (r.status === 429) throw new BudgetExceeded(retryAfterOf(r));
+      throw Error(r.json?.error || 'Cloud request failed');
+    };
+
+    const rebaseAndRetry = async (): Promise<{ revision: number }> => {
+      const fresh = await requestRaw(user, 'GET', '/api/v1/workspace');
+      if (fresh.status !== 200) throw Error(fresh.json?.error || 'Cloud request failed');
+      lastSynced = fresh.json.workspace;
+      lastRevision = fresh.json.revision;
+      // Rebase = the user's changes (pending vs fresh), not the stale
+      // diff: edits another session made to other entities survive, and
+      // if the server already holds our changes (a lost response) the
+      // diff is empty and there is nothing to resend. The retry sends the
+      // latest pending state, not the stale batch.
+      const rebased = diffWorkspaces(lastSynced, pending);
+      if (isEmptyDelta(rebased)) return { revision: lastRevision };
+      return sendBatch(rebased, lastRevision, pending, true);
+    };
+
+    const flush = async () => {
+      if (inFlight) return;
+      const sent = pending;
+      const changes = diffWorkspaces(lastSynced, sent);
+      if (isEmptyDelta(changes)) {
+        resolveAll({ revision: lastRevision });
+        return;
+      }
+      if (Date.now() < budgetBlockedUntil) {
+        scheduleFlush(budgetBlockedUntil - Date.now());
+        return;
+      }
+      inFlight = true;
+      try {
+        const result = await sendBatch(changes, lastRevision, sent);
+        lastSynced = sent;
+        lastRevision = result.revision;
+        inFlight = false;
+        resolveAll({ revision: result.revision });
+        markFirstRunSeen();
+        // Edits that arrived while this batch was in flight go out as
+        // the next batch immediately (D-48: queued, never refused).
+        if (!isEmptyDelta(diffWorkspaces(lastSynced, pending))) scheduleFlush(0);
+      } catch (e: unknown) {
+        inFlight = false;
+        if (e instanceof BudgetExceeded) {
+          // 429: keep the batch queued, tell the user in plain language
+          // (the toast copy is built from the `Retry-After` seconds),
+          // and flush at the reset time. Resolving (not rejecting) is
+          // deliberate: the edit is safe locally and will sync.
+          budgetBlockedUntil = Date.now() + e.retryAfterSeconds * 1000;
+          scheduleFlush(e.retryAfterSeconds * 1000);
+          resolveAll({ revision: lastRevision, notice: { message: budgetNotice(e.retryAfterSeconds) } });
+          return;
+        }
+        rejectAll(e);
+      }
+    };
+
+    return {
+      // The `rev` argument is the provider's revision at commit time; the
+      // adapter tracks its own last-acknowledged revision and ignores it
+      // (a debounced batch's base is whatever the server last acked).
+      save: (ws: Workspace, _rev: number) => {
+        pending = ws;
+        const promise = new Promise<{ revision: number; notice?: { message: string } }>((resolve, reject) => {
+          deferreds.push({ resolve, reject });
+        });
+        scheduleFlush(2000);
+        return promise;
+      },
+      markFirstRunSeen,
+    };
   };
 
   // Sign-in form state lives in this closure so the typed email/password
@@ -512,14 +696,21 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     }
     card('Opening workspace', 'Checking access…');
     try {
-      const { workspace, revision } = await request(user);
+      const { workspace, revision, firstRunSeen } = await request(user);
       if (g !== generation) return;
+      // Slice 18 (D-41/D-47/D-48): the cloud saver is the debounced,
+      // coalescing adapter — not a raw PUT per commit. It owns the
+      // first-run-seen POST after the first save lands, and the panel
+      // dismiss (via the App prop) marks seen the same way.
+      const adapter = createCloudSaveAdapter(user, revision, workspace, firstRunSeen === true);
       root.render(
         <App
           key={user.uid}
           initial={workspace}
           revision={revision}
-          remote={{ save: (ws, rev) => request(user, 'PUT', { workspace: ws, revision: rev }) }}
+          remote={{ save: (ws, rev) => adapter.save(ws, rev) }}
+          firstRunSeen={firstRunSeen === true}
+          onMarkFirstRunSeen={() => adapter.markFirstRunSeen()}
           signOut={() => signOut(auth)}
           // Email sign-in for this account: the password credential is linked
           // to the same UID, so the workspace stays the same whichever way
@@ -535,21 +726,11 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       );
     } catch (e: unknown) {
       if (g !== generation) return;
-      if ((e as Error).message === 'Account not authorized') {
-        card(
-          'This account has no access',
-          'This workspace belongs to the owner’s account. Sign out and sign in with the Google account that owns it — or sign in with Google and add email sign-in from Settings.',
-          <button className="button primary" type="button" onClick={() => signOut(auth)}>
-            Sign out
-          </button>,
-        );
-      } else {
-        card('Workspace unavailable', (e as Error).message, (
-          <button className="button primary" type="button" onClick={() => signOut(auth)}>
-            Sign out
-          </button>
-        ));
-      }
+      card('Workspace unavailable', (e as Error).message, (
+        <button className="button primary" type="button" onClick={() => signOut(auth)}>
+          Sign out
+        </button>
+      ));
     }
   });
 }

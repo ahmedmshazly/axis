@@ -3,12 +3,12 @@
 // Inbox table. One combined table for archived tasks and archived projects
 // (Type column), sortable by Item / Type / Archived. Every row shows WHEN
 // it was archived (§3.37 / EXPERIENCE_AUDIT.md §4): tasks carry
-// `archivedAt` and render it via `archivedLabel`; projects carry no
-// archived-at in the schema (ProjectSchema has no such field), so their
-// cell honestly reads "Not recorded" instead of borrowing `updatedAt` —
-// recording a project archive time needs a schema change (Slice 18
-// data-model work), logged in the slice log. Restore is a direct button;
-// Delete is a direct Danger button behind the §3.29 confirmation
+// `archivedAt` and render it via `archivedLabel`; projects carry
+// `archivedAt` too since Slice 18 (D-46 — stamped by `patchProject` on
+// the archive transition). A project archived before Slice 18 has
+// `archivedAt: null` (no date was ever recorded) and still honestly reads
+// "Not recorded" instead of borrowing `updatedAt`. Restore is a direct
+// button; Delete is a direct Danger button behind the §3.29 confirmation
 // (`askDelete`, Slice 3 — initial focus Cancel, verb-labelled confirm).
 // No bulk restore/delete (non-goal). Empty-state copy is §3.25.
 import type { Project, Task } from '../../schema.js';
@@ -20,7 +20,7 @@ import { archivedLabel, pluralize } from '../../components/format.js';
 
 type ArchiveRow =
   | { kind: 'task'; id: string; name: string; archivedAt: string | null; task: Task }
-  | { kind: 'project'; id: string; name: string; archivedAt: null; project: Project };
+  | { kind: 'project'; id: string; name: string; archivedAt: string | null; project: Project };
 
 export function ArchiveView() {
   const { data, patchTask, patchProject, openDetail, navigateTo, askDelete } = useAxis();
@@ -30,7 +30,7 @@ export function ArchiveView() {
       .map((t): ArchiveRow => ({ kind: 'task', id: t.id, name: t.title, archivedAt: t.archivedAt, task: t })),
     ...data.projects
       .filter((p) => p.status === 'archived')
-      .map((p): ArchiveRow => ({ kind: 'project', id: p.id, name: p.name, archivedAt: null, project: p })),
+      .map((p): ArchiveRow => ({ kind: 'project', id: p.id, name: p.name, archivedAt: p.archivedAt ?? null, project: p })),
   ];
   const columns: TableColumn<ArchiveRow>[] = [
     {

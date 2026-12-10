@@ -15,3 +15,29 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  # Slice 18 (D-45, V-08): prove the API boots and `verifyIdToken` works
+  # on the deployed Node version (22, per `engines` + `.nvmrc`). The
+  # isolation suite mints real ID tokens through the Auth emulator and
+  # has the real API server verify them — the same code path the jose/ESM
+  # incident broke. Runs against the firestore+auth emulators only (no
+  # live project, no credentials); `emulators:exec` starts the emulators,
+  # runs the suites, and shuts them down.
+  api-emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      # `emulators:exec` starts firestore+auth, exports the
+      # FIRESTORE_EMULATOR_HOST / FIREBASE_AUTH_EMULATOR_HOST vars to the
+      # child, runs both suites, and shuts the emulators down.
+      - run: npx firebase emulators:exec --only firestore,auth --project axis-ahmdmshazly "npm run test:isolation && npm run test:backup-restore"
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true

@@ -157,7 +157,11 @@ test('archive task Delete is behind the §3.29 confirmation: Cancel keeps, confi
   expect(errors).toEqual([]);
 });
 
-test('archive project: date is honestly Not recorded; Restore and Delete both work', async ({ page }) => {
+// Slice 13 + Slice 18 (D-46): archived projects with archivedAt null —
+// the migrated v1 shape, where no date was ever recorded — honestly show
+// "Not recorded"; the migration sets null rather than inventing a date
+// from updatedAt. Restore and Delete both work.
+test('archive project: migrated archived projects show "Not recorded"; Restore and Delete both work', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await seed(
@@ -171,7 +175,8 @@ test('archive project: date is honestly Not recorded; Restore and Delete both wo
   await page.goto('/archive');
   await expect(page.locator('table')).toContainText('Keep project');
   await expect(page.locator('table')).toContainText('Drop project');
-  // Projects carry no archived-at in the schema: no date is invented.
+  // Projects carry no archived-at in the fixture (migrated v1 shape):
+  // no date is invented.
   await expect(page.locator('table')).toContainText('Not recorded');
   await expect(page.getByTestId('archive-count')).toContainText('2 items archived');
   await page.getByRole('button', { name: 'Restore Keep project', exact: true }).click();
@@ -187,6 +192,25 @@ test('archive project: date is honestly Not recorded; Restore and Delete both wo
   await expect(page.locator('.nav-item', { hasText: 'Keep project' })).toHaveCount(1);
   await page.goto('/archive');
   await expect(page.getByRole('heading', { name: 'Nothing archived yet.' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// Slice 18 (D-46): archiving a project through the UI stamps archivedAt
+// to the archive instant, so the archive table shows today's date —
+// never "Not recorded".
+test('archive project: archiving through the UI stamps the date (not "Not recorded")', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await seed(page, [], [makeProject({ id: 'p-stamp', name: 'Stamp project', status: 'active' })]);
+  await page.goto('/projects/p-stamp');
+  await expect(page.getByRole('heading', { name: 'Stamp project', exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Project status', exact: true }).click();
+  await page.getByRole('option', { name: 'Archived', exact: true }).click();
+  await page.goto('/archive');
+  await expect(page.locator('table')).toContainText('Stamp project');
+  const today = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date());
+  await expect(page.locator('table')).toContainText(today);
+  await expect(page.locator('table')).not.toContainText('Not recorded');
   expect(errors).toEqual([]);
 });
 

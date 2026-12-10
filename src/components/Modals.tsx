@@ -181,8 +181,8 @@ export function Modals() {
               // Validated non-empty above; the cast is the same narrowing
               // the old silent-return guard gave the compiler.
               const name = (m.name as string).trim();
-              // Slice 17 (G-04): only close when the save applied — a
-              // held cloud save leaves the modal open with the edit kept.
+              // Slice 17 (G-04): only close when the edit applied — an
+              // invalid workspace leaves the modal open with the edit kept.
               if (
                 patchProject(
                   m.id as string,
