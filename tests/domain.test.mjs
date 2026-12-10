@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,fixtureWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,foldSearch,splitHighlight,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem,tryRestoreWorkspace,pickRestorableCopy,deleteTask,deleteProject,validateRecurrenceEnd,daysBetween} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,fixtureWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,foldSearch,splitHighlight,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem,tryRestoreWorkspace,pickRestorableCopy,deleteTask,deleteProject,validateRecurrenceEnd,daysBetween,planCaps,canCreateTask,canCreateProject,activeTaskCount,activeProjectCount} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
@@ -309,4 +309,34 @@ test('focus reasons come from the task, never the quadrant',()=>{
   assert.equal(ranked[0].task.title,'Pinned plain');
   assert.equal(ranked[0].reason,'Pinned by you');
   assert.equal(ranked[1].reason,'Overdue by 2 days');
+});
+test('plan caps are the D-84 published numbers; unknown plans fall back to free',()=>{
+  assert.deepEqual(planCaps('free'),{projects:5,activeTasks:200});
+  assert.deepEqual(planCaps('trial'),{projects:100,activeTasks:500});
+  assert.deepEqual(planCaps('pro'),{projects:100,activeTasks:500});
+  assert.deepEqual(planCaps('something-else'),{projects:5,activeTasks:200});
+  assert.deepEqual(planCaps(undefined),{projects:5,activeTasks:200});
+});
+test('cap gates count active (non-archived) entities only',()=>{
+  const w=emptyWorkspace();
+  // 4 active projects + 1 archived project; 199 active tasks + 1 archived.
+  w.projects=[...Array.from({length:4},(_,i)=>project({id:`p${i}`,name:`P${i}`})),project({id:'arch',name:'Arch',status:'archived'})];
+  w.tasks=[...Array.from({length:199},(_,i)=>task({title:`T${i}`})),task({title:'Old',archivedAt:'2026-01-01T00:00:00.000Z'})];
+  assert.equal(activeProjectCount(w),4);
+  assert.equal(activeTaskCount(w),199);
+  assert.equal(canCreateProject(w,'free'),true);
+  assert.equal(canCreateTask(w,'free'),true);
+  w.projects.push(project({id:'p5',name:'P5'}));
+  assert.equal(canCreateProject(w,'free'),false);
+  assert.equal(canCreateProject(w,'trial'),true);
+  w.tasks.push(task({title:'T200'}));
+  assert.equal(canCreateTask(w,'free'),false);
+  assert.equal(canCreateTask(w,'pro'),true);
+});
+test('fixture workspace is inside the free caps',()=>{
+  const w=fixtureWorkspace();
+  assert.equal(canCreateTask(w,'free'),true);
+  assert.equal(canCreateProject(w,'free'),true);
+  assert.equal(activeProjectCount(w),4);
+  assert.equal(activeTaskCount(w),15);
 });

@@ -1,0 +1,566 @@
+// Customer account portal (Phase 5, D-84, directive §18). Router-lazy —
+// like Inbox/Archive, none of this code is in the board's first-paint
+// bundle. Cloud-mode-first: in local mode there is no account, so the
+// portal shows an honest local-mode state (plan + local usage, export,
+// delete local data) and says so plainly.
+//
+// Billing is an honest "not yet available" state — NEVER fake billing
+// data, invoices, or payment methods (billing connects in Phase 7,
+// sandbox). MFA is an honest note, never a faked control (D-83).
+// Email notifications do not exist yet; the Reminders switch below is
+// the same setting Settings owns (single source, same storage).
+import { useEffect, useState } from 'react';
+import { useAxis } from '../../state/axis.js';
+import { Button, Field, Switch, TextInput } from '../../components/ui/index.js';
+import { PageTitle } from '../../components/rows.js';
+import { authMessage } from '../../auth-messages.mjs';
+import { WEBSITE_FAQ_URL, WEBSITE_GETTING_STARTED_URL } from '../../account-api.mjs';
+import { today } from '../../domain.mjs';
+import type { AccountInfo, AccountSession, Plan } from '../../schema.js';
+
+const PLAN_LABELS: Record<Plan, string> = { free: 'Free', trial: 'Trial', pro: 'Pro' };
+const PROVIDER_LABELS: Record<string, string> = { google: 'Google', password: 'Email and password', 'google.com': 'Google' };
+
+function formatDate(iso: string | null): string {
+  if (!iso) return 'Not recorded';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Not recorded';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatDateTime(iso: string | null): string {
+  if (!iso) return 'Not recorded';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Not recorded';
+  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} at ${d.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  })}`;
+}
+
+function trialDaysLeft(trialEndsAt: string | null): number | null {
+  if (!trialEndsAt) return null;
+  const ends = Date.parse(trialEndsAt);
+  if (Number.isNaN(ends)) return null;
+  return Math.max(0, Math.ceil((ends - Date.now()) / 86400000));
+}
+
+function UsageBar({ label, used, cap }: { label: string; used: number; cap: number }) {
+  const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+  return (
+    <div>
+      <div className="account-row">
+        <span>{label}</span>
+        <span>
+          {used} of {cap}
+        </span>
+      </div>
+      <div className="usage-bar" role="img" aria-label={`${label}: ${used} of ${cap} used`}>
+        <div className="usage-fill" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function AccountView() {
+  const { data, remote, signOut, authInfo, accountApi, plan, trialEndsAt, usage, commit, notify, deleteLocalData } = useAxis();
+  const [account, setAccount] = useState<AccountInfo | null>(null);
+  const [session, setSession] = useState<AccountSession | null>(null);
+  const [accountLoading, setAccountLoading] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [trialBusy, setTrialBusy] = useState(false);
+  const [trialMsg, setTrialMsg] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [pwMsg, setPwMsg] = useState<string | null>(null);
+  const [pwBusy, setPwBusy] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [emailMsg, setEmailMsg] = useState<string | null>(null);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [revokeBusy, setRevokeBusy] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [deleteAck, setDeleteAck] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
+  const [localDeleted, setLocalDeleted] = useState(false);
+
+  // Cloud mode: the account record + this session come from the API and
+  // the ID token. The workspace GET (cloud.tsx) already carries plan +
+  // usage, which the portal falls back to while this loads.
+  useEffect(() => {
+    if (!accountApi) return;
+    let cancelled = false;
+    setAccountLoading(true);
+    Promise.all([accountApi.getAccount(), accountApi.getSession()])
+      .then(([a, s]) => {
+        if (cancelled) return;
+        setAccount(a);
+        setSession(s);
+        setAccountLoading(false);
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setAccountError(e instanceof Error ? e.message : 'Could not load your account.');
+        setAccountLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountApi]);
+
+  const refreshAccount = async () => {
+    if (!accountApi) return;
+    try {
+      setAccount(await accountApi.getAccount());
+    } catch (e: unknown) {
+      setAccountError(e instanceof Error ? e.message : 'Could not load your account.');
+    }
+  };
+
+  const shownPlan: Plan = account?.plan ?? plan;
+  const shownTrialEndsAt: string | null = account?.trialEndsAt ?? trialEndsAt;
+  const shownUsage = account?.usage ?? usage;
+  const daysLeft = shownPlan === 'trial' ? trialDaysLeft(shownTrialEndsAt) : null;
+
+  const startTrial = async () => {
+    if (!accountApi || trialBusy) return;
+    setTrialBusy(true);
+    setTrialMsg(null);
+    try {
+      await accountApi.startTrial();
+      await refreshAccount();
+      notify('Trial started — Pro limits for 14 days.');
+    } catch (e: unknown) {
+      setTrialMsg(e instanceof Error ? e.message : 'Could not start the trial. Try again.');
+    } finally {
+      setTrialBusy(false);
+    }
+  };
+
+  const endTrial = async () => {
+    if (!accountApi || trialBusy) return;
+    setTrialBusy(true);
+    setTrialMsg(null);
+    try {
+      await accountApi.endTrial();
+      await refreshAccount();
+      notify('Trial ended — you are back on the free plan.');
+    } catch (e: unknown) {
+      setTrialMsg(e instanceof Error ? e.message : 'Could not end the trial. Try again.');
+    } finally {
+      setTrialBusy(false);
+    }
+  };
+
+  const changePassword = async () => {
+    if (!accountApi || pwBusy) return;
+    if (newPassword.length < 6) {
+      setPwMsg('Password must be at least 6 characters.');
+      return;
+    }
+    setPwBusy(true);
+    setPwMsg(null);
+    try {
+      await accountApi.changePassword(newPassword);
+      setNewPassword('');
+      setPwMsg(null);
+      notify('Password changed.');
+    } catch (e: unknown) {
+      setPwMsg(authMessage(e, 'password'));
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
+  const changeEmail = async () => {
+    if (!accountApi || emailBusy) return;
+    const email = newEmail.trim();
+    if (!email) {
+      setEmailMsg('Enter a valid email address.');
+      return;
+    }
+    setEmailBusy(true);
+    setEmailMsg(null);
+    try {
+      await accountApi.changeEmail(email);
+      setNewEmail('');
+      setEmailMsg(null);
+      notify(`A verification email was sent to ${email}. Your email changes once you open the link in it.`);
+    } catch (e: unknown) {
+      setEmailMsg(authMessage(e, 'email'));
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const signOutEverywhere = async () => {
+    if (!accountApi || revokeBusy) return;
+    setRevokeBusy(true);
+    try {
+      await accountApi.revokeSessions();
+    } catch {
+      // The local sign-out below still ends this session; a failed
+      // revoke is not a reason to leave the user signed in here. The
+      // revoke itself can be retried from this page.
+      notify('Could not revoke other sessions. This session was signed out — try "Sign out everywhere" again after signing in.');
+    }
+    signOut?.();
+  };
+
+  const exportAccount = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      account: account
+        ? {
+            email: account.email,
+            emailVerified: account.emailVerified,
+            providers: account.providers,
+            createdAt: account.createdAt,
+            plan: account.plan,
+            trialEndsAt: account.trialEndsAt,
+            trialStartedAt: account.trialStartedAt,
+            trialUsed: account.trialUsed,
+          }
+        : null,
+      workspace: data,
+    };
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    a.href = url;
+    a.download = `axis-account-${today()}.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify('Account exported');
+  };
+
+  const deleteCloudAccount = async () => {
+    if (!accountApi || deleteBusy || !deleteAck) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await accountApi.deleteAccount();
+      // The account is gone server-side, so this session is dead
+      // whatever happens next. The confirmation stays on screen with
+      // its own Sign out button: signing out here would unmount the
+      // app (cloud.tsx renders the sign-in card) before the
+      // confirmation could be read.
+      setDeleted(true);
+    } catch (e: unknown) {
+      setDeleteError(e instanceof Error ? e.message : 'Could not delete your account. Try again.');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  const deleteLocal = () => {
+    if (!deleteAck) return;
+    deleteLocalData();
+    setLocalDeleted(true);
+  };
+
+  const setReminders = (on: boolean) => {
+    if (on && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    commit((w) => ({ ...w, settings: { ...w.settings, remindersEnabled: on } }), 'Reminders ' + (on ? 'on' : 'off'), true);
+  };
+
+  if (deleted) {
+    return (
+      <div className="page narrow">
+        <PageTitle k="07 / ACCOUNT" title="Account deleted" sub="Your account and workspace have been deleted." />
+        <section className="settings-panel">
+          <p>Your account is gone. Sign out to finish — this session no longer has an account behind it.</p>
+          <div className="button-row">
+            <Button className="button primary" onClick={() => signOut?.()}>
+              Sign out
+            </Button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (localDeleted) {
+    return (
+      <div className="page narrow">
+        <PageTitle k="07 / ACCOUNT" title="Local data deleted" sub="Your local workspace and local data have been deleted." />
+        <section className="settings-panel">
+          <p>The workspace is empty. There was no account to delete — local data lives only in this browser.</p>
+          <div className="button-row">
+            <Button className="button primary" onClick={() => window.location.assign('/board')}>
+              Back to the board
+            </Button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  const providers = account?.providers ?? (authInfo?.hasPassword ? ['password'] : []);
+  const email = account?.email ?? authInfo?.email;
+
+  return (
+    <div className="page narrow">
+      <PageTitle k="07 / ACCOUNT" title="Account" sub="Your account, plan and data." />
+      {accountError ? (
+        <p className="error-text" role="alert">
+          {accountError}
+        </p>
+      ) : null}
+
+      <section className="settings-panel" aria-labelledby="account-overview-h">
+        <h2 id="account-overview-h">Overview</h2>
+        {remote ? (
+          accountLoading ? (
+            <p className="muted">Loading your account…</p>
+          ) : (
+            <dl className="account-rows">
+              <div className="account-row">
+                <dt>Email</dt>
+                <dd>{email ?? 'Not recorded'}</dd>
+              </div>
+              <div className="account-row">
+                <dt>Sign-in methods</dt>
+                <dd>{providers.length ? providers.map((p) => PROVIDER_LABELS[p] ?? p).join(', ') : 'Not recorded'}</dd>
+              </div>
+              <div className="account-row">
+                <dt>Account created</dt>
+                <dd>{formatDate(account?.createdAt ?? null)}</dd>
+              </div>
+              <div className="account-row">
+                <dt>Plan</dt>
+                <dd>{PLAN_LABELS[shownPlan]}</dd>
+              </div>
+            </dl>
+          )
+        ) : (
+          <p>
+            No account here — this workspace lives in this browser only. Sign in from cloud mode to create an account; your local data stays
+            on this device either way.
+          </p>
+        )}
+      </section>
+
+      <section className="settings-panel" aria-labelledby="account-plan-h">
+        <h2 id="account-plan-h">Plan &amp; usage</h2>
+        <dl className="account-rows">
+          <div className="account-row">
+            <dt>Current plan</dt>
+            <dd>{PLAN_LABELS[shownPlan]}</dd>
+          </div>
+          {shownPlan === 'trial' ? (
+            <div className="account-row">
+              <dt>Trial</dt>
+              <dd>
+                {daysLeft === null ? `Ends ${formatDate(shownTrialEndsAt)}` : `Ends ${formatDate(shownTrialEndsAt)} (${daysLeft} day${daysLeft === 1 ? '' : 's'} left)`}
+              </dd>
+            </div>
+          ) : null}
+          {shownPlan === 'free' && account ? (
+            <div className="account-row">
+              <dt>Trial</dt>
+              <dd>{account.trialUsed ? 'Already used' : 'Not started'}</dd>
+            </div>
+          ) : null}
+        </dl>
+        <div className="account-usage">
+          <UsageBar label="Active tasks" used={shownUsage.activeTasks} cap={shownUsage.taskCap} />
+          <UsageBar label="Projects" used={shownUsage.projects} cap={shownUsage.projectCap} />
+        </div>
+        <dl className="account-rows">
+          <div className="account-row">
+            <dt>Write budget today</dt>
+            <dd>
+              {shownUsage.writesToday === null || shownUsage.writesLimit === null
+                ? remote
+                  ? 'Not reported by the server'
+                  : 'Not applicable in local mode'
+                : `${shownUsage.writesToday} of ${shownUsage.writesLimit} saves used`}
+            </dd>
+          </div>
+        </dl>
+        {remote && shownPlan === 'free' && account && !account.trialUsed ? (
+          <div className="button-row">
+            <Button className="button primary" onClick={startTrial} disabled={trialBusy}>
+              {trialBusy ? 'Please wait…' : 'Start a free 14-day trial'}
+            </Button>
+          </div>
+        ) : null}
+        {remote && shownPlan === 'trial' ? (
+          <div className="button-row">
+            <Button onClick={endTrial} disabled={trialBusy}>
+              {trialBusy ? 'Please wait…' : 'End trial'}
+            </Button>
+          </div>
+        ) : null}
+        {remote && shownPlan === 'free' && !account ? (
+          <p className="muted">Trial status loads with your account above.</p>
+        ) : null}
+        {!remote ? <p className="muted">Trials and paid plans need a cloud account.</p> : null}
+        {trialMsg ? <p className="error-text">{trialMsg}</p> : null}
+      </section>
+
+      <section className="settings-panel" aria-labelledby="account-security-h">
+        <h2 id="account-security-h">Security</h2>
+        {remote ? (
+          <>
+            {authInfo?.hasPassword || providers.includes('password') ? (
+              <div>
+                <Field label="New password">
+                  <TextInput value={newPassword} onChange={setNewPassword} type="password" autoComplete="new-password" />
+                </Field>
+                <p className="muted">Password must be at least 6 characters.</p>
+                {pwMsg ? <p className="error-text">{pwMsg}</p> : null}
+                <Button onClick={changePassword} disabled={pwBusy || newPassword.length === 0}>
+                  {pwBusy ? 'Please wait…' : 'Change password'}
+                </Button>
+              </div>
+            ) : (
+              <p>
+                You sign in with Google, so there is no password to change here. Add email sign-in in <a href="/settings">Settings</a> to set a
+                password.
+              </p>
+            )}
+            <div>
+              <Field label="New email">
+                <TextInput value={newEmail} onChange={setNewEmail} type="email" autoComplete="email" />
+              </Field>
+              <p className="muted">A verification email goes to the new address — your email changes once you open the link in it.</p>
+              {emailMsg ? <p className="error-text">{emailMsg}</p> : null}
+              <Button onClick={changeEmail} disabled={emailBusy || newEmail.trim().length === 0}>
+                {emailBusy ? 'Please wait…' : 'Change email'}
+              </Button>
+            </div>
+            <h3>Sessions</h3>
+            {session ? (
+              <dl className="account-rows">
+                <div className="account-row">
+                  <dt>This session</dt>
+                  <dd>
+                    {(session.provider ? (PROVIDER_LABELS[session.provider] ?? session.provider) : 'Sign-in') +
+                      (session.email ? ` · ${session.email}` : '') +
+                      (session.signedInAt ? ` · Signed in ${formatDateTime(session.signedInAt)}` : ' · Signed-in time not available')}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="muted">Session details are not available right now.</p>
+            )}
+            <div className="button-row">
+              <Button onClick={signOutEverywhere} disabled={revokeBusy}>
+                {revokeBusy ? 'Please wait…' : 'Sign out everywhere'}
+              </Button>
+            </div>
+            <p className="muted">Signs you out on every device. You will need to sign in again here.</p>
+          </>
+        ) : (
+          <p>No account here — this workspace lives in this browser only. Sign in from cloud mode to manage security.</p>
+        )}
+        <h3>Two-factor authentication</h3>
+        <p>
+          Two-factor authentication is not available on the current plan. It needs the Identity Platform upgrade, which limits sign-ins to 3,000 a
+          day on the free plan — a founder decision.
+        </p>
+      </section>
+
+      <section className="settings-panel" aria-labelledby="account-notifications-h">
+        <h2 id="account-notifications-h">Notifications</h2>
+        <Switch
+          checked={data.settings?.remindersEnabled ?? false}
+          onChange={setReminders}
+          label="Browser notifications while the app is open"
+          description="The same reminders setting as in Settings — one setting, shown in both places."
+        />
+        <p className="muted">
+          Email notifications do not exist yet — reminders only work while the app is open in a tab. No push service sends you email about your
+          tasks.
+        </p>
+      </section>
+
+      <section className="settings-panel" aria-labelledby="account-data-h">
+        <h2 id="account-data-h">Data</h2>
+        <p className="muted">
+          {remote
+            ? 'Export downloads one file with your account details and your full workspace.'
+            : 'Export downloads one file with your full workspace. There is no account in local mode, so no account details are included.'}
+        </p>
+        <div className="button-row">
+          <Button icon="download" onClick={exportAccount}>
+            Export account
+          </Button>
+        </div>
+        {!deleteArmed ? (
+          <div className="button-row">
+            <Button
+              className="button danger"
+              onClick={() => {
+                setDeleteArmed(true);
+                setDeleteAck(false);
+                setDeleteError(null);
+              }}
+            >
+              {remote ? 'Delete account' : 'Delete local data'}
+            </Button>
+          </div>
+        ) : (
+          <div>
+            <p>
+              {remote
+                ? 'Deleting your account permanently deletes your workspace too. Export your data first — deletion can’t be undone, and there is no recovery afterwards.'
+                : 'Deleting your local data permanently clears this workspace from this browser. Export your data first — deletion can’t be undone.'}
+            </p>
+            <div className="button-row">
+              <Button icon="download" onClick={exportAccount}>
+                Export account
+              </Button>
+            </div>
+            <label className="check-row">
+              <input type="checkbox" checked={deleteAck} onChange={(e) => setDeleteAck(e.target.checked)} />I understand this can’t be undone.
+            </label>
+            {deleteError ? (
+              <p className="error-text" role="alert">
+                {deleteError}
+              </p>
+            ) : null}
+            <div className="button-row">
+              <Button
+                className="button danger"
+                disabled={!deleteAck || deleteBusy}
+                onClick={() => (remote ? void deleteCloudAccount() : deleteLocal())}
+              >
+                {deleteBusy ? 'Please wait…' : remote ? 'Delete my account' : 'Delete my local data'}
+              </Button>
+              <Button
+                onClick={() => {
+                  setDeleteArmed(false);
+                  setDeleteAck(false);
+                  setDeleteError(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="settings-panel" aria-labelledby="account-support-h">
+        <h2 id="account-support-h">Support</h2>
+        <p>
+          <a href={WEBSITE_FAQ_URL} target="_blank" rel="noopener noreferrer">
+            Frequently asked questions
+          </a>
+          {' · '}
+          <a href={WEBSITE_GETTING_STARTED_URL} target="_blank" rel="noopener noreferrer">
+            Getting started
+          </a>
+        </p>
+        <p className="muted">There is no support channel yet — no email, chat, or ticket system. The FAQ and Getting started guide are the help available today.</p>
+      </section>
+
+      <section className="settings-panel" aria-labelledby="account-billing-h">
+        <h2 id="account-billing-h">Billing</h2>
+        <p>Billing is not available yet — billing connects in Phase 7 (sandbox). No payment method is stored and no invoices exist.</p>
+      </section>
+    </div>
+  );
+}

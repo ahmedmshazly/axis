@@ -27,6 +27,10 @@ import { pluralize } from './components/format.js';
 const InboxView = lazy(() => import('./features/inbox/InboxView.js').then((m) => ({ default: m.InboxView })));
 const ArchiveView = lazy(() => import('./features/archive/ArchiveView.js').then((m) => ({ default: m.ArchiveView })));
 
+// Phase 5 (D-84): the account portal is router-lazy like Inbox/Archive,
+// so none of its code enters the board's first-paint bundle.
+const AccountView = lazy(() => import('./features/account/AccountView.js').then((m) => ({ default: m.AccountView })));
+
 // Slice 8 component harness (test bed for the hand-built five, not part of
 // the product, not linked from the nav). Lazy so its code — the DnD list
 // and sortable table — stays out of the entry bundle.
@@ -96,6 +100,14 @@ function Shell() {
               }
             />
             <Route path="/settings" element={<SettingsView />} />
+            <Route
+              path="/account"
+              element={
+                <Suspense fallback={null}>
+                  <AccountView />
+                </Suspense>
+              }
+            />
             <Route
               path="/ui"
               element={

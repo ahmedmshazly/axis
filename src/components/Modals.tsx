@@ -34,8 +34,13 @@ export function Modals() {
   // A failed submit sets them and keeps the modal open; editing a field
   // clears its own entry.
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Phase 5 (D-84): plan-cap error from createTask/createProject — not a
+  // field error, so it lives outside `errors` and renders as a `role=
+  // "alert"` paragraph above the footer. The draft is kept (G-04).
+  const [capError, setCapError] = useState<string | null>(null);
   useEffect(() => {
     setErrors({});
+    setCapError(null);
   }, [modal?.type, modal?.id]);
   if (!modal) return null;
   const m = modal;
@@ -119,7 +124,10 @@ export function Modals() {
           focusFirstInvalid();
           return;
         }
-        createTask();
+        // Phase 5 (D-84): over the plan cap, `createTask` returns the
+        // message and the modal stays open with the title intact.
+        const result = createTask();
+        if (!result.ok && result.message) setCapError(result.message);
       };
       break;
     }
@@ -169,7 +177,10 @@ export function Modals() {
                 focusFirstInvalid();
                 return;
               }
-              createProject();
+              // Phase 5 (D-84): over the plan cap, `createProject`
+              // returns the message and the modal stays open.
+              const result = createProject();
+              if (!result.ok && result.message) setCapError(result.message);
             }
           : () => {
               const err = validateShortName(m.name ?? '', 'project');
@@ -484,6 +495,11 @@ export function Modals() {
         }}
       >
         {body}
+        {capError ? (
+          <p className="error-text" role="alert">
+            {capError}
+          </p>
+        ) : null}
         {action ? (
           <div className="modal-footer">
             <Button className={isConfirm ? 'button cancel-btn' : 'button'} onClick={closeModal}>

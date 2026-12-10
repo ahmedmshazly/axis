@@ -44,11 +44,14 @@ import {
   signOut,
   setPersistence,
   browserSessionPersistence,
+  updatePassword,
+  verifyBeforeUpdateEmail,
 } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import type { AxisProps } from './state/axis.js';
-import type { Workspace } from './schema.js';
+import type { AccountApi, AccountSession, Workspace } from './schema.js';
 import { authMessage } from './auth-messages.mjs';
+import { getAccount, startTrial, endTrial, revokeSessions, deleteAccount, WEBSITE_FAQ_URL } from './account-api.mjs';
 import { Button, Field } from './components/ui/index.js';
 // Slice 18 (D-41/D-48): the workspace diff is a pure module imported ONLY
 // here — never by `src/state/axis.tsx` or anything in the entry chunk, so
@@ -137,7 +140,14 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
 
   const request = async (user: User, method = 'GET', body?: unknown) => {
     const { status, json } = await requestRaw(user, method, '/api/v1/workspace', body);
-    if (status < 200 || status >= 300) throw Error(json?.error || 'Cloud request failed');
+    if (status < 200 || status >= 300) {
+      // Phase 5 (D-84): the error `code` rides on the thrown error so the
+      // sign-in flow can branch on it — 'account-disabled' gets the
+      // dedicated suspended card below, not the generic one.
+      const error = Error(json?.error || 'Cloud request failed') as Error & { code?: string };
+      if (json?.code) error.code = json.code;
+      throw error;
+    }
     return json;
   };
 
@@ -696,8 +706,36 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     }
     card('Opening workspace', 'Checking access…');
     try {
-      const { workspace, revision, firstRunSeen } = await request(user);
+      // Phase 5 (D-84): the workspace GET carries the additive plan +
+      // trial + usage fields; an older server omits them and the provider
+      // defaults (free plan, locally computed usage) apply instead.
+      const { workspace, revision, firstRunSeen, plan, trialEndsAt, usage } = await request(user);
       if (g !== generation) return;
+      // Phase 5 (D-84): the account operations the portal needs, bound to
+      // this signed-in user. The fetch calls go through account-api.mjs;
+      // the session/password/email calls are Firebase Auth on the same
+      // user object. The portal (lazy) receives this as one prop.
+      const getToken = () => user.getIdToken();
+      const accountApi: AccountApi = {
+        getAccount: () => getAccount(getToken),
+        startTrial: () => startTrial(getToken),
+        endTrial: () => endTrial(getToken),
+        revokeSessions: () => revokeSessions(getToken),
+        deleteAccount: () => deleteAccount(getToken),
+        getSession: async (): Promise<AccountSession> => {
+          // Signed-in time comes from the ID token's `auth_time` claim —
+          // no device name is invented (there is none to show).
+          const result = await user.getIdTokenResult();
+          const authTime = typeof result.claims.auth_time === 'number' ? result.claims.auth_time : null;
+          return {
+            provider: user.providerData[0]?.providerId ?? null,
+            email: user.email ?? null,
+            signedInAt: authTime ? new Date(authTime * 1000).toISOString() : null,
+          };
+        },
+        changePassword: (newPassword: string) => updatePassword(user, newPassword),
+        changeEmail: (newEmail: string) => verifyBeforeUpdateEmail(user, newEmail),
+      };
       // Slice 18 (D-41/D-47/D-48): the cloud saver is the debounced,
       // coalescing adapter — not a raw PUT per commit. It owns the
       // first-run-seen POST after the first save lands, and the panel
@@ -712,6 +750,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           firstRunSeen={firstRunSeen === true}
           onMarkFirstRunSeen={() => adapter.markFirstRunSeen()}
           signOut={() => signOut(auth)}
+          plan={plan}
+          trialEndsAt={trialEndsAt ?? null}
+          usage={usage ?? null}
+          accountApi={accountApi}
           // Email sign-in for this account: the password credential is linked
           // to the same UID, so the workspace stays the same whichever way
           // the owner signs in.
@@ -726,6 +768,28 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       );
     } catch (e: unknown) {
       if (g !== generation) return;
+      // Phase 5 (D-84): a suspended account gets its own card — not the
+      // generic workspace-unavailable one — with a link to the website
+      // FAQ. The server maps `auth/user-disabled` to 403
+      // `{error, code: 'account-disabled'}`; anything else falls through
+      // to the generic card below.
+      if ((e as { code?: string }).code === 'account-disabled') {
+        card('Account suspended', 'This account has been suspended.', (
+          <>
+            <p className="muted">
+              If you think this is a mistake, see the{' '}
+              <a href={WEBSITE_FAQ_URL} target="_blank" rel="noopener noreferrer">
+                FAQ on the Axis website
+              </a>
+              .
+            </p>
+            <button className="button primary" type="button" onClick={() => signOut(auth)}>
+              Sign out
+            </button>
+          </>
+        ));
+        return;
+      }
       card('Workspace unavailable', (e as Error).message, (
         <button className="button primary" type="button" onClick={() => signOut(auth)}>
           Sign out

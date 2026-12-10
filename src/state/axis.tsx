@@ -10,10 +10,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace } from '../domain.mjs';
+import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace, canCreateTask, canCreateProject, activeTaskCount, activeProjectCount, planCaps } from '../domain.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
-import type { Accent, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
+import type { Accent, AccountApi, Plan, PlanUsage, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
 import { labelQ, statusLabel } from '../components/format.js';
 
 const storageKey = 'axis.workspace.v1';
@@ -132,6 +132,16 @@ export interface AxisProps {
   // `onMarkFirstRunSeen` marks it server-side (fire-and-forget POST).
   firstRunSeen?: boolean;
   onMarkFirstRunSeen?: () => void;
+  // Phase 5 (D-84): plan + trial end + usage from the workspace GET.
+  // Undefined in local mode — the provider defaults to the free plan and
+  // computes usage from the local workspace (writesToday/writesLimit
+  // null: no write budget in local mode).
+  plan?: Plan;
+  trialEndsAt?: string | null;
+  usage?: PlanUsage | null;
+  // Phase 5 (D-84): bound account operations (cloud.tsx). Undefined in
+  // local mode — there is no account there.
+  accountApi?: AccountApi;
 }
 
 export interface AxisContextValue {
@@ -139,6 +149,12 @@ export interface AxisContextValue {
   signOut?: () => void;
   authInfo?: { email?: string; hasPassword?: boolean };
   linkEmail?: (email: string, password: string) => Promise<void>;
+  // Phase 5 (D-84): plan + trial end + usage, and the bound account
+  // operations (undefined in local mode — no account there).
+  plan: Plan;
+  trialEndsAt: string | null;
+  usage: PlanUsage;
+  accountApi?: AccountApi;
   data: Workspace;
   corrupt: { key: string; raw: string | null } | null;
   restoreError: string | null;
@@ -181,8 +197,14 @@ export interface AxisContextValue {
   closeModal: () => void;
   modalPatch: (patch: Partial<ModalState>) => void;
   openCapture: (status?: Status, projectId?: string | null, sectionId?: string | null, inbox?: boolean, title?: string) => void;
-  createTask: () => void;
-  createProject: () => void;
+  // Phase 5 (D-84): the cap gate lives here, against the plan from
+  // context. The result tells the modal whether the create applied: over
+  // cap it returns `{ok: false, message}` — the modal shows the message
+  // inline with an upgrade hint and keeps the draft (no data loss, never
+  // a silent drop). `{ok: false}` with no message means the save itself
+  // was rejected (invalid workspace, G-04) — the modal stays open.
+  createTask: () => { ok: boolean; message?: string };
+  createProject: () => { ok: boolean; message?: string };
   openDetail: (id: string) => void;
   closeDetail: () => void;
   toggleMenu: (kind: 'task' | 'project', id: string) => void;
@@ -196,6 +218,13 @@ export interface AxisContextValue {
   setDensity: (d: string) => void;
   exportData: () => void;
   exportMarkdown: () => void;
+  // Phase 5 (portal, local mode): "Delete local data" — clears the local
+  // workspace and the local data keys (workspace, first-run flag, corrupt
+  // copies). There is no account in local mode, so nothing is deleted
+  // server-side. Preferences (theme, motion, density) are kept. The empty
+  // workspace is stored (not removed) so a reload does not re-seed the
+  // sample workspace. No-op in cloud mode.
+  deleteLocalData: () => void;
   restoreCorrupt: () => void;
   startFresh: () => void;
   importData: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -215,7 +244,7 @@ export function useAxis(): AxisContextValue {
   return ctx;
 }
 
-export function AxisProvider({ initial, revision: revisionProp = 0, remote, signOut, authInfo, linkEmail, firstRunSeen, onMarkFirstRunSeen, children }: AxisProps & { children: ReactNode }) {
+export function AxisProvider({ initial, revision: revisionProp = 0, remote, signOut, authInfo, linkEmail, firstRunSeen, onMarkFirstRunSeen, plan: planProp, trialEndsAt: trialEndsAtProp, usage: usageProp, accountApi, children }: AxisProps & { children: ReactNode }) {
   const navigate = useNavigate();
   const [stored] = useState(() => (initial ? { data: initial, corrupt: null } : readLocal()));
   const [data, setData] = useState<Workspace>(() => normalizeWorkspace(stored.data));
@@ -510,9 +539,22 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     modalRef.current = modal;
   });
 
-  const createTask = useCallback(() => {
+  const createTask = useCallback((): { ok: boolean; message?: string } => {
     const m = modalRef.current;
-    if (!m || !m.title?.trim()) return;
+    if (!m || !m.title?.trim()) return { ok: false };
+    // Phase 5 (D-84): client cap gate against the plan from context. The
+    // server enforces the same cap; this is the UX copy of it, so the
+    // user is told before the save is attempted — and the draft is kept.
+    if (!canCreateTask(dataRef.current, planProp ?? 'free')) {
+      const cap = planCaps(planProp ?? 'free').activeTasks;
+      return {
+        ok: false,
+        message:
+          planProp === 'free' || !planProp
+            ? `You've reached the free plan limit of ${cap} active tasks. Archive or delete a task to make room, or start a free trial from your Account page.`
+            : `You've reached the ${planProp} plan limit of ${cap} active tasks. Archive or delete a task to make room.`,
+      };
+    }
     const t = makeTask({
       title: m.title.trim(),
       // Slice 17 (F-09/G-15): the inbox rule is enforced here as well as
@@ -527,18 +569,35 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     // Slice 17 (G-04): only close when the edit applied — an invalid
     // workspace leaves the modal open with the title intact. (Slice 18,
     // D-48: cloud saves queue in the background; they no longer hold.)
-    if (commit((w) => ({ ...w, tasks: [...w.tasks, t] }), 'Task captured', true)) closeModal();
-  }, [commit, closeModal]);
+    if (commit((w) => ({ ...w, tasks: [...w.tasks, t] }), 'Task captured', true)) {
+      closeModal();
+      return { ok: true };
+    }
+    return { ok: false };
+  }, [commit, closeModal, planProp]);
 
-  const createProject = useCallback(() => {
+  const createProject = useCallback((): { ok: boolean; message?: string } => {
     const m = modalRef.current;
-    if (!m || !m.name?.trim()) return;
+    if (!m || !m.name?.trim()) return { ok: false };
+    // Phase 5 (D-84): client cap gate, same contract as createTask.
+    if (!canCreateProject(dataRef.current, planProp ?? 'free')) {
+      const cap = planCaps(planProp ?? 'free').projects;
+      return {
+        ok: false,
+        message:
+          planProp === 'free' || !planProp
+            ? `You've reached the free plan limit of ${cap} projects. Archive or delete a project to make room, or start a free trial from your Account page.`
+            : `You've reached the ${planProp} plan limit of ${cap} projects. Archive or delete a project to make room.`,
+      };
+    }
     const p = makeProject({ name: m.name.trim(), description: m.description || '', color: m.color || 'mint' });
     if (commit((w) => ({ ...w, projects: [...w.projects, p] }), 'Project created', true)) {
       closeModal();
       navigateTo(`/projects/${p.id}`);
+      return { ok: true };
     }
-  }, [commit, closeModal, navigateTo]);
+    return { ok: false };
+  }, [commit, closeModal, navigateTo, planProp]);
 
   const closeDetail = useCallback(() => {
     setDetail(null);
@@ -704,6 +763,32 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     notify('Workspace exported as Markdown');
   }, [notify]);
 
+  const deleteLocalData = useCallback(() => {
+    // Phase 5 (portal, local mode): "Delete local data". Cloud mode has
+    // an account to delete instead — this is a no-op there.
+    if (remote) return;
+    try {
+      // The empty workspace is stored, not removed: removing the key
+      // would make the next load re-seed the sample workspace.
+      localStorage.setItem(storageKey, JSON.stringify(emptyWorkspace()));
+      localStorage.removeItem(firstRunKey);
+      for (const { key } of corruptEntries()) {
+        try {
+          localStorage.removeItem(key);
+        } catch {
+          // private mode: the copy stays; the workspace is still empty.
+        }
+      }
+    } catch {
+      // private mode: the in-memory workspace is still cleared below.
+    }
+    dataRef.current = emptyWorkspace();
+    setData(emptyWorkspace());
+    setCorrupt(null);
+    setFirstRun(false);
+    notify('Local data deleted');
+  }, [remote, notify]);
+
   const restoreCorrupt = useCallback(() => {
     const found = pickRestorableCopy(corruptEntries());
     if (!found) {
@@ -835,11 +920,31 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     return () => window.removeEventListener('keydown', keys);
   }, [modal, detail, menuFor, openModal, closeModal, closeDetail, closeMenu, openCapture]);
 
+  // Phase 5 (D-84): plan + usage for the context. Cloud mode uses the
+  // workspace GET snapshot (server counts); local mode uses the free plan
+  // with usage computed live from the local workspace — writesToday /
+  // writesLimit are null there (no write budget in local mode).
+  const plan: Plan = planProp ?? 'free';
+  const trialEndsAt: string | null = trialEndsAtProp ?? null;
+  const usage: PlanUsage =
+    usageProp ?? {
+      activeTasks: activeTaskCount(data),
+      projects: activeProjectCount(data),
+      taskCap: planCaps(plan).activeTasks,
+      projectCap: planCaps(plan).projects,
+      writesToday: null,
+      writesLimit: null,
+    };
+
   const value: AxisContextValue = {
     remote: !!remote,
     signOut,
     authInfo,
     linkEmail,
+    plan,
+    trialEndsAt,
+    usage,
+    accountApi,
     data,
     corrupt,
     restoreError,
@@ -888,6 +993,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     setDensity,
     exportData,
     exportMarkdown,
+    deleteLocalData,
     restoreCorrupt,
     startFresh,
     importData,

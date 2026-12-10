@@ -17,6 +17,42 @@ export const STATUSES=StatusSchema.options.map(v=>[v,STATUS_LABELS[v]]);
 export const QUADRANTS=[['q1','Do now','Important + urgent'],['q2','Plan','Important, not urgent'],['q3','Simplify','Urgent, not important'],['q4','Reconsider','Neither'],['none','Unclassified','Not yet classified']];
 export const PROJECT_STATES=ProjectStatusSchema.options;
 export const COLORS=AccentSchema.options;
+// Plan caps (Phase 5, D-84 — the published workspace caps, single source
+// of truth for the CLIENT check; the server enforces the same numbers and
+// is the authority — the client check is UX only, never a security
+// boundary). Free: 5 projects, 200 active tasks. Trial and Pro: 100
+// projects, 500 active tasks. 'pro' is never set by a Phase 5 endpoint.
+// Counts match the server's (D-100): active tasks are non-archived tasks,
+// projects are non-archived projects — an archived project does not occupy
+// a slot (the server's own over-cap message promises archiving frees one).
+// Unknown plan values fall back to the free caps — a plan the client does
+// not recognise must not open a wider door than the free tier.
+// `src/entitlements.mjs` re-exports PLAN_CAPS; the API enforces them.
+export const PLAN_CAPS = Object.freeze({
+  free: Object.freeze({ projects: 5, activeTasks: 200 }),
+  trial: Object.freeze({ projects: 100, activeTasks: 500 }),
+  pro: Object.freeze({ projects: 100, activeTasks: 500 }),
+});
+export const DEFAULT_DONE_AGE_DAYS = 30;
+export function planCaps(plan) {
+  return PLAN_CAPS[plan] || PLAN_CAPS.free;
+}
+export function activeTaskCount(workspace) {
+  return workspace.tasks.filter((t) => !t.archivedAt).length;
+}
+export function activeProjectCount(workspace) {
+  return workspace.projects.filter((p) => p.status !== 'archived').length;
+}
+// Client cap gates (Phase 5, D-84). The provider calls these before
+// creating; over cap the UI shows an inline error + upgrade hint and the
+// draft is kept — never a silent drop. Edits, completes, archives and
+// deletes are never gated (the server allows them at any count too).
+export function canCreateTask(workspace, plan) {
+  return activeTaskCount(workspace) < planCaps(plan).activeTasks;
+}
+export function canCreateProject(workspace, plan) {
+  return activeProjectCount(workspace) < planCaps(plan).projects;
+}
 export const uid=()=>globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const stamp=()=>new Date().toISOString();
 export function today(zone='Africa/Cairo', now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
@@ -134,27 +170,6 @@ export function moveSection(projects,projectId,sectionId,direction){return proje
 export function removeSection(workspace,projectId,sectionId){const p=workspace.projects.find(p=>p.id===projectId);if(!p||!p.sections.some(s=>s.id===sectionId))return workspace;return {...workspace,projects:workspace.projects.map(x=>x.id===projectId?{...x,sections:x.sections.filter(s=>s.id!==sectionId)}:x),tasks:workspace.tasks.map(t=>t.projectId===projectId&&t.sectionId===sectionId?{...t,sectionId:null}:t)};}
 /** @returns {Settings} */
 export function defaultSettings(){return {doneAgeDays:30,remindersEnabled:false};}
-// Phase 5 (D-84/D-85): plan caps. The single source for the numbers —
-// `src/entitlements.mjs` re-exports them, and the API enforces them.
-// Free: 5 projects / 200 active tasks; trial and pro: the published
-// workspace caps, 100 projects / 500 active tasks (PRICING.md §§6–7).
-// `activeTasks` counts non-archived tasks only; projects count all
-// projects in the workspace (archived projects still occupy a slot).
-// `canCreateTask` / `canCreateProject` answer "is there room for ONE
-// more?" — the server's enforcement (new ids beyond the cap) is the
-// authoritative check; these are the shared client-side reading of it.
-export const PLAN_CAPS = Object.freeze({
-  free: Object.freeze({ projects: 5, activeTasks: 200 }),
-  trial: Object.freeze({ projects: 100, activeTasks: 500 }),
-  pro: Object.freeze({ projects: 100, activeTasks: 500 }),
-});
-export const DEFAULT_DONE_AGE_DAYS = 30;
-/** @param {string} plan @returns {{projects: number, activeTasks: number}} */
-export function planCaps(plan){ return PLAN_CAPS[plan] || PLAN_CAPS.free; }
-/** @param {Workspace} workspace @param {string} plan @returns {boolean} */
-export function canCreateTask(workspace, plan){ return workspace.tasks.filter(activeTask).length < planCaps(plan).activeTasks; }
-/** @param {Workspace} workspace @param {string} plan @returns {boolean} */
-export function canCreateProject(workspace, plan){ return workspace.projects.length < planCaps(plan).projects; }
 /** @param {unknown} w @returns {Workspace} */
 export function normalizeWorkspace(w){if(!w||typeof w!=='object')return emptyWorkspace();const s=w.settings;const doneAgeDays=s&&typeof s==='object'?(s.doneAgeDays===null||(Number.isInteger(s.doneAgeDays)&&s.doneAgeDays>=0&&s.doneAgeDays<=365)?s.doneAgeDays:30):30;const remindersEnabled=s&&typeof s==='object'&&typeof s.remindersEnabled==='boolean'?s.remindersEnabled:false;return {...w,settings:{doneAgeDays,remindersEnabled}};}
 /** @param {Task[]} tasks @param {string} [day] @returns {{overdue: Task[], today: Task[], tomorrow: Task[]}} */

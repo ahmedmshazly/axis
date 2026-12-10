@@ -52,12 +52,35 @@ test('no authMessage output ever contains a raw Firebase code', () => {
     'auth/missing-email', 'auth/weak-password', 'auth/email-already-in-use', 'auth/too-many-requests',
     'auth/network-request-failed', 'auth/user-disabled', 'auth/operation-not-allowed',
     'auth/invalid-action-code', 'auth/expired-action-code', 'auth/popup-closed-by-user',
-    'auth/cancelled-popup-request', 'auth/unknown-code-xyz',
+    'auth/cancelled-popup-request', 'auth/requires-recent-login', 'auth/multi-factor',
+    'auth/second-factor-required', 'auth/unknown-code-xyz',
   ];
   for (const code of codes) {
-    for (const context of ['signin', 'reset', 'verify']) {
+    for (const context of ['signin', 'reset', 'verify', 'password', 'email']) {
       const out = authMessage({ code }, context);
       if (out !== null) assert.doesNotMatch(out, /auth\//, `${code} (${context}) leaked a raw code`);
     }
   }
+});
+
+test('authMessage maps MFA codes defensively, never a raw code (Phase 5, D-83)', () => {
+  assert.equal(
+    authMessage({ code: 'auth/multi-factor' }),
+    'This sign-in needs a second verification step that is not available here. Sign out and sign in again.',
+  );
+  assert.equal(
+    authMessage({ code: 'auth/second-factor-required' }),
+    'This sign-in needs a second verification step that is not available here. Sign out and sign in again.',
+  );
+});
+
+test('authMessage maps requires-recent-login to the sign-out-and-retry guidance', () => {
+  assert.equal(authMessage({ code: 'auth/requires-recent-login' }), 'For security, sign out and sign in again, then try again.');
+});
+
+test('authMessage falls back per password/email change flow, never the code', () => {
+  assert.equal(authMessage({ code: 'auth/some-future-code' }, 'password'), 'Could not change your password. Try again.');
+  assert.equal(authMessage({ code: 'auth/some-future-code' }, 'email'), 'Could not change your email. Try again.');
+  assert.equal(authMessage({ code: 'auth/weak-password' }, 'password'), 'Password must be at least 6 characters.');
+  assert.equal(authMessage({ code: 'auth/invalid-email' }, 'email'), 'Enter a valid email address.');
 });

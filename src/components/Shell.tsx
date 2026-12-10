@@ -74,6 +74,7 @@ export function Sidebar() {
       <div className="sidebar-bottom">
         <NavItem to="/archive" icon="archive" label="Archive" />
         <NavItem to="/settings" icon="settings" label="Settings" />
+        <NavItem to="/account" icon="lock" label="Account" />
         <div className="sidebar-footer">
           <span className="online-dot" />
           {remote ? 'Cloud workspace' : 'Stored on this device'}
