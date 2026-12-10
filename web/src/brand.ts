@@ -28,9 +28,9 @@ export const SITE_URL = 'https://axis.ahmdmshazly.me';
 // proven claim (D-03). It describes the capture → sort → focus loop that
 // the shipped build does.
 export const VALUE_PROPOSITION =
-  'axis. turns a scattered day into one clear next step. Capture anything in seconds, sort it by what is important versus merely urgent, and focus on one thing — in a fast, calm tool that stays out of your way.';
+  'axis. turns a scattered day into one clear next step. Capture anything in seconds, sort it by what is important versus merely urgent, and focus on one thing, in a fast, calm tool that stays out of your way.';
 
 // Honest-limits line (BRAND_GUIDELINES.md §7 claim rule): what the product
 // is not, stated next to what it is. Shown in the footer of every page.
 export const HONEST_LIMITS_LINE =
-  'axis. is a personal task board for one person. No teams, no AI scheduling, no calendar time-blocking, no mobile app — yet.';
+  'axis. is a personal task board for one person. No teams, no AI scheduling, no calendar time-blocking, no mobile app, yet.';

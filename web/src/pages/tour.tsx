@@ -18,16 +18,16 @@ export function TourPage() {
   return (
     <PageShell
       title="Tour"
-      description="A guided tour of axis.: capture, sort, focus — the loop, step by step, on a fictional example workspace."
+      description="A guided tour of axis.: capture, sort, focus. The loop, step by step, on a fictional example workspace."
       heading="Tour"
     >
       <p>
-        Four steps, one loop. Everything below runs on a fictional example workspace — Garden Renovation, Book Club, Language
-        Practice, Home Studio — so you can see the whole flow before trying it yourself.
+        Four steps, one loop. Everything below runs on a fictional example workspace, Garden Renovation, Book Club, Language
+        Practice, Home Studio. So you can see the whole flow before trying it yourself.
       </p>
 
       <section className="tour-step" aria-labelledby="tour-step-1">
-        <h2 id="tour-step-1">Step 1 — Capture it</h2>
+        <h2 id="tour-step-1">Step 1, Capture it</h2>
         <p>
           A thought arrives; it goes into the Inbox in seconds, with no filing and no deciding yet. Capture is the start of the
           loop, not a second brain: the Inbox holds tasks, not notes or documents.
@@ -41,10 +41,10 @@ export function TourPage() {
       </section>
 
       <section className="tour-step" aria-labelledby="tour-step-2">
-        <h2 id="tour-step-2">Step 2 — Put it on the board</h2>
+        <h2 id="tour-step-2">Step 2, Put it on the board</h2>
         <p>
           When you decide where a task belongs, you promote it onto the board: five columns, Backlog, To do, In progress,
-          Waiting, Done. Drag it, or use the &ldquo;Move to&hellip;&rdquo; control — the board works without a mouse.
+          Waiting, Done. Drag it, or use the &ldquo;Move to&hellip;&rdquo; control. The board works without a mouse.
         </p>
         <FixtureNote />
         <MiniBoard ws={ws} />
@@ -54,10 +54,10 @@ export function TourPage() {
       </section>
 
       <section className="tour-step" aria-labelledby="tour-step-3">
-        <h2 id="tour-step-3">Step 3 — Sort it by what matters</h2>
+        <h2 id="tour-step-3">Step 3, Sort it by what matters</h2>
         <p>
-          Two questions place each task: is it important, and is it urgent? The matrix shows the shape of the day — Do now,
-          Plan, Simplify, Reconsider — and a task with no answers yet waits outside the four quadrants until you answer for it.
+          Two questions place each task: is it important, and is it urgent? The matrix shows the shape of the day, Do now,
+          Plan, Simplify, Reconsider. And a task with no answers yet waits outside the four quadrants until you answer for it.
         </p>
         <FixtureNote />
         <MiniMatrix ws={ws} />
@@ -67,9 +67,9 @@ export function TourPage() {
       </section>
 
       <section className="tour-step" aria-labelledby="tour-step-4">
-        <h2 id="tour-step-4">Step 4 — Do one thing</h2>
+        <h2 id="tour-step-4">Step 4, Do one thing</h2>
         <p>
-          Focus puts a single next action in front of you, and tells you why it picked that one — overdue, due today, scheduled
+          Focus puts a single next action in front of you, and tells you why it picked that one, overdue, due today, scheduled
           today, pinned by you, or already in progress. One thing, until it is done.
         </p>
         <FixtureNote />

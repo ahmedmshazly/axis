@@ -69,7 +69,7 @@ export function DemoPage() {
       { id: `demo-new-${idCounter.current}`, title, project: 'No project', q: newQuadrant, done: false },
     ]);
     setNewTitle('');
-    setNotice(`Added “${title}”. Nothing here is saved — it only lives in this page.`);
+    setNotice(`Added “${title}”. Nothing here is saved. It only lives in this page.`);
   };
 
   return (
@@ -79,13 +79,13 @@ export function DemoPage() {
       heading="Interactive demo"
     >
       <p className="demo-notice">
-        <strong>Demo data — a fictional sample workspace. Nothing you do here is saved.</strong> There is no account, no
+        <strong>Demo data. A fictional sample workspace. Nothing you do here is saved.</strong> There is no account, no
         sign-in, and nothing leaves your browser: no local storage, no cloud. Clearing the demo puts the example tasks back as
         they were.
       </p>
       <p>
         This is a small board, not the full app: it shows the capture → sort → focus loop on example tasks. The full app adds
-        projects with sections, recurrence, search, export, and cloud sync — see the{' '}
+        projects with sections, recurrence, search, export, and cloud sync, see the{' '}
         <Link to="/features">Features</Link> page.
       </p>
 
@@ -142,7 +142,7 @@ export function DemoPage() {
               setTasks(initialTasks());
               setFilter('all');
               setNewTitle('');
-              setNotice('Demo cleared — the example tasks are back as they were.');
+              setNotice('Demo cleared. The example tasks are back as they were.');
             }}
           >
             Clear the demo
@@ -192,8 +192,7 @@ export function DemoPage() {
       <p>
         This demo is the way to try {BRAND_NAME} without an account. When you are ready for the shortest path into the
         real app, <a href={APP_URL}>create an account or sign in</a>, or see <Link to="/getting-started">Getting started</Link>.
-        Pricing is proposed, not final — see{' '}
-        <Link to="/pricing">proposed pricing</Link>.
+        Free forever, or Pro at $6 a month or $48 a year, see <Link to="/pricing">pricing</Link>.
       </p>
       <p>
         <Link className="button" to="/tour">

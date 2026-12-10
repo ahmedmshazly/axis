@@ -20,9 +20,9 @@ const PRIMARY_NAV: Array<{ to: string; label: string }> = [
 function readStoredTheme(): StoredTheme {
   try {
     const stored = localStorage.getItem(THEME_KEY);
-    return stored !== null && isValidTheme(stored) ? stored : 'dark';
+    return stored !== null && isValidTheme(stored) ? stored : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 
@@ -80,7 +80,7 @@ export function SiteLayout() {
         Skip to main content
       </a>
       <header className="site-header">
-        <Link className="site-lockup" to="/" aria-label={`${BRAND_NAME} — ${BRAND_TAGLINE} — home`}>
+        <Link className="site-lockup" to="/" aria-label={`${BRAND_NAME} , ${BRAND_TAGLINE}, home`}>
           <img
             className="site-wordmark"
             src={resolved === 'light' ? '/brand/wordmark-light.svg' : '/brand/wordmark-dark.svg'}
@@ -96,7 +96,7 @@ export function SiteLayout() {
               {item.label}
             </NavLink>
           ))}
-          {/* Phase 5 (D-99): accounts exist in the app now — the nav links
+          {/* Phase 5 (D-99): accounts exist in the app now. The nav links
               to the app for sign-in instead of claiming there is no
               sign-up yet (D-66, superseded for sign-in by Phase 5). */}
           <a className="site-nav-link" href={APP_URL}>
@@ -130,7 +130,9 @@ export function SiteLayout() {
           <a href={APP_URL}>Sign in</a>
         </nav>
       ) : null}
-      <main id="main" className="site-main">
+      {/* The home page carries screenshots at full width, so its main column is
+          wider than the reading measure every other page uses. */}
+      <main id="main" className={location.pathname === '/' ? 'site-main site-main--wide' : 'site-main'}>
         <Outlet />
       </main>
       <footer className="site-footer">
@@ -140,7 +142,7 @@ export function SiteLayout() {
           <Link to="/tour">Tour</Link>
           <Link to="/demo">Demo</Link>
           <Link to="/solutions">Solutions</Link>
-          <Link to="/pricing">Pricing — proposed, not final</Link>
+          <Link to="/pricing">Pricing</Link>
           <Link to="/about">About</Link>
           <Link to="/getting-started">Getting started</Link>
           <Link to="/faq">FAQ</Link>
@@ -149,8 +151,8 @@ export function SiteLayout() {
         </nav>
         <p className="site-footer-limits">{HONEST_LIMITS_LINE}</p>
         <p className="site-footer-note">
-          {BRAND_NAME} is a personal task board for one person. Pricing on this site is a proposal, not a final price — see{' '}
-          <Link to="/pricing">Pricing</Link>. <a href={APP_URL}>Create an account or sign in</a> in the app, or try the{' '}
+          {BRAND_NAME} is a personal task board for one person. Free forever, or Pro at $6 a month or $48 a year with a 14-day
+          trial; billing is not switched on yet, so nothing is charged today, see <Link to="/pricing">Pricing</Link>. <a href={APP_URL}>Create an account or sign in</a> in the app, or try the{' '}
           <Link to="/demo">interactive demo</Link> first.
         </p>
       </footer>
