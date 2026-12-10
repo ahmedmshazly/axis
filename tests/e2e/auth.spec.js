@@ -295,7 +295,9 @@ async function signInVerified(page, store) {
   await page.getByLabel('Email', { exact: true }).fill('verify-me@example.test');
   await page.getByLabel('Password', { exact: true }).fill('testpass123');
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible({ timeout: 15000 });
+  // An empty account renders the empty-state h2 too, so the page title is
+  // matched exactly (D-126: with no panel above it, both are present).
+  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
   return errors;
 }
 
@@ -386,20 +388,17 @@ test('auth: resend verification recovers a failed first send (mocked) and restar
   expect(errors).toEqual([]);
 });
 
-// Slice 18 (D-47): the cloud first-run panel — mocked. A new cloud
-// account (firstRunSeen false) sees the same welcome panel as local
-// first-run; dismissing it sends the mark-seen POST, and a reload shows
-// no panel (the mock now answers firstRunSeen true).
-test('cloud: first-run panel shows for a new cloud account; dismiss marks seen (mocked)', async ({ page }) => {
+// Slice 18 (D-47) / D-126: a new cloud account (firstRunSeen false) gets
+// the getting-started checklist inside the start-here strip. The welcome
+// panel is gone, so a reload shows no panel in any mode.
+test('cloud: a new account gets the checklist in the strip, not a panel (mocked)', async ({ page }) => {
   const store = { workspace: emptyMockedWorkspace(), revision: 3, firstRunSeen: false, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
   const errors = await signInVerified(page, store);
-  const panel = page.locator('.first-run');
-  await expect(panel).toBeVisible();
-  await expect(panel.getByRole('heading', { name: 'Welcome to Axis' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Capture your first task', exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Dismiss welcome', exact: true }).click();
-  await expect(panel).toHaveCount(0);
-  await expect.poll(() => store.firstRunSeenPosts).toBe(1);
+  // D-126: the welcome panel is gone; the checklist lives in the strip.
+  await expect(page.locator('.first-run')).toHaveCount(0);
+  const strip = page.locator('.focus-strip');
+  await expect(strip).toBeVisible();
+  await expect(strip.locator('.focus-checklist li')).toHaveCount(3);
   await page.reload();
   // The empty workspace renders the empty-state h2 as well, so match the
   // page title exactly (D-125: this fixture is an empty account now).
@@ -411,13 +410,21 @@ test('cloud: first-run panel shows for a new cloud account; dismiss marks seen (
 // D-125: the reported production bug — a real account with tasks on the
 // board still carried `firstRunSeen: false` (the mark-seen POST is
 // fire-and-forget and 404'd on Vercel before D-122), so "Welcome to Axis"
-// rendered above the task list. A workspace that loads with content must
-// never show the panel, whatever the flag says.
-test('cloud: a non-empty workspace never shows the first-run panel, even with a stale flag (D-125)', async ({ page }) => {
+// rendered above the task list. D-126 removes the panel entirely, so the
+// stale flag has nothing to switch on; the checklist is derived from the
+// live data and only names the steps the data leaves open.
+test('cloud: a non-empty workspace shows no panel and no "Welcome to Axis", even with a stale flag (D-125)', async ({ page }) => {
   const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: false, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
   const errors = await signInVerified(page, store);
   await expect(page.getByRole('button', { name: 'Mocked garden task', exact: true }).first()).toBeVisible();
   await expect(page.locator('.first-run')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Welcome to Axis' })).toHaveCount(0);
+  // This fixture has one task in a project and nothing completed, so the
+  // strip's checklist names exactly that one open step — inside the strip,
+  // never above the work.
+  const strip = page.locator('.focus-strip');
+  await expect(strip.locator('.focus-checklist li')).toHaveCount(3);
+  await expect.poll(() => strip.locator('.focus-checklist li').evaluateAll((items) => items.map((li) => li.classList.contains('done')))).toEqual([true, true, false]);
   expect(errors).toEqual([]);
 });
 

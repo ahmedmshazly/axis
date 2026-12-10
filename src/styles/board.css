@@ -248,81 +248,38 @@
   color:var(--muted);
 }
 
-/* Slice 17 (F-04/G-13, §3.25): the first-run welcome panel — in-flow,
-   built from the empty-state primitives (orbit + title + one sentence +
-   one action). Horizontal on desktop, stacked on mobile; the dismiss
-   control sits in the corner so the panel keeps exactly one action. */
-.first-run {
-  position:relative;
-  display:flex;
-  align-items:center;
-  gap:24px;
-  padding:20px 24px;
-  margin-bottom:24px;
-  background:var(--surface);
-  border:1px solid var(--border);
-  border-radius:var(--radius-xl);
-}
-
-.first-run img {
-  width:190px;
-  height:100px;
-  flex:none;
-}
-
-.first-run-copy h2 {
-  margin-bottom:6px;
-}
-
-.first-run-copy p {
-  color:var(--muted);
-  font-size:13px;
-  margin-bottom:12px;
-}
-
-.first-run-dismiss {
-  position:absolute;
-  top:10px;
-  right:10px;
-}
-
-.first-run-actions {
+/* D-126 (audit item 1): the getting-started checklist lives inside the
+   start-here strip now, so nothing stacks above the work. Compact and
+   horizontal on desktop, wrapping on a phone; a step is done exactly when
+   the live workspace satisfies it. */
+.focus-checklist {
+  list-style:none;
+  margin:0;
+  padding:0;
   display:flex;
   flex-wrap:wrap;
-  align-items:flex-start;
-  gap:12px;
+  align-items:center;
+  gap:6px 16px;
+  min-width:0;
 }
 
-/* Phase 5 (§14): the getting-started checklist — cloud new accounts
-   only. A step is done exactly when the live workspace satisfies it; the
-   mark is a plain checkmark in a circle, empty until done. */
-.first-run-checklist-label {
-  font-size:11px;
-  letter-spacing:.08em;
-  text-transform:uppercase;
-  color:var(--muted);
-  margin-bottom:8px;
-}
-
-.first-run-checklist {
-  list-style:none;
-  margin:0 0 12px;
-  padding:0;
-  display:grid;
-  gap:6px;
-}
-
-.first-run-checklist li {
+.focus-checklist li {
   display:flex;
   align-items:center;
-  gap:8px;
-  font-size:13px;
+  gap:7px;
+  font-size:12px;
   color:var(--muted);
+  white-space:nowrap;
 }
 
-.first-run-checklist li.done {
+.focus-checklist li.done {
   color:var(--text);
 }
+
+.focus-checklist li.done .checklist-mark {
+  border-color:var(--accent);
+}
+
 
 .checklist-mark {
   flex:none;
@@ -338,9 +295,6 @@
   color:var(--accent);
 }
 
-.first-run-checklist li.done .checklist-mark {
-  border-color:var(--accent);
-}
 
 /* Phase 5 (§14): template picker — a disclosure whose options read as
    small cards, not a menu. */
