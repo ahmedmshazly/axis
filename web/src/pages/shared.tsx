@@ -98,6 +98,32 @@ export function NotForYou({ items }: { items: string[] }) {
   );
 }
 
+/** A real screenshot of the shipped app. Every image under /media is a
+    capture of the built product with demo data, never a mock-up: the text
+    mini-renders elsewhere on the site teach structure, this shows the thing
+    itself. `width` and `height` are the file's real pixel size, so the page
+    reserves the right space before the image loads. */
+export function Shot({
+  src,
+  alt,
+  caption,
+  width,
+  height,
+}: {
+  src: string;
+  alt: string;
+  caption: string;
+  width: number;
+  height: number;
+}) {
+  return (
+    <figure className="shot">
+      <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
 /** The fixture-data note shown next to every mini-render. */
 export function FixtureNote() {
   return (

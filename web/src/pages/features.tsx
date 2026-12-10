@@ -17,6 +17,7 @@ import {
   MiniMatrix,
   PageShell,
   SeeAlso,
+  Shot,
   TaskList,
   projectNameOf,
   useFixture,
@@ -98,7 +99,15 @@ export function BoardPage() {
         The board shows one project at a time, or everything at once. Done tasks stay visible for a while, then age out of view
         after 30 days — the work is archived, not deleted, and you can still find it with search.
       </p>
-      <h2>An example</h2>
+      <h2>The board in the app</h2>
+      <Shot
+        src="/media/01-board-dark.png"
+        alt="The Axis board in the app: five columns from Backlog to Done, with tasks carrying a project label and a priority label, and the four priority counts above them"
+        caption="The shipped board, with demo data. Five fixed columns, ordered by you."
+        width={1440}
+        height={1119}
+      />
+      <h2>The same board as text</h2>
       <FixtureNote />
       <MiniBoard ws={ws} />
       <LimitsBox>

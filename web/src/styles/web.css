@@ -890,3 +890,35 @@ button:focus-visible {
     align-self: flex-start;
   }
 }
+
+/* Real product screenshots. The app's own UI is dark, so the image keeps a
+   hairline and a slight inset to sit on the dark page without a halo. */
+.shot {
+  margin: 24px 0 0;
+}
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.shot figcaption {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.shot-row {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 760px) {
+  .shot-row {
+    grid-template-columns: repeat(3, 1fr);
+    align-items: start;
+  }
+}
