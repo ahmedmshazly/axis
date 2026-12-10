@@ -68,7 +68,8 @@ test('palette Toggle theme action switches the theme', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   const before = await page.evaluate(() => document.documentElement.dataset.theme);
-  expect(before).toBe('dark');
+  // D-129: the app opens light now, so the toggle's first press must land on dark.
+  expect(before).toBe('light');
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox', { name: 'Search workspace' });
   await input.fill('Toggle theme');
@@ -76,7 +77,7 @@ test('palette Toggle theme action switches the theme', async ({ page }) => {
   await expect(page.locator('.ui-visually-hidden[aria-live="polite"]')).toContainText('1 result');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Search workspace' })).toHaveCount(0);
-  await expect.poll(async () => page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+  await expect.poll(async () => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
 });
 
 test('board search shows count + mark highlighting; Clear restores the board', async ({ page }) => {
