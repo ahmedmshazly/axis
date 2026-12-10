@@ -24,16 +24,34 @@ import { useCallback, useRef } from 'react';
 import type { RefObject } from 'react';
 import { motionAllowed, readDuration, readEasing, rise, useIsomorphicLayoutEffect } from './use-motion.js';
 
+/** A position in document coordinates, so a scroll between capture and play
+ * cannot be mistaken for movement. */
 export type Rect = { top: number; left: number; width: number; height: number };
 
-/** Where every keyed item is now. Call this immediately before the change. */
+const FLIP_ID = 'm-flip';
+
+/**
+ * Where every keyed item is now. Call this immediately before the change.
+ *
+ * Document coordinates, not viewport ones: a person can scroll between the
+ * click that starts a change and the render that finishes it (any async
+ * commit makes that possible), and a viewport rect would read that scroll as
+ * the cards having moved.
+ */
 export function captureRects(root: Element): Map<string, Rect> {
   const rects = new Map<string, Rect>();
+  const scrollX = typeof window === 'undefined' ? 0 : window.scrollX;
+  const scrollY = typeof window === 'undefined' ? 0 : window.scrollY;
   for (const node of Array.from(root.querySelectorAll<HTMLElement>('[data-flip-key]'))) {
     const key = node.dataset.flipKey;
     if (!key) continue;
     const rect = node.getBoundingClientRect();
-    rects.set(key, { top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+    rects.set(key, {
+      top: rect.top + scrollY,
+      left: rect.left + scrollX,
+      width: rect.width,
+      height: rect.height,
+    });
   }
   return rects;
 }
@@ -66,10 +84,26 @@ export function playRects(root: Element, before: Map<string, Rect>, options: Fli
   const animations: Animation[] = [];
   let arrivals = 0;
 
+  const scrollX = typeof window === 'undefined' ? 0 : window.scrollX;
+  const scrollY = typeof window === 'undefined' ? 0 : window.scrollY;
+
   for (const node of Array.from(root.querySelectorAll<HTMLElement>('[data-flip-key]'))) {
     const key = node.dataset.flipKey;
     if (!key) continue;
-    const now = node.getBoundingClientRect();
+
+    // R6, the newest state wins. A second move can arrive while the first is
+    // still in the air; if both animations stayed on the element the older one
+    // would take effect again the moment the newer one ended, and the card
+    // would jump. Cancel ours, then measure the layout position underneath,
+    // then start the new travel from where the card actually looks like it is.
+    if (typeof node.getAnimations === 'function') {
+      for (const running of node.getAnimations()) {
+        if (running.id === FLIP_ID) running.cancel();
+      }
+    }
+
+    const box = node.getBoundingClientRect();
+    const now = { top: box.top + scrollY, left: box.left + scrollX };
     const previous = before.get(key);
 
     if (!previous) {
@@ -97,6 +131,7 @@ export function playRects(root: Element, before: Map<string, Rect>, options: Fli
       [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }],
       { duration, easing, fill: 'none' },
     );
+    animation.id = FLIP_ID;
     animation.addEventListener('finish', () => node.classList.remove('m-travel'));
     animation.addEventListener('cancel', () => node.classList.remove('m-travel'));
     animations.push(animation);

@@ -46,6 +46,30 @@ export function BoardDemo() {
     setNote('The card left in the frame of the click. The cards below it closed the gap and settled.');
   };
 
+  // R6: a second move while the first is still in the air.
+  const moveTwice = () => {
+    if (!firstBacklog) return;
+    const id = firstBacklog.id;
+    capture();
+    setCards((prev) => prev.map((card) => (card.id === id ? { ...card, lane: 'todo' } : card)));
+    setNote('First move in the air. A second one follows in 80ms, before it lands.');
+    window.setTimeout(() => {
+      capture();
+      setCards((prev) => prev.map((card) => (card.id === id ? { ...card, lane: 'done' } : card)));
+      setNote('Second move won. The card turned from where it actually was, and it lands in Done with no jump back.');
+    }, 80);
+  };
+
+  // A move whose render happens after the person has already scrolled.
+  const moveWhileScrolling = () => {
+    if (!firstBacklog) return;
+    const id = firstBacklog.id;
+    capture();
+    window.scrollBy(0, 80);
+    setCards((prev) => prev.map((card) => (card.id === id ? { ...card, lane: 'todo' } : card)));
+    setNote('Captured, then scrolled 80px, then rendered. The travel is measured in document coordinates, so the scroll is not read as movement.');
+  };
+
   const reset = () => {
     capture();
     setCards(START);
@@ -97,6 +121,12 @@ export function BoardDemo() {
           onClick={() => firstTodo && complete(firstTodo.id)}
         >
           Complete a task
+        </button>
+        <button type="button" className="motion-button" disabled={!firstBacklog} onClick={moveTwice}>
+          Move twice quickly
+        </button>
+        <button type="button" className="motion-button" disabled={!firstBacklog} onClick={moveWhileScrolling}>
+          Move during a scroll
         </button>
         <button type="button" className="motion-button" onClick={reset}>
           Reset
