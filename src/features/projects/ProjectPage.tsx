@@ -21,15 +21,17 @@ function TaskRow({ task: t }: { task: Task }) {
   const q = quadrant(t);
   return (
     <div className="task-row">
-      <Button
-        className={`complete-button ${t.status === 'done' ? 'checked' : ''}`}
-        icon={t.status === 'done' ? 'check' : undefined}
-        ariaLabel={`${t.status === 'done' ? 'Reopen' : 'Complete'} ${t.title}`}
-        onClick={() => move(t.id, t.status === 'done' ? 'todo' : 'done')}
-      />
-      <button className="row-title" onClick={() => openDetail(t.id)} dir="auto">
-        {t.title}
-      </button>
+      <div className="task-main">
+        <Button
+          className={`complete-button ${t.status === 'done' ? 'checked' : ''}`}
+          icon={t.status === 'done' ? 'check' : undefined}
+          ariaLabel={`${t.status === 'done' ? 'Reopen' : 'Complete'} ${t.title}`}
+          onClick={() => move(t.id, t.status === 'done' ? 'todo' : 'done')}
+        />
+        <button className="row-title" onClick={() => openDetail(t.id)} dir="auto">
+          {t.title}
+        </button>
+      </div>
       {q !== 'none' ? <span className={`priority-pill ${q}`}>{labelQ(q)}</span> : null}
       <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />
       {t.due ? <span className="date-meta">{dateLabel(t.due)}</span> : null}
@@ -89,7 +91,9 @@ export function ProjectPage() {
             <small>{`${items.filter((t) => t.status === 'done').length} / ${items.length} complete`}</small>
           </div>
           {/* The section's own controls read as one quiet cluster: move,
-              rename, remove, then the section's add. */}
+              rename, remove, then the section's add. The unsectioned group
+              has none: its one action is the "Add task" row underneath, so
+              a bare plus in the header was a second, unlabelled way in. */}
           {section ? (
             <div className="section-tools">
               <Button
@@ -116,9 +120,7 @@ export function ProjectPage() {
               </Button>
               <Button className="icon-button add-section-task" icon="plus" ariaLabel="Add section task" onClick={() => openCapture('backlog', p.id, section.id, false)} />
             </div>
-          ) : (
-            <Button className="icon-button add-section-task" icon="plus" ariaLabel="Add section task" onClick={() => openCapture('backlog', p.id, null, false)} />
-          )}
+          ) : null}
         </div>
         {items
           .sort((a, b) => a.order - b.order)

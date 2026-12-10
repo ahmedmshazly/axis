@@ -26,7 +26,11 @@ export function FocusView() {
   // The domain's reason for a plain upcoming due date is `Due <iso>`. Keep
   // the domain's wording for everything else (overdue counts, pinned,
   // scheduled, in progress) and only translate the date it printed raw.
-  const reasonLabel = (t: Task, reason: string) => {
+  // The eyebrow is the task's state, never the project: the project already
+  // has its own line under the title, so "In <project>" here printed the
+  // same name twice. An undated task in a project is simply ready to work on.
+  const reasonLabel = (t: Task, reason: string, projectName?: string) => {
+    if (projectName && reason === `In ${projectName}`) return 'Ready to work on';
     if (!t.due || reason !== `Due ${t.due}`) return reason;
     return `Due ${dateLabel(t.due)}`;
   };
@@ -48,7 +52,7 @@ export function FocusView() {
           <div key={t.id} className="focus-detail">
             <span className="focus-number" aria-hidden="true">{`0${i + 1}`}</span>
             <div className="focus-body">
-              <p className="eyebrow accent">{reasonLabel(t, reason)}</p>
+              <p className="eyebrow accent">{reasonLabel(t, reason, project?.name)}</p>
               <h2>{t.title}</h2>
               {t.description ? <p className="focus-note">{t.description}</p> : null}
               {project ? <p className="focus-project">{project.name}</p> : null}
@@ -65,7 +69,7 @@ export function FocusView() {
         <div className="list-panel focus-due">
           <div className="focus-due-head">
             <h2>Due soon</h2>
-            <span className="muted">{`${dueItems.length} more`}</span>
+            <span className="muted">{`${dueItems.length} more due soon`}</span>
           </div>
           {dueItems.map(({ t, label }) => (
             <div key={t.id} className="task-row">
