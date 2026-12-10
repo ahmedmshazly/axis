@@ -88,8 +88,8 @@ export function SettingsView() {
           value={theme}
           onChange={setTheme}
           options={[
-            { value: 'dark', label: 'Dark', description: 'The default. Dark surfaces, mint accent.' },
-            { value: 'light', label: 'Light', description: 'Light paper surfaces, deep-green accent.' },
+            { value: 'light', label: 'Light', description: 'The default. Paper surfaces, deep-green accent.' },
+            { value: 'dark', label: 'Dark', description: 'Dark surfaces, mint accent.' },
             { value: 'system', label: 'System', description: 'Follows your operating system, and switches when it does.' },
           ]}
         />

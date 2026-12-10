@@ -12,6 +12,8 @@
      --surface       panels and the first level of content inside them
      --surface2      the second level inside a panel (tracks, chips, nested rows)
      --card          task and project cards, the brightest plane
+     --lane          a board column: one step below the page, so five lanes read as
+                     five lanes and the cards inside them read as objects
      --border        visible outlines around panels, cards and inputs
      --line          hairline dividers inside a surface
      --border-strong focus-visible outlines and strong edges
@@ -22,8 +24,13 @@
      --accent        the one action colour: primary buttons, active state, links
      --accent-ink    the colour that sits on --accent
      --accent-soft   the tint behind an accent state
-     --q1..--q4      the four quadrants: do now, schedule, delegate, drop
+     --q1            quadrant 1, do now (important + urgent)
+     --q2            quadrant 2, schedule (important, not urgent)
+     --q3            quadrant 3, delegate (urgent, not important)
+     --q4            quadrant 4, drop (neither)
      --none          work with no quadrant assigned yet
+   Quadrant words are the contract: q1 = do now, q2 = schedule, q3 = delegate,
+   q4 = drop. Any screen that shows a quadrant uses that order and those words.
    The semantic aliases (--mint, --blue, --violet, --amber, --rose, --slate,
    --status-*) exist so a component can say what a colour means; they resolve to
    palette values, not to new hexes.
@@ -33,10 +40,11 @@
   color-scheme: light;
   /* Surfaces, darkest plane to lightest: page, sidebar, panel, panel-inset, card. */
   --bg:#f4f3ed;
-  --sidebar:#eaece5;
+  --sidebar:#ffffff;
   --surface:#f9faf5;
   --surface2:#e2eae1;
-  --card:#fffefa;
+  --card:#ffffff;
+  --lane:#e4e6da;
   /* Edges. */
   --border:#c5d3c8;
   --line:#d9e1d7;
@@ -47,9 +55,9 @@
   --faint:#55685e;
   --placeholder:#51675e;
   /* The one action colour, its on-colour, its tint. */
-  --accent:#216d59;
+  --accent:#0f6f52;
   --accent-ink:#fff;
-  --accent-soft:#dcece2;
+  --accent-soft:#d8eee4;
   /* Quadrants: do now, schedule, delegate, drop. Kept distinguishable from each other
      by hue and by lightness, so they survive greyscale and the small quadrant dot. */
   --q1:#9c4238;
@@ -77,6 +85,9 @@
   --scrim: #0b14124d;
   --shadow-overlay: 0 20px 65px rgba(16,28,24,.22);
   --shadow-lift: 0 2px 8px rgba(16,28,24,.12);
+  /* Light needs one shadow dark does not: cards sit on a lane, and a hairline
+     alone reads as a table cell. Small and soft, never a drop shadow. */
+  --shadow-card: 0 1px 2px rgba(16,28,24,.07), 0 2px 6px rgba(16,28,24,.05);
   /* Motion durations (DESIGN_SYSTEM.md §1.8). --ease is the single easing, kept below. */
   --motion-instant: 120ms;
   --motion-fast: 200ms;
@@ -113,6 +124,7 @@ html[data-theme="dark"] {
   --surface:#19231f;
   --surface2:#23312b;
   --card:#202c27;
+  --lane:#141d19;
   --border:#34443c;
   --line:#293831;
   --border-strong:#5c7a6c;
@@ -141,6 +153,7 @@ html[data-theme="dark"] {
   --scrim: #05090788;
   --shadow-overlay: 0 20px 65px rgba(0,0,0,.4);
   --shadow-lift: 0 2px 8px rgba(0,0,0,.25);
+  --shadow-card: 0 1px 2px rgba(0,0,0,.28);
 }
 
 /* Print uses the light tokens (DESIGN_SYSTEM.md §1.10), whatever the screen theme. */
@@ -151,7 +164,8 @@ html[data-theme="dark"] {
     --sidebar:#eaece5;
     --surface:#f9faf5;
     --surface2:#e2eae1;
-    --card:#fffefa;
+    --card:#ffffff;
+    --lane:#e4e6da;
     --border:#c5d3c8;
     --line:#d9e1d7;
     --border-strong:#7d8f83;
@@ -159,9 +173,9 @@ html[data-theme="dark"] {
     --muted:#51675e;
     --faint:#55685e;
     --placeholder:#51675e;
-    --accent:#216d59;
+    --accent:#0f6f52;
     --accent-ink:#fff;
-    --accent-soft:#dcece2;
+    --accent-soft:#d8eee4;
     --q1:#9c4238;
     --q2:#286e53;
     --q3:#86611d;
