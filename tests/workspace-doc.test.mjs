@@ -58,11 +58,16 @@ test('normalizeUsage: a v1 doc (no usage) defaults to today with 0 writes', () =
   assert.deepEqual(defaultUsage(now), { day: '2026-12-10', writes: 0 });
 });
 
-test('normalizeMeta: firstRunSeen defaults false, survives only when true', () => {
-  assert.deepEqual(normalizeMeta(undefined), { firstRunSeen: false });
-  assert.deepEqual(normalizeMeta({}), { firstRunSeen: false });
-  assert.deepEqual(normalizeMeta({ firstRunSeen: true }), { firstRunSeen: true });
-  assert.deepEqual(normalizeMeta({ firstRunSeen: 'yes' }), { firstRunSeen: true });
+test('normalizeMeta: firstRunSeen defaults false, survives only when true; plan fields default to free', () => {
+  const freeMeta = { firstRunSeen: false, plan: 'free', trialEndsAt: null, trialStartedAt: null, trialUsed: false };
+  assert.deepEqual(normalizeMeta(undefined), freeMeta);
+  assert.deepEqual(normalizeMeta({}), freeMeta);
+  assert.deepEqual(normalizeMeta({ firstRunSeen: true }), {...freeMeta, firstRunSeen: true});
+  assert.deepEqual(normalizeMeta({ firstRunSeen: 'yes' }), {...freeMeta, firstRunSeen: true});
+  // Plan fields survive; an unknown stored plan reads as free.
+  assert.deepEqual(normalizeMeta({ plan: 'trial', trialEndsAt: '2026-12-24T00:00:00.000Z', trialStartedAt: '2026-12-10T00:00:00.000Z', trialUsed: true }), { firstRunSeen: false, plan: 'trial', trialEndsAt: '2026-12-24T00:00:00.000Z', trialStartedAt: '2026-12-10T00:00:00.000Z', trialUsed: true });
+  assert.equal(normalizeMeta({ plan: 'enterprise' }).plan, 'free');
+  assert.equal(normalizeMeta({ trialEndsAt: 123 }).trialEndsAt, null);
 });
 
 test('normalizeDoc: a v1 doc normalises to the v2 shape with defaults', () => {
@@ -70,7 +75,7 @@ test('normalizeDoc: a v1 doc normalises to the v2 shape with defaults', () => {
   const doc = normalizeDoc({ workspace: { schemaVersion: 1 }, revision: 3 }, now);
   assert.equal(doc.revision, 3);
   assert.deepEqual(doc.usage, { day: '2026-12-10', writes: 0 });
-  assert.deepEqual(doc.meta, { firstRunSeen: false });
+  assert.deepEqual(doc.meta, { firstRunSeen: false, plan: 'free', trialEndsAt: null, trialStartedAt: null, trialUsed: false });
   assert.equal(doc.docVersion, 2);
   assert.deepEqual(doc.recentKeys, []);
 });

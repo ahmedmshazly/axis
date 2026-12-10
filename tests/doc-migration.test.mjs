@@ -45,7 +45,7 @@ test('migrateDocToV2: adds the envelope, keeps the revision, keeps the workspace
   assert.equal(changed, true);
   assert.equal(migrated.revision, 7);
   assert.deepEqual(migrated.usage, { day: '2026-12-10', writes: 0 });
-  assert.deepEqual(migrated.meta, { firstRunSeen: true });
+  assert.deepEqual(migrated.meta, { firstRunSeen: true, plan: 'free', trialEndsAt: null, trialStartedAt: null, trialUsed: false });
   assert.equal(migrated.docVersion, 2);
   assert.deepEqual(migrated.recentKeys, []);
   // The workspace contents are unchanged by the migration (hash equal) —

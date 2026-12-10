@@ -7,7 +7,8 @@ import { isV2Doc, migrateDocToV2, workspaceContentHash } from '../src/doc-migrat
 // (`{workspace, revision}`) to the v2 envelope (D-39/D-46):
 // `{workspace, revision, usage, meta, docVersion: 2, recentKeys}`, with
 // `archivedAt: null` added to every project that lacks it (including
-// already-archived ones — no date was ever recorded, so none is invented).
+// already-archived ones — no date was ever recorded, so none is invented)
+// and `meta.plan: 'free'` set explicitly for migrated docs (D-85).
 // The workspace contents are otherwise byte-identical.
 // Usage:
 //   FIREBASE_SERVICE_ACCOUNT_JSON='<service-account key JSON>' \
@@ -107,7 +108,7 @@ if (hashAfter !== hashBefore) {
   await deleteApp(getApp());
   process.exit(1);
 }
-console.log(`Would add: usage {day: ${migrated.usage.day}, writes: 0}, meta {firstRunSeen: true}, docVersion: 2, recentKeys: [], archivedAt: null on ${migrated.workspace.projects.length} project(s). Revision unchanged.`);
+console.log(`Would add: usage {day: ${migrated.usage.day}, writes: 0}, meta {firstRunSeen: true, plan: 'free'}, docVersion: 2, recentKeys: [], archivedAt: null on ${migrated.workspace.projects.length} project(s). Revision unchanged.`);
 console.log(`Content hash unchanged: ${hashAfter.slice(0, 12)}… (before == after).`);
 if (dryRun) {
   console.log('DRY RUN — nothing written. Take a backup first, then re-run with --force to migrate.');

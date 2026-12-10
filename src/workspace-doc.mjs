@@ -37,7 +37,19 @@ export function normalizeUsage(usage, now = new Date()) {
 }
 
 export function normalizeMeta(meta) {
-  return { firstRunSeen: !!(meta && typeof meta === 'object' && meta.firstRunSeen) };
+  const m = meta && typeof meta === 'object' ? meta : {};
+  // Phase 5 (D-84/D-85): plan fields. `plan` is the STORED plan — the
+  // effective plan (trial expiry) is `resolvePlan` in entitlements.mjs,
+  // never stored here. Unknown stored values read as `'free'`; v1 docs
+  // (no meta at all) keep working via these defaults.
+  const plan = m.plan === 'trial' || m.plan === 'pro' ? m.plan : 'free';
+  return {
+    firstRunSeen: !!m.firstRunSeen,
+    plan,
+    trialEndsAt: typeof m.trialEndsAt === 'string' ? m.trialEndsAt : null,
+    trialStartedAt: typeof m.trialStartedAt === 'string' ? m.trialStartedAt : null,
+    trialUsed: !!m.trialUsed,
+  };
 }
 
 // Normalise any stored doc (v1 or v2) into the v2 shape. `workspace` and
