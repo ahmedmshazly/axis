@@ -29,6 +29,9 @@ const GettingStartedPage = lazy(() => import('./pages/getting-started.js').then(
 const FaqPage = lazy(() => import('./pages/faq.js').then((m) => ({ default: m.FaqPage })));
 const ChangelogPage = lazy(() => import('./pages/changelog.js').then((m) => ({ default: m.ChangelogPage })));
 const SecurityPage = lazy(() => import('./pages/security.js').then((m) => ({ default: m.SecurityPage })));
+// The motion bench (motion lane): every primitive and state in the language,
+// side by side, with the rules it follows. It stays: it is the proof.
+const MotionPage = lazy(() => import('./motion/MotionBench.js').then((m) => ({ default: m.MotionPage })));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -67,6 +70,7 @@ export default function App() {
             <Route path="/faq" element={<FaqPage />} />
             <Route path="/changelog" element={<ChangelogPage />} />
             <Route path="/security" element={<SecurityPage />} />
+            <Route path="/motion" element={<MotionPage />} />
             {/* Unknown routes render a real "Page not found" view, not a redirect. */}
             <Route path="*" element={<NotFoundPage />} />
           </Route>

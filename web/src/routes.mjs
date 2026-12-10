@@ -27,4 +27,5 @@ export const ROUTES = [
   { path: '/faq', title: 'FAQ', description: 'Questions about axis., answered plainly, including what it does not do.' },
   { path: '/changelog', title: 'Changelog', description: 'What changed in axis., listed only as it actually shipped.' },
   { path: '/security', title: 'Security', description: 'How axis. protects your workspace: sign-in, per-account isolation, and export of your own data.' },
+  { path: '/motion', title: 'Motion', description: 'The Axis motion language, on its own bench: every primitive and every state side by side, with the rules it follows and the frame times it measured.', noindex: true },
 ];
