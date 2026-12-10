@@ -1,44 +1,72 @@
 // Focus (Slice 7). Same DOM as the class's `simplePage()` 'focus' branch.
+//
+// Light-theme pass: two things changed. The eyebrow used to print the raw
+// ISO date straight from the domain's reason string ("DUE 2026-12-11"), so
+// the same page said "Due today" on one card and a machine date on the
+// next; the wording now goes through the view's own relative label. And the
+// three focus items were then repeated word for word in the "Due soon"
+// panel underneath, which said the same thing twice; that panel now carries
+// only what the top three do not already show, and disappears when nothing
+// is left.
 import { dueGroups, focus } from '../../domain.mjs';
+import type { Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Button } from '../../components/ui/index.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { dateLabel } from '../../components/format.js';
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export function FocusView() {
   const { data, openDetail } = useAxis();
   const ts = data.tasks;
   const items = focus(ts, data.projects);
   const due = dueGroups(ts);
+
+  // The domain's reason for a plain upcoming due date is `Due <iso>`. Keep
+  // the domain's wording for everything else (overdue counts, pinned,
+  // scheduled, in progress) and only translate the date it printed raw.
+  const reasonLabel = (t: Task, reason: string) => {
+    if (!t.due || reason !== `Due ${t.due}`) return reason;
+    return `Due ${dateLabel(t.due)}`;
+  };
+
+  const shown = new Set(items.map(({ task }) => task.id));
   const dueItems = [
     ...due.overdue.map((t) => ({ t, label: 'Overdue' })),
     ...due.today.map((t) => ({ t, label: 'Due today' })),
     ...due.tomorrow.map((t) => ({ t, label: 'Due tomorrow' })),
-  ];
+  ].filter(({ t }) => !shown.has(t.id));
+
   return (
-    <div className="page narrow">
+    <div className="page narrow focus-page">
       <PageTitle k="04 / ATTENTION" title="Focus" sub="A few meaningful things to move forward today." />
       <div className="focus-list">
-        {items.map(({ task: t, reason }, i) => (
+        {items.map(({ task: t, reason }, i) => {
+          const project = t.projectId ? data.projects.find((p) => p.id === t.projectId) : null;
+          return (
           <div key={t.id} className="focus-detail">
-            <span className="focus-number">{`0${i + 1}`}</span>
-            <div>
-              <p className="eyebrow accent">{reason}</p>
+            <span className="focus-number" aria-hidden="true">{`0${i + 1}`}</span>
+            <div className="focus-body">
+              <p className="eyebrow accent">{reasonLabel(t, reason)}</p>
               <h2>{t.title}</h2>
-              <p className="muted">{t.description || 'Ready for the next step.'}</p>
+              {t.description ? <p className="focus-note">{t.description}</p> : null}
+              {project ? <p className="focus-project">{project.name}</p> : null}
             </div>
-            {/* Slice 19 (G-18): each focus item renders an "Open task"
-                button — without a label the three share one accessible name. */}
-            <Button className="button" icon="arrow" ariaLabel={`Open task: ${t.title}`} onClick={() => openDetail(t.id)}>
+            <Button className="button focus-open" icon="arrow" ariaLabel={`Open task: ${t.title}`} onClick={() => openDetail(t.id)}>
               Open task
             </Button>
           </div>
-        ))}
+          );
+        })}
         {!items.length ? <EmptyState title="Nothing pressing" sub="Enjoy the room to plan." /> : null}
       </div>
       {dueItems.length > 0 ? (
-        <div className="list-panel">
-          <h2>Due soon</h2>
+        <div className="list-panel focus-due">
+          <div className="focus-due-head">
+            <h2>Due soon</h2>
+            <span className="muted">{`${dueItems.length} more`}</span>
+          </div>
           {dueItems.map(({ t, label }) => (
             <div key={t.id} className="task-row">
               <span className={`date-meta ${label === 'Overdue' ? 'overdue' : ''}`}>{label}</span>

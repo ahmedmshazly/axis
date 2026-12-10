@@ -1,29 +1,188 @@
-/* Focus view — focus list and focus detail rows. No hex literals here. */
+/* Focus view — the three things worth moving today, then whatever else is
+   due. No hex literals here; every colour is a token or a mix of one.
+
+   Light-theme pass: the card had a generic surface fill and a 26px mono
+   numeral that out-shouted the task title, the description fell back to
+   the same sentence on every card, and the "Due soon" panel repeated the
+   three cards word for word. The card is now card-on-paper with the title
+   as the anchor, the numeral a quiet counter, and the note optional. */
 
 .focus-list {
-  display:grid;
-  gap:12px;
+  display: grid;
+  gap: var(--space-3);
 }
 
 .focus-detail {
-  display:flex;
-  align-items:center;
-  gap:18px;
-  padding:20px;
-  border:1px solid var(--border);
-  background:var(--surface);
-  border-radius:12px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: var(--radius-xl);
+  transition: border-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
 }
 
-.focus-detail>div {
-  flex:1;
+.focus-detail:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
 }
 
-.focus-detail h2 {
-  margin:5px 0;
+.focus-body {
+  flex: 1;
+  min-width: 0;
 }
 
+.focus-body h2 {
+  margin-top: 3px;
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -.45px;
+}
+
+/* The reason line is the one accent on the card: what makes this task
+   today's business. It is a sentence, not a shout, so it keeps its own
+   case instead of the all-caps eyebrow treatment. */
+.focus-detail .eyebrow {
+  text-transform: none;
+  font-size: 11.5px;
+  letter-spacing: .02em;
+}
+
+.focus-note {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.focus-project {
+  margin-top: 4px;
+  font: 500 10.5px/1.5 var(--font-mono);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* The counter is orientation, not decoration: small, tabular, out of the
+   way of the title. */
 .focus-number {
-  font:26px var(--font-mono);
-  color:var(--accent);
+  flex: none;
+  font: 500 13px/1 var(--font-mono);
+  letter-spacing: .06em;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+
+/* The card's action is available, not loud: the title carries the card. */
+.focus-detail .focus-open {
+  flex: none;
+  background: transparent;
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.focus-detail .focus-open:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+  background: var(--surface2);
+}
+
+/* "Due soon" holds only what the three cards above do not already show. */
+.focus-due {
+  background: var(--card);
+  border-color: var(--line);
+}
+
+.focus-due-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: 4px;
+}
+
+.focus-due-head h2 {
+  font-size: 15px;
+}
+
+.focus-due-head .muted {
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-due .task-row {
+  min-height: 44px;
+}
+
+/* The date column keeps one width so the titles line up down the list. */
+.focus-due .date-meta {
+  flex: none;
+  min-width: 92px;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-due .row-title {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.focus-due .row-title small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-due .row-title:hover {
+  color: var(--accent);
+}
+
+.focus-due .button {
+  flex: none;
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  border-color: var(--border);
+  background: transparent;
+}
+
+.focus-due .button:hover {
+  border-color: var(--border-strong);
+  background: var(--surface2);
+}
+
+@media (max-width: 620px) {
+  .focus-detail {
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .focus-body {
+    flex-basis: 100%;
+    order: 2;
+  }
+
+  .focus-detail .focus-open {
+    order: 3;
+    margin-left: auto;
+  }
+
+  .focus-number {
+    order: 1;
+  }
+
+  .focus-due .date-meta {
+    min-width: 0;
+  }
 }
