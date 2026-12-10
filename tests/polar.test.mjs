@@ -53,11 +53,11 @@ test('polarConfig: reads the token + product ids, refuses production base URLs',
   assert.throws(() => polarBaseUrl({ POLAR_API_BASE_URL: 'https://api.polar.sh/v1' }), /refusing/);
 });
 
-test('createPolarProduct: posts the exact product body (monthly $5)', async () => {
-  const { fetchImpl, calls } = mockFetch(async () => jsonResponse(201, { id: 'prod_monthly_1', name: 'Axis Pro — Monthly' }));
+test('createPolarProduct: posts the exact product body (monthly $6)', async () => {
+  const { fetchImpl, calls } = mockFetch(async () => jsonResponse(201, { id: 'prod_monthly_1', name: 'Axis Pro (Monthly)' }));
   const product = await createPolarProduct({ fetchImpl, baseUrl: BASE, accessToken: TOKEN, interval: 'monthly' });
   assert.equal(product.id, 'prod_monthly_1');
-  assert.equal(product.priceCents, 500);
+  assert.equal(product.priceCents, 600);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, `${BASE}/products/`);
   assert.equal(calls[0].method, 'POST');
@@ -65,13 +65,13 @@ test('createPolarProduct: posts the exact product body (monthly $5)', async () =
   assert.equal(calls[0].headers['Polar-Version'], '2026-10');
   assert.equal(calls[0].body.name, POLAR_PRODUCTS.monthly.name);
   assert.equal(calls[0].body.recurring_interval, 'month');
-  assert.deepEqual(calls[0].body.prices, [{ amount_type: 'fixed', price_amount: 500, price_currency: 'usd' }]);
+  assert.deepEqual(calls[0].body.prices, [{ amount_type: 'fixed', price_amount: 600, price_currency: 'usd' }]);
   assert.equal(calls[0].body.visibility, 'private');
   assert.equal(calls[0].body.metadata.axisInterval, 'monthly');
 });
 
 test('createPolarProduct: annual $48, and bad interval throws', async () => {
-  const { fetchImpl, calls } = mockFetch(async () => jsonResponse(201, { id: 'prod_annual_1', name: 'Axis Pro — Annual' }));
+  const { fetchImpl, calls } = mockFetch(async () => jsonResponse(201, { id: 'prod_annual_1', name: 'Axis Pro (Annual)' }));
   const product = await createPolarProduct({ fetchImpl, baseUrl: BASE, accessToken: TOKEN, interval: 'annual' });
   assert.equal(product.id, 'prod_annual_1');
   assert.equal(calls[0].body.recurring_interval, 'year');

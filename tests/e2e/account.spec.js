@@ -21,7 +21,7 @@ test('sidebar Account nav opens the portal with all sections', async ({ page }) 
 });
 
 test('local mode shows the honest no-account state and local usage', async ({ page }) => {
-  await expect(page.getByText('No account here — this workspace lives in this browser only.')).toHaveCount(2);
+  await expect(page.getByText('No account here. This workspace lives in this browser only.')).toHaveCount(2);
   await expect(page.getByText('Current plan', { exact: true })).toBeVisible();
   await expect(page.getByText('Free', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('15 of 200')).toBeVisible();
@@ -32,8 +32,8 @@ test('local mode shows the honest no-account state and local usage', async ({ pa
 
 test('Billing is honestly sandbox-only — no fake invoices or payment methods', async ({ page }) => {
   const billing = page.locator('section', { has: page.getByRole('heading', { name: 'Billing', exact: true }) });
-  await expect(billing).toContainText('Billing is in sandbox testing — no live billing yet.');
-  await expect(billing).toContainText('No payment method is stored and no invoices exist.');
+  await expect(billing).toContainText('Billing is in sandbox testing. No live billing yet');
+  await expect(billing).toContainText('no payment method stored, no invoices.');
   await expect(billing.locator('table')).toHaveCount(0);
 });
 

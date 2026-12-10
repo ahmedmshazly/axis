@@ -205,7 +205,7 @@ export function AccountView() {
     try {
       await accountApi.startTrial();
       await refreshAccount();
-      notify('Trial started — Pro limits for 14 days.');
+      notify('Trial started. Pro limits for 14 days.');
     } catch (e: unknown) {
       setTrialMsg(e instanceof Error ? e.message : 'Could not start the trial. Try again.');
     } finally {
@@ -220,7 +220,7 @@ export function AccountView() {
     try {
       await accountApi.endTrial();
       await refreshAccount();
-      notify('Trial ended — you are back on the free plan.');
+      notify('Trial ended. You are back on the free plan.');
     } catch (e: unknown) {
       setTrialMsg(e instanceof Error ? e.message : 'Could not end the trial. Try again.');
     } finally {
@@ -280,9 +280,9 @@ export function AccountView() {
       // revoke is not a reason to leave the user signed in here. The
       // revoke itself can be retried from this page.
       setRevokeError(
-        'Other sessions could not be ended. This session was signed out — sign in and try "Sign out everywhere" again if another device is still signed in.',
+        'Other sessions could not be ended. This session was signed out. Sign in and try "Sign out everywhere" again if another device is still signed in.',
       );
-      notify('Could not revoke other sessions. This session was signed out — try "Sign out everywhere" again after signing in.');
+      notify('Could not revoke other sessions. This session was signed out. Try "Sign out everywhere" again after signing in.');
     }
     setRevokeArmed(false);
     setRevokeBusy(false);
@@ -350,7 +350,7 @@ export function AccountView() {
       <div className="page narrow">
         <PageTitle k="07 / ACCOUNT" title="Account deleted" sub="Your account and workspace have been deleted." />
         <section className="settings-panel">
-          <p>Your account is gone. Sign out to finish — this session no longer has an account behind it.</p>
+          <p>Your account is gone. Sign out to finish. This session no longer has an account behind it.</p>
           <div className="button-row">
             <Button className="button primary" onClick={() => signOut?.()}>
               Sign out
@@ -366,7 +366,7 @@ export function AccountView() {
       <div className="page narrow">
         <PageTitle k="07 / ACCOUNT" title="Local data deleted" sub="Your local workspace and local data have been deleted." />
         <section className="settings-panel">
-          <p>The workspace is empty. There was no account to delete — local data lives only in this browser.</p>
+          <p>The workspace is empty. There was no account to delete. Local data lives only in this browser.</p>
           <div className="button-row">
             <Button className="button primary" onClick={() => window.location.assign('/board')}>
               Back to the board
@@ -416,7 +416,7 @@ export function AccountView() {
           )
         ) : (
           <p>
-            No account here — this workspace lives in this browser only. Sign in from cloud mode to create an account; your local data stays
+            No account here. This workspace lives in this browser only. Sign in from cloud mode to create an account; your local data stays
             on this device either way.
           </p>
         )}
@@ -506,7 +506,7 @@ export function AccountView() {
               <Field label="New email">
                 <TextInput value={newEmail} onChange={setNewEmail} type="email" autoComplete="email" />
               </Field>
-              <p className="muted">A verification email goes to the new address — your email changes once you open the link in it.</p>
+              <p className="muted">A verification email goes to the new address. Your email changes once you open the link in it.</p>
               {emailMsg ? <p className="error-text">{emailMsg}</p> : null}
               <Button onClick={changeEmail} disabled={emailBusy || newEmail.trim().length === 0}>
                 {emailBusy ? 'Please wait…' : 'Change email'}
@@ -566,12 +566,12 @@ export function AccountView() {
             </p>
           </>
         ) : (
-          <p>No account here — this workspace lives in this browser only. Sign in from cloud mode to manage security.</p>
+          <p>No account here. This workspace lives in this browser only. Sign in from cloud mode to manage security.</p>
         )}
         <h3>Two-factor authentication</h3>
         <p>
           Two-factor authentication is not available on the current plan. It needs the Identity Platform upgrade, which limits sign-ins to 3,000 a
-          day on the free plan — a founder decision.
+          day on the free plan, a founder decision.
         </p>
       </section>
 
@@ -581,10 +581,10 @@ export function AccountView() {
           checked={data.settings?.remindersEnabled ?? false}
           onChange={setReminders}
           label="Browser notifications while the app is open"
-          description="The same reminders setting as in Settings — one setting, shown in both places."
+          description="The same reminders setting as in Settings. One setting, shown in both places."
         />
         <p className="muted">
-          Email notifications do not exist yet — reminders only work while the app is open in a tab. No push service sends you email about your
+          Email notifications do not exist yet. Reminders only work while the app is open in a tab. No push service sends you email about your
           tasks.
         </p>
       </section>
@@ -618,8 +618,8 @@ export function AccountView() {
           <div>
             <p>
               {remote
-                ? 'Deleting your account deletes your workspace and your sign-in for good — export first if you want a copy, there is no way back.'
-                : 'Deleting your local data clears this workspace from this browser for good — export first if you want a copy.'}
+                ? 'Deleting your account deletes your workspace and your sign-in for good. Export first if you want a copy, there is no way back.'
+                : 'Deleting your local data clears this workspace from this browser for good. Export first if you want a copy.'}
             </p>
             {remote && billing?.subscription ? (
               <p>
@@ -663,7 +663,7 @@ export function AccountView() {
 
       <section className="settings-panel" aria-labelledby="account-support-h">
         <h2 id="account-support-h">Support</h2>
-        <p>There is no support channel yet — no email, chat, or ticket system — and no help pages are published.</p>
+        <p>There is no support channel yet: no email, chat, or ticket system. No help pages are published.</p>
         <p className="muted">
           Until there is, Export account above is how you get a copy of your data. Help pages will be linked from here once they exist, not before.
         </p>
@@ -672,7 +672,7 @@ export function AccountView() {
       <section className="settings-panel" aria-labelledby="account-billing-h">
         <h2 id="account-billing-h">Billing</h2>
         {!accountApi ? (
-          <p>Billing is in sandbox testing — no live billing yet. No payment method is stored and no invoices exist.</p>
+          <p>Billing is in sandbox testing. No live billing yet, no payment method stored, no invoices.</p>
         ) : billingLoading && !billing ? (
           <p>Checking billing status…</p>
         ) : billingError && !billing ? (
@@ -684,17 +684,17 @@ export function AccountView() {
           <>
             {billingSuccess && (
               <p>
-                Checkout complete — Polar is confirming the payment. Your Pro access activates once Polar confirms it; the plan
+                Checkout complete. Polar is confirming the payment. Your Pro access activates once Polar confirms it; the plan
                 changes from a verified webhook, not from this redirect.
               </p>
             )}
             <p>
-              Pro subscription — {billing.subscription.status}
+              Pro subscription: {billing.subscription.status}
               {billing.subscription.interval ? `, ${billing.subscription.interval}` : ''}
               {billing.subscription.currentPeriodEnd ? `, current period ends ${formatDate(billing.subscription.currentPeriodEnd)}` : ''}.
               {billing.subscription.cancelAtPeriodEnd ? ' It ends at the current period and will not renew.' : ''}
             </p>
-            <p className="muted">Sandbox test mode — no real payment is taken. Pro is $6 a month or $48 a year.</p>
+            <p className="muted">Sandbox test mode: no real payment is taken. Pro is $6 a month or $48 a year.</p>
             <Button onClick={() => void openPortal()} disabled={billingBusy}>
               Manage subscription
             </Button>
@@ -704,26 +704,26 @@ export function AccountView() {
           <>
             {billingSuccess && (
               <p>
-                Checkout complete — Polar is confirming the payment. Your Pro access activates once Polar confirms it; the plan
+                Checkout complete. Polar is confirming the payment. Your Pro access activates once Polar confirms it; the plan
                 changes from a verified webhook, not from this redirect.
               </p>
             )}
             <p>
-              Axis Pro — $6 a month or $48 a year, after a free 14-day trial. Sandbox test mode — no real payment is taken and no
-              payment method is stored.
+              Axis Pro costs $6 a month or $48 a year, after a free 14-day trial. Sandbox test mode: no real payment is taken and
+              no payment method is stored.
             </p>
             <div className="row-actions">
               <Button onClick={() => void subscribe('monthly')} disabled={billingBusy}>
-                Subscribe — $6/month
+                Subscribe for $6 a month
               </Button>
               <Button onClick={() => void subscribe('annual')} disabled={billingBusy}>
-                Subscribe — $48/year
+                Subscribe for $48 a year
               </Button>
             </div>
             {billingError && <p role="alert">{billingError}</p>}
           </>
         ) : (
-          <p>Billing is in sandbox testing — no live billing yet. No payment method is stored and no invoices exist.</p>
+          <p>Billing is in sandbox testing. No live billing yet, no payment method stored, no invoices.</p>
         )}
       </section>
     </div>

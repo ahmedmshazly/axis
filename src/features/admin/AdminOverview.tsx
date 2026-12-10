@@ -36,7 +36,7 @@ export function AdminOverview({ overview, error, onRetry }: { overview: AdminOve
         <h2 id="admin-overview-h">Overview</h2>
         {overview.truncated ? (
           <p className="muted" role="note">
-            Showing the first 1,000 accounts — these totals cover those accounts only. More accounts exist than the overview scan covers.
+            Showing the first 1,000 accounts. These totals cover those accounts only. More accounts exist than the overview scan covers.
           </p>
         ) : null}
         <div className="admin-stats">

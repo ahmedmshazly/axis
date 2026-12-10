@@ -45,7 +45,7 @@ export function AdminAuditLog({ adminApi }: { adminApi: AdminApi }) {
     <section className="settings-panel" aria-labelledby="admin-audit-h">
       <h2 id="admin-audit-h">Audit log</h2>
       <p className="muted">
-        Newest first. Every account event and admin action is recorded here — entries are append-only and cannot be edited or deleted.
+        Newest first. Every account event and admin action is recorded here. Entries are append-only and cannot be edited or deleted.
       </p>
       {error ? (
         <p className="error-text" role="alert">

@@ -276,9 +276,9 @@ test('billing: no subscription shows the proposed prices and both subscribe butt
   const billing = { status: NO_SUBSCRIPTION, calls: [], checkout: null, portal: null };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await expect(section).toContainText('Axis Pro — $6 a month or $48 a year, after a free 14-day trial');
-  await expect(section.getByRole('button', { name: 'Subscribe — $6/month', exact: true })).toBeVisible();
-  await expect(section.getByRole('button', { name: 'Subscribe — $48/year', exact: true })).toBeVisible();
+  await expect(section).toContainText('Axis Pro costs $6 a month or $48 a year, after a free 14-day trial');
+  await expect(section.getByRole('button', { name: 'Subscribe for $6 a month', exact: true })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Subscribe for $48 a year', exact: true })).toBeVisible();
   await expect(section.getByRole('button', { name: 'Manage subscription', exact: true })).toHaveCount(0);
   await expect(section.locator('table')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -293,7 +293,7 @@ test('billing: subscribe monthly posts polar/monthly and redirects to the Polar-
   };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await section.getByRole('button', { name: 'Subscribe — $6/month', exact: true }).click();
+  await section.getByRole('button', { name: 'Subscribe for $6 a month', exact: true }).click();
   await expect(page).toHaveURL('https://sandbox.polar.sh/checkout/cs_test1', { timeout: 15000 });
   await expect(page.getByRole('heading', { name: 'Mock Polar checkout' })).toBeVisible();
   const call = billing.calls.find((c) => c.route === 'checkout');
@@ -310,7 +310,7 @@ test('billing: subscribe annual posts the annual interval', async ({ page }) => 
   };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await section.getByRole('button', { name: 'Subscribe — $48/year', exact: true }).click();
+  await section.getByRole('button', { name: 'Subscribe for $48 a year', exact: true }).click();
   await expect(page).toHaveURL('https://sandbox.polar.sh/checkout/cs_test2', { timeout: 15000 });
   const call = billing.calls.find((c) => c.route === 'checkout');
   expect(call?.body).toEqual({ provider: 'polar', interval: 'annual' });
@@ -321,9 +321,9 @@ test('billing: an active subscription shows its status and a manage button, no s
   const billing = { status: ACTIVE_MONTHLY, calls: [], checkout: null, portal: null };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await expect(section).toContainText('Pro subscription — active, monthly, current period ends Jan 1, 2027.');
+  await expect(section).toContainText('Pro subscription: active, monthly, current period ends Jan 1, 2027.');
   await expect(section.getByRole('button', { name: 'Manage subscription', exact: true })).toBeVisible();
-  await expect(section.getByRole('button', { name: /Subscribe —/ })).toHaveCount(0);
+  await expect(section.getByRole('button', { name: /Subscribe for/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -353,7 +353,7 @@ test('billing: a checkout failure shows the server message and stays on the acco
   };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await section.getByRole('button', { name: 'Subscribe — $6/month', exact: true }).click();
+  await section.getByRole('button', { name: 'Subscribe for $6 a month', exact: true }).click();
   await expect(section.getByRole('alert')).toHaveText('The billing provider could not start checkout. Try again later.');
   await expect(page).toHaveURL(/\/account$/);
   expect(errors).toEqual([]);
@@ -363,8 +363,8 @@ test('billing: provider not configured shows the honest sandbox copy, no subscri
   const billing = { status: NOT_CONFIGURED, calls: [], checkout: null, portal: null };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await expect(section).toContainText('Billing is in sandbox testing — no live billing yet. No payment method is stored and no invoices exist.');
-  await expect(section.getByRole('button', { name: /Subscribe —/ })).toHaveCount(0);
+  await expect(section).toContainText('Billing is in sandbox testing. No live billing yet, no payment method stored, no invoices.');
+  await expect(section.getByRole('button', { name: /Subscribe for/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -374,7 +374,7 @@ test('billing: ?billing=success shows the honest confirmation note, not proof of
   await page.goto(`${BASE}account?billing=success`);
   await page.getByRole('heading', { name: 'Account', exact: true }).waitFor({ timeout: 15000 });
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'Billing', exact: true }) });
-  await expect(section).toContainText('Checkout complete — Polar is confirming the payment.');
+  await expect(section).toContainText('Checkout complete. Polar is confirming the payment.');
   await expect(section).toContainText('the plan changes from a verified webhook, not from this redirect.');
   expect(errors).toEqual([]);
 });
@@ -392,7 +392,7 @@ test('billing: a subscription ending at the period says it will not renew', asyn
   };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await expect(section).toContainText('Pro subscription — active, annual, current period ends Dec 1, 2027.');
+  await expect(section).toContainText('Pro subscription: active, annual, current period ends Dec 1, 2027.');
   await expect(section).toContainText('It ends at the current period and will not renew.');
   expect(errors).toEqual([]);
 });
@@ -404,7 +404,7 @@ test('billing: local mode shows the honest sandbox copy and no subscribe buttons
   await page.goto('/account');
   await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'Billing', exact: true }) });
-  await expect(section).toContainText('Billing is in sandbox testing — no live billing yet. No payment method is stored and no invoices exist.');
-  await expect(section.getByRole('button', { name: /Subscribe —/ })).toHaveCount(0);
+  await expect(section).toContainText('Billing is in sandbox testing. No live billing yet, no payment method stored, no invoices.');
+  await expect(section.getByRole('button', { name: /Subscribe for/ })).toHaveCount(0);
   await expect(section.locator('table')).toHaveCount(0);
 });

@@ -275,7 +275,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
           <div>
             <p id="admin-confirm-desc" className="muted">
               Delete the workspace for {label}? This permanently deletes {confirm.tasks ?? detail.usage.activeTasks} active tasks and{' '}
-              {confirm.projects ?? detail.usage.projects} projects. The account itself stays — they can sign in to an empty workspace.
+              {confirm.projects ?? detail.usage.projects} projects. The account itself stays. They can sign in to an empty workspace.
             </p>
             <label className="check-row">
               <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />I understand this can&apos;t be undone
@@ -323,7 +323,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
     <section className="settings-panel" aria-labelledby="admin-users-h">
       <h2 id="admin-users-h">Users</h2>
       <p className="muted">
-        Filters apply to the users on this page only — they do not search all accounts. Use Next page to see more users.
+        Filters apply to the users on this page only. They do not search all accounts. Use Next page to see more users.
       </p>
       <div className="admin-filters">
         <Field label="Filter by email or user ID">
@@ -438,7 +438,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
                 <div className="account-row">
                   <dt>Saves today</dt>
                   <dd>
-                    {detail.usage.writesToday ?? 'Not reported'} of {detail.usage.writesLimit ?? '—'}
+                    {detail.usage.writesToday ?? 'Not reported'} of {detail.usage.writesLimit ?? 'unknown'}
                   </dd>
                 </div>
               </dl>
