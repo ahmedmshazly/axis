@@ -31,6 +31,10 @@ export function InboxView() {
       render: (t) => (
         <button type="button" className="row-title" onClick={() => openDetail(t.id)} dir="auto">
           {t.title}
+          {/* Light-theme pass: a captured task's own note is the fastest way to
+              recognise it without opening the drawer. Rendered only when there
+              is one, clamped to two lines in CSS. */}
+          {t.description ? <small>{t.description}</small> : null}
         </button>
       ),
     },
@@ -89,6 +93,12 @@ export function InboxView() {
           </Button>
         }
       />
+      {/* The live count moved above the table: as a caption it reads with the
+          table instead of trailing it. Same element, same testid, same
+          aria-live (§3.17 — it is derived from the same state as the rows). */}
+      <p className="list-count" aria-live="polite" data-testid="inbox-count">
+        {`${items.length} ${pluralize(items.length, 'task')} waiting`}
+      </p>
       {items.length ? (
         <SortableTable caption="Inbox tasks" columns={columns} rows={items} rowKey={(t) => t.id} />
       ) : (
@@ -96,9 +106,6 @@ export function InboxView() {
           <EmptyState title="Your inbox is empty" sub="Nothing waiting for you. Capture the next thing when it arrives." />
         </div>
       )}
-      <p className="list-count" aria-live="polite" data-testid="inbox-count">
-        {`${items.length} ${pluralize(items.length, 'task')} waiting`}
-      </p>
     </div>
   );
 }
