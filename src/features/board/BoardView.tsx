@@ -481,6 +481,18 @@ export function BoardView() {
           </span>
         </div>
         <div className="toolbar-right">
+          {/* D-133: on a phone the board shows one lane at a time. That
+              picker used to sit alone on its own row above the columns,
+              where it read as a stray control and cost a 44px line before
+              the first card. It now shares the view-switch row and carries
+              a visible "Lane" label, so the row states which lane is on
+              screen. Hidden above 620px, where every column is visible. */}
+          {!matrix ? (
+            <div className="mobile-status">
+              <span className="mobile-status-label" aria-hidden="true">Lane</span>
+              <Select value={mobileStatus} onChange={setMobileStatus} options={statuses} aria-label="Lane" />
+            </div>
+          ) : null}
           <div className="view-switch">
             {/* Slice 19 (G-18): the sidebar nav already has a "Board" link,
                 so the view-switch buttons are "Board view" / "Matrix view". */}
@@ -596,9 +608,6 @@ export function BoardView() {
         </div>
       ) : (
         <div className="board-area">
-          <div className="mobile-status">
-            <Select value={mobileStatus} onChange={setMobileStatus} options={statuses} aria-label="Show column" />
-          </div>
           {canScrollRight ? (
             <p className="kanban-scroll-hint" aria-hidden="true">
               Scroll sideways to see all columns
