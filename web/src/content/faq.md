@@ -47,7 +47,7 @@ Deletion is in the app, on the account page. It cancels any subscription first, 
 
 ## Does it work offline?
 
-Partly. The app registers an offline shell in production, so it opens without a connection, and local mode keeps working because the data is already in the browser. Cloud mode needs a connection to load and save, and there is no background sync of edits made offline.
+Partly. Once the app has loaded, it opens without a connection and keeps working, because the data is already on the device. In local mode that is the whole story. Cloud mode needs a connection to load and save, and there is no background sync of edits made offline.
 
 ## Will it remind me about tasks?
 
@@ -55,7 +55,7 @@ While the app is open, yes: Focus shows what is overdue and due soon, and in-app
 
 ## Is there a mobile app?
 
-No. Axis is a web app. It runs in a mobile browser, and the offline shell can be installed to a home screen, but there is nothing in an app store and no native app.
+No. Axis is a web app. It runs in a mobile browser, and it works without a connection once it has loaded, but there is nothing in an app store and no native app.
 
 ## How is this different from a to-do list?
 

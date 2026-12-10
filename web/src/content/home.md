@@ -41,7 +41,7 @@ Export takes everything out as JSON or Markdown, whenever you want, at any plan.
 
 In a browser tab. That is the whole install.
 
-With no account, it keeps your workspace in that browser and nothing leaves the machine. Sign in with Google or an email address and the same workspace syncs to your own private space, so it is there on your next machine. The offline shell can be installed if you want it on a home screen.
+With no account, it keeps your workspace in that browser and nothing leaves the machine. Sign in with Google or an email address and the same workspace syncs to your own private space, so it is there on your next machine. Once it has loaded, it opens without a connection and keeps working, because the data is already on the device.
 
 ## What it does not do
 

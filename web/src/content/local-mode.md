@@ -11,7 +11,7 @@ There are two ways into Axis. Local mode needs no account: the workspace lives i
 
 Open the app and start. The workspace is stored in that browser, on that machine. Capture, sort, focus, export, all of it works. The free plan's limits apply here too, because they are the product's limits, not a billing trick.
 
-The offline shell can be installed, so the app opens without a connection and keeps working while you are offline.
+Once the app has loaded, it opens without a connection and keeps working, because the data is already on the device.
 
 The catch is the same as the benefit: that browser is the only copy. Clearing its stored data removes the workspace. Export is how you keep a copy, and it is one click.
 

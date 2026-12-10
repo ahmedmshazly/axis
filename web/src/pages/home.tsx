@@ -224,7 +224,7 @@ export function HomePage() {
                   leaves the machine. Sign in with Google or an email address and the same workspace syncs to your own private
                   space, so it is there on your next machine.
                 </p>
-                <p>The offline shell can be installed if you want it on a home screen.</p>
+                <p>Once it has loaded, it opens without a connection and keeps working, because the data is already on the device.</p>
               </div>
               <p className="ed-linkrow">
                 <Link className="ed-text-link" to="/features/local-mode">

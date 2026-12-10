@@ -19,7 +19,7 @@ Clearing that browser's stored data removes the workspace, which is why export e
 
 **Your workspace.** Tasks, projects, sections, settings and the revision number, stored as one document under your own account id in a Firebase Firestore database in the europe-west1 region.
 
-**Your account record.** Your email address, whether the address is verified, the plan you are on, your trial dates, and the identifier and status of any subscription. If you sign in with Google, Google passes the name and profile picture on your account; Axis uses the email address and nothing else.
+**Your account record.** Your email address, whether the address is verified, the plan you are on, your trial dates, and the identifier and status of any subscription. If you sign in with Google, the account record keeps your email address.
 
 **An audit log.** Account events, written by the server: account created, trial started, trial ended, sessions revoked, plan changed, workspace exported, account deleted. Each entry records the account id and the action. These entries are append-only, and there is no retention job for them yet.
 

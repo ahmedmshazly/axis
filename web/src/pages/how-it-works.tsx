@@ -78,8 +78,8 @@ export function HowItWorksPage() {
               <div className="ed-body">
                 <p>
                   A browser. That is it. No extension, no desktop app, no account if you would rather not have one. If you want it
-                  on a phone, it runs in the mobile browser and its offline shell can be installed to a home screen. It is not a
-                  native app, and it does not pretend to be.
+                  on a phone, it runs in the mobile browser. Once it has loaded, it opens without a connection and keeps
+                  working, because the data is already on the device. It is not a native app, and it does not pretend to be.
                 </p>
               </div>
             </div>
