@@ -142,7 +142,7 @@ export function SiteLayout() {
           <Link to="/tour">Tour</Link>
           <Link to="/demo">Demo</Link>
           <Link to="/solutions">Solutions</Link>
-          <Link to="/pricing">Pricing — proposed, not final</Link>
+          <Link to="/pricing">Pricing</Link>
           <Link to="/about">About</Link>
           <Link to="/getting-started">Getting started</Link>
           <Link to="/faq">FAQ</Link>
@@ -151,8 +151,8 @@ export function SiteLayout() {
         </nav>
         <p className="site-footer-limits">{HONEST_LIMITS_LINE}</p>
         <p className="site-footer-note">
-          {BRAND_NAME} is a personal task board for one person. Pricing on this site is a proposal, not a final price — see{' '}
-          <Link to="/pricing">Pricing</Link>. <a href={APP_URL}>Create an account or sign in</a> in the app, or try the{' '}
+          {BRAND_NAME} is a personal task board for one person. Free forever, or Pro at $6 a month or $48 a year with a 14-day
+          trial; billing is not switched on yet, so nothing is charged today — see <Link to="/pricing">Pricing</Link>. <a href={APP_URL}>Create an account or sign in</a> in the app, or try the{' '}
           <Link to="/demo">interactive demo</Link> first.
         </p>
       </footer>

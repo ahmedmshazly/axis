@@ -61,8 +61,8 @@ export function FeaturesPage() {
         <p>
           Each feature page below states its own limits next to its claims. In short: there are no teams, no shared boards, no
           calendar time-blocking, no integrations, and no mobile app. Reminders work inside the app only — there are no push
-          reminders. Pricing on this site is a proposal, not a final price: see{' '}
-          <Link to="/pricing">proposed pricing</Link>.
+          reminders. Pricing is free forever, or Pro at $6 a month or $48 a year: see{' '}
+          <Link to="/pricing">pricing</Link>.
         </p>
       </LimitsBox>
       <p>
@@ -271,8 +271,8 @@ export function ProjectsPage() {
       <LimitsBox>
         <p>
           Projects are personal organisers, not shared spaces: there is no inviting anyone, no shared project, and no per-project
-          member. A project has no deadline of its own and no progress bar — its state is the state of its tasks. Pricing for
-          extra projects, if any, is a proposal: see <Link to="/pricing">proposed pricing</Link>.
+          member. A project has no deadline of its own and no progress bar — its state is the state of its tasks. Free covers 5
+          projects; Pro covers 100. See <Link to="/pricing">pricing</Link>.
         </p>
       </LimitsBox>
       <SeeAlso

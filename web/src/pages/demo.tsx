@@ -192,8 +192,7 @@ export function DemoPage() {
       <p>
         This demo is the way to try {BRAND_NAME} without an account. When you are ready for the shortest path into the
         real app, <a href={APP_URL}>create an account or sign in</a>, or see <Link to="/getting-started">Getting started</Link>.
-        Pricing is proposed, not final — see{' '}
-        <Link to="/pricing">proposed pricing</Link>.
+        Free forever, or Pro at $6 a month or $48 a year — see <Link to="/pricing">pricing</Link>.
       </p>
       <p>
         <Link className="button" to="/tour">

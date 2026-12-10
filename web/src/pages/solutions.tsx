@@ -128,9 +128,9 @@ export function FreelancersPage() {
         for your own records — and when an engagement ends, delete the project. Export and delete are never gated behind payment.
       </p>
       <p>
-        The price, when it becomes final, is flat for one person — one price, however many clients. There is no per-client or per-seat
-        multiplication, because there are no seats: the board is yours alone. See the{' '}
-        <Link to="/pricing">proposed pricing</Link>, which is a proposal, not final terms.
+        The price is flat for one person — one price, however many clients. There is no per-client or per-seat multiplication, because
+        there are no seats: the board is yours alone. See <Link to="/pricing">pricing</Link>: free forever, or Pro at $6 a month or $48
+        a year.
       </p>
       <NotForYou
         items={[
@@ -184,9 +184,9 @@ export function StudentsPage() {
         the <Link to="/features/inbox">Inbox</Link> in seconds and is promoted to the board when you decide where it belongs.
       </p>
       <p>
-        The free tier is meant to cover a real term&apos;s workload: the proposed caps are 5 projects and 200 active tasks, and they are a
-        proposal, not yet enforced — see the <Link to="/pricing">proposed pricing</Link>. Export and delete are free forever, so your
-        notes and lists leave with you whenever you want them.
+        The free tier is meant to cover a real term&apos;s workload: 5 projects and 200 active tasks, not yet enforced in the app — see{' '}
+        <Link to="/pricing">pricing</Link>. Export and delete are free forever, so your notes and lists leave with you whenever you want
+        them.
       </p>
       <NotForYou
         items={[

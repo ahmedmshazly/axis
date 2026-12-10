@@ -59,8 +59,8 @@ export function AboutPage() {
       <p>
         The app is live as a personal board with cloud sync, and this website is its new public face. Accounts are now open —{' '}
         <a href={APP_URL}>create an account or sign in</a> in the app — and the{' '}
-        <Link to="/pricing">pricing on this site</Link> is a proposal, not final terms. What is written here is what has actually been
-        built; the <Link to="/changelog">changelog</Link> lists it, change by change, from the repository history.
+        <Link to="/pricing">pricing</Link> is $0 forever, or $6 a month and $48 a year for Pro, with billing not yet switched on. What
+        is written here is what has actually been built; the <Link to="/changelog">changelog</Link> lists it, change by change, from the repository history.
       </p>
       <LoopLine />
       <CtaRow />

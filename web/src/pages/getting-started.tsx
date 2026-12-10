@@ -24,8 +24,8 @@ export function GettingStartedPage() {
       <h2>Create your account</h2>
       <p>
         <a href={APP_URL}>Create an account in the app</a> — sign in with email or Google, and your workspace is yours from the first
-        capture. Creating an account is free. Pricing and billing are still a proposal, not final terms — see{' '}
-        <Link to="/pricing">Pricing</Link> — and no payment is taken.
+        capture. Creating an account is free. Free is $0 forever, Pro is $6 a month or $48 a year with a 14-day trial, and billing
+        is not switched on yet, so no payment is taken — see <Link to="/pricing">Pricing</Link>.
       </p>
       <p>
         If you would rather try the product before creating an account, the <Link to="/demo">interactive demo</Link> is still there: the

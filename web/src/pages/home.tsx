@@ -67,6 +67,9 @@ export function HomePage() {
           caption="The board, as it actually looks. Demo data, not a mock-up."
           width={1440}
           height={1165}
+          phoneSrc="/media/06-mobile-board.png"
+          phoneWidth={390}
+          phoneHeight={844}
         />
       </header>
 
@@ -97,13 +100,6 @@ export function HomePage() {
           src="/media/02-projects.png"
           alt="The projects list in the app, each project showing its progress and next task"
           caption="Projects group related work, with sections inside each one."
-          width={1440}
-          height={1000}
-        />
-        <Shot
-          src="/media/04-task-drawer.png"
-          alt="A task opened in the detail drawer, with project, status, importance and urgency, dates, checklist and links"
-          caption="Every task opens into its own details: status, importance and urgency, dates, a checklist and links."
           width={1440}
           height={1000}
         />
@@ -173,16 +169,16 @@ export function HomePage() {
           </a>
         </p>
         <p className="band-note">
-          Pricing is proposed, not final, and no payment is taken. See <Link to="/pricing">proposed pricing</Link> for the proposal
-          as it stands.
+          Free forever, or Pro at $6 a month or $48 a year with a 14-day trial. Billing is not switched on yet, so nothing is
+          charged today. See <Link to="/pricing">pricing</Link>.
         </p>
       </section>
 
       <p className="page-scope">
         {BRAND_NAME} is a personal task board for one person, built to be calm and fast. You can{' '}
         <a href={APP_URL}>create an account or sign in</a> in the app, or try the demo on this site — it runs on fictional example
-        data, and nothing you type into it leaves your browser. Pricing shown anywhere on this site is a proposal, not a final
-        price.
+        data, and nothing you type into it leaves your browser. Free is $0 forever; Pro is $6 a month or $48 a year with a 14-day
+        trial, and nothing is charged until billing is switched on.
       </p>
     </article>
   );

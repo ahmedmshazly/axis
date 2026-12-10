@@ -541,6 +541,14 @@ button:focus-visible {
   }
 }
 
+/* On a phone the hero already shows the phone capture, so the same capture
+   does not need a second block further down. */
+@media (max-width: 699px) {
+  .shot-phone {
+    display: none;
+  }
+}
+
 /* Feature cards: two columns on desktop, one column on narrow screens. */
 
 .site-footer {
@@ -1100,6 +1108,9 @@ button:focus-visible {
    background, so each image keeps a hairline to hold its edges apart. */
 .shot {
   margin: 24px 0 0;
+}
+.shot picture {
+  display: block;
 }
 .shot img {
   display: block;

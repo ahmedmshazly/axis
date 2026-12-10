@@ -32,9 +32,9 @@ const QA: Array<{ q: string; a: React.ReactNode }> = [
     q: 'What does it cost?',
     a: (
       <p>
-        Nothing yet, because no payment is taken. The <Link to="/pricing">proposed pricing</Link> is Free at $0 forever and a paid tier
-        proposed at $48 a year or $5 a month — but that is a proposal, not final commercial terms. The free tier&apos;s proposed caps are
-        5 projects and 200 active tasks, and they are not yet enforced in the app.
+        Nothing yet, because billing is not switched on. <Link to="/pricing">Pricing</Link> is Free at $0 forever, or Pro at $6 a
+        month or $48 a year with a 14-day trial. The free plan covers 5 projects and 200 active tasks, and those caps are not yet
+        enforced in the app.
       </p>
     ),
   },
@@ -53,9 +53,8 @@ const QA: Array<{ q: string; a: React.ReactNode }> = [
     a: (
       <p>
         Yes — export your work as Markdown or JSON, in full, at any time. Export is free forever and never gated behind payment. You
-        can also delete tasks and projects permanently (behind a confirmation). On the proposed paid tier, downgrading never deletes
-        data: over-cap content becomes view-only, and export stays available. See the{' '}
-        <Link to="/pricing">proposed pricing</Link> for the downgrade rules.
+        can also delete tasks and projects permanently (behind a confirmation). Downgrading from Pro never deletes data: over-cap
+        content becomes view-only, and export stays available. See <Link to="/pricing">pricing</Link> for the downgrade rules.
       </p>
     ),
   },
@@ -157,7 +156,7 @@ export function FaqPage() {
     >
       <Lede>
         Answered plainly, with the limitation stated in the same place as the claim it qualifies. No answer invents a feature, a price,
-        or a promise that is not in the shipped build or the labelled proposal.
+        or a promise that is not in the shipped build or on the pricing page.
       </Lede>
       {QA.map(({ q, a }) => (
         <details key={q}>

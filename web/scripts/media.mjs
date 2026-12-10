@@ -17,7 +17,6 @@ const SHOTS = [
   '01-board.png',
   '02-projects.png',
   '03-project-workspace.png',
-  '04-task-drawer.png',
   '06-mobile-board.png',
 ];
 

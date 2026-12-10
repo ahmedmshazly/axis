@@ -109,16 +109,31 @@ export function Shot({
   caption,
   width,
   height,
+  phoneSrc,
+  phoneWidth,
+  phoneHeight,
 }: {
   src: string;
   alt: string;
   caption: string;
   width: number;
   height: number;
+  /** A capture taken at phone width. A wide app screenshot shrunk into a
+      narrow column is unreadable, so the phone capture is served there instead. */
+  phoneSrc?: string;
+  phoneWidth?: number;
+  phoneHeight?: number;
 }) {
   return (
     <figure className="shot">
-      <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
+      {phoneSrc ? (
+        <picture>
+          <source media="(max-width: 699px)" srcSet={phoneSrc} width={phoneWidth} height={phoneHeight} />
+          <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
+        </picture>
+      ) : (
+        <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
+      )}
       <figcaption>{caption}</figcaption>
     </figure>
   );

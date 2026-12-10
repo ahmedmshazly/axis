@@ -21,7 +21,7 @@ export const ROUTES = [
   { path: '/solutions/solo', title: 'For solo work', description: 'axis. for one person getting their own work done: capture, sort, focus.' },
   { path: '/solutions/freelancers', title: 'For freelancers', description: 'axis. for freelancers: one project per client, recurring work that spawns itself, and export for your records.' },
   { path: '/solutions/students', title: 'For students', description: 'axis. for students: coursework as projects, study as recurring tasks, and one clear next step.' },
-  { path: '/pricing', title: 'Pricing — proposed, not final', description: 'Proposed pricing for axis.: free for a real week\'s work, and a paid tier proposed at $48 a year. Not final — no payment is taken.' },
+  { path: '/pricing', title: 'Pricing', description: 'axis. pricing: free forever with no card, or Pro at $6 a month or $48 a year with a 14-day trial. Billing is not switched on yet, so nothing is charged today.' },
   { path: '/about', title: 'About', description: 'axis. is a personal task board built by one person, for their own day, and shaped by daily use.' },
   { path: '/getting-started', title: 'Getting started', description: 'Start with axis. in minutes: create an account, capture your first task, sort it, and focus on one next step.' },
   { path: '/faq', title: 'FAQ', description: 'Questions about axis., answered plainly — including what it does not do.' },

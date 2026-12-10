@@ -2,26 +2,26 @@ import { Link } from 'react-router-dom';
 import { APP_URL, BRAND_NAME } from '../brand.js';
 import { CtaRow, Lede, PageShell } from './shared.js';
 
-// Pricing — Phase 1 PROPOSAL (PRICING.md §§6–7; D-04, P-05 pending).
-// Every figure on this page is a proposal, labelled as such, and no payment
-// is taken: no purchase flow, no checkout, no Buy/Subscribe button. CTAs
-// go to /demo and /getting-started only.
+// Pricing. The prices are decided: Free at $0, Pro at $6 a month or $48 a
+// year with a 14-day trial. Billing is not connected yet, so the page states
+// plainly that nothing is charged today. No figure here is a proposal any
+// more, and no figure appears in a currency other than USD.
 
 export function PricingPage() {
   return (
     <PageShell
-      title="Pricing — proposed, not final"
-      description="Proposed pricing for axis.: free for a real week's work, and a paid tier proposed at $48 a year. Not final — no payment is taken."
-      heading="Pricing — proposed, not final"
+      title="Pricing"
+      description="axis. pricing: free forever with no card, or Pro at $6 a month or $48 a year with a 14-day trial. Billing is not switched on yet, so nothing is charged today."
+      heading="Pricing"
     >
-      <div className="page-notice" role="note" aria-label="Proposed pricing notice">
+      <div className="page-notice" role="note" aria-label="Billing status notice">
         <p>
-          <strong>Proposed pricing — not final commercial terms. No payments are being taken.</strong>
+          <strong>Billing is not switched on yet. Nothing is charged today.</strong>
         </p>
         <p>
-          The figures below are a proposal from the pricing research, not a price you can pay. There is no checkout on this site, no card
-          is taken anywhere, and the price will only become final once the launch preconditions are met and the founder decides. The free
-          tier&apos;s caps are proposed, not yet enforced in the app.
+          There is no checkout on this site, and no card is taken anywhere. These are the prices that will apply when billing opens:
+          Free at $0, Pro at $6 a month or $48 a year. The free plan&apos;s caps are not yet enforced in the app, so today you get the
+          whole product either way.
         </p>
       </div>
 
@@ -30,41 +30,30 @@ export function PricingPage() {
         no team plan, and no per-seat pricing — {BRAND_NAME} is a personal board for one person.
       </Lede>
 
-      <h2>The two plans, as proposed</h2>
+      <h2>The two plans</h2>
 
-      <h3>Free — $0, forever</h3>
+      <h3>Free</h3>
       <p className="price-figure">$0</p>
       <p className="price-note">No card required. No trial clock. No ads.</p>
       <p>
-        Free covers a real working set, not a demo: the <strong>proposed</strong> caps are <strong>5 projects</strong> and{' '}
-        <strong>200 active tasks</strong>. Those caps are a starting proposal, not a measurement — and they are{' '}
-        <strong>not yet enforced in the app</strong>. If measured usage shows a normal solo workspace runs past 200 tasks, the cap has
-        to rise: a cap a normal user hits in week one is crippleware, and crippleware does not convert, it churns.
+        Free covers a real working set, not a demo: <strong>5 projects</strong> and <strong>200 active tasks</strong>. Those caps are not
+        yet enforced in the app. If measured usage shows a normal solo workspace runs past 200 tasks, the cap has to rise: a cap a normal
+        user hits in week one is crippleware, and crippleware does not convert, it churns.
       </p>
 
-      <h3>Pro — $48 a year, or $5 a month</h3>
-      <p className="price-figure">$48 a year, or $5 a month</p>
+      <h3>Pro</h3>
+      <p className="price-figure">$6 a month, or $48 a year</p>
       <p className="price-note">
-        Proposed: $48 a year billed annually ($4 a month equivalent) is the price to test first; $36 a year is the fallback if that test
-        fails. Monthly is $5 a month. Prices in USD only.
+        $48 a year works out at $4 a month, so the annual plan saves $24 over paying monthly. Prices in USD only.
       </p>
       <p>
-        $48 a year sits just under the cheapest credible full-featured solo rival and 20% below the $60-a-year solo plans — because{' '}
-        {BRAND_NAME} has fewer features than those products (no calendar layout, no native mobile apps, no integrations, no automated
-        scheduling), charging at or above their price at launch would not be justified. The honest statement is that $36–$48 a year is
-        the justified range, $48 is the test-first price, and $36 is the fallback — not that $48 is proven. No price test with real
-        buyers has been run.
+        Pro lifts the workspace caps to <strong>500 tasks</strong> and <strong>100 projects</strong>, and adds a configurable done-age
+        policy. Advanced filters, saved views and Focus history are planned for Pro, and are not listed as included until they ship.
       </p>
       <p>
         <strong>14-day trial, no card.</strong> Fourteen days covers two full work weeks — enough for the habit to form or fail honestly.
         No card is taken for the trial, and a trial converts to paid only if you explicitly choose to pay. There is no silent
         auto-conversion from a card taken &ldquo;for verification&rdquo;.
-      </p>
-      <p>
-        <strong>30-day money-back window on annual purchases: proposal only.</strong> A 30-day window on annual purchases is proposed,
-        matching the convention for yearly plans. It is not a promise you can rely on yet: refund mechanics — who processes a refund, in
-        what currency, on what timeline — depend on the payment provider, which is unconfirmed. No refund promise will be published as
-        final until the provider confirms it.
       </p>
 
       <h2>Free vs Pro</h2>
@@ -74,7 +63,7 @@ export function PricingPage() {
           <tr>
             <th scope="col">What you get</th>
             <th scope="col">Free ($0)</th>
-            <th scope="col">Pro ($48/yr or $5/mo, proposed)</th>
+            <th scope="col">Pro ($48/yr or $6/mo)</th>
           </tr>
         </thead>
         <tbody>
@@ -85,13 +74,13 @@ export function PricingPage() {
           </tr>
           <tr>
             <td>Projects and sections</td>
-            <td>Up to 5 projects (proposed cap, not yet enforced)</td>
-            <td>Within the published workspace caps (500 tasks, 100 projects)</td>
+            <td>Up to 5 projects (not yet enforced in the app)</td>
+            <td>Up to 100 projects</td>
           </tr>
           <tr>
             <td>Active tasks</td>
-            <td>Up to 200 (proposed cap, not yet enforced)</td>
-            <td>Within the published workspace caps (500 tasks, 100 projects)</td>
+            <td>Up to 200 (not yet enforced in the app)</td>
+            <td>Up to 500 tasks</td>
           </tr>
           <tr>
             <td>Eisenhower Matrix, Focus, search, archive and restore</td>
@@ -126,7 +115,7 @@ export function PricingPage() {
           <tr>
             <td>Support</td>
             <td>Documentation on this site</td>
-            <td>Email support only once a support channel exists — no response time is promised before then</td>
+            <td>Email support once a support channel exists — no response time is promised before then</td>
           </tr>
           <tr>
             <td>Ads, sale of your data</td>
@@ -144,7 +133,7 @@ export function PricingPage() {
         not in a later pricing change.
       </p>
 
-      <h2>Downgrade and cancellation, as proposed</h2>
+      <h2>Downgrade and cancellation</h2>
       <ul>
         <li>Cancel anytime, in the app, in one place, without contacting support.</li>
         <li>Paid access continues until the end of the current billing period.</li>
@@ -162,7 +151,7 @@ export function PricingPage() {
       <h2>What this page does not contain</h2>
       <p>
         No customer counts, no testimonials, no ratings, no &ldquo;most popular&rdquo; badge, no feature listed as included before it ships,
-        and no price in any currency other than USD. Every claim here traces to the pricing research or to the shipped build.
+        and no price in any currency other than USD.
       </p>
 
       <h2>What to do now</h2>
