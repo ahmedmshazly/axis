@@ -143,6 +143,13 @@
   .focus-strip>.button {
     display:none;
   }
+  .focus-checklist {
+    grid-column:1/-1;
+    gap:4px 14px;
+  }
+  .focus-checklist li {
+    white-space:normal;
+  }
   .focus-item {
     padding:6px 3px;
     min-height:44px;
