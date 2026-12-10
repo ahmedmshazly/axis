@@ -42,7 +42,7 @@ import type { DragItem, DragRenderApi } from '../../components/ui/index.js';
 import { reorderDiff, windowItems } from '../../components/ui/dnd-utils.mjs';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
-import { useFlip } from '../../../web/src/motion/index.js';
+import { captureNow, registerCapture, useFlip } from '../../../web/src/motion/index.js';
 
 const DEFAULTS: Record<string, string> = { project: 'all', priority: 'all', view: 'board', backlog: '1', done: '1', q: '' };
 
@@ -87,6 +87,14 @@ export function BoardView() {
     },
     [capture, setQuadrantTask],
   );
+  // A change that does not come from the board (undo restoring a snapshot,
+  // an import, a restore from backup) still has to be measured before it
+  // lands, or the cards jump. The board registers its capture while it is
+  // mounted and those paths call captureNow().
+  useEffect(() => {
+    registerCapture(capture);
+    return () => registerCapture(null);
+  }, [capture]);
 
   const filterProject = params.get('project') ?? 'all';
   const priority = params.get('priority') ?? 'all';

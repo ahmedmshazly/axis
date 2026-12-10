@@ -16,6 +16,7 @@ export { PageEnter } from './page-enter.js';
 export type { PageEnterProps } from './page-enter.js';
 
 export { captureRects, playRects, useFlip } from './flip.js';
+export { captureNow, registerCapture } from './capture-registry.js';
 export type { FlipOptions, Rect } from './flip.js';
 
 export { Count } from './count.js';
