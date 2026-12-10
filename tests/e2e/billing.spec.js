@@ -250,8 +250,8 @@ async function signInVerified(page, store, billing) {
   await page.getByLabel('Email', { exact: true }).fill('verify-me@example.test');
   await page.getByLabel('Password', { exact: true }).fill('testpass123');
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
-  // Exact match: an empty workspace also renders the empty-state
-  // heading "Your board is empty", which a loose match would catch.
+  // Exact match: the page header and the board's own headings are
+  // separate landmarks, and a loose match could catch a section heading.
   await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
   return errors;
 }
