@@ -30,7 +30,7 @@
   right:auto;
 }
 
-.error-banner,.saving-bar {
+.error-banner {
   padding:9px 30px;
   font-size:12px;
   background:var(--accent-soft);

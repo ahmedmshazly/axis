@@ -10,10 +10,21 @@ import { Icon } from './icons.js';
 import { Button } from './ui/index.js';
 import { pretty } from './format.js';
 import { routeTitle } from '../titles.mjs';
+import { prefetchRoute } from '../prefetch.js';
 
 function NavItem({ to, icon, label, count }: { to: string; icon: string; label: string; count?: number }) {
+  // Start the page's code on hover or focus so the click usually lands on a
+  // ready page. Touch gets the same help on touchstart.
+  const warm = () => prefetchRoute(to);
   return (
-    <NavLink to={to} end className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
+    <NavLink
+      to={to}
+      end
+      onMouseEnter={warm}
+      onFocus={warm}
+      onTouchStart={warm}
+      className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+    >
       <Icon name={icon} />
       <span className="nav-label">
         {label}

@@ -134,3 +134,48 @@
 .project-card-body:hover {
   text-decoration:none;
 }
+
+/* Route placeholder (item 4 of the depth pass). Static blocks, no animation.
+   The panel reserves enough height that the footer under the page does not
+   move when the real content arrives. */
+.route-loading-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.route-loading-bar {
+  display: block;
+  border-radius: 8px;
+  background: var(--surface2);
+}
+
+.route-loading-title {
+  width: 180px;
+  height: 34px;
+}
+
+.route-loading-sub {
+  width: 280px;
+  height: 14px;
+}
+
+.route-loading-text {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.route-loading-panel {
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+@media (max-width: 768px) {
+  .route-loading-title { width: 140px; }
+  .route-loading-sub { width: 220px; }
+  .route-loading-panel { min-height: 240px; }
+}

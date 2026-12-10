@@ -12,6 +12,7 @@ import { CorruptError, Sidebar, Topbar } from './components/Shell.js';
 import { Button } from './components/ui/index.js';
 import { Icon } from './components/icons.js';
 import { Modals } from './components/Modals.js';
+import { RouteLoading } from './components/RouteLoading.js';
 import { TaskDrawer } from './features/tasks/TaskDrawer.js';
 import { BoardView } from './features/board/BoardView.js';
 import { ProjectsView } from './features/projects/ProjectsView.js';
@@ -118,11 +119,6 @@ function Shell() {
             </Button>
           </div>
         ) : null}
-        {saving ? (
-          <div className="saving-bar" role="status">
-            Saving to cloud…
-          </div>
-        ) : null}
         {corrupt ? (
           <CorruptError />
         ) : (
@@ -132,7 +128,7 @@ function Shell() {
             <Route
               path="/inbox"
               element={
-                <Suspense fallback={null}>
+                <Suspense fallback={<RouteLoading label="Inbox" />}>
                   <InboxView />
                 </Suspense>
               }
@@ -143,7 +139,7 @@ function Shell() {
             <Route
               path="/archive"
               element={
-                <Suspense fallback={null}>
+                <Suspense fallback={<RouteLoading label="Archive" />}>
                   <ArchiveView />
                 </Suspense>
               }
@@ -152,7 +148,7 @@ function Shell() {
             <Route
               path="/account"
               element={
-                <Suspense fallback={null}>
+                <Suspense fallback={<RouteLoading label="Account" />}>
                   <AccountView />
                 </Suspense>
               }
@@ -160,7 +156,7 @@ function Shell() {
             <Route
               path="/admin"
               element={
-                <Suspense fallback={null}>
+                <Suspense fallback={<RouteLoading label="Admin" />}>
                   <AdminView />
                 </Suspense>
               }
@@ -168,7 +164,7 @@ function Shell() {
             <Route
               path="/ui"
               element={
-                <Suspense fallback={null}>
+                <Suspense fallback={<RouteLoading label="the harness" />}>
                   <UiHarness />
                 </Suspense>
               }
@@ -178,8 +174,16 @@ function Shell() {
         )}
         <footer className="main-footer">
           <span>AXIS / PERSONAL WORKSPACE</span>
-          <span data-testid="workspace-footer">
-            {remote ? 'Private cloud · v0.1' : 'Local workspace'} · {`${activeTasks} active ${pluralize(activeTasks, 'task')} · ${archivedItems} archived`}
+          {/* The saving state lives in this line, not in a strip above the
+              page. The strip was in flow, so every save pushed the whole
+              view down thirty pixels and back: the app moved at the moment a
+              person was watching it. This line already has a fixed height, so
+              swapping its text moves nothing. Same slot, same height, same
+              padding, so the toast work under it cannot collide. */}
+          <span data-testid="workspace-footer" aria-live="polite">
+            {saving
+              ? 'Saving to cloud…'
+              : `${remote ? 'Private cloud · v0.1' : 'Local workspace'} · ${`${activeTasks} active ${pluralize(activeTasks, 'task')} · ${archivedItems} archived`}`}
           </span>
         </footer>
       </main>
