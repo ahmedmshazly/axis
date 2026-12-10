@@ -36,6 +36,23 @@ export function normalizeUsage(usage, now = new Date()) {
   return { day: usage.day, writes: usage.writes };
 }
 
+// D-125: a workspace that has content has, by definition, been used. The
+// first-run panel is about an EMPTY account, so any save that lands with
+// tasks or projects marks the account as seen. This is the server-side
+// backstop for D-47's flag: the client marks it with a fire-and-forget
+// POST once a save lands, and every one of those POSTs 404'd at the
+// platform level on Vercel before D-122 wired /api/v1/*, so a real
+// account with real tasks could sit on `firstRunSeen: false` forever and
+// keep showing "Welcome to Axis" above a non-empty board. Pure: the API
+// calls it inside the save transaction, the unit tests call it directly.
+export function markFirstRunSeenForContent(meta, workspace) {
+  if (!meta || meta.firstRunSeen) return meta;
+  const tasks = Array.isArray(workspace?.tasks) ? workspace.tasks.length : 0;
+  const projects = Array.isArray(workspace?.projects) ? workspace.projects.length : 0;
+  if (tasks === 0 && projects === 0) return meta;
+  return {...meta, firstRunSeen: true};
+}
+
 export function normalizeMeta(meta) {
   const m = meta && typeof meta === 'object' ? meta : {};
   // Phase 5 (D-84/D-85): plan fields. `plan` is the STORED plan — the
