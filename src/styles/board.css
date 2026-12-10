@@ -410,7 +410,9 @@
   min-width:0;
   border:1px solid var(--line);
   border-radius:10px;
-  background:var(--surface);
+  /* Five lanes, not five lists in whitespace: the lane sits one step below the
+     page so the cards on it read as objects. */
+  background:var(--lane);
   min-height:370px;
   padding:7px;
 }
@@ -480,6 +482,7 @@
   border:1px solid var(--border);
   border-radius:8px;
   background:var(--card);
+  box-shadow:var(--shadow-card);
   min-width:0;
   transition:border-color 120ms,transform 200ms var(--ease);
   animation:card-in 200ms var(--ease) both;

@@ -14,7 +14,9 @@
   flex-direction:column;
   padding:24px 13px 13px;
   background:var(--sidebar);
-  border-right:1px solid var(--line);
+  /* The frame has to read without being looked for: the sidebar is its own
+     plane (white in light) and gets the strong edge, not a hairline. */
+  border-right:1px solid var(--border);
   overflow-y:auto;
   z-index:10;
 }
