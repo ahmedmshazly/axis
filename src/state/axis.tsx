@@ -1025,6 +1025,10 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       setSaveFailure(null);
       return;
     }
+    // Measured before the restore, so a task the draft brings back travels
+    // from where the board has it instead of appearing in place
+    // (docs/MOTION.md section 10, the restore rule).
+    captureNow();
     if (commit(draft.workspace, 'Change put back')) clearDraft();
   }, [commit]);
 
