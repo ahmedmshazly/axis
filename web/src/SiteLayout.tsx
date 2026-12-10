@@ -20,9 +20,9 @@ const PRIMARY_NAV: Array<{ to: string; label: string }> = [
 function readStoredTheme(): StoredTheme {
   try {
     const stored = localStorage.getItem(THEME_KEY);
-    return stored !== null && isValidTheme(stored) ? stored : 'dark';
+    return stored !== null && isValidTheme(stored) ? stored : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 
