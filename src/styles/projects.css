@@ -6,6 +6,11 @@
   gap:14px;
 }
 
+/* Phase 5 (§14): the template picker sits above the grid as its own row. */
+.projects-templates {
+  margin-bottom:16px;
+}
+
 .project-card {
   min-width:0;
   text-align:left;

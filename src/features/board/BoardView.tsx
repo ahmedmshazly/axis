@@ -33,6 +33,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { QUADRANTS, STATUSES, focus, matchTask, quadrant } from '../../domain.mjs';
+import { deriveChecklist, firstRunCopy } from '../../onboarding.mjs';
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
@@ -41,6 +42,7 @@ import type { DragItem, DragRenderApi } from '../../components/ui/index.js';
 import { reorderDiff, windowItems } from '../../components/ui/dnd-utils.mjs';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
+import { TemplatePicker } from '../onboarding/TemplatePicker.js';
 
 const DEFAULTS: Record<string, string> = { project: 'all', priority: 'all', view: 'board', backlog: '1', done: '1', q: '' };
 
@@ -50,7 +52,7 @@ const VIRTUALIZE_AT = 200;
 const COLUMN_WINDOW = 40;
 
 export function BoardView() {
-  const { data, density, move, reorder, setQuadrant, navigateTo, openCapture, openDetail, askDelete, firstRun, dismissFirstRun, resolvedTheme } = useAxis();
+  const { data, density, move, reorder, setQuadrant, navigateTo, openCapture, openDetail, askDelete, firstRun, dismissFirstRun, resolvedTheme, remote } = useAxis();
   const [params, setParams] = useSearchParams();
   const [mobileStatus, setMobileStatus] = useState('todo');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -153,6 +155,14 @@ export function BoardView() {
   // this is for a workspace the user has emptied.
   const activeTasks = useMemo(() => data.tasks.filter((t) => !t.archivedAt).length, [data.tasks]);
   const isTrulyEmpty = activeTasks === 0 && !settledQuery && filterProject === 'all' && priority === 'all';
+  // Phase 5 (§14): the getting-started checklist is derived from the live
+  // task list — no storage, so it survives reloads by construction — and
+  // is shown only for a genuinely new CLOUD account (remote). In local
+  // mode the fixture pre-completes every step, so a checklist there would
+  // claim progress the user never made. `nextIncomplete` is the step the
+  // panel points at (`aria-current="step"`).
+  const checklist = useMemo(() => deriveChecklist(data.tasks), [data.tasks]);
+  const nextIncomplete = checklist.findIndex((s) => !s.done);
 
   const columnTasks = useMemo(() => {
     const byStatus: Record<string, Task[]> = {};
@@ -349,14 +359,38 @@ export function BoardView() {
         // sample workspace is untouched; dismissing it, clearing the
         // samples, importing, or recovering from corrupt data ends the
         // first run. Never announced as an error.
+        // Phase 5 (D-47 wrinkle): the copy branches on MODE — a genuinely
+        // new cloud account sees the empty-workspace copy, never the
+        // "sample workspace" copy, which is only true for the local
+        // fixture. Cloud accounts also get the getting-started checklist
+        // (live-data derived) and both modes get the template picker.
         <section className="first-run" aria-labelledby="first-run-title">
           <img src={'/brand/empty-orbit' + (resolvedTheme === 'light' ? '-light' : '') + '.svg'} alt="" aria-hidden="true" />
           <div className="first-run-copy">
             <h2 id="first-run-title">Welcome to Axis</h2>
-            <p>This is a sample workspace — explore it freely, then clear the samples in Settings and make it yours.</p>
-            <Button className="button primary" onClick={() => openCapture()}>
-              Capture your first task
-            </Button>
+            <p>{firstRunCopy(remote).body}</p>
+            {remote ? (
+              <>
+                <p className="first-run-checklist-label">Getting started</p>
+                <ol className="first-run-checklist">
+                  {checklist.map((step, i) => (
+                    <li key={step.id} className={step.done ? 'done' : ''} aria-current={!step.done && i === nextIncomplete ? 'step' : undefined}>
+                      <span className="checklist-mark" aria-hidden="true">
+                        {step.done ? '✓' : ''}
+                      </span>
+                      <span>{step.label}</span>
+                      {step.done ? <span className="ui-visually-hidden"> (done)</span> : null}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : null}
+            <div className="first-run-actions">
+              <Button className="button primary" onClick={() => openCapture()}>
+                Capture your first task
+              </Button>
+              <TemplatePicker />
+            </div>
           </div>
           <Button className="icon-button first-run-dismiss" icon="x" ariaLabel="Dismiss welcome" onClick={dismissFirstRun} />
         </section>
