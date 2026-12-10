@@ -31,25 +31,26 @@ export function ProjectsView() {
       <PageTitle
         k="02 / ORGANIZATION"
         title="Projects"
-        sub="Give every meaningful piece of work a place."
+        sub="Work that shares a goal, kept in one place."
         actions={
           <Button className="button primary" icon="plus" onClick={newProject}>
             New project
           </Button>
         }
       />
-      {/* One quiet strip: the template disclosure on the left, the portfolio
-          count on the right, so the space above the grid carries information
-          instead of being an empty band. */}
+      {/* The count is a fact about the page, not a label on the template row:
+          it is the line that says the workspace has work in it when the cards
+          say there are no projects, so it sits on its own line above. The
+          template disclosure keeps a row to itself. */}
+      <p className="projects-meta">
+        {`${active.length} ${pluralize(active.length, 'project')} · ${taskCount} ${pluralize(taskCount, 'task')}`}
+      </p>
       <div className="projects-toolbar">
         <div className="projects-templates">
           {/* Phase 5 (§14): templates are also applicable here. Applying one
               navigates to the new project, like creating a project does. */}
           <TemplatePicker onApplied={(p) => navigateTo(`/projects/${p.id}`)} />
         </div>
-        <p className="projects-meta">
-          {`${active.length} ${pluralize(active.length, 'project')} · ${taskCount} ${pluralize(taskCount, 'task')}`}
-        </p>
       </div>
       {active.length ? (
       <div className="project-grid">

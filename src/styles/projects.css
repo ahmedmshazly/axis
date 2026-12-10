@@ -27,6 +27,7 @@
 }
 
 .projects-meta {
+  margin:0 0 var(--space-2);
   font:500 11px/1.4 var(--font-mono);
   letter-spacing:.06em;
   text-transform:uppercase;
