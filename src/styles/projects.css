@@ -367,3 +367,8 @@
   font-size:13px;
   margin-top:5px;
 }
+
+/* Slice 17 (§3.25): the empty state's one action sits below the copy. */
+.empty-state-action {
+  margin-top:14px;
+}

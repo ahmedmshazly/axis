@@ -27,6 +27,14 @@
   color:var(--muted);
 }
 
+/* Slice 17 (F-09/G-15, §3.2): helper text under a field — the same size
+   as the error text, muted, never an error. Wired to the control with
+   `aria-describedby` by `Field`. */
+.field-help {
+  font-size:12px;
+  color:var(--muted);
+}
+
 input:not([type=checkbox]),select,textarea {
   min-width:0;
   border:1px solid var(--border-strong);

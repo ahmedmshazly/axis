@@ -19,7 +19,7 @@ test('validateTaskTitle: empty and whitespace-only titles are rejected', () => {
 });
 
 test('validateTaskTitle: a normal title and the 500-character limit pass', () => {
-  assert.equal(validateTaskTitle('Refine mobile timeline layout'), null);
+  assert.equal(validateTaskTitle('Refine the garden timeline layout'), null);
   assert.equal(validateTaskTitle('x'.repeat(TITLE_MAX_LENGTH)), null);
   assert.equal(TITLE_MAX_LENGTH, 500);
 });

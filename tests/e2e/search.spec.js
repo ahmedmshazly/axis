@@ -2,11 +2,11 @@
 // PHASE3_PLAN.md §3 row 16, §4 Slice 16 row).
 // The palette is the global Ctrl/Cmd+K surface; the board search is the
 // §3.15 filter. The demo workspace is the fixture: "timeline" matches
-// 4 board tasks (all four Trace tasks match via the Trace objective
+// 4 board tasks (all four Garden Renovation tasks match via the Garden Renovation objective
 // "Ship a thoughtful, reliable timeline."), "Refine" matches 1.
 import { test, expect } from '@playwright/test';
 
-const VIEWS = ['/board', '/inbox', '/focus', '/projects', '/projects/trace', '/archive', '/settings'];
+const VIEWS = ['/board', '/inbox', '/focus', '/projects', '/projects/garden', '/archive', '/settings'];
 
 test('palette opens from every view via Ctrl+K; Esc closes', async ({ page }) => {
   const errors = [];
@@ -37,17 +37,17 @@ test('palette arrows move the active option; Enter opens the task; count announc
   await page.waitForTimeout(250);
   const live = page.locator('.ui-visually-hidden[aria-live="polite"]');
   await expect(live).toContainText('1 result');
-  const option = page.getByRole('option', { name: /Refine mobile timeline layout/ });
+  const option = page.getByRole('option', { name: /Refine the garden timeline layout/ });
   await expect(option).toBeVisible();
   await expect(option).toHaveAttribute('aria-selected', 'true');
   // §3.12 Axis variant: the row shows the task's project + priority + due.
-  await expect(option).toContainText('Trace');
+  await expect(option).toContainText('Garden Renovation');
   await expect(option).toContainText('Q1');
   await page.keyboard.press('ArrowDown');
   await expect(option).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect(page.locator('.drawer')).toBeVisible();
-  await expect(page.locator('.drawer')).toContainText('Refine mobile timeline layout');
+  await expect(page.locator('.drawer')).toContainText('Refine the garden timeline layout');
 });
 
 test('palette no-results Enter creates a task with the query as title', async ({ page }) => {
@@ -95,7 +95,7 @@ test('board search shows count + mark highlighting; Clear restores the board', a
   await expect(count).toContainText("4 results for 'timeline'");
   // <mark> on the title match (accent-soft + text.primary, never colour
   // alone — the matched text stays text).
-  const card = page.locator('.task-card', { has: page.getByRole('button', { name: 'Refine mobile timeline layout', exact: true }) });
+  const card = page.locator('.task-card', { has: page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }) });
   await expect(card.locator('mark')).toHaveText('timeline');
   await expect(page.locator('.task-card')).toHaveCount(4);
   await page.getByRole('button', { name: 'Clear search' }).click();

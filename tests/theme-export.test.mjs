@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveTheme, isValidTheme, isReducedMotionStored, THEMES } from '../src/theme.mjs';
 import { workspaceToMarkdown, markdownFilename } from '../src/export-markdown.mjs';
-import { demoWorkspace, emptyWorkspace, project, task } from '../src/domain.mjs';
+import { fixtureWorkspace, emptyWorkspace, project, task } from '../src/domain.mjs';
 
 test('theme resolves explicit dark/light regardless of the OS', () => {
   assert.equal(resolveTheme('dark', true), 'dark');
@@ -33,19 +33,19 @@ test('reduced-motion toggle is on only for the stored "reduced" value', () => {
   assert.equal(isReducedMotionStored(''), false);
 });
 
-test('markdown export mirrors the demo workspace', () => {
-  const md = workspaceToMarkdown(demoWorkspace(), '2026-12-09');
+test('markdown export mirrors the fixture workspace', () => {
+  const md = workspaceToMarkdown(fixtureWorkspace(), '2026-12-09');
   assert.match(md, /^# Axis workspace export\n/);
   assert.match(md, /Exported 2026-12-09 · 15 active tasks · 4 projects/);
   // Every project and every task title appears.
-  for (const p of demoWorkspace().projects) assert.ok(md.includes(`## ${p.name}`), `missing project ${p.name}`);
-  for (const t of demoWorkspace().tasks) assert.ok(md.includes(t.title), `missing task ${t.title}`);
+  for (const p of fixtureWorkspace().projects) assert.ok(md.includes(`## ${p.name}`), `missing project ${p.name}`);
+  for (const t of fixtureWorkspace().tasks) assert.ok(md.includes(t.title), `missing task ${t.title}`);
   // Spot checks: status + priority + due date on one line, checklist state, link.
-  assert.ok(md.includes('- [ ] Review API error handling — To do · Do now · Due '));
-  assert.ok(md.includes('- [x] Audit breakpoints'));
-  assert.ok(md.includes('- [ ] Refine spacing'));
-  assert.ok(md.includes('[Trace website](https://trace.ahmdmshazly.me/)'));
-  assert.ok(md.includes('- [x] Define design tokens — Done'));
+  assert.ok(md.includes('- [ ] Review the irrigation layout — To do · Do now · Due '));
+  assert.ok(md.includes('- [x] Measure the bed widths'));
+  assert.ok(md.includes('- [ ] Sketch the layout'));
+  assert.ok(md.includes('[Seed supplier catalogue](https://example.com/seeds)'));
+  assert.ok(md.includes('- [x] Define the planting zones — Done'));
 });
 
 test('markdown export handles empty, personal and archived tasks', () => {

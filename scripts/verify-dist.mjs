@@ -24,8 +24,8 @@ console.log('CAPTURE+PROMOTE+PERSIST OK');
 // projects + section controls
 await page.getByRole('link',{name:'Projects',exact:true}).click();
 await page.getByRole('heading',{name:'Projects',exact:true}).waitFor();
-await page.locator('.project-card').filter({hasText:'Trace'}).click();
-await page.getByRole('heading',{name:'Trace',exact:true}).waitFor();
+await page.locator('.project-card').filter({hasText:'Garden Renovation'}).click();
+await page.getByRole('heading',{name:'Garden Renovation',exact:true}).waitFor();
 console.log('PROJECT OK, section buttons:', await page.getByRole('button',{name:/Move .* up/}).count(), await page.getByRole('button',{name:'Remove'}).count());
 // section remove modal opens (do not confirm)
 const removeBtn = page.getByRole('button',{name:'Remove'}).first();

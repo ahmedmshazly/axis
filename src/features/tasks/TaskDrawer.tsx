@@ -316,8 +316,9 @@ export function TaskDrawer() {
           className="button"
           icon="archive"
           onClick={() => {
-            patch({ archivedAt: stamp() }, 'Task archived');
-            closeDetail();
+            // Slice 17 (G-04): only close when the save applied — a held
+            // cloud save leaves the drawer open with the task intact.
+            if (patch({ archivedAt: stamp() }, 'Task archived')) closeDetail();
           }}
         >
           Archive

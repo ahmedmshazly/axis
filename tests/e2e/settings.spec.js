@@ -1,5 +1,5 @@
 // Slice 14 — Settings (theme system, G-06 skip link, Markdown export).
-// Local-mode preview only (D-28/D-33): no cloud mode, fictional demo data.
+// Local-mode preview only (D-28/D-33): no cloud mode, fictional fixture data.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 
@@ -95,9 +95,9 @@ test('Markdown export downloads a file matching the workspace (D-24)', async ({ 
   await dl.saveAs(path);
   const md = fs.readFileSync(path, 'utf8');
   expect(md).toMatch(/^# Axis workspace export\n/);
-  expect(md).toContain('## Trace');
-  expect(md).toContain('Review API error handling');
-  expect(md).toContain('Refine mobile timeline layout');
+  expect(md).toContain('## Garden Renovation');
+  expect(md).toContain('Review the irrigation layout');
+  expect(md).toContain('Refine the garden timeline layout');
   expect(md).toContain('- [x] Audit breakpoints');
   await expect(page.getByRole('status')).toContainText('Workspace exported as Markdown');
 });
@@ -112,7 +112,7 @@ test('JSON export still works', async ({ page }) => {
   const data = JSON.parse(fs.readFileSync(path, 'utf8'));
   expect(data.tasks).toHaveLength(15);
   expect(data.projects).toHaveLength(4);
-  expect(data.tasks.map((t) => t.title)).toContain('Review API error handling');
+  expect(data.tasks.map((t) => t.title)).toContain('Review the irrigation layout');
   await expect(page.getByRole('status')).toContainText('Workspace exported');
 });
 
@@ -150,18 +150,18 @@ test('Density Compact does not reduce font sizes or touch targets (§1.4)', asyn
   expect(parseFloat(after.cardPad)).toBeLessThan(parseFloat(before.cardPad));
 });
 
-test('Clear demo data needs the §3.29 acknowledgement, then clears', async ({ page }) => {
-  await page.getByRole('button', { name: 'Clear demo data', exact: true }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Clear demo data?' });
+test('Clear sample data needs the §3.29 acknowledgement, then clears', async ({ page }) => {
+  await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Clear sample data?' });
   await expect(dialog).toBeVisible();
   // Initial focus is Cancel, never the destructive action.
   expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Cancel');
-  const confirm = page.getByRole('button', { name: 'Clear demo data', exact: true });
+  const confirm = page.getByRole('button', { name: 'Clear sample data', exact: true });
   await expect(confirm).toBeDisabled();
   await page.getByRole('checkbox', { name: /I understand this can't be undone/ }).check();
   await expect(confirm).toBeEnabled();
   await confirm.click();
-  await expect(page.getByRole('status')).toContainText('Demo data cleared');
+  await expect(page.getByRole('status')).toContainText('Sample data cleared');
   await page.goto('/board');
   await page.getByRole('heading', { name: 'Your board' }).waitFor();
   expect(await page.locator('.task-card').count()).toBe(0);

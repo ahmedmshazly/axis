@@ -248,6 +248,44 @@
   color:var(--muted);
 }
 
+/* Slice 17 (F-04/G-13, §3.25): the first-run welcome panel — in-flow,
+   built from the empty-state primitives (orbit + title + one sentence +
+   one action). Horizontal on desktop, stacked on mobile; the dismiss
+   control sits in the corner so the panel keeps exactly one action. */
+.first-run {
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:24px;
+  padding:20px 24px;
+  margin-bottom:24px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-xl);
+}
+
+.first-run img {
+  width:190px;
+  height:100px;
+  flex:none;
+}
+
+.first-run-copy h2 {
+  margin-bottom:6px;
+}
+
+.first-run-copy p {
+  color:var(--muted);
+  font-size:13px;
+  margin-bottom:12px;
+}
+
+.first-run-dismiss {
+  position:absolute;
+  top:10px;
+  right:10px;
+}
+
 .board-empty p {
   margin:0 0 12px;
 }
@@ -443,6 +481,16 @@
   padding:0;
   border:0;
   background:transparent;
+  /* Slice 17: the <li> is a grid item of the DragList's `display:grid`
+     <ul> (implicit `auto` track, ui.css), so its automatic minimum is
+     its min-content width — a card whose top row is wide (long project
+     name, e.g. "Garden Renovation" + three action buttons) forced the
+     track, and the card, 50px wider than the 178px column, which put a
+     12px horizontal overflow on the board at 1280px. The card itself
+     already has min-width:0 and its content shrinks (the project label
+     is nowrap + overflow:hidden); the <li> must be allowed to shrink
+     too, so the column — not the widest card — sets the width. */
+  min-width:0;
 }
 
 .board-drag-list ul {

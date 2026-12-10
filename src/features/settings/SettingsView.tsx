@@ -159,7 +159,7 @@ export function SettingsView() {
           </label>
           {!remote ? (
             <Button className="button danger" onClick={() => openModal({ type: 'confirm-clear-demo' })}>
-              Clear demo data
+              Clear sample data
             </Button>
           ) : null}
         </div>

@@ -151,19 +151,19 @@ test('Ctrl+K opens the palette from the board and Enter opens the task', async (
   await expect(page.locator('.ui-visually-hidden[aria-live="polite"]')).toContainText('1 result');
   await page.keyboard.press('Enter');
   await expect(page.locator('.drawer')).toBeVisible();
-  await expect(page.locator('.drawer')).toContainText('Refine mobile timeline layout');
+  await expect(page.locator('.drawer')).toContainText('Refine the garden timeline layout');
 });
 
 test('Drag and drop: keyboard pickup, move, drop, and Escape cancel', async ({ page }) => {
-  const handle = page.getByRole('button', { name: 'Reorder Review API error handling' });
+  const handle = page.getByRole('button', { name: 'Reorder Review the irrigation layout' });
   await handle.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.ui-drag-announce')).toContainText('Picked up Review API error handling');
+  await expect(page.locator('.ui-drag-announce')).toContainText('Picked up Review the irrigation layout');
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('.ui-drag-announce')).toContainText('Moved Review API error handling to position 3 of 3');
+  await expect(page.locator('.ui-drag-announce')).toContainText('Moved Review the irrigation layout to position 3 of 3');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('harness-dnd-order')).toContainText(
-    'Order: Write launch notes | Plan quarterly offsite | Review API error handling',
+    'Order: Write launch notes | Plan quarterly offsite | Review the irrigation layout',
   );
   // Escape cancels and restores the order.
   await page.getByRole('button', { name: 'Reorder Write launch notes' }).focus();
@@ -172,7 +172,7 @@ test('Drag and drop: keyboard pickup, move, drop, and Escape cancel', async ({ p
   await page.keyboard.press('Escape');
   await expect(page.locator('.ui-drag-announce')).toContainText('Reorder cancelled');
   await expect(page.getByTestId('harness-dnd-order')).toContainText(
-    'Order: Write launch notes | Plan quarterly offsite | Review API error handling',
+    'Order: Write launch notes | Plan quarterly offsite | Review the irrigation layout',
   );
 });
 
@@ -181,7 +181,7 @@ test('Drag and drop: pointer drag moves the row', async ({ page }) => {
   const last = page.locator('.ui-drag-item').last();
   await first.dragTo(last);
   await expect(page.getByTestId('harness-dnd-order')).toContainText(
-    'Order: Review API error handling | Plan quarterly offsite | Write launch notes',
+    'Order: Review the irrigation layout | Plan quarterly offsite | Write launch notes',
   );
 });
 
@@ -200,8 +200,8 @@ test('Sortable table: click to sort ascending, descending, and back', async ({ p
 });
 
 test('G-18: Task status and Project status are distinct, no bare Status', async ({ page }) => {
-  await page.goto('/projects/trace');
-  await page.locator('.row-title').filter({ hasText: 'Review API error handling' }).click();
+  await page.goto('/projects/garden');
+  await page.locator('.row-title').filter({ hasText: 'Review the irrigation layout' }).click();
   await expect(page.locator('.drawer')).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Task status', exact: true })).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Project status', exact: true })).toHaveCount(1);

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // `src/app.mjs` raw in the browser; TSX sources cannot be served that way,
 // so the harness (`preview/`) was deleted with the migration.
 // SPA fallback: a path with no file extension (a deep link such as
-// `/board` or `/projects/trace`) serves `dist/index.html` so the router
+// `/board` or `/projects/garden`) serves `dist/index.html` so the router
 // can take over; a missing file WITH an extension is a real 404.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = path.join(root, 'dist');

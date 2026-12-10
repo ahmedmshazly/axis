@@ -143,4 +143,88 @@ export function applyDoneAgePolicy(workspace,now=new Date()){const days=workspac
 /** @returns {Workspace} */
 export function emptyWorkspace(){return {schemaVersion:1,settings:defaultSettings(),tasks:[],projects:[]};}
 /** @returns {Workspace} */
-export function demoWorkspace(){const ps=[project({id:'trace',name:'Trace',color:'mint',description:'A quiet place to keep a record of moments.',objective:'Ship a thoughtful, reliable timeline.',sections:[{id:'trace-build',name:'Engineering'},{id:'trace-release',name:'Release'}],links:[{id:'tr1',title:'Trace website',url:'https://trace.ahmdmshazly.me/'},{id:'tr2',title:'Source repository',url:'https://github.com/ahmedmshazly/trace-app'}],favorite:true}),project({id:'career',name:'Career',color:'blue',description:'Build a stronger professional portfolio.',sections:[{id:'career-1',name:'Applications'}],favorite:true}),project({id:'research',name:'Research',color:'violet',description:'Read deeply and turn ideas into understanding.',sections:[{id:'research-1',name:'Reading queue'}]}),project({id:'content',name:'Content studio',color:'amber',description:'Publish thoughtful engineering explanations.',sections:[{id:'content-1',name:'Production'}]})];const ts=[['Review backup and restore runbook','trace','backlog',true,false],['Outline next research deep dive','research','backlog',true,false],['Explore new portfolio case study','career','backlog',false,false],['Review API error handling','trace','todo',true,true,0],['Prepare application materials','career','todo',true,true,1],['Read distributed systems paper','research','todo',true,false,4],['Organize production references','content','todo',false,true,2],['Refine mobile timeline layout','trace','progress',true,true,0],['Draft technical article outline','content','progress',true,false,3],['Wait for portfolio feedback','career','waiting',true,false],['Confirm publishing schedule','content','waiting',false,true],['Define design tokens','trace','done',true,false],['Collect paper references','research','done',true,false],['Clean up bookmarks',null,'backlog',null,null],['An idea for a new explainer',null,'todo',null,null]];return {schemaVersion:1,settings:defaultSettings(),projects:ps,tasks:ts.map((x,i)=>task({id:`demo-${i}`,title:x[0],projectId:x[1],sectionId:ps.find(p=>p.id===x[1])?.sections[0]?.id||null,status:x[2],important:x[3],urgent:x[4],due:x[5]===undefined?'':dateOffset(x[5]),order:(i+1)*1024,inbox:i===14,completedAt:x[2]==='done'?stamp():null,checklist:i===7?[{id:'a',title:'Audit breakpoints',done:true},{id:'b',title:'Refine spacing',done:false},{id:'c',title:'Verify touch targets',done:false}]:[],description:i===7?'Make the timeline feel natural on smaller screens without sacrificing readability.':'',waitingReason:x[2]==='waiting'?'Waiting for an external response':''}))};}
+// Slice 17 (F-04/G-13, D-7): the first-run sample workspace. Neutral
+// fictional fixtures only — no real person, product, site or repository
+// anywhere in it. The two links point at example.com (the reserved
+// example domain) so no fixture link can ever resolve to a real site.
+// Shape is deliberately identical to the old demo workspace (4 projects,
+// 15 tasks, same statuses/flags/due offsets) so the e2e suite's counts
+// still hold: 14 tasks on the board (1 inbox-only), 4 tasks matching
+// "timeline" via the Garden Renovation objective, 1 matching "Refine".
+export function fixtureWorkspace() {
+  const ps = [
+    project({
+      id: 'garden', name: 'Garden Renovation', color: 'mint',
+      description: 'Turn the back garden into a place to sit and grow food.',
+      objective: 'Ship a thoughtful, reliable timeline.',
+      sections: [{ id: 'garden-plan', name: 'Planning' }, { id: 'garden-build', name: 'Build' }],
+      links: [
+        { id: 'gd1', title: 'Seed supplier catalogue', url: 'https://example.com/seeds' },
+        { id: 'gd2', title: 'Planting calendar', url: 'https://example.com/planting-calendar' },
+      ],
+      favorite: true,
+    }),
+    project({
+      id: 'books', name: 'Book Club', color: 'blue',
+      description: 'Read one book a month and talk about it properly.',
+      sections: [{ id: 'books-1', name: 'Reading list' }], favorite: true,
+    }),
+    project({
+      id: 'language', name: 'Language Practice', color: 'violet',
+      description: 'A little every day, and a record of what sticks.',
+      sections: [{ id: 'language-1', name: 'Vocabulary' }],
+    }),
+    project({
+      id: 'studio', name: 'Home Studio', color: 'amber',
+      description: 'Set up a small corner for making things.',
+      sections: [{ id: 'studio-1', name: 'Production' }],
+    }),
+  ];
+  const ts = [
+    ['Review the watering schedule', 'garden', 'backlog', true, false],
+    ['Outline the next phrase list', 'language', 'backlog', true, false],
+    ['Find a book for next month', 'books', 'backlog', false, false],
+    ['Review the irrigation layout', 'garden', 'todo', true, true, 0],
+    ['Prepare discussion notes', 'books', 'todo', true, true, 1],
+    ['Read the next chapter', 'language', 'todo', true, false, 4],
+    ['Organize the tool shelf', 'studio', 'todo', false, true, 2],
+    ['Refine the garden timeline layout', 'garden', 'progress', true, true, 0],
+    ['Draft the workshop outline', 'studio', 'progress', true, false, 3],
+    ['Wait for the book delivery', 'books', 'waiting', true, false],
+    ['Confirm the workshop date', 'studio', 'waiting', false, true],
+    ['Define the planting zones', 'garden', 'done', true, false],
+    ['Collect useful phrases', 'language', 'done', true, false],
+    ['Tidy the garden shed', null, 'backlog', null, null],
+    ['An idea for a herb bed', null, 'todo', null, null],
+  ];
+  return {
+    schemaVersion: 1,
+    settings: defaultSettings(),
+    projects: ps,
+    tasks: ts.map((x, i) =>
+      task({
+        id: `fixture-${i}`,
+        title: x[0],
+        projectId: x[1],
+        sectionId: ps.find((p) => p.id === x[1])?.sections[0]?.id || null,
+        status: x[2],
+        important: x[3],
+        urgent: x[4],
+        due: x[5] === undefined ? '' : dateOffset(x[5]),
+        order: (i + 1) * 1024,
+        inbox: i === 14,
+        completedAt: x[2] === 'done' ? stamp() : null,
+        checklist:
+          i === 7
+            ? [
+                { id: 'a', title: 'Measure the bed widths', done: true },
+                { id: 'b', title: 'Sketch the layout', done: false },
+                { id: 'c', title: 'Check the light', done: false },
+              ]
+            : [],
+        description: i === 7 ? 'Make the beds easy to reach without wasting space.' : '',
+        waitingReason: x[2] === 'waiting' ? 'Waiting for an external response' : '',
+      }),
+    ),
+  };
+}

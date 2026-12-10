@@ -53,8 +53,8 @@ await page.locator('.view-switch').getByRole('button', { name: 'Board', exact: t
 await page.locator('.nav-item').filter({ hasText: 'Projects' }).click();
 await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
 results.push(await runAxe('projects-dark'));
-await page.locator('.project-card').filter({ hasText: 'Trace' }).click();
-await page.getByRole('heading', { name: 'Trace', exact: true }).waitFor();
+await page.locator('.project-card').filter({ hasText: 'Garden Renovation' }).click();
+await page.getByRole('heading', { name: 'Garden Renovation', exact: true }).waitFor();
 results.push(await runAxe('project-dark'));
 // Task drawer
 await page.locator('.task-row .row-title').first().click();

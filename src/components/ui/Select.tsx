@@ -19,6 +19,11 @@ export interface SelectProps {
   /** Accessible name (set by `Field` via cloneElement, or directly). */
   'aria-label'?: string;
   ariaLabel?: string;
+  // Slice 17 (F-13/G-04): `Field` wires the error contract through
+  // these — the trigger carries `aria-invalid` + `aria-describedby`
+  // pointing at the field's error/helper text.
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
   disabled?: boolean;
   placeholder?: string;
 }
@@ -35,7 +40,16 @@ export function Select({ value, onChange, options, disabled, placeholder, ...res
         </span>
       }
     >
-      <SelectImpl value={value} onChange={onChange} options={options} ariaLabel={label} disabled={disabled} placeholder={placeholder} />
+      <SelectImpl
+        value={value}
+        onChange={onChange}
+        options={options}
+        ariaLabel={label}
+        describedBy={rest['aria-describedby']}
+        invalid={rest['aria-invalid']}
+        disabled={disabled}
+        placeholder={placeholder}
+      />
     </Suspense>
   );
 }

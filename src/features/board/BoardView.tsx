@@ -39,7 +39,7 @@ import { Icon } from '../../components/icons.js';
 import { Button, DragList, Select } from '../../components/ui/index.js';
 import type { DragItem, DragRenderApi } from '../../components/ui/index.js';
 import { reorderDiff, windowItems } from '../../components/ui/dnd-utils.mjs';
-import { PageTitle } from '../../components/rows.js';
+import { EmptyState, PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
 
 const DEFAULTS: Record<string, string> = { project: 'all', priority: 'all', view: 'board', backlog: '1', done: '1', q: '' };
@@ -50,7 +50,7 @@ const VIRTUALIZE_AT = 200;
 const COLUMN_WINDOW = 40;
 
 export function BoardView() {
-  const { data, density, move, reorder, setQuadrant, navigateTo, openCapture, openDetail, askDelete } = useAxis();
+  const { data, density, move, reorder, setQuadrant, navigateTo, openCapture, openDetail, askDelete, firstRun, dismissFirstRun, resolvedTheme } = useAxis();
   const [params, setParams] = useSearchParams();
   const [mobileStatus, setMobileStatus] = useState('todo');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -147,6 +147,12 @@ export function BoardView() {
     () => STATUSES.filter(([v]) => (showBacklog || v !== 'backlog') && (showDone || v !== 'done')),
     [showBacklog, showDone],
   );
+  // Slice 17 (F-04/G-13, §3.25): the real empty board — zero active tasks
+  // (archived excluded) with no search or filter narrowing it. Distinct
+  // from the first-run panel: the panel is for a fresh sample workspace,
+  // this is for a workspace the user has emptied.
+  const activeTasks = useMemo(() => data.tasks.filter((t) => !t.archivedAt).length, [data.tasks]);
+  const isTrulyEmpty = activeTasks === 0 && !settledQuery && filterProject === 'all' && priority === 'all';
 
   const columnTasks = useMemo(() => {
     const byStatus: Record<string, Task[]> = {};
@@ -336,6 +342,26 @@ export function BoardView() {
         }
       />
 
+      {firstRun ? (
+        // Slice 17 (F-04/G-13, §3.25): the first-run state — in-flow, built
+        // from the empty-state primitives (orbit + title + one sentence +
+        // one action), not a tour overlay. It shows only while the seeded
+        // sample workspace is untouched; dismissing it, clearing the
+        // samples, importing, or recovering from corrupt data ends the
+        // first run. Never announced as an error.
+        <section className="first-run" aria-labelledby="first-run-title">
+          <img src={'/brand/empty-orbit' + (resolvedTheme === 'light' ? '-light' : '') + '.svg'} alt="" aria-hidden="true" />
+          <div className="first-run-copy">
+            <h2 id="first-run-title">Welcome to Axis</h2>
+            <p>This is a sample workspace — explore it freely, then clear the samples in Settings and make it yours.</p>
+            <Button className="button primary" onClick={() => openCapture()}>
+              Capture your first task
+            </Button>
+          </div>
+          <Button className="icon-button first-run-dismiss" icon="x" ariaLabel="Dismiss welcome" onClick={dismissFirstRun} />
+        </section>
+      ) : null}
+
       <div className="focus-strip">
         <div className="focus-label">
           <Icon name="target" size={19} />
@@ -486,6 +512,21 @@ export function BoardView() {
             Clear search
           </Button>
         </div>
+      ) : !firstRun && isTrulyEmpty ? (
+        // Slice 17 (F-04/G-13, §3.25): the real empty board — the §3.25
+        // empty state with one action. Not shown during the first run
+        // (the welcome panel owns that state) and not shown when a
+        // search/filter is narrowing the board (those have their own
+        // empty states above).
+        <EmptyState
+          title="Your board is empty"
+          sub="Nothing here yet — capture your first task to get started."
+          action={
+            <Button className="button primary" onClick={() => openCapture()}>
+              Capture your first task
+            </Button>
+          }
+        />
       ) : matrix ? (
         <div className="matrix-grid">
           {QUADRANTS.slice(0, 4).map(([q, l, d]) => {

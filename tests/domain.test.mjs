@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,demoWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,foldSearch,splitHighlight,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem,tryRestoreWorkspace,pickRestorableCopy,deleteTask,deleteProject,validateRecurrenceEnd,daysBetween} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,fixtureWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,foldSearch,splitHighlight,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem,tryRestoreWorkspace,pickRestorableCopy,deleteTask,deleteProject,validateRecurrenceEnd,daysBetween} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
@@ -6,7 +6,7 @@ test('project completion excludes archive',()=>{let p=project({name:'P'});assert
 test('project progress edge cases: empty project is 0 of 0, all done is 100% (Slice 11)',()=>{let p=project({name:'P'});assert.deepEqual(progress([],p.id),{done:0,total:0,percent:0});assert.deepEqual(progress([task({projectId:p.id,status:'done'}),task({projectId:p.id,status:'done'})],p.id),{done:2,total:2,percent:100});assert.deepEqual(progress([task({projectId:p.id,status:'done'}),task({projectId:p.id}),task({projectId:p.id}),task({projectId:'other',status:'done'})],p.id),{done:1,total:3,percent:33});});
 test('focus excludes blocked, inbox and archived projects',()=>{let p=project({name:'P',status:'archived'}),a=task({title:'A',pinned:true}),b=task({title:'B',pinned:true,status:'waiting'}),c=task({title:'C',projectId:p.id}),d=task({title:'D',inbox:true});assert.deepEqual(focus([a,b,c,d],[p]).map(x=>x.task.id),[a.id]);});
 test('only safe web URL schemes',()=>{assert.equal(safeUrl('javascript:alert(1)'),null);assert.equal(safeUrl('https://u:p@example.com'),null);assert.equal(safeUrl('https://example.com'),'https://example.com/');});
-test('fixtures validate and missing project rejected',()=>{assert.ok(validateWorkspace(demoWorkspace()));assert.ok(validateWorkspace(emptyWorkspace()));assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[task({title:'A',projectId:'missing'})]}));});
+test('fixtures validate and missing project rejected',()=>{assert.ok(validateWorkspace(fixtureWorkspace()));assert.ok(validateWorkspace(emptyWorkspace()));assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[task({title:'A',projectId:'missing'})]}));});
 test('Cairo date boundary and day arithmetic',()=>{assert.equal(today('Africa/Cairo',new Date('2026-12-08T22:30:00Z')),'2026-12-09');assert.equal(dateOffset(1,new Date('2026-12-08T22:30:00Z')),'2026-12-10');});
 
 test('section reorder moves one step and stops at ends',()=>{const a={id:'a',name:'A'},b={id:'b',name:'B'};const ps=[project({id:'p',name:'P',sections:[a,b]})];assert.deepEqual(moveSection(ps,'p','b',-1)[0].sections.map(s=>s.id),['b','a']);assert.deepEqual(moveSection(ps,'p','a',-1)[0].sections.map(s=>s.id),['a','b']);assert.deepEqual(moveSection(ps,'p','b',1)[0].sections.map(s=>s.id),['a','b']);});
@@ -16,7 +16,7 @@ test('search covers project notes, section name and link url',()=>{const ps=[pro
 test('search covers title, description, project fields and checklist titles',()=>{const ps=[project({id:'p',name:'P',description:'quokka plan',objective:'otter goal'})];const a=task({title:'Alpha',description:'bravo detail',projectId:'p',checklist:[{id:'c',title:'charlie step',done:false}]});assert.ok(matchTask(a,'alpha',ps));assert.ok(matchTask(a,'BRAVO',ps));assert.ok(matchTask(a,'quokka',ps));assert.ok(matchTask(a,'otter',ps));assert.ok(matchTask(a,'charlie',ps));assert.ok(matchTask(a,'  alpha  ',ps));assert.ok(!matchTask(a,'delta',ps));assert.ok(matchTask(a,'',ps));});
 test('search is diacritic-insensitive (Slice 16, §3.15)',()=>{assert.equal(foldSearch('Café'), 'cafe');assert.equal(foldSearch('NAÏVE'), 'naive');const a=task({title:'Visit the café',description:'résumé review'});assert.ok(matchTask(a,'cafe',[]));assert.ok(matchTask(a,'CAFE',[]));assert.ok(matchTask(a,'resume',[]));assert.ok(matchTask(a,'café',[]));assert.ok(!matchTask(a,'coffee',[]));});
 test('splitHighlight marks the first folded match and keeps original characters',()=>{
-  assert.deepEqual(splitHighlight('Refine mobile timeline layout', 'timeline'), [{text:'Refine mobile ', match:false},{text:'timeline', match:true},{text:' layout', match:false}]);
+  assert.deepEqual(splitHighlight('Refine the garden timeline layout', 'timeline'), [{text:'Refine the garden ', match:false},{text:'timeline', match:true},{text:' layout', match:false}]);
   assert.deepEqual(splitHighlight('Visit the café', 'cafe'), [{text:'Visit the ', match:false},{text:'café', match:true}]);
   assert.deepEqual(splitHighlight('Visit the café', 'CAFÉ'), [{text:'Visit the ', match:false},{text:'café', match:true}]);
   assert.deepEqual(splitHighlight('Timeline first', 'time'), [{text:'Time', match:true},{text:'line first', match:false}]);
@@ -70,7 +70,7 @@ test('settings default to 30 days and reminders off, and normalize repairs missi
   assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:400},projects:[],tasks:[]}).settings.doneAgeDays,30);
   assert.equal(normalizeWorkspace({schemaVersion:1,settings:'nope',projects:[],tasks:[]}).settings.doneAgeDays,30);
   assert.equal(normalizeWorkspace(emptyWorkspace()).settings.doneAgeDays,30);
-  assert.equal(normalizeWorkspace(demoWorkspace()).settings.doneAgeDays,30);
+  assert.equal(normalizeWorkspace(fixtureWorkspace()).settings.doneAgeDays,30);
 });
 test('settings validation accepts absent settings and rejects bad values',()=>{
   assert.ok(validateWorkspace({schemaVersion:1,projects:[],tasks:[]}));
@@ -191,7 +191,7 @@ test('checklist adding trims, appends unchecked, and ignores empty input',()=>{
 });
 
 test('corrupt restore: readable copy restores, garbage and invalid workspaces do not',()=>{
-  const good=demoWorkspace();
+  const good=fixtureWorkspace();
   const raw=JSON.stringify(good);
   assert.equal(tryRestoreWorkspace(raw).tasks.length,good.tasks.length);
   assert.throws(()=>tryRestoreWorkspace('{this is not json!!!'));
@@ -287,8 +287,8 @@ test('focus reasons come from the task, never the quadrant',()=>{
   assert.equal(reasonOf(task({title:'Sched',scheduled:'2026-12-10'})),'Scheduled today');
   assert.equal(reasonOf(task({title:'Doing',status:'progress'})),'In progress');
   assert.equal(reasonOf(task({title:'Future',due:'2026-12-20'})),'Due 2026-12-20');
-  const p=project({id:'p',name:'Trace'});
-  assert.equal(reasonOf(task({title:'Proj',projectId:'p'}),[p]),'In Trace');
+  const p=project({id:'p',name:'Garden Renovation'});
+  assert.equal(reasonOf(task({title:'Proj',projectId:'p'}),[p]),'In Garden Renovation');
   assert.equal(reasonOf(task({title:'Plain'})),'Ready to work on');
   // Most time-specific reason wins when several apply.
   assert.equal(reasonOf(task({title:'Both',due:'2026-12-08',pinned:true})),'Overdue by 2 days');

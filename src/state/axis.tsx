@@ -10,7 +10,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, demoWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace } from '../domain.mjs';
+import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace } from '../domain.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
 import { classifySave, SAVE_HOLD_MESSAGE } from './save-queue.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
@@ -19,12 +19,40 @@ import { labelQ, statusLabel } from '../components/format.js';
 
 const storageKey = 'axis.workspace.v1';
 const corruptPrefix = storageKey + '.corrupt.';
+// Slice 17 (F-04/G-13): first-run marker. Set to '1' when the fixture
+// workspace is seeded (no stored data on this browser); set to 'seen'
+// when the user dismisses the welcome panel, clears the samples, imports
+// a workspace, or recovers from corrupt data. Local mode only — in cloud
+// mode a stored flag cannot tell a new account from a cleared one, so the
+// panel never shows there (Slice 18 / Phase 5 follow-up).
+const firstRunKey = 'axis.firstRun';
+
+function markFirstRunSeen() {
+  try {
+    localStorage.setItem(firstRunKey, 'seen');
+  } catch {
+    // private mode: the panel shows again next session; harmless.
+  }
+}
 
 function readLocal(): { data: Workspace; corrupt: { key: string; raw: string | null } | null } {
   let s: string | null = null;
   try {
     s = localStorage.getItem(storageKey);
-    return { data: s ? validateWorkspace(JSON.parse(s)) : demoWorkspace(), corrupt: null };
+    if (!s) {
+      // First launch on this browser: seed the fictional fixture and
+      // mark the first run so the board can show the welcome panel. A
+      // flag the user already set to 'seen' (dismissed, cleared,
+      // imported, recovered) is never reset — otherwise the panel would
+      // return on every reload that precedes the first save, because the
+      // seeded fixture is only written to storage on the next commit.
+      try {
+        if (localStorage.getItem(firstRunKey) !== 'seen') localStorage.setItem(firstRunKey, '1');
+      } catch {
+        // private mode: no flag, no panel; the fixture still seeds.
+      }
+    }
+    return { data: s ? validateWorkspace(JSON.parse(s)) : fixtureWorkspace(), corrupt: null };
   } catch {
     let key: string | null = null;
     if (s) {
@@ -121,10 +149,20 @@ export interface AxisContextValue {
   error: string | null;
   detail: string | null;
   modal: ModalState | null;
-  commit: (updater: Workspace | ((w: Workspace) => Workspace), message?: string | null, undo?: boolean) => void;
+  // Slice 17 (F-04/G-13): first-run state (local mode only — see
+  // `firstRunKey`). `commit` returns whether the edit was applied: false
+  // means held (cloud save in flight) or rejected (invalid workspace) —
+  // the caller must NOT close its modal/drawer then, so the draft is kept
+  // for a retry (G-04).
+  commit: (updater: Workspace | ((w: Workspace) => Workspace), message?: string | null, undo?: boolean) => boolean;
+  firstRun: boolean;
+  dismissFirstRun: () => void;
   notify: (message: string, undo?: (() => void) | null) => void;
-  patchTask: (id: string, patch: Partial<Task>, message?: string) => void;
-  patchProject: (id: string, patch: Partial<Project>, message?: string) => void;
+  // Slice 17: patchTask/patchProject return commit's boolean (true =
+  // applied, false = held/rejected) so callers that close UI on a save
+  // can keep the draft open instead (G-04).
+  patchTask: (id: string, patch: Partial<Task>, message?: string) => boolean;
+  patchProject: (id: string, patch: Partial<Project>, message?: string) => boolean;
   move: (id: string, status: Status, before?: string | null) => void;
   // Slice 9 — within-column reorder only: re-ranks a task without the
   // `move` done-path (which would complete the task and spawn a recurrence
@@ -216,6 +254,20 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
+  // Slice 17 (F-04/G-13): first-run panel state. Read after `stored`
+  // above so the seed in `readLocal()` has already run. Cloud mode never
+  // shows the panel (see `firstRunKey`).
+  const [firstRun, setFirstRun] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(firstRunKey) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const dismissFirstRun = useCallback(() => {
+    markFirstRunSeen();
+    setFirstRun(false);
+  }, []);
 
   // Latest-value refs: the class read `this.state` in its callbacks; the
   // hooks equivalents read these so a callback never sees a stale render.
@@ -273,13 +325,16 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   }, []);
 
   const commit = useCallback(
-    (updater: Workspace | ((w: Workspace) => Workspace), message: string | null = '', undo = false) => {
+    (updater: Workspace | ((w: Workspace) => Workspace), message: string | null = '', undo = false): boolean => {
       // Slice 10: the save-queue decision lives in `save-queue.mjs` so it
       // is unit-tested; a held edit is refused with a message, never
       // silently dropped, and the drawer keeps the draft for a retry.
+      // Slice 17 (G-04): the refusal is now a return value, so every
+      // caller that would close its modal/drawer can keep the draft open
+      // instead of closing on a save that never happened.
       if (classifySave(!!remote, savingRef.current) === 'hold') {
         notify(SAVE_HOLD_MESSAGE);
-        return;
+        return false;
       }
       const before = dataRef.current;
       const next = typeof updater === 'function' ? updater(before) : updater;
@@ -288,7 +343,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         if (!remote) localStorage.setItem(storageKey, JSON.stringify(next));
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
-        return;
+        return false;
       }
       dataRef.current = next;
       setData(next);
@@ -319,12 +374,13 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       } else if (message) {
         notify(message, undo ? makeUndo : null);
       }
+      return true;
     },
     [remote, notify],
   );
 
   const patchTask = useCallback(
-    (id: string, patch: Partial<Task>, message = '') =>
+    (id: string, patch: Partial<Task>, message = ''): boolean =>
       commit(
         (w) => ({ ...w, tasks: w.tasks.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: stamp() } : t)) }),
         message,
@@ -334,7 +390,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   );
 
   const patchProject = useCallback(
-    (id: string, patch: Partial<Project>, message = '') =>
+    (id: string, patch: Partial<Project>, message = ''): boolean =>
       commit(
         (w) => ({ ...w, projects: w.projects.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: stamp() } : p)) }),
         message,
@@ -421,23 +477,28 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     if (!m || !m.title?.trim()) return;
     const t = makeTask({
       title: m.title.trim(),
-      status: m.status ?? 'todo',
+      // Slice 17 (F-09/G-15): the inbox rule is enforced here as well as
+      // in the modal — an inbox task is always Backlog, whatever the
+      // modal state holds. The modal displays the same rule.
+      status: m.inbox ? 'backlog' : (m.status ?? 'todo'),
       projectId: m.projectId ?? null,
       sectionId: m.sectionId ?? null,
       inbox: m.inbox ?? true,
       completedAt: m.status === 'done' ? stamp() : null,
     });
-    commit((w) => ({ ...w, tasks: [...w.tasks, t] }), 'Task captured', true);
-    closeModal();
+    // Slice 17 (G-04): only close when the save actually applied — a
+    // held cloud save leaves the modal open with the title intact.
+    if (commit((w) => ({ ...w, tasks: [...w.tasks, t] }), 'Task captured', true)) closeModal();
   }, [commit, closeModal]);
 
   const createProject = useCallback(() => {
     const m = modalRef.current;
     if (!m || !m.name?.trim()) return;
     const p = makeProject({ name: m.name.trim(), description: m.description || '', color: m.color || 'mint' });
-    commit((w) => ({ ...w, projects: [...w.projects, p] }), 'Project created', true);
-    closeModal();
-    navigateTo(`/projects/${p.id}`);
+    if (commit((w) => ({ ...w, projects: [...w.projects, p] }), 'Project created', true)) {
+      closeModal();
+      navigateTo(`/projects/${p.id}`);
+    }
   }, [commit, closeModal, navigateTo]);
 
   const closeDetail = useCallback(() => {
@@ -504,21 +565,27 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const confirmDelete = useCallback(() => {
     const m = modalRef.current;
     if (!m || m.type !== 'confirm-delete') return;
+    // Slice 17 (G-04): only navigate/close when the delete actually
+    // applied — a held cloud save leaves the confirmation open with the
+    // task/project (and its drawer) intact for a retry.
     if (m.kind === 'task') {
-      if (detail === m.id) closeDetail();
-      commit((w) => deleteTask(w, m.id as string), 'Task deleted');
-    } else {
-      // Project delete reads the current project from the route: the class
-      // compared `this.state.projectId`; the router equivalent is the
-      // pathname.
-      if (window.location.pathname === `/projects/${m.id}`) navigateTo('/projects');
-      if (detail) {
-        const t = dataRef.current.tasks.find((x) => x.id === detail);
-        if (t?.projectId === m.id) closeDetail();
+      if (commit((w) => deleteTask(w, m.id as string), 'Task deleted')) {
+        if (detail === m.id) closeDetail();
+        closeModal();
       }
-      commit((w) => deleteProject(w, m.id as string), 'Project deleted');
+    } else {
+      if (commit((w) => deleteProject(w, m.id as string), 'Project deleted')) {
+        // Project delete reads the current project from the route: the class
+        // compared `this.state.projectId`; the router equivalent is the
+        // pathname.
+        if (window.location.pathname === `/projects/${m.id}`) navigateTo('/projects');
+        if (detail) {
+          const t = dataRef.current.tasks.find((x) => x.id === detail);
+          if (t?.projectId === m.id) closeDetail();
+        }
+        closeModal();
+      }
     }
-    closeModal();
   }, [commit, closeDetail, detail, navigateTo, closeModal]);
 
   // Theme: resolve the stored preference and follow the OS live while it
@@ -604,15 +671,23 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       setRestoreError('That saved copy could not be read either. It has been kept — you can start fresh below.');
       return;
     }
-    commit(found.data, 'Workspace restored', true);
-    setCorrupt(null);
-    setRestoreError(null);
+    if (commit(found.data, 'Workspace restored', true)) {
+      // The restored workspace is the user's own data, not the fixture.
+      markFirstRunSeen();
+      setFirstRun(false);
+      setCorrupt(null);
+      setRestoreError(null);
+    }
   }, [commit]);
 
   const startFresh = useCallback(() => {
-    commit(emptyWorkspace(), 'Started with an empty workspace');
-    setCorrupt(null);
-    setRestoreError(null);
+    if (commit(emptyWorkspace(), 'Started with an empty workspace')) {
+      // An empty workspace is a real empty state, not a first run.
+      markFirstRunSeen();
+      setFirstRun(false);
+      setCorrupt(null);
+      setRestoreError(null);
+    }
   }, [commit]);
 
   const importData = useCallback(
@@ -741,6 +816,11 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     detail,
     modal,
     commit,
+    // Slice 17: the welcome panel shows only in local mode (see
+    // `firstRunKey`) — a cloud workspace cannot be told apart from a
+    // cleared one by a local flag.
+    firstRun: firstRun && !remote,
+    dismissFirstRun,
     notify,
     patchTask,
     patchProject,

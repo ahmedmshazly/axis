@@ -1,43 +1,43 @@
 // Slice 11 e2e: project cards as links, project-page Tabs keyboard
-// behaviour, F-10 grammar, G-18 row labels, and the /projects/trace
+// behaviour, F-10 grammar, G-18 row labels, and the /projects/garden
 // 390px overflow regression.
 import { test, expect } from '@playwright/test';
 
 test('project card is a link and the ⋯ menu is a separate button (no nested interactive elements)', async ({ page }) => {
   await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
-  const card = page.locator('.project-card').filter({ hasText: 'Trace' });
+  const card = page.locator('.project-card').filter({ hasText: 'Garden Renovation' });
   // Exactly one link in the card (the body); the menu is a button, not a link.
   await expect(card.getByRole('link')).toHaveCount(1);
-  await expect(card.getByRole('button', { name: 'More actions for Trace' })).toHaveCount(1);
+  await expect(card.getByRole('button', { name: 'More actions for Garden Renovation' })).toHaveCount(1);
   const nested = await card.evaluate((el) => ({
     buttonInsideLink: [...el.querySelectorAll('a')].some((a) => a.querySelector('button')),
-    menuInsideLink: !!el.querySelector('button[aria-label="More actions for Trace"]')?.closest('a'),
+    menuInsideLink: !!el.querySelector('button[aria-label="More actions for Garden Renovation"]')?.closest('a'),
     linkInsideButton: [...el.querySelectorAll('button')].some((b) => b.querySelector('a')),
   }));
   expect(nested).toEqual({ buttonInsideLink: false, menuInsideLink: false, linkInsideButton: false });
   // Clicking the card body navigates; the menu button does not navigate.
   await card.getByRole('link').click();
   await expect(page).toHaveURL(/\/projects\/trace$/);
-  await expect(page.getByRole('heading', { name: 'Trace', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Garden Renovation', exact: true })).toBeVisible();
 });
 
 test('project card link and ⋯ menu both work from the keyboard', async ({ page }) => {
   await page.goto('/projects');
-  const card = page.locator('.project-card').filter({ hasText: 'Trace' });
+  const card = page.locator('.project-card').filter({ hasText: 'Garden Renovation' });
   await card.getByRole('link').focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/projects\/trace$/);
   await page.goto('/projects');
-  await card.getByRole('button', { name: 'More actions for Trace' }).focus();
+  await card.getByRole('button', { name: 'More actions for Garden Renovation' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem', { name: 'Open', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 });
 
 test('project tabs: Arrow/Home/End move and select, Tab enters the panel', async ({ page }) => {
-  await page.goto('/projects/trace');
-  await expect(page.getByRole('heading', { name: 'Trace', exact: true })).toBeVisible();
+  await page.goto('/projects/garden');
+  await expect(page.getByRole('heading', { name: 'Garden Renovation', exact: true })).toBeVisible();
   const work = page.getByRole('tab', { name: 'Work', exact: true });
   const resources = page.getByRole('tab', { name: 'Resources', exact: true });
   const notes = page.getByRole('tab', { name: 'Notes', exact: true });
@@ -75,7 +75,7 @@ test('project tabs: Arrow/Home/End move and select, Tab enters the panel', async
 });
 
 test('project tabs: mouse click selects and the panel follows', async ({ page }) => {
-  await page.goto('/projects/trace');
+  await page.goto('/projects/garden');
   await page.getByRole('tab', { name: 'Resources', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Resources', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tabpanel', { name: 'Resources' })).toBeVisible();
@@ -99,25 +99,25 @@ test('harness Tabs keyboard behaviour matches the product tabs', async ({ page }
 test('F-10: section/link counts use singular for 1 (copy check)', async ({ page }) => {
   await page.goto('/projects');
   const footer = (name) => page.locator('.project-card').filter({ hasText: name }).locator('.project-card-footer');
-  await expect(footer('Trace')).toContainText('2 sections · 2 links');
+  await expect(footer('Garden Renovation')).toContainText('2 sections · 2 links');
   await expect(footer('Career')).toContainText('1 section · 0 links');
   await expect(footer('Research')).toContainText('1 section · 0 links');
   await expect(footer('Content studio')).toContainText('1 section · 0 links');
 });
 
 test('G-18: project-page task-row status selects name the task', async ({ page }) => {
-  await page.goto('/projects/trace');
-  await expect(page.getByRole('combobox', { name: 'Status of Review API error handling' })).toHaveCount(1);
-  await expect(page.getByRole('combobox', { name: 'Status of Refine mobile timeline layout' })).toHaveCount(1);
-  await expect(page.getByRole('combobox', { name: 'Status of Define design tokens' })).toHaveCount(1);
+  await page.goto('/projects/garden');
+  await expect(page.getByRole('combobox', { name: 'Status of Review the irrigation layout' })).toHaveCount(1);
+  await expect(page.getByRole('combobox', { name: 'Status of Refine the garden timeline layout' })).toHaveCount(1);
+  await expect(page.getByRole('combobox', { name: 'Status of Define the planting zones' })).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Project status', exact: true })).toHaveCount(1);
 });
 
-test('/projects/trace has 0px page overflow at 390px and 360px (regression)', async ({ page }) => {
+test('/projects/garden has 0px page overflow at 390px and 360px (regression)', async ({ page }) => {
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/projects/trace');
-    await expect(page.getByRole('heading', { name: 'Trace', exact: true })).toBeVisible();
+    await page.goto('/projects/garden');
+    await expect(page.getByRole('heading', { name: 'Garden Renovation', exact: true })).toBeVisible();
     await page.getByRole('combobox').first().waitFor({ timeout: 15000 });
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over, `overflow at ${width}px`).toBe(0);

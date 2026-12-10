@@ -7,21 +7,54 @@
 // G-18: the capture Status field is now labelled "Task status" (the
 // project-page context select is "Project status") so no view has two
 // controls named "Status".
-import { Suspense, lazy } from 'react';
+// Slice 17 (F-09/G-15, F-13/G-04): the capture Status-vs-Inbox
+// contradiction is resolved by the §3.7 rule (Inbox checked → Status
+// forced to Backlog, disabled, helper text); every modal form validates
+// inline via `Field` (`role="alert"` + `aria-invalid` +
+// `aria-describedby`), keeps the user's input on a failed submit, and
+// only closes when its save actually applied (`commit`/`patch*` return
+// false while a cloud save is in flight — G-04).
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { COLORS, STATUSES, emptyWorkspace, matchTask, quadrant, removeSection, safeUrl, uid } from '../domain.mjs';
 import type { Status } from '../schema.js';
 import { useAxis } from '../state/axis.js';
 import { Button, Dialog, Field, Select, TextArea, TextInput } from './ui/index.js';
 import { dateLabel, labelQ, pretty } from './format.js';
+import { validateTaskTitle } from '../features/tasks/validate-drawer.mjs';
+import { validateLinkUrl, validateShortName } from '../features/forms/validate-forms.mjs';
 
 const CommandPalette = lazy(() => import('./ui/CommandPalette.js').then((m) => ({ default: m.CommandPalette })));
 
 export function Modals() {
-  const { modal, modalPatch, closeModal, createTask, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, openCapture, toggleTheme, data } =
+  const { modal, modalPatch, closeModal, createTask, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, openCapture, toggleTheme, data, dismissFirstRun } =
     useAxis();
+  // Slice 17 (F-13/G-04): inline form errors, keyed by field ('title' |
+  // 'name' | 'url'). Local to this component — the modal stays mounted
+  // across opens, so the errors reset whenever a different modal opens.
+  // A failed submit sets them and keeps the modal open; editing a field
+  // clears its own entry.
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    setErrors({});
+  }, [modal?.type, modal?.id]);
   if (!modal) return null;
   const m = modal;
   const set = modalPatch;
+
+  // Focus the first field that failed validation, after the error renders.
+  const focusFirstInvalid = () => {
+    window.setTimeout(() => {
+      (document.querySelector('.modal [aria-invalid="true"]') as HTMLElement | null)?.focus?.();
+    }, 0);
+  };
+  const clearError = (field: string) => {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   let title = '';
   let body: React.ReactNode = null;
@@ -30,13 +63,28 @@ export function Modals() {
   let submitDisabled = false;
 
   switch (m.type) {
-    case 'capture':
+    case 'capture': {
       title = 'Capture a task';
       submit = 'Create task';
+      const inboxChecked = m.inbox ?? true;
+      // Slice 17 (F-09/G-15, §3.7): an inbox task always starts in
+      // Backlog — the rule is explicit, not hidden. While Inbox is
+      // checked the Status field shows Backlog, disabled, with the helper
+      // text; unchecking makes it editable again. `createTask` enforces
+      // the same rule as a backstop.
+      const statusValue = inboxChecked ? 'backlog' : (m.status ?? 'todo');
       body = (
         <div>
-          <Field label="Task title">
-            <TextInput value={m.title ?? ''} onChange={(v) => set({ title: v })} placeholder="What needs doing?" required />
+          <Field label="Task title" error={errors.title ?? null}>
+            <TextInput
+              value={m.title ?? ''}
+              onChange={(v) => {
+                set({ title: v });
+                clearError('title');
+              }}
+              placeholder="What needs doing?"
+              required
+            />
           </Field>
           <Field label="Project">
             <Select
@@ -48,25 +96,49 @@ export function Modals() {
               ]}
             />
           </Field>
-          <Field label="Task status">
-            <Select value={m.status ?? 'todo'} onChange={(v) => set({ status: v as Status, inbox: false })} options={STATUSES} />
+          <Field label="Task status" hint={inboxChecked ? 'Inbox tasks start in Backlog' : null}>
+            <Select value={statusValue} onChange={(v) => set({ status: v as Status })} options={STATUSES} disabled={inboxChecked} />
           </Field>
           <label className="check-row">
-            <input type="checkbox" checked={m.inbox ?? true} onChange={(e) => set({ inbox: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={inboxChecked}
+              onChange={(e) => set({ inbox: e.target.checked, ...(e.target.checked ? { status: 'backlog' } : {}) })}
+            />
             Capture into Inbox
           </label>
         </div>
       );
-      action = createTask;
+      action = () => {
+        // Slice 17 (F-13/G-04): an empty title shows an inline error and
+        // keeps the modal (and the typed text) open — the old silent
+        // return is gone. `createTask` still guards, as a backstop.
+        const err = validateTaskTitle(m.title ?? '');
+        if (err) {
+          setErrors({ title: err });
+          focusFirstInvalid();
+          return;
+        }
+        createTask();
+      };
       break;
+    }
     case 'project':
     case 'editProject':
       title = m.type === 'project' ? 'Create a project' : 'Edit project';
       submit = m.type === 'project' ? 'Create project' : 'Save changes';
       body = (
         <div>
-          <Field label="Name">
-            <TextInput value={m.name ?? ''} onChange={(v) => set({ name: v })} required placeholder="Project name" />
+          <Field label="Name" error={errors.name ?? null}>
+            <TextInput
+              value={m.name ?? ''}
+              onChange={(v) => {
+                set({ name: v });
+                clearError('name');
+              }}
+              required
+              placeholder="Project name"
+            />
           </Field>
           <Field label="Description">
             <TextArea value={m.description || ''} onChange={(v) => set({ description: v })} rows={2} />
@@ -88,38 +160,76 @@ export function Modals() {
       );
       action =
         m.type === 'project'
-          ? createProject
+          ? () => {
+              // Slice 17 (F-13/G-04): an empty name shows an inline error
+              // and keeps the modal open — the old silent return is gone.
+              const err = validateShortName(m.name ?? '', 'project');
+              if (err) {
+                setErrors({ name: err });
+                focusFirstInvalid();
+                return;
+              }
+              createProject();
+            }
           : () => {
-              if (!m.name?.trim()) return;
-              patchProject(
-                m.id as string,
-                { name: m.name.trim(), description: m.description || '', objective: m.objective || '', target: m.target || '', color: m.color || 'mint' },
-                'Project updated',
-              );
-              closeModal();
+              const err = validateShortName(m.name ?? '', 'project');
+              if (err) {
+                setErrors({ name: err });
+                focusFirstInvalid();
+                return;
+              }
+              // Validated non-empty above; the cast is the same narrowing
+              // the old silent-return guard gave the compiler.
+              const name = (m.name as string).trim();
+              // Slice 17 (G-04): only close when the save applied — a
+              // held cloud save leaves the modal open with the edit kept.
+              if (
+                patchProject(
+                  m.id as string,
+                  { name, description: m.description || '', objective: m.objective || '', target: m.target || '', color: m.color || 'mint' },
+                  'Project updated',
+                )
+              )
+                closeModal();
             };
       break;
     case 'section':
       title = m.id ? 'Rename section' : 'New section';
       body = (
-        <Field label="Section name">
-          <TextInput value={m.name ?? ''} onChange={(v) => set({ name: v })} required />
+        <Field label="Section name" error={errors.name ?? null}>
+          <TextInput
+            value={m.name ?? ''}
+            onChange={(v) => {
+              set({ name: v });
+              clearError('name');
+            }}
+            required
+          />
         </Field>
       );
       action = () => {
-        if (!m.name?.trim()) return;
+        // Slice 17 (F-13/G-04): an empty name shows an inline error and
+        // keeps the modal open — the old silent return is gone.
+        const err = validateShortName(m.name ?? '', 'section');
+        if (err) {
+          setErrors({ name: err });
+          focusFirstInvalid();
+          return;
+        }
         const p = data.projects.find((x) => x.id === m.projectId);
         if (!p) return;
-        patchProject(
-          p.id,
-          {
-            sections: m.id
-              ? p.sections.map((x) => (x.id === m.id ? { ...x, name: (m.name as string).trim() } : x))
-              : [...p.sections, { id: uid(), name: (m.name as string).trim() }],
-          },
-          'Section saved',
-        );
-        closeModal();
+        if (
+          patchProject(
+            p.id,
+            {
+              sections: m.id
+                ? p.sections.map((x) => (x.id === m.id ? { ...x, name: (m.name as string).trim() } : x))
+                : [...p.sections, { id: uid(), name: (m.name as string).trim() }],
+            },
+            'Section saved',
+          )
+        )
+          closeModal();
       };
       break;
     case 'section-remove':
@@ -128,47 +238,86 @@ export function Modals() {
       body = <p className="muted">Its tasks stay in the project and move to Unsectioned. This cannot be undone except with Undo right after.</p>;
       action = () => {
         const out = removeSection(data, m.projectId as string, m.id as string);
-        commit(out, 'Section removed, tasks moved to Unsectioned', true);
-        closeModal();
+        // Slice 17 (G-04): only close when the save applied.
+        if (commit(out, 'Section removed, tasks moved to Unsectioned', true)) closeModal();
       };
       break;
-    case 'link':
+    case 'link': {
       title = 'Add resource';
+      // Slice 17 (F-13/G-04): the URL error is live (as before — it
+      // appears while typing an invalid URL), now wired through Field
+      // (`role="alert"` + `aria-invalid` + `aria-describedby`); the name
+      // error is submit-time. Either keeps the modal (and the input) open.
+      const urlError = errors.url ?? (m.url && !safeUrl(m.url) ? 'Use a valid HTTP or HTTPS URL.' : null);
       body = (
         <div>
-          <Field label="Name">
-            <TextInput value={m.title ?? ''} onChange={(v) => set({ title: v })} required />
+          <Field label="Name" error={errors.name ?? null}>
+            <TextInput
+              value={m.title ?? ''}
+              onChange={(v) => {
+                set({ title: v });
+                clearError('name');
+              }}
+              required
+            />
           </Field>
-          <Field label="URL">
-            <TextInput value={m.url ?? ''} onChange={(v) => set({ url: v })} type="url" required placeholder="https://…" />
+          <Field label="URL" error={urlError}>
+            <TextInput
+              value={m.url ?? ''}
+              onChange={(v) => {
+                set({ url: v });
+                clearError('url');
+              }}
+              type="url"
+              required
+              placeholder="https://…"
+            />
           </Field>
-          {m.url && !safeUrl(m.url) ? <p className="error-text">Use a valid HTTP or HTTPS URL.</p> : null}
         </div>
       );
       action = () => {
-        const url = safeUrl(m.url ?? '');
-        if (!url || !m.title?.trim()) return;
-        const item = { id: uid(), title: m.title.trim(), url };
-        if (m.owner === 'task') {
-          const obj = data.tasks.find((t) => t.id === m.id);
-          if (!obj) return;
-          patchTask(m.id as string, { links: [...obj.links, item] }, 'Resource added');
-        } else {
-          const obj = data.projects.find((p) => p.id === m.id);
-          if (!obj) return;
-          patchProject(m.id as string, { links: [...obj.links, item] }, 'Resource added');
+        const nextErrors: Record<string, string> = {};
+        const nameErr = validateShortName(m.title ?? '', 'resource');
+        if (nameErr) nextErrors.name = nameErr;
+        const urlErr = validateLinkUrl(m.url ?? '');
+        if (urlErr) nextErrors.url = urlErr;
+        if (Object.keys(nextErrors).length) {
+          setErrors(nextErrors);
+          focusFirstInvalid();
+          return;
         }
-        closeModal();
+        const url = safeUrl(m.url ?? '') as string;
+        const item = { id: uid(), title: (m.title as string).trim(), url };
+        const done =
+          m.owner === 'task'
+            ? (() => {
+                const obj = data.tasks.find((t) => t.id === m.id);
+                if (!obj) return false;
+                return patchTask(m.id as string, { links: [...obj.links, item] }, 'Resource added');
+              })()
+            : (() => {
+                const obj = data.projects.find((p) => p.id === m.id);
+                if (!obj) return false;
+                return patchProject(m.id as string, { links: [...obj.links, item] }, 'Resource added');
+              })();
+        // Slice 17 (G-04): only close when the save applied.
+        if (done) closeModal();
       };
       break;
+    }
     case 'replace':
       title = m.label ?? '';
       submit = 'Replace workspace';
       body = <p className="muted">Export your existing data first if you want to keep it. This replaces the current workspace.</p>;
       action = () => {
         if (!m.data) return;
-        commit(m.data, 'Workspace replaced', true);
-        closeModal();
+        // Slice 17 (G-04 + F-04): only close when the save applied; the
+        // imported workspace is the user's own data, so the first-run
+        // panel must not show over it afterwards.
+        if (commit(m.data, 'Workspace replaced', true)) {
+          dismissFirstRun();
+          closeModal();
+        }
       };
       break;
     case 'search': {
@@ -265,12 +414,14 @@ export function Modals() {
       break;
     }
     case 'confirm-clear-demo':
-      // Slice 14, §3.29: Clear demo data is a most-destructive action, so
-      // the confirmation names the consequence AND requires the explicit
+      // Slice 14, §3.29: Clear sample data is a most-destructive action,
+      // so the confirmation names the consequence AND requires the explicit
       // "I understand" acknowledgement before the verb-labelled confirm
       // enables. Initial focus is Cancel (Dialog `alert` + `initialFocus`).
-      title = 'Clear demo data?';
-      submit = 'Clear demo data';
+      // Slice 17: "demo data" is renamed "sample data" with the fixture
+      // (F-04/G-13) — the button, title and toast all use the new name.
+      title = 'Clear sample data?';
+      submit = 'Clear sample data';
       submitDisabled = !m.acknowledged;
       body = (
         <div>
@@ -286,8 +437,13 @@ export function Modals() {
       );
       action = () => {
         if (!m.acknowledged) return;
-        commit(emptyWorkspace(), 'Demo data cleared');
-        closeModal();
+        // Slice 17 (G-04 + F-04): only close when the save applied; the
+        // workspace is now a real empty one, so the first-run panel must
+        // not show over it afterwards.
+        if (commit(emptyWorkspace(), 'Sample data cleared')) {
+          dismissFirstRun();
+          closeModal();
+        }
       };
       break;
     case 'confirm-delete':
@@ -315,6 +471,13 @@ export function Modals() {
       onClose={closeModal}
     >
       <form
+        // noValidate: the inputs keep their `required` attributes (the
+        // HTML-level constraint statement, implying aria-required), but
+        // native constraint validation must not pre-empt the submit —
+        // it blocks the event entirely and shows only the browser's
+        // bubble, so the inline error, aria-invalid and kept input of
+        // the F-13/G-04 contract would never appear.
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           if (action) action();

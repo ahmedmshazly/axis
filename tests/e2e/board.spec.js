@@ -7,8 +7,8 @@ test('Move to… keyboard path moves a task between columns (WCAG 2.5.7)', async
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  await expect(page.locator('.kanban-column.status-todo').getByRole('button', { name: 'Review API error handling', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'More actions for Review API error handling' }).click();
+  await expect(page.locator('.kanban-column.status-todo').getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'More actions for Review the irrigation layout' }).click();
   await expect(page.getByRole('menuitem', { name: 'Move to In progress' })).toBeVisible();
   // Keyboard: arrow through the menu until "Move to In progress" is the
   // focused item (Radix moves focus into the menu on open; the starting
@@ -20,11 +20,11 @@ test('Move to… keyboard path moves a task between columns (WCAG 2.5.7)', async
   }
   expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Move to In progress');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.kanban-column.status-progress').getByRole('button', { name: 'Review API error handling', exact: true })).toBeVisible();
-  await expect(page.locator('.kanban-column.status-todo').getByRole('button', { name: 'Review API error handling', exact: true })).toHaveCount(0);
+  await expect(page.locator('.kanban-column.status-progress').getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible();
+  await expect(page.locator('.kanban-column.status-todo').getByRole('button', { name: 'Review the irrigation layout', exact: true })).toHaveCount(0);
   await expect(page.getByText('Moved to In progress')).toBeVisible();
   await page.reload();
-  await expect(page.locator('.kanban-column.status-progress').getByRole('button', { name: 'Review API error handling', exact: true })).toBeVisible();
+  await expect(page.locator('.kanban-column.status-progress').getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -33,11 +33,11 @@ test('Move to… menu moves a task between quadrants in Matrix view', async ({ p
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   await page.getByRole('button', { name: 'Matrix', exact: true }).click();
   await page.locator('.matrix-grid').waitFor();
-  // 'Read distributed systems paper' is Q2 (important, not urgent).
-  await expect(page.getByRole('region', { name: /Plan — Important, not urgent/ }).getByRole('button', { name: 'Read distributed systems paper', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'More actions for Read distributed systems paper' }).click();
+  // 'Read the next chapter' is Q2 (important, not urgent).
+  await expect(page.getByRole('region', { name: /Plan — Important, not urgent/ }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'More actions for Read the next chapter' }).click();
   await page.getByRole('menuitem', { name: 'Move to Do now' }).click();
-  await expect(page.getByRole('region', { name: /Do now — Important \+ urgent/ }).getByRole('button', { name: 'Read distributed systems paper', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Do now — Important \+ urgent/ }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
   await expect(page.getByText('Priority set to Do now')).toBeVisible();
 });
 
@@ -45,35 +45,35 @@ test('keyboard drag handle reorders within a column, Esc cancels', async ({ page
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   const todo = page.locator('.kanban-column.status-todo');
-  await expect(todo.locator('.task-card').first().getByRole('button', { name: 'Review API error handling', exact: true })).toBeVisible();
-  const handle = page.getByRole('button', { name: /Drag Review API error handling/ });
+  await expect(todo.locator('.task-card').first().getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible();
+  const handle = page.getByRole('button', { name: /Drag Review the irrigation layout/ });
   await handle.focus();
   await page.keyboard.press('Enter');
-  await expect(todo.locator('.ui-drag-announce')).toContainText('Picked up Review API error handling');
+  await expect(todo.locator('.ui-drag-announce')).toContainText('Picked up Review the irrigation layout');
   await page.keyboard.press('ArrowDown');
-  await expect(todo.locator('.ui-drag-announce')).toContainText('Moved Review API error handling to position 2 of 4');
+  await expect(todo.locator('.ui-drag-announce')).toContainText('Moved Review the irrigation layout to position 2 of 4');
   await page.keyboard.press('Enter');
-  await expect(todo.locator('.task-card').first().getByRole('button', { name: 'Prepare application materials', exact: true })).toBeVisible();
+  await expect(todo.locator('.task-card').first().getByRole('button', { name: 'Prepare discussion notes', exact: true })).toBeVisible();
   // Cancel path: pick up the new first card, move, Esc — order unchanged.
-  const handle2 = page.getByRole('button', { name: /Drag Prepare application materials/ });
+  const handle2 = page.getByRole('button', { name: /Drag Prepare discussion notes/ });
   await handle2.focus();
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Escape');
   await expect(todo.locator('.ui-drag-announce')).toContainText('Reorder cancelled');
-  await expect(todo.locator('.task-card').first().getByRole('button', { name: 'Prepare application materials', exact: true })).toBeVisible();
+  await expect(todo.locator('.task-card').first().getByRole('button', { name: 'Prepare discussion notes', exact: true })).toBeVisible();
 });
 
 test('pointer drag moves a task between columns', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  const card = page.locator('.kanban-column.status-todo .task-card', { hasText: 'Review API error handling' });
+  const card = page.locator('.kanban-column.status-todo .task-card', { hasText: 'Review the irrigation layout' });
   const target = page.locator('.kanban-column.status-progress');
   await expect(card).toBeVisible();
   // Drag from the card's top-left corner (project label — not a button,
   // so the HTML5 drag starts) into the In progress column body.
   await card.dragTo(target, { sourcePosition: { x: 12, y: 12 }, targetPosition: { x: 60, y: 120 } });
-  await expect(target.getByRole('button', { name: 'Review API error handling', exact: true })).toBeVisible();
+  await expect(target.getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible();
   await expect(page.getByText('Moved to In progress')).toBeVisible();
 });
 
@@ -82,16 +82,16 @@ test('Matrix: Hide done hides done tasks from matrix cells (G-16)', async ({ pag
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   await page.getByRole('button', { name: 'Matrix', exact: true }).click();
   await page.locator('.matrix-grid').waitFor();
-  // 'Define design tokens' is Q2 (important, not urgent); Q2 holds 7
+  // 'Define the planting zones' is Q2 (important, not urgent); Q2 holds 7
   // tasks with done shown, 5 with done hidden (two are done).
   const q2 = page.getByRole('region', { name: 'Plan — Important, not urgent — 7 tasks' });
-  await expect(q2.getByRole('button', { name: 'Define design tokens', exact: true })).toBeVisible();
+  await expect(q2.getByRole('button', { name: 'Define the planting zones', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Hide done', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Plan — Important, not urgent — 5 tasks' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Define design tokens', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Define the planting zones', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Show done', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Plan — Important, not urgent — 7 tasks' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Define design tokens', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Define the planting zones', exact: true })).toBeVisible();
 });
 
 test('768px: Done column reachable by scrolling, affordance visible first (G-03)', async ({ page }) => {

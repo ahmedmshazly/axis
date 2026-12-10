@@ -5,7 +5,7 @@
 // under a confirmation). Runs against the built bundle in local mode.
 import { test, expect } from '@playwright/test';
 
-async function openDrawer(page, title = 'Refine mobile timeline layout') {
+async function openDrawer(page, title = 'Refine the garden timeline layout') {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   await page.getByRole('button', { name: title, exact: true }).click();
@@ -25,7 +25,7 @@ test('G-02 toast placement: toast docks left with the drawer open and never cove
   await openDrawer(page);
   const archive = page.locator('.drawer-footer').getByRole('button', { name: 'Archive', exact: true });
   // Trigger a toast while the drawer stays open: change the task status.
-  // ('Refine mobile timeline layout' starts In progress, so move it to a
+  // ('Refine the garden timeline layout' starts In progress, so move it to a
   // different status — selecting the current value fires no change.)
   await page.getByRole('combobox', { name: 'Task status', exact: true }).click();
   await page.getByRole('option', { name: 'To do', exact: true }).click();
@@ -67,9 +67,9 @@ test('G-04 empty title: inline error appears, input keeps its value, nothing is 
   await expect(title).toHaveAttribute('aria-invalid', 'true');
   await expect(title).toHaveAttribute('aria-describedby', 'drawer-title-error');
   await page.reload();
-  await page.getByRole('button', { name: 'Refine mobile timeline layout', exact: true }).click();
+  await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await expect(page.getByLabel('Task title')).toHaveValue('Refine mobile timeline layout');
+  await expect(page.getByLabel('Task title')).toHaveValue('Refine the garden timeline layout');
   expect(errors).toEqual([]);
 });
 
@@ -84,9 +84,9 @@ test('G-04 oversized title: 501 characters rejected, value kept, nothing is save
   await expect(page.locator('.drawer').getByRole('alert')).toContainText('500 characters or fewer');
   await expect(title).toHaveValue(long);
   await page.reload();
-  await page.getByRole('button', { name: 'Refine mobile timeline layout', exact: true }).click();
+  await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await expect(page.getByLabel('Task title')).toHaveValue('Refine mobile timeline layout');
+  await expect(page.getByLabel('Task title')).toHaveValue('Refine the garden timeline layout');
   expect(errors).toEqual([]);
 });
 
@@ -102,7 +102,7 @@ test('G-04 bad date: 2026-02-30 rejected with an error, input keeps its value', 
   await expect(due).toHaveValue('2026-02-30');
   await expect(due).toHaveAttribute('aria-invalid', 'true');
   await page.reload();
-  await page.getByRole('button', { name: 'Refine mobile timeline layout', exact: true }).click();
+  await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
   await expect(page.getByRole('textbox', { name: 'Due date', exact: true })).toHaveValue(before);
   expect(errors).toEqual([]);
@@ -118,7 +118,7 @@ test('G-04 valid typed date echoes as ISO: 2026-12-10 is accepted', async ({ pag
   await expect(due).toHaveValue('2026-12-10');
   await expect(page.locator('.drawer').getByRole('alert')).toHaveCount(0);
   await page.reload();
-  await page.getByRole('button', { name: 'Refine mobile timeline layout', exact: true }).click();
+  await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
   await expect(page.getByRole('textbox', { name: 'Due date', exact: true })).toHaveValue('2026-12-10');
   expect(errors).toEqual([]);
@@ -140,7 +140,7 @@ test('§3.8 focus trap: 25 Tabs stay inside the drawer; Esc closes and focus ret
   }
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Refine mobile timeline layout', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true })).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -154,7 +154,7 @@ test('G-10 checklist: add an item, it appears and persists after reload, no page
   await expect(page.locator('.drawer')).toContainText('Slice 10 checklist item');
   await expect(page.locator('.drawer')).toContainText('1/4');
   await page.reload();
-  await page.getByRole('button', { name: 'Refine mobile timeline layout', exact: true }).click();
+  await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
   await expect(page.locator('.drawer')).toContainText('Slice 10 checklist item');
   await expect(page.locator('.drawer')).toContainText('1/4');
@@ -163,7 +163,7 @@ test('G-10 checklist: add an item, it appears and persists after reload, no page
 
 test('one overlay at a time: delete confirmation leaves the drawer inert; Cancel restores it', async ({ page }) => {  const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await openDrawer(page, 'Clean up bookmarks');
+  await openDrawer(page, 'Tidy the garden shed');
   await page.locator('.drawer-footer').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   expect(await page.evaluate(() => document.querySelector('.drawer')?.inert)).toBe(true);

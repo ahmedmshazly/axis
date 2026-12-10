@@ -308,6 +308,14 @@
     right:10px;
     bottom:10px;
   }
+  /* Slice 17 (F-04/G-13): the first-run panel stacks on a phone — the
+     orbit above the copy, still one action. */
+  .first-run {
+    flex-direction:column;
+    text-align:center;
+    padding:20px 16px;
+    gap:12px;
+  }
   /* Slice 10: the mobile toast stays full-width even with the drawer open
      (§3.19 mobile rule). Known limitation, recorded in the slice log: on a
      phone the full-width drawer leaves no bottom corner free, so a toast
@@ -315,6 +323,13 @@
   .toast.toast-left {
     left:10px;
     right:10px;
+    /* Slice 17 (G-02): with the drawer open on a phone the full-width
+       toast sat on the drawer footer (4,146px² overlap at 360px, Archive
+       unclickable). Lift it above the footer: the footer is a fixed
+       75px at ≤620px (44px buttons + 15px padding each side + 1px
+       border), so bottom 85px clears it with a 10px gap. Drawer closed
+       → the plain .toast rule above keeps bottom:10px. */
+    bottom:85px;
   }
   .modal-layer {
     padding-top:6vh;

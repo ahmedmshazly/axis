@@ -64,20 +64,20 @@ test('inbox: Promote moves the task to the board, counts update, persists', asyn
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/inbox');
   await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
-  // Demo workspace has exactly one inbox task.
-  await expect(page.locator('table')).toContainText('An idea for a new explainer');
+  // Fixture workspace has exactly one inbox task.
+  await expect(page.locator('table')).toContainText('An idea for a herb bed');
   await expect(page.getByTestId('inbox-count')).toContainText('1 task waiting');
   await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('1');
-  await page.getByRole('button', { name: 'Promote An idea for a new explainer to board', exact: true }).click();
+  await page.getByRole('button', { name: 'Promote An idea for a herb bed to board', exact: true }).click();
   await expect(page.getByTestId('inbox-count')).toContainText('0 tasks waiting');
   await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('0');
   await expect(page.getByRole('heading', { name: 'Your inbox is empty' })).toBeVisible();
   // Exactly one Capture task button on the page (the header action, §4.3).
   await expect(page.getByRole('button', { name: 'Capture task', exact: true })).toHaveCount(1);
   await page.locator('.nav-item').filter({ hasText: 'Board' }).click();
-  await expect(page.getByRole('button', { name: 'An idea for a new explainer', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'An idea for a herb bed', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'An idea for a new explainer', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'An idea for a herb bed', exact: true })).toBeVisible();
   await page.goto('/inbox');
   await expect(page.getByRole('heading', { name: 'Your inbox is empty' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -190,22 +190,22 @@ test('archive project: date is honestly Not recorded; Restore and Delete both wo
   expect(errors).toEqual([]);
 });
 
-test('F-11: footer counts are live — no stale demo-data claim after clearing demo data', async ({ page }) => {
+test('F-11: footer counts are live — no stale sample-data claim after clearing sample data', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  // Demo workspace: 15 active tasks, 0 archived — the footer says so, and
-  // never claims demo data is present once the data changes.
+  // Fixture workspace: 15 active tasks, 0 archived — the footer says so, and
+  // never claims sample data is present once the data changes.
   await expect(page.getByTestId('workspace-footer')).toContainText('15 active tasks');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 archived');
   await expect(page.getByTestId('workspace-footer')).not.toContainText('demo data');
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Clear demo data', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
   await page.getByRole('checkbox', { name: /I understand this can't be undone/ }).check();
-  await page.getByRole('button', { name: 'Clear demo data', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Demo data cleared');
+  await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Sample data cleared');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 active tasks');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 archived');
   await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('0');

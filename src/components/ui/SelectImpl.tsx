@@ -9,14 +9,18 @@ export interface SelectImplProps {
   onChange: (value: string) => void;
   options: ReadonlyArray<readonly [string, string]>;
   ariaLabel?: string;
+  // Slice 17 (F-13/G-04): forwarded to the trigger from `Select` —
+  // the Field error contract (`aria-invalid` + `aria-describedby`).
+  describedBy?: string;
+  invalid?: boolean;
   disabled?: boolean;
   placeholder?: string;
 }
 
-export function SelectImpl({ value, onChange, options, ariaLabel, disabled, placeholder }: SelectImplProps) {
+export function SelectImpl({ value, onChange, options, ariaLabel, describedBy, invalid, disabled, placeholder }: SelectImplProps) {
   return (
     <RadixSelect.Root value={value} onValueChange={onChange} disabled={disabled}>
-      <RadixSelect.Trigger className="ui-select-trigger" aria-label={ariaLabel}>
+      <RadixSelect.Trigger className="ui-select-trigger" aria-label={ariaLabel} aria-describedby={describedBy} aria-invalid={invalid}>
         <RadixSelect.Value placeholder={placeholder} />
         <RadixSelect.Icon className="ui-select-chevron">
           <Icon name="down" size={13} />

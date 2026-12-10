@@ -27,13 +27,14 @@ export function LinkRow({ link, onRemove }: { link: Resource; onRemove?: () => v
   );
 }
 
-export function EmptyState({ title, sub }: { title: string; sub: string }) {
+export function EmptyState({ title, sub, action }: { title: string; sub: string; action?: ReactNode }) {
   const { resolvedTheme } = useAxis();
   return (
     <div className="empty-state">
       <img src={'/brand/empty-orbit' + (resolvedTheme === 'light' ? '-light' : '') + '.svg'} alt="" />
       <h2>{title}</h2>
       <p>{sub}</p>
+      {action ? <div className="empty-state-action">{action}</div> : null}
     </div>
   );
 }
