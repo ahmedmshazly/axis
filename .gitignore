@@ -26,3 +26,6 @@ web/public/media/
 # machine-local paths and must never be committed.
 /tests/e2e/_*.spec.js
 dist-cloud-billing/
+
+# Local screenshot helper (not part of the project).
+/.capture.mjs
