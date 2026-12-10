@@ -33,6 +33,15 @@
   height:40px;
 }
 
+/* The inlined monogram. Its strokes are in the paths (24 unit grid), so the
+   box is the only thing CSS sets. 40px keeps the row exactly as it was. */
+.brand-mark {
+  width:40px;
+  height:40px;
+  flex:none;
+  color:var(--text);
+}
+
 .brand strong {
   display:block;
   font-size:28px;
