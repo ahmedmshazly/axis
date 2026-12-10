@@ -40,11 +40,14 @@ export function EmptyState({ title, sub, action }: { title: string; sub: string;
 }
 
 // Page title (Slice 7): the class's `title(k, title, sub, actions)` method.
-export function PageTitle({ k, title, sub, actions }: { k: string; title: string; sub: string; actions?: ReactNode }) {
+// D-131: the numbered eyebrow ("01 / EXECUTION") is gone. It restated the page
+// title one line above it and the number carried nothing a person could act on,
+// so the title and one line of context are the whole heading now. `k` stays in
+// the signature so call sites keep compiling; nothing renders it.
+export function PageTitle({ title, sub, actions }: { k?: string; title: string; sub: string; actions?: ReactNode }) {
   return (
     <div className="page-title">
       <div>
-        <p className="eyebrow accent">{k}</p>
         <h1>{title}</h1>
         <p className="subtitle">{sub}</p>
       </div>

@@ -66,7 +66,7 @@ export function Sidebar() {
             <span className={`dot color-${p.color}`} />
             <NavLink to={`/projects/${p.id}`} title={p.name} className={({ isActive }) => `nav-item project-nav${isActive ? ' active' : ''}`}>
               <span className="nav-label">
-                {p.name}
+                <span className="nav-label-text">{p.name}</span>
                 {p.favorite ? <span className="favorite">★</span> : null}
               </span>
             </NavLink>
@@ -102,11 +102,9 @@ export function Topbar() {
   return (
     <header className="topbar">
       <Button className="icon-button mobile-menu" icon="menu" ariaLabel="Open navigation" onClick={() => setMenu(!menu)} />
-      <div className="breadcrumb">
-        <span>Workspace</span>
-        <Icon name="chevron" size={13} />
-        <strong>{project ? project.name : pretty(segment)}</strong>
-      </div>
+      {/* D-131: no breadcrumb. The sidebar already says where you are, and the
+          page title says it again one line below; the line only cost height. */}
+      <span className="topbar-context">{project ? project.name : pretty(segment)}</span>
       <div className="top-actions">
         <Button className="button subtle" icon="search" ariaLabel="Search Ctrl K" onClick={() => openModal({ type: 'search', query: '' })}>
           <span className="search-label">
