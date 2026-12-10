@@ -96,9 +96,24 @@ describe('Vercel wiring (D-122)', () => {
     assert.ok(apiIdx < spaIdx, `API rewrite (index ${apiIdx}) must precede the SPA rewrite (index ${spaIdx})`);
   });
 
-  it('the SPA rewrite still excludes /api/* paths', () => {
-    const spa = rewrites.find((r) => r.destination === '/index.html');
-    assert.ok(spa.source.includes('(?!api/)'), `SPA rewrite source must keep the (?!api/) guard: ${spa.source}`);
+  // The public website now owns the root of the domain, so the app's SPA
+  // fallback is an explicit list of the app's own routes rather than a
+  // catch-all. That is what gives the marketing site real 404s. Two
+  // invariants replace the old "(?!api/)" guard:
+  it('no rewrite sends an /api path to the app shell', () => {
+    for (const r of rewrites) {
+      if (r.destination !== '/index.html') continue;
+      assert.ok(!r.source.startsWith('/api'), `rewrite ${r.source} would shadow the API`);
+    }
+  });
+
+  it('every route in the app router has a rewrite to the app shell', () => {
+    const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+    const appRoutes = [...appSrc.matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]).filter((p) => p !== '*');
+    const spaSources = rewrites.filter((r) => r.destination === '/index.html').map((r) => r.source);
+    // "/" needs no rewrite: the deployment root serves index.html itself.
+    const missing = appRoutes.filter((p) => p !== '/' && !spaSources.includes(p) && !(p.startsWith('/projects/') && spaSources.includes('/projects/:path*')));
+    assert.deepEqual(missing, [], `app routes with no SPA rewrite (they would 404 in production): ${missing.join(', ')}`);
   });
 
   it('the dedicated health + workspace function files still exist (filesystem wins)', () => {

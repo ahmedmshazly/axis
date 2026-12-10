@@ -28,7 +28,7 @@
 // assigned — so these are the website's route paths, not full URLs.
 // Prefix with the website origin when it deploys; until then they
 // resolve against the app origin. Do NOT invent a website domain here.
-export const WEBSITE_FAQ_URL = '/faq';
+export const WEBSITE_FAQ_URL = 'https://axis.ahmdmshazly.me/faq';
 export const WEBSITE_GETTING_STARTED_URL = '/getting-started';
 
 async function request(getToken, method, path, body) {

@@ -6,6 +6,7 @@
 import { Link } from 'react-router-dom';
 import { Seo } from '../Seo.js';
 import { APP_URL, BRAND_NAME, HONEST_LIMITS_LINE, VALUE_PROPOSITION } from '../brand.js';
+import { Shot } from './shared.js';
 
 const HIGHLIGHTS: Array<{ to: string; title: string; line: string }> = [
   { to: '/features/inbox', title: 'Inbox', line: 'Capture anything in seconds, with no filing up front.' },
@@ -33,6 +34,14 @@ export function HomePage() {
           Take the tour
         </Link>
       </p>
+
+      <Shot
+        src="/media/01-board-dark.png"
+        alt="The Axis board in the app: a sidebar with Board, Inbox, Projects and Focus, a row of four priority counts, and five columns from Backlog to Done holding tasks with project and priority labels"
+        caption="The board, as it actually looks. Demo data, not a mock-up."
+        width={1440}
+        height={1119}
+      />
 
       <section className="home-section" aria-labelledby="how-it-works">
         <h2 id="how-it-works">How it works</h2>
@@ -71,6 +80,33 @@ export function HomePage() {
         <p>
           <Link to="/features">All features</Link>
         </p>
+      </section>
+
+      <section className="home-section" aria-labelledby="home-look">
+        <h2 id="home-look">What it looks like</h2>
+        <div className="shot-row">
+          <Shot
+            src="/media/02-projects.png"
+            alt="The projects list in the app, each project showing its progress and next task"
+            caption="Projects group related work."
+            width={1440}
+            height={1000}
+          />
+          <Shot
+            src="/media/04-task-drawer.png"
+            alt="A task opened in the detail drawer, with project, status, importance and urgency, dates, checklist and links"
+            caption="Every task opens into its own details."
+            width={1440}
+            height={1218}
+          />
+          <Shot
+            src="/media/06-mobile-board.png"
+            alt="The board on a phone, one column at a time with a column switcher"
+            caption="The same board on a phone."
+            width={390}
+            height={1327}
+          />
+        </div>
       </section>
 
       <section className="home-section limits-box" aria-labelledby="home-limits">

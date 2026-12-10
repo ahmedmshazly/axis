@@ -18,7 +18,11 @@ export const BRAND_TAGLINE = 'Work with direction';
 // the wording around the link stays honest about the product state
 // (accounts can be created in the app; pricing/billing remain a proposal,
 // D-69).
-export const APP_URL = 'https://axis.ahmdmshazly.me/';
+export const APP_URL = 'https://app.axis.ahmdmshazly.me/';
+
+// Canonical public origin of this website: used for canonical links, og:url,
+// absolute og:image URLs (scrapers ignore relative ones) and the sitemap.
+export const SITE_URL = 'https://axis.ahmdmshazly.me';
 
 // Value proposition (BRAND_GUIDELINES.md §1): a line to be tested, not a
 // proven claim (D-03). It describes the capture → sort → focus loop that
