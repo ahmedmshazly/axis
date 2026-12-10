@@ -447,7 +447,14 @@ test('cloud: two fast drawer edits both persist in one coalesced PATCH (mocked w
   await page.getByLabel('Task title').click();
   // No hold, no refusal: the drawer stays open and both fields keep
   // their text while the batch is pending.
-  await expect(page.getByRole('status')).not.toContainText('A cloud write is pending');
+  // The pending-write notice used to live in a status strip above the page.
+  // It is now the footer's own line, which is a polite live region, so a
+  // screen reader still hears that a write is pending. Guard the same thing
+  // against the new home: the region is live, no refusal copy appears, and
+  // no error banner interrupts the edit.
+  await expect(page.getByTestId('workspace-footer')).toHaveAttribute('aria-live', 'polite');
+  await expect(page.getByTestId('workspace-footer')).not.toContainText('A cloud write is pending');
+  await expect(page.locator('.error-banner')).toHaveCount(0);
   await expect(page.locator('.drawer')).toBeVisible();
   await expect(desc).toHaveValue('A second edit made while the first save is still in flight.');
   // Exactly one PATCH, carrying only the one changed task, no PUT.
