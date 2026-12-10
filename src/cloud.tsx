@@ -112,13 +112,26 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   const authTheme =
     storedTheme === 'dark' || (storedTheme === 'system' && !window.matchMedia?.('(prefers-color-scheme: light)').matches) ? 'dark' : 'light';
   document.documentElement.dataset.theme = authTheme;
-  const markSrc = authTheme === 'light' ? '/brand/logomark-light.svg' : '/brand/logomark-dark.svg';
+  // The sign-in card has no wordmark, so it carries the mark: the art lane's
+  // small cut, inlined so it takes the card's text colour in both themes.
+  // Drawn on a 24 unit grid with its stroke widths in the paths, so no CSS
+  // stroke and no scaling of the large cut. 32px is the size it is drawn
+  // for; the old 64px box belonged to the previous glyph.
+  const mark = (
+    <svg className="auth-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" aria-label="Axis" focusable="false">
+      <g transform="translate(-0.675 -0.5)">
+        <circle cx="9.1" cy="12.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2.9" />
+        <line x1="14.6" y1="7" x2="14.6" y2="18" stroke="currentColor" strokeWidth="2.9" strokeLinecap="round" />
+        <circle cx="20.3" cy="15.1" r="2.9" fill="currentColor" />
+      </g>
+    </svg>
+  );
 
   const card = (title: string, text: string | null, children?: React.ReactNode) =>
     root.render(
       <main className="auth-shell">
         <div className="auth-card">
-          <img src={markSrc} alt="Axis" />
+          {mark}
           <h1>{title}</h1>
           {text ? <p>{text}</p> : null}
           {children}

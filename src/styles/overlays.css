@@ -103,6 +103,16 @@
   margin-bottom:15px;
 }
 
+/* The mark on the sign-in card: the small cut at the size it is drawn for.
+   Its strokes are in the paths, so CSS sets only the box and the colour. */
+.auth-mark {
+  width:32px;
+  height:32px;
+  display:block;
+  margin-bottom:15px;
+  color:var(--text);
+}
+
 .auth-card p {
   margin:12px 0 18px;
   color:var(--muted);

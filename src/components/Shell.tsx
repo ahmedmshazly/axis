@@ -30,17 +30,11 @@ export function Sidebar() {
   return (
     <aside className={`sidebar ${menu ? 'mobile-open' : ''}`} aria-label="Workspace navigation">
       <div className="brand">
-        {/* The mark, small cut, inlined so it takes the text colour in both
-            themes with no second file to keep in step. Drawn on a 24 unit
-            grid with the stroke widths in the paths: no CSS stroke, and no
-            scaling of the large cut, which is a hairline for 400px. */}
-        <svg className="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-          <g transform="translate(-0.675 -0.5)">
-            <circle cx="9.1" cy="12.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2.9" />
-            <line x1="14.6" y1="7" x2="14.6" y2="18" stroke="currentColor" strokeWidth="2.9" strokeLinecap="round" />
-            <circle cx="20.3" cy="15.1" r="2.9" fill="currentColor" />
-          </g>
-        </svg>
+        {/* No mark here: the wordmark already says the name, and the drawn
+            mark is an "a" and a period, so beside "axis." the row read
+            "a. axis." and said the letter twice. The mark lives where there
+            is no room for words: the tab, the favicons, the touch icon, the
+            social cards and the sign-in card. */}
         <div>
           <strong>axis.</strong>
           <small>WORK WITH DIRECTION</small>
