@@ -50,9 +50,9 @@ function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, 
       className={`task-card ${t.status === 'done' ? 'completed' : ''} ${dragging ? 'dragging' : ''} ${dropTarget ? 'drop-target' : ''}`}
     >
       <div className="card-top">
-        <span className="project-label">
+        <span className="project-label" title={p?.name || 'Personal'}>
           <span className={`dot color-${p?.color || 'slate'}`} />
-          {p?.name || 'Personal'}
+          <span className="project-label-text">{p?.name || 'Personal'}</span>
         </span>
         <div className="card-actions">
           {drag ? (

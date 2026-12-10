@@ -155,6 +155,26 @@
 
 .project-nav {
   padding-left:30px;
+  min-width:0;
+}
+
+/* A long project name clamps to one line with a real ellipsis; the link keeps
+   the full name in its title attribute, so hover and assistive tech still get
+   it. Without this the name was cut mid-word at the container edge. */
+.nav-label {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+}
+
+.nav-label-text {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
 
 .favorite {
@@ -240,10 +260,6 @@
   align-items:flex-end;
   gap:15px;
   margin-bottom:24px;
-}
-
-.page-title .eyebrow {
-  margin-bottom:7px;
 }
 
 .date-chip {

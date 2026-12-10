@@ -24,13 +24,14 @@
      --accent        the one action colour: primary buttons, active state, links
      --accent-ink    the colour that sits on --accent
      --accent-soft   the tint behind an accent state
-     --q1            quadrant 1, do now (important + urgent)
-     --q2            quadrant 2, schedule (important, not urgent)
-     --q3            quadrant 3, delegate (urgent, not important)
-     --q4            quadrant 4, drop (neither)
+     --q1            quadrant 1, Do now (important + urgent)
+     --q2            quadrant 2, Plan (important, not urgent)
+     --q3            quadrant 3, Simplify (urgent, not important)
+     --q4            quadrant 4, Reconsider (neither)
      --none          work with no quadrant assigned yet
-   Quadrant words are the contract: q1 = do now, q2 = schedule, q3 = delegate,
-   q4 = drop. Any screen that shows a quadrant uses that order and those words.
+   Quadrant words are the contract, and they are the words the board renders:
+   q1 = Do now, q2 = Plan, q3 = Simplify, q4 = Reconsider. Any screen that shows
+   a quadrant uses that order and those exact words.
    The semantic aliases (--mint, --blue, --violet, --amber, --rose, --slate,
    --status-*) exist so a component can say what a colour means; they resolve to
    palette values, not to new hexes.

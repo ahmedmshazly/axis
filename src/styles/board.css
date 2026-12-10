@@ -597,6 +597,16 @@
   color:var(--muted);
 }
 
+/* A project name truncates with a real ellipsis and keeps the full name in the
+   label's title attribute. The text needs its own box for that: a bare text node
+   inside a flex row clips mid-word instead. */
+.project-label-text {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
 .color-mint {
   --project:var(--mint);
 }
