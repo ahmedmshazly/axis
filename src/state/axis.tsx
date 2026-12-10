@@ -263,9 +263,9 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const [theme, setThemeState] = useState<string>(() => {
     try {
       const v = localStorage.getItem('axis.theme');
-      return isValidTheme(v) ? (v as string) : 'dark';
+      return isValidTheme(v) ? (v as string) : 'light';
     } catch {
-      return 'dark';
+      return 'light';
     }
   });
   const [resolvedTheme, setResolvedTheme] = useState<string>(() =>
