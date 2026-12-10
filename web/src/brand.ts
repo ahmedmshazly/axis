@@ -1,0 +1,24 @@
+// Brand tokens for the public website (Phase 4, D-64).
+//
+// Single source of truth for the product name on this site: every page,
+// header, footer and SEO component reads BRAND_NAME from here, so a rename
+// is a one-token change (+ a wordmark file swap in web/public/brand/).
+//
+// PROVISIONAL NAME — P-08 pending. The commercial name "axis." is not final:
+// the Phase 2 brand strategy recommends replacing it before launch (live
+// rivals already use it, including a paid tier of that same name, and
+// axis.com / AXIS software marks belong to Axis Communications). Do not
+// treat this token as a launch decision, and do not invent a new name here.
+export const BRAND_NAME = 'axis.';
+export const BRAND_TAGLINE = 'Work with direction';
+
+// Value proposition (BRAND_GUIDELINES.md §1): a line to be tested, not a
+// proven claim (D-03). It describes the capture → sort → focus loop that
+// the shipped build does.
+export const VALUE_PROPOSITION =
+  'axis. turns a scattered day into one clear next step. Capture anything in seconds, sort it by what is important versus merely urgent, and focus on one thing — in a fast, calm tool that stays out of your way.';
+
+// Honest-limits line (BRAND_GUIDELINES.md §7 claim rule): what the product
+// is not, stated next to what it is. Shown in the footer of every page.
+export const HONEST_LIMITS_LINE =
+  'axis. is a personal task board for one person. No teams, no AI scheduling, no calendar time-blocking, no mobile app — yet.';
