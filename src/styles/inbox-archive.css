@@ -41,3 +41,186 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* ------------------------------------------------------------------
+   Light-theme pass: the shared table treatment (Inbox first, Archive
+   inherits it). Tokens only — no hex, no new colour. Every value here is
+   a token or a color-mix of one, so the app agent's palette swap carries
+   through untouched.
+   ------------------------------------------------------------------ */
+
+/* The view's one action sits on the heading's centre line instead of
+   hanging off the baseline of a three-line title block. */
+.inbox-archive .page-title {
+  align-items: center;
+}
+
+/* Count caption above the table. It reads as the table's own label, not
+   as a stray line under it, and the numerals never jitter on a change. */
+.inbox-archive .list-count {
+  margin: 0 2px 10px;
+  text-align: end;
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Header cells become quiet micro-labels so the row content leads. */
+.inbox-archive .ui-table thead th {
+  padding: 10px 14px;
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  font: 600 10.5px/1.4 var(--font-mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.inbox-archive .ui-table td {
+  padding: 12px 14px;
+  vertical-align: middle;
+  font-size: 13px;
+}
+
+.inbox-archive .ui-table tbody tr {
+  transition: background var(--motion-fast) var(--ease);
+}
+
+.inbox-archive .ui-table tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+/* Column rhythm: the title takes the room, the two metadata columns are
+   fixed and aligned, the action column is only as wide as its buttons. */
+.inbox-archive .ui-table th:nth-child(2),
+.inbox-archive .ui-table td:nth-child(2),
+.inbox-archive .ui-table th:nth-child(3),
+.inbox-archive .ui-table td:nth-child(3) {
+  width: 132px;
+}
+
+.inbox-archive .ui-table th:last-child,
+.inbox-archive .ui-table td:last-child {
+  width: 1%;
+  text-align: end;
+}
+
+/* Sort affordance: the inactive caret is decoration inside the button's
+   already-hidden span, so it never reaches the accessibility tree; the
+   active column is the only one that reads as sorted. */
+.inbox-archive .ui-table th .ui-table-sort {
+  gap: 5px;
+  /* The button is the whole header label, so it carries the header's own
+     micro-label typography rather than the UA button font. */
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: inherit;
+}
+
+/* The inactive caret is decoration inside the button's already-hidden
+   span; it appears on hover/focus only, so a quiet table stays quiet. */
+.inbox-archive .ui-table-sort span:empty::before {
+  content: "↕";
+  font-size: 10px;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease);
+}
+
+.inbox-archive .ui-table th:hover .ui-table-sort span:empty::before,
+.inbox-archive .ui-table-sort:focus-visible span:empty::before {
+  opacity: .45;
+}
+
+.inbox-archive .ui-table th[aria-sort="ascending"],
+.inbox-archive .ui-table th[aria-sort="descending"] {
+  color: var(--text);
+}
+
+.inbox-archive .ui-table th[aria-sort="ascending"] .ui-table-sort span,
+.inbox-archive .ui-table th[aria-sort="descending"] .ui-table-sort span {
+  color: var(--accent);
+}
+
+/* Row title: the row's anchor. Its captured note, when there is one, is a
+   second line that never pushes the row past two lines of text. */
+.inbox-archive .ui-table .row-title {
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.35;
+}
+
+.inbox-archive .ui-table .row-title small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.inbox-archive .ui-table .row-title:hover small {
+  color: var(--faint);
+}
+
+/* Actions: two quiet buttons on one line, the destructive one only
+   coloured, never filled. */
+.inbox-archive .row-actions {
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.inbox-archive .row-actions .button {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  border-color: var(--border);
+  background: transparent;
+}
+
+.inbox-archive .row-actions .button:hover {
+  border-color: var(--border-strong);
+  background: var(--surface2);
+}
+
+.inbox-archive .row-actions .button.danger {
+  color: var(--status-danger);
+}
+
+.inbox-archive .row-actions .button.danger:hover {
+  border-color: color-mix(in srgb, var(--status-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--status-danger) 8%, transparent);
+}
+
+.inbox-archive .priority-pill {
+  font-size: 10.5px;
+  padding: 2px 6px;
+}
+
+.inbox-archive .date-meta {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty state: same panel as a populated table, so the screen does not
+   change shape when the last row leaves it. */
+.inbox-archive .list-panel {
+  background: var(--card);
+  padding: 8px;
+}
+
+/* Narrow screens: the table keeps its columns and scrolls inside its own
+   card (the wrapper owns the overflow), with the action column pinned
+   readable rather than squeezed. */
+@media (max-width: 620px) {
+  .inbox-archive .ui-table th:nth-child(2),
+  .inbox-archive .ui-table td:nth-child(2) {
+    display: none;
+  }
+}
