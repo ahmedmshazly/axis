@@ -84,6 +84,11 @@ export const ProjectSchema = z.object({
   status: ProjectStatusSchema, favorite: z.boolean(), target: date,
   sections: z.array(SectionSchema), links: z.array(ResourceSchema),
   createdAt: z.string(), updatedAt: z.string(),
+  // Slice 18 (D-46): when the project was archived (ISO instant), or null.
+  // Optional so v1 data still parses; a project archived before this field
+  // existed has no recorded date and keeps displaying "Not recorded" —
+  // inventing one from `updatedAt` is forbidden.
+  archivedAt: z.string().nullable().optional(),
 }).strict();
 
 export const SettingsSchema = z.object({

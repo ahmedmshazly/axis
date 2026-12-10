@@ -56,7 +56,15 @@ export type WorkspacePayload = z.infer<typeof WorkspacePayloadSchema>;
 export interface WorkspaceResponse {
   workspace: Workspace;
   revision: number;
+  // Slice 18 (D-47): server-side first-run flag, from the doc's `meta`.
+  firstRunSeen: boolean;
 }
 export interface WorkspaceAdapter {
-  save(workspace: Workspace, revision: number): Promise<{ revision: number }>;
+  // Slice 18 (D-41/D-48): the adapter debounces + coalesces saves and
+  // resolves when the batch is acknowledged (or, on a 429, when the batch
+  // is queued for the reset time — with a `notice` carrying the
+  // plain-language toast copy). It rejects only on an unrecoverable
+  // failure (e.g. a 409 after one rebase); the provider keeps the local
+  // state in that case, never reverts it.
+  save(workspace: Workspace, revision: number): Promise<{ revision: number; notice?: { message: string } }>;
 }

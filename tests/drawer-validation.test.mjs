@@ -1,7 +1,9 @@
 // Unit tests for the Slice 10 drawer contracts (G-04): drawer-field
 // validation (title/description limits mirror the API transport maxima in
-// `api/_app.mjs`) and the save-queue decision (`classifySave`, extracted
-// from `commit()` in `src/state/axis.tsx`). Run by `npm test`.
+// `api/_app.mjs`). The Slice 10/17 save hold (`classifySave`, in the
+// deleted `src/state/save-queue.mjs`) is retired in Slice 18 (D-48): an
+// edit made while a save is in flight is queued into the next batch, never
+// refused — there is no hold decision left to test here. Run by `npm test`.
 // Date validation (`2026-02-30` rejected) is covered by the Slice 8
 // `parseStrictDate` tests in `tests/ui-utils.test.mjs` and by the
 // `isValidCalendarDate` assertions below, which tie the drawer to the
@@ -9,7 +11,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, validateTaskDescription, validateTaskTitle } from '../src/features/tasks/validate-drawer.mjs';
-import { SAVE_HOLD_MESSAGE, classifySave } from '../src/state/save-queue.mjs';
 import { isValidCalendarDate } from '../src/schema.mjs';
 
 test('validateTaskTitle: empty and whitespace-only titles are rejected', () => {
@@ -51,12 +52,4 @@ test('drawer date rule: isValidCalendarDate rejects 2026-02-30, accepts 2026-12-
   assert.equal(isValidCalendarDate('2024-02-29'), true);
   assert.equal(isValidCalendarDate('2025-02-29'), false);
   assert.equal(isValidCalendarDate(''), true);
-});
-
-test('classifySave: local mode never holds, cloud mode holds only while a save is in flight', () => {
-  assert.equal(classifySave(false, false), 'save');
-  assert.equal(classifySave(false, true), 'save');
-  assert.equal(classifySave(true, false), 'save');
-  assert.equal(classifySave(true, true), 'hold');
-  assert.equal(SAVE_HOLD_MESSAGE, 'A cloud write is pending. Try again shortly.');
 });

@@ -3,6 +3,13 @@ import { getApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import fs from 'node:fs';
 import path from 'node:path';
+import { normalizeDoc } from '../src/workspace-doc.mjs';
+// Slice 18 (D-39): the backup carries the whole v2 envelope
+// (`usage`/`meta`/`docVersion`/`recentKeys`), not just workspace +
+// revision — a v1 doc is normalised on read, so a backup of a v1 doc
+// records the backfilled envelope too. The backup FILE format is still
+// `formatVersion: 1`; a v1 backup file (doc without envelope fields)
+// restores fine onto v2 code (see restore-workspace.mjs).
 // Backup the Axis cloud workspace (Firestore doc users/<uid>/private/workspace)
 // to a timestamped JSON file under backups/ (gitignored). READ-ONLY: this
 // script never writes to Firestore.
@@ -51,16 +58,20 @@ const data = snap.data();
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const file = outPath || path.join('backups', `workspace-${uid}-${stamp}.json`);
 fs.mkdirSync(path.dirname(file), { recursive: true });
+// Slice 18 (D-39): normalise the stored doc into the v2 envelope before
+// writing it out, so the backup file always carries usage/meta/docVersion/
+// recentKeys (a v1 doc's envelope is the documented defaults).
+const doc = normalizeDoc(data);
 const backup = {
   format: 'axis-workspace-backup',
   formatVersion: 1,
   projectId,
   uid,
   backedUpAt: new Date().toISOString(),
-  doc: { workspace: data.workspace, revision: data.revision },
+  doc: { workspace: doc.workspace, revision: doc.revision, usage: doc.usage, meta: doc.meta, docVersion: doc.docVersion, recentKeys: doc.recentKeys },
 };
 fs.writeFileSync(file, JSON.stringify(backup, null, 2) + '\n');
-const ws = data.workspace || {};
+const ws = doc.workspace || {};
 console.log(`Backup written: ${file}`);
-console.log(`  project=${projectId} uid=${uid} revision=${data.revision} tasks=${(ws.tasks || []).length} projects=${(ws.projects || []).length} schemaVersion=${ws.schemaVersion}`);
+console.log(`  project=${projectId} uid=${uid} revision=${doc.revision} tasks=${(ws.tasks || []).length} projects=${(ws.projects || []).length} schemaVersion=${ws.schemaVersion} docVersion=${doc.docVersion}`);
 await deleteApp(getApp());

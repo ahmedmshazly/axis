@@ -3,6 +3,7 @@ import { getApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import fs from 'node:fs';
 import { validateWorkspace } from '../src/domain.mjs';
+import { normalizeDoc } from '../src/workspace-doc.mjs';
 // Restore the Axis cloud workspace from a backup file produced by
 // scripts/backup-workspace.mjs. DANGER: overwrites the live Firestore doc.
 // Usage:
@@ -21,6 +22,13 @@ import { validateWorkspace } from '../src/domain.mjs';
 //      WHILE THE APP IS CLOSED in every session.
 //   5. After writing, the doc is read back and the revision + task count
 //      are compared before the script reports success.
+//   6. Slice 18 (D-39): the restore writes the full v2 envelope. A v1
+//      backup file (doc without usage/meta/docVersion/recentKeys) is
+//      backfilled on restore: usage defaults to today with 0 writes,
+//      recentKeys to [], and meta.firstRunSeen to TRUE — a v1 backup was
+//      taken from an account that already existed, so it is not a first
+//      run. A v2 backup's envelope is preserved as stored (with the usage
+//      day rolled over to today when stale).
 const args = process.argv.slice(2);
 const fileIdx = args.indexOf('--file');
 const file = fileIdx >= 0 ? args[fileIdx + 1] : null;
@@ -80,20 +88,27 @@ const ref = db.doc(`users/${uid}/private/workspace`);
 const snap = await ref.get();
 const currentRevision = snap.exists ? snap.data().revision : 0;
 const newRevision = Math.max(currentRevision, backup.doc.revision) + 1;
+// Slice 18 (D-39): backfill the v2 envelope for a v1 backup file, preserve
+// it for a v2 one. `normalizeDoc` supplies the defaults for a missing
+// envelope — except `firstRunSeen`, which defaults to false there and must
+// be TRUE here: a v1 backup predates the flag, so its account already
+// existed (see the header note).
+const restored = normalizeDoc(backup.doc);
+if (!backup.doc.meta) restored.meta = { firstRunSeen: true };
 console.log(`Backup: ${file} (backed up ${backup.backedUpAt}, revision ${backup.doc.revision}, tasks ${workspace.tasks.length}, projects ${workspace.projects.length})`);
 console.log(`Live now: revision ${currentRevision}${snap.exists ? '' : ' (no document)'}`);
-console.log(`Restore would write revision ${newRevision}.`);
+console.log(`Restore would write revision ${newRevision} (docVersion 2, usage day ${restored.usage.day}, firstRunSeen ${restored.meta.firstRunSeen}).`);
 if (dryRun) {
   console.log('DRY RUN — nothing written. Re-run with --force to restore.');
   await deleteApp(getApp());
   process.exit(0);
 }
-await ref.set({ workspace, revision: newRevision });
+await ref.set({ workspace, revision: newRevision, usage: restored.usage, meta: restored.meta, docVersion: 2, recentKeys: restored.recentKeys });
 const after = await ref.get();
-if (!after.exists || after.data().revision !== newRevision || after.data().workspace.tasks.length !== workspace.tasks.length) {
+if (!after.exists || after.data().revision !== newRevision || after.data().workspace.tasks.length !== workspace.tasks.length || after.data().docVersion !== 2) {
   console.error('RESTORE VERIFICATION FAILED: read-back does not match what was written. Investigate before using the app.');
   process.exit(1);
 }
-console.log(`Restored. Verified read-back: revision ${after.data().revision}, tasks ${after.data().workspace.tasks.length}.`);
+console.log(`Restored. Verified read-back: revision ${after.data().revision}, tasks ${after.data().workspace.tasks.length}, docVersion ${after.data().docVersion}.`);
 console.log('Close/reload the app in every session before editing — any session holding a stale revision will fail its next save and must reload.');
 await deleteApp(getApp());

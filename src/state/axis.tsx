@@ -12,7 +12,6 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace } from '../domain.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
-import { classifySave, SAVE_HOLD_MESSAGE } from './save-queue.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
 import type { Accent, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
 import { labelQ, statusLabel } from '../components/format.js';
@@ -22,9 +21,9 @@ const corruptPrefix = storageKey + '.corrupt.';
 // Slice 17 (F-04/G-13): first-run marker. Set to '1' when the fixture
 // workspace is seeded (no stored data on this browser); set to 'seen'
 // when the user dismisses the welcome panel, clears the samples, imports
-// a workspace, or recovers from corrupt data. Local mode only — in cloud
-// mode a stored flag cannot tell a new account from a cleared one, so the
-// panel never shows there (Slice 18 / Phase 5 follow-up).
+// a workspace, or recovers from corrupt data. Local mode only — cloud
+// mode has its own server-side flag (Slice 18, D-47: `firstRunSeen` from
+// the workspace GET, marked via the first-run-seen POST).
 const firstRunKey = 'axis.firstRun';
 
 function markFirstRunSeen() {
@@ -128,6 +127,11 @@ export interface AxisProps {
   signOut?: () => void;
   authInfo?: { email?: string; hasPassword?: boolean };
   linkEmail?: (email: string, password: string) => Promise<void>;
+  // Slice 18 (D-47): cloud-mode first-run flag, from the workspace GET.
+  // Undefined in local mode (the localStorage flag rules there instead).
+  // `onMarkFirstRunSeen` marks it server-side (fire-and-forget POST).
+  firstRunSeen?: boolean;
+  onMarkFirstRunSeen?: () => void;
 }
 
 export interface AxisContextValue {
@@ -149,18 +153,20 @@ export interface AxisContextValue {
   error: string | null;
   detail: string | null;
   modal: ModalState | null;
-  // Slice 17 (F-04/G-13): first-run state (local mode only — see
-  // `firstRunKey`). `commit` returns whether the edit was applied: false
-  // means held (cloud save in flight) or rejected (invalid workspace) —
-  // the caller must NOT close its modal/drawer then, so the draft is kept
-  // for a retry (G-04).
+  // Slice 17: `commit` returns whether the edit was applied: false
+  // means rejected (invalid workspace) — the caller must NOT close its
+  // modal/drawer then, so the draft is kept for a retry (G-04). Slice 18
+  // (D-48): a cloud save is never refused for being "in flight" any more
+  // — the adapter queues it into the next batch, so `commit` always
+  // applies locally and returns true when the workspace validates.
   commit: (updater: Workspace | ((w: Workspace) => Workspace), message?: string | null, undo?: boolean) => boolean;
   firstRun: boolean;
   dismissFirstRun: () => void;
   notify: (message: string, undo?: (() => void) | null) => void;
   // Slice 17: patchTask/patchProject return commit's boolean (true =
-  // applied, false = held/rejected) so callers that close UI on a save
-  // can keep the draft open instead (G-04).
+  // applied, false = rejected as an invalid workspace) so callers that
+  // close UI on a save can keep the draft open instead (G-04). Slice 18
+  // (D-48): a cloud save can no longer make this false — it queues.
   patchTask: (id: string, patch: Partial<Task>, message?: string) => boolean;
   patchProject: (id: string, patch: Partial<Project>, message?: string) => boolean;
   move: (id: string, status: Status, before?: string | null) => void;
@@ -209,7 +215,7 @@ export function useAxis(): AxisContextValue {
   return ctx;
 }
 
-export function AxisProvider({ initial, revision: revisionProp = 0, remote, signOut, authInfo, linkEmail, children }: AxisProps & { children: ReactNode }) {
+export function AxisProvider({ initial, revision: revisionProp = 0, remote, signOut, authInfo, linkEmail, firstRunSeen, onMarkFirstRunSeen, children }: AxisProps & { children: ReactNode }) {
   const navigate = useNavigate();
   const [stored] = useState(() => (initial ? { data: initial, corrupt: null } : readLocal()));
   const [data, setData] = useState<Workspace>(() => normalizeWorkspace(stored.data));
@@ -256,7 +262,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const [modal, setModal] = useState<ModalState | null>(null);
   // Slice 17 (F-04/G-13): first-run panel state. Read after `stored`
   // above so the seed in `readLocal()` has already run. Cloud mode never
-  // shows the panel (see `firstRunKey`).
+  // uses this flag — it has its own server-side one (D-47).
   const [firstRun, setFirstRun] = useState<boolean>(() => {
     try {
       return localStorage.getItem(firstRunKey) === '1';
@@ -264,10 +270,23 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       return false;
     }
   });
+  // Slice 18 (D-47): cloud first-run state, from the `firstRunSeen` prop
+  // (the workspace GET). `null` in local mode. Set to seen on dismiss and
+  // (via `onMarkFirstRunSeen`, owned by cloud.tsx) after the first save.
+  const [cloudFirstRunSeen, setCloudFirstRunSeen] = useState<boolean | null>(() =>
+    remote && firstRunSeen !== undefined ? firstRunSeen : null,
+  );
   const dismissFirstRun = useCallback(() => {
+    if (remote) {
+      // Cloud mode marks seen server-side; the local flag is untouched
+      // (different mode, different storage).
+      onMarkFirstRunSeen?.();
+      setCloudFirstRunSeen(true);
+      return;
+    }
     markFirstRunSeen();
     setFirstRun(false);
-  }, []);
+  }, [remote, onMarkFirstRunSeen]);
 
   // Latest-value refs: the class read `this.state` in its callbacks; the
   // hooks equivalents read these so a callback never sees a stale render.
@@ -326,16 +345,12 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
 
   const commit = useCallback(
     (updater: Workspace | ((w: Workspace) => Workspace), message: string | null = '', undo = false): boolean => {
-      // Slice 10: the save-queue decision lives in `save-queue.mjs` so it
-      // is unit-tested; a held edit is refused with a message, never
-      // silently dropped, and the drawer keeps the draft for a retry.
-      // Slice 17 (G-04): the refusal is now a return value, so every
-      // caller that would close its modal/drawer can keep the draft open
-      // instead of closing on a save that never happened.
-      if (classifySave(!!remote, savingRef.current) === 'hold') {
-        notify(SAVE_HOLD_MESSAGE);
-        return false;
-      }
+      // Slice 18 (D-48): the Slice 10/17 save hold is retired — an edit
+      // made while a save is in flight is queued into the next batch by
+      // the cloud adapter, never refused, so `commit` always applies the
+      // edit locally. (The old hold refused with "A cloud write is
+      // pending. Try again shortly." and kept the draft; the queue option
+      // is what the Slice 17 acceptance allows.)
       const before = dataRef.current;
       const next = typeof updater === 'function' ? updater(before) : updater;
       try {
@@ -362,11 +377,18 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             revisionRef.current = result.revision;
             savingRef.current = false;
             setSaving(false);
-            if (message) notify(message, undo ? makeUndo : null);
+            // Slice 18 (D-48): a 429 notice replaces the edit toast — the
+            // save is deferred, not done, and the notice says so in plain
+            // language (with the retry time from `Retry-After`).
+            if (result.notice) notify(result.notice.message);
+            else if (message) notify(message, undo ? makeUndo : null);
           })
           .catch((e: unknown) => {
-            dataRef.current = before;
-            setData(before);
+            // Slice 18 (D-48): a failed cloud save NEVER reverts the local
+            // edit. The adapter keeps the batch queued for the next flush,
+            // and the edit stays on screen; the user reloads only if the
+            // conflict copy says so. (The old code reverted to `before`
+            // here, silently dropping edits a retry could have saved.)
             savingRef.current = false;
             setSaving(false);
             setError(e instanceof Error ? e.message : String(e));
@@ -392,7 +414,23 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const patchProject = useCallback(
     (id: string, patch: Partial<Project>, message = ''): boolean =>
       commit(
-        (w) => ({ ...w, projects: w.projects.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: stamp() } : p)) }),
+        (w) => {
+          const at = stamp();
+          return {
+            ...w,
+            projects: w.projects.map((p) => {
+              if (p.id !== id) return p;
+              const next: Project = { ...p, ...patch, updatedAt: at };
+              // Slice 18 (D-46): `archivedAt` follows the status
+              // transition — archiving stamps the instant, un-archiving
+              // clears it. A patch that sets `archivedAt` explicitly
+              // without a status change is left alone.
+              if (patch.status === 'archived' && p.status !== 'archived') next.archivedAt = at;
+              else if (patch.status && patch.status !== 'archived' && p.status === 'archived') next.archivedAt = null;
+              return next;
+            }),
+          };
+        },
         message,
         !!message,
       ),
@@ -486,8 +524,9 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       inbox: m.inbox ?? true,
       completedAt: m.status === 'done' ? stamp() : null,
     });
-    // Slice 17 (G-04): only close when the save actually applied — a
-    // held cloud save leaves the modal open with the title intact.
+    // Slice 17 (G-04): only close when the edit applied — an invalid
+    // workspace leaves the modal open with the title intact. (Slice 18,
+    // D-48: cloud saves queue in the background; they no longer hold.)
     if (commit((w) => ({ ...w, tasks: [...w.tasks, t] }), 'Task captured', true)) closeModal();
   }, [commit, closeModal]);
 
@@ -566,8 +605,8 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     const m = modalRef.current;
     if (!m || m.type !== 'confirm-delete') return;
     // Slice 17 (G-04): only navigate/close when the delete actually
-    // applied — a held cloud save leaves the confirmation open with the
-    // task/project (and its drawer) intact for a retry.
+    // applied — an invalid workspace leaves the confirmation open with
+    // the task/project (and its drawer) intact for a retry.
     if (m.kind === 'task') {
       if (commit((w) => deleteTask(w, m.id as string), 'Task deleted')) {
         if (detail === m.id) closeDetail();
@@ -816,10 +855,11 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     detail,
     modal,
     commit,
-    // Slice 17: the welcome panel shows only in local mode (see
-    // `firstRunKey`) — a cloud workspace cannot be told apart from a
-    // cleared one by a local flag.
-    firstRun: firstRun && !remote,
+    // Slice 18 (D-47): the welcome panel shows in cloud mode too now,
+    // driven by the server-side flag — `firstRunSeen === false` means a
+    // new cloud account. Local mode keeps its own flag (see
+    // `firstRunKey`); the two are independent.
+    firstRun: remote ? cloudFirstRunSeen === false : firstRun,
     dismissFirstRun,
     notify,
     patchTask,
