@@ -36,11 +36,11 @@ export function HomePage() {
       </p>
 
       <Shot
-        src="/media/01-board-dark.png"
+        src="/media/01-board.png"
         alt="The Axis board in the app: a sidebar with Board, Inbox, Projects and Focus, a row of four priority counts, and five columns from Backlog to Done holding tasks with project and priority labels"
         caption="The board, as it actually looks. Demo data, not a mock-up."
         width={1440}
-        height={1119}
+        height={1165}
       />
 
       <section className="home-section" aria-labelledby="how-it-works">
@@ -93,18 +93,31 @@ export function HomePage() {
             height={1000}
           />
           <Shot
+            src="/media/03-project-workspace.png"
+            alt="A project's own page in the app: a header with its description, task completion and in-progress counts, the work broken into sections, and a side panel for status, objective, target date and links"
+            caption="A project opens into its own workspace."
+            width={1440}
+            height={1000}
+          />
+          <Shot
             src="/media/04-task-drawer.png"
             alt="A task opened in the detail drawer, with project, status, importance and urgency, dates, checklist and links"
             caption="Every task opens into its own details."
             width={1440}
-            height={1218}
+            height={1000}
           />
+        </div>
+        <div className="shot-phone">
+          <div>
+            <h3>On a phone</h3>
+            <p>One column at a time, with a switcher to move between them.</p>
+          </div>
           <Shot
             src="/media/06-mobile-board.png"
             alt="The board on a phone, one column at a time with a column switcher"
-            caption="The same board on a phone."
+            caption="The board on a phone."
             width={390}
-            height={1327}
+            height={844}
           />
         </div>
       </section>

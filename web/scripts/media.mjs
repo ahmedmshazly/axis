@@ -14,8 +14,9 @@ const to = path.resolve(here, '..', 'public', 'media');
 // Only the shots the pages actually use. Adding one here means adding a page
 // reference too, so the site never ships a screenshot nothing points at.
 const SHOTS = [
-  '01-board-dark.png',
+  '01-board.png',
   '02-projects.png',
+  '03-project-workspace.png',
   '04-task-drawer.png',
   '06-mobile-board.png',
 ];

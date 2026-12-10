@@ -891,8 +891,8 @@ button:focus-visible {
   }
 }
 
-/* Real product screenshots. The app's own UI is dark, so the image keeps a
-   hairline and a slight inset to sit on the dark page without a halo. */
+/* Real product screenshots. The app's light UI sits on the site's own paper
+   background, so each image keeps a hairline to hold its edges apart. */
 .shot {
   margin: 24px 0 0;
 }
@@ -920,5 +920,27 @@ button:focus-visible {
   .shot-row {
     grid-template-columns: repeat(3, 1fr);
     align-items: start;
+  }
+}
+.shot-row .shot {
+  margin-top: 0;
+}
+
+/* A phone capture is narrow and tall, so it gets its own column beside a line
+   of copy instead of squeezing into the three-across row above. */
+.shot-phone {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+  margin-top: 28px;
+  align-items: start;
+}
+.shot-phone .shot {
+  margin-top: 0;
+  max-width: 320px;
+}
+@media (min-width: 760px) {
+  .shot-phone {
+    grid-template-columns: minmax(0, 1fr) 320px;
   }
 }
