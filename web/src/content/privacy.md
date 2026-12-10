@@ -7,7 +7,7 @@ h1: Privacy
 
 What is stored, where it lives, and how to get rid of it. Short, because the product is small.
 
-Last updated 10 December 2026.
+Last updated 11 December 2026.
 
 ## In local mode, nothing leaves your browser
 
