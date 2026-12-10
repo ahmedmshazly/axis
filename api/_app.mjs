@@ -19,6 +19,10 @@ import {chargeWrite, findIdempotencyKey, normalizeDoc, recordIdempotencyKey, utc
 // Phase 5 (D-84/D-85): entitlements — plan resolution, trial windows,
 // usage summaries, and the caps (re-exported from `src/domain.mjs`).
 import {planCapViolation, resolvePlan, trialWindow, usageSummary} from '../src/entitlements.mjs';
+// Phase 6 (D-105/D-106): audit log + admin platform — pure entry
+// builders, user-row shaping, overview aggregation, and cursor helpers.
+import {AUDIT_COLLECTION, auditEntry, normalizeAuditEntry} from '../src/audit.mjs';
+import {ADMIN_AUDIT_DEFAULT_LIMIT, ADMIN_AUDIT_MAX_LIMIT, ADMIN_OVERVIEW_MAX_USERS, ADMIN_USERS_DEFAULT_LIMIT, ADMIN_USERS_MAX_LIMIT, adminPlanMeta, decodeAuditCursor, encodeAuditCursor, overviewTotals, parseLimit, userRow} from '../src/admin.mjs';
 
 // Shared Express app for the Axis cloud API. Used by the local server
 // (api/server.mjs) and by the Vercel serverless functions
@@ -51,6 +55,24 @@ export function createApp(env = process.env) {
     initializeApp({credential, projectId});
   }
   const db = getFirestore();
+
+  // Phase 6 (D-104): the founder-only admin gate. `AXIS_ADMIN_UIDS`
+  // is a comma-separated list of Firebase Auth UIDs. Granting admin
+  // access is adding a UID to this env var — a founder decision
+  // (pending P-11); there is no admin UI for it and no second admin
+  // account is created by any route. The check is server-side on every
+  // `/api/v1/admin/*` route; anything the client does with the answer
+  // is UX only.
+  const adminUids = new Set((env.AXIS_ADMIN_UIDS || '').split(',').map((s) => s.trim()).filter(Boolean));
+  const isAdminUid = (uid) => adminUids.has(uid);
+  const adminOnly = (req, res, next) => {
+    if (!isAdminUid(req.uid)) return res.status(403).json({error: 'Admin access is limited to the founder.', code: 'admin-forbidden'});
+    next();
+  };
+  // Write one audit entry (D-105). Returns the promise; callers that
+  // need the D-108 failure behaviour await it and map a rejection to
+  // the 502 response themselves.
+  const writeAudit = (entry) => db.collection(AUDIT_COLLECTION).doc().set(entry);
 
   const app = express();
   app.disable('x-powered-by');
@@ -113,7 +135,11 @@ export function createApp(env = process.env) {
     return db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const current = snap.exists ? normalizeDoc(snap.data()) : normalizeDoc({workspace: emptyWorkspace(), revision: 0});
-      return apply(tx, ref, current);
+      // Phase 6 (D-113): `existed` tells the caller whether this write
+      // creates the account's workspace doc for the first time, so the
+      // `account.created` audit entry is written exactly once, in the
+      // same transaction as the creating write.
+      return apply(tx, ref, current, snap.exists);
     });
   };
 
@@ -135,7 +161,7 @@ export function createApp(env = process.env) {
     if (!parsed.success) return res.status(400).json({error: 'Invalid workspace fields'});
     try { validateWorkspace(parsed.data.workspace); } catch { return res.status(400).json({error: 'Invalid workspace relationships'}); }
     if (Buffer.byteLength(JSON.stringify(parsed.data.workspace)) > 650000) return res.status(413).json({error: 'Starter workspace size limit reached; export and migrate before adding more data'});
-    const result = await transact(req, (tx, ref, current) => {
+    const result = await transact(req, (tx, ref, current, existed) => {
       if (current.revision !== parsed.data.revision) return {error: 'conflict'};
       // Phase 5 (D-85): plan caps are checked against the STORED doc
       // before the write is charged — a refused write costs no budget.
@@ -145,6 +171,7 @@ export function createApp(env = process.env) {
       if (!charged.allowed) return {error: 'budget', retryAfter: charged.retryAfter};
       const revision = current.revision + 1;
       tx.set(ref, {workspace: parsed.data.workspace, revision, usage: charged.usage, meta: current.meta, docVersion: 2, recentKeys: current.recentKeys});
+      if (!existed) tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: 'account.created', actorUid: req.uid, targetUid: req.uid, detail: 'Account workspace created.'}));
       return {revision};
     });
     if (result.error === 'conflict') return res.status(409).json({error: 'Workspace changed in another session. Export unsaved text if necessary and reload before retrying.'});
@@ -162,7 +189,7 @@ export function createApp(env = process.env) {
     if (!c.upsertTasks.length && !c.deleteTaskIds.length && !c.upsertProjects.length && !c.deleteProjectIds.length && !('settings' in c)) {
       return res.status(400).json({error: 'No changes supplied'});
     }
-    const result = await transact(req, (tx, ref, current) => {
+    const result = await transact(req, (tx, ref, current, existed) => {
       // Idempotency (D-41) is checked BEFORE the revision: a replayed key
       // arrives after the revision already moved, so a revision check
       // first would 409 a legitimate replay. A replay returns the stored
@@ -192,6 +219,7 @@ export function createApp(env = process.env) {
         docVersion: 2,
         recentKeys: recordIdempotencyKey(current.recentKeys, key, revision),
       });
+      if (!existed) tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: 'account.created', actorUid: req.uid, targetUid: req.uid, detail: 'Account workspace created.'}));
       return {revision};
     });
     if (result.error === 'conflict') return res.status(409).json({error: 'Workspace changed in another session. Export unsaved text if necessary and reload before retrying.'});
@@ -212,10 +240,12 @@ export function createApp(env = process.env) {
     const ref = db.doc(`users/${req.uid}/private/workspace`);
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
+      const existed = snap.exists;
       const current = snap.exists
         ? normalizeDoc(snap.data())
         : {workspace: emptyWorkspace(), revision: 0, usage: {day: utcDay(), writes: 0}, meta: {firstRunSeen: false}, docVersion: 2, recentKeys: []};
       tx.set(ref, {...current, meta: {...current.meta, firstRunSeen: true}});
+      if (!existed) tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: 'account.created', actorUid: req.uid, targetUid: req.uid, detail: 'Account workspace created.'}));
     });
     res.json({firstRunSeen: true});
   });
@@ -271,6 +301,10 @@ export function createApp(env = process.env) {
       const window = trialWindow();
       const meta = {...current.meta, plan: 'trial', trialStartedAt: window.trialStartedAt, trialEndsAt: window.trialEndsAt, trialUsed: true};
       tx.set(ref, {...current, meta});
+      // Phase 6 (D-113): the trial start is an account event — its
+      // audit entry is written in the same transaction, so the trial
+      // and its record cannot disagree.
+      tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: 'account.trial_started', actorUid: req.uid, targetUid: req.uid, detail: `Free trial started, ends ${window.trialEndsAt}.`}));
       return {plan: 'trial', trialEndsAt: window.trialEndsAt};
     });
     if (result.error === 'trial-unavailable') return res.status(409).json({error: 'A free trial can only be started once, from the Free plan.'});
@@ -287,6 +321,7 @@ export function createApp(env = process.env) {
       // record of when the trial ran; only the plan and end date move.
       const meta = {...current.meta, plan: 'free', trialEndsAt: null};
       tx.set(ref, {...current, meta});
+      tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: 'account.trial_ended', actorUid: req.uid, targetUid: req.uid, detail: 'Free trial ended early; plan is Free.'}));
       return {plan: 'free'};
     });
     if (result.error === 'not-trial') return res.status(409).json({error: 'There is no active trial to end.'});
@@ -295,14 +330,206 @@ export function createApp(env = process.env) {
 
   app.post('/api/v1/account/revoke-sessions', auth, async (req, res) => {
     await getAuth().revokeRefreshTokens(req.uid);
+    // Phase 6 (D-108/D-113): revoke is an Auth-only action, so the
+    // audit entry follows it. A failed audit write is logged, not
+    // hidden — but it does not undo a revocation the user asked for.
+    try {
+      await writeAudit(auditEntry({action: 'account.sessions_revoked', actorUid: req.uid, targetUid: req.uid, detail: 'All sessions signed out.'}));
+    } catch (e) { console.error('Audit write failed after revoke-sessions', e.name); }
     res.json({revoked: true});
   });
 
   app.delete('/api/v1/account', auth, async (req, res) => {
     if (!req.body || req.body.confirm !== true) return res.status(400).json({error: 'Account deletion needs {confirm: true}.'});
+    // Phase 6 (D-113): the deletion is recorded before the data is
+    // gone — the audit entry is the only record that this account
+    // existed. A failed audit write is logged, not hidden, but it does
+    // not block a deletion the user confirmed.
+    try {
+      await writeAudit(auditEntry({action: 'account.deleted', actorUid: req.uid, targetUid: req.uid, detail: 'Account deleted by the account holder.'}));
+    } catch (e) { console.error('Audit write failed before account deletion', e.name); }
     await db.doc(`users/${req.uid}/private/workspace`).delete();
     await getAuth().deleteUser(req.uid);
     res.json({deleted: true});
+  });
+
+  // Phase 6 (D-103–D-112): the admin + business platform API. Every
+  // route here is founder-only: `adminOnly` runs after `auth` and the
+  // uid comes ONLY from the verified token, never from the request
+  // body. No origin check (same reasoning as D-87). Every action that
+  // changes a customer's state writes an audit entry (D-105); the
+  // D-108 failure policy is: doc-transaction actions carry the entry
+  // in the same transaction (atomic); Auth-only actions write the
+  // entry after the Auth call and return a 502 that says so plainly
+  // when that write fails.
+  const adminUserOr404 = async (uid, res) => {
+    try {
+      return await getAuth().getUser(uid);
+    } catch (e) {
+      if (e && e.code === 'auth/user-not-found') { res.status(404).json({error: 'No account with that id.'}); return null; }
+      throw e;
+    }
+  };
+  // Read the workspace doc for a user (null when the account never
+  // saved). `getAll` is used by the list/overview paths; this single
+  // read is the detail/export path.
+  const readUserDoc = async (uid) => {
+    const snap = await db.doc(`users/${uid}/private/workspace`).get();
+    return snap.exists ? snap.data() : null;
+  };
+  // The 502 for a failed post-action audit write (D-108): the action
+  // already applied, so the response must say exactly that.
+  const auditWriteFailed = (res) => res.status(502).json({error: 'The action was applied, but the audit record could not be written. Check the audit log.', code: 'audit-write-failed'});
+
+  app.get('/api/v1/admin/me', auth, adminOnly, (req, res) => {
+    res.json({isAdmin: true});
+  });
+
+  app.get('/api/v1/admin/overview', auth, adminOnly, async (req, res) => {
+    // D-109: one `listUsers` call covers at most 1000 accounts; the
+    // overview says `truncated: true` when more exist instead of
+    // silently reporting a partial total.
+    const listed = await getAuth().listUsers(ADMIN_OVERVIEW_MAX_USERS);
+    const refs = listed.users.map((u) => db.doc(`users/${u.uid}/private/workspace`));
+    const snaps = refs.length ? await db.getAll(...refs) : [];
+    const rows = listed.users.map((u, i) => userRow(u, snaps[i]?.exists ? snaps[i].data() : null));
+    res.json(overviewTotals(rows, !!listed.pageToken));
+  });
+
+  app.get('/api/v1/admin/users', auth, adminOnly, async (req, res) => {
+    const limit = parseLimit(req.query.limit, ADMIN_USERS_DEFAULT_LIMIT, ADMIN_USERS_MAX_LIMIT);
+    const listed = await getAuth().listUsers(limit, typeof req.query.cursor === 'string' ? req.query.cursor : undefined);
+    const refs = listed.users.map((u) => db.doc(`users/${u.uid}/private/workspace`));
+    const snaps = refs.length ? await db.getAll(...refs) : [];
+    const users = listed.users.map((u, i) => userRow(u, snaps[i]?.exists ? snaps[i].data() : null));
+    res.json({users, nextCursor: listed.pageToken || null});
+  });
+
+  app.get('/api/v1/admin/users/:uid', auth, adminOnly, async (req, res) => {
+    const record = await adminUserOr404(req.params.uid, res);
+    if (!record) return;
+    const docData = await readUserDoc(req.params.uid);
+    const row = userRow(record, docData);
+    // The per-user audit history is a single-field `where` query with
+    // no `orderBy` (no composite index needed); the 20 newest are
+    // picked after an in-memory sort by `at`.
+    const auditSnap = await db.collection(AUDIT_COLLECTION).where('targetUid', '==', req.params.uid).get();
+    const audit = auditSnap.docs
+      .map((d) => normalizeAuditEntry(d.data(), d.id))
+      .filter(Boolean)
+      .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : (a.id < b.id ? 1 : -1)))
+      .slice(0, 20);
+    res.json({...row, audit});
+  });
+
+  app.post('/api/v1/admin/users/:uid/suspend', auth, adminOnly, async (req, res) => {
+    const record = await adminUserOr404(req.params.uid, res);
+    if (!record) return;
+    if (record.disabled) return res.json({disabled: true});
+    await getAuth().updateUser(req.params.uid, {disabled: true});
+    await getAuth().revokeRefreshTokens(req.params.uid);
+    try {
+      await writeAudit(auditEntry({action: 'admin.user_suspended', actorUid: req.uid, targetUid: req.params.uid, targetEmail: record.email ?? null, detail: `Account suspended for ${record.email ?? req.params.uid}. Sign-in is blocked.`}));
+    } catch (e) { console.error('Audit write failed after admin suspend', e.name); return auditWriteFailed(res); }
+    res.json({disabled: true});
+  });
+
+  app.post('/api/v1/admin/users/:uid/restore', auth, adminOnly, async (req, res) => {
+    const record = await adminUserOr404(req.params.uid, res);
+    if (!record) return;
+    if (!record.disabled) return res.json({disabled: false});
+    await getAuth().updateUser(req.params.uid, {disabled: false});
+    try {
+      await writeAudit(auditEntry({action: 'admin.user_restored', actorUid: req.uid, targetUid: req.params.uid, targetEmail: record.email ?? null, detail: `Account restored for ${record.email ?? req.params.uid}. Sign-in works again.`}));
+    } catch (e) { console.error('Audit write failed after admin restore', e.name); return auditWriteFailed(res); }
+    res.json({disabled: false});
+  });
+
+  app.post('/api/v1/admin/users/:uid/plan', auth, adminOnly, async (req, res) => {
+    const plan = req.body?.plan;
+    if (plan !== 'free' && plan !== 'trial' && plan !== 'pro') return res.status(400).json({error: 'Plan must be free, trial, or pro.'});
+    const record = await adminUserOr404(req.params.uid, res);
+    if (!record) return;
+    const ref = db.doc(`users/${req.params.uid}/private/workspace`);
+    const result = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const current = snap.exists ? normalizeDoc(snap.data()) : normalizeDoc({workspace: emptyWorkspace(), revision: 0});
+      const meta = adminPlanMeta(current.meta, plan);
+      tx.set(ref, {...current, meta});
+      // D-106: the plan change and its audit entry are one atomic
+      // write — the founder's override is never unrecorded.
+      tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: 'admin.plan_changed', actorUid: req.uid, targetUid: req.params.uid, targetEmail: record.email ?? null, detail: `Plan changed from ${resolvePlan(current.meta)} to ${plan} for ${record.email ?? req.params.uid}.`}));
+      return {plan, trialEndsAt: meta.trialEndsAt};
+    });
+    res.json(result);
+  });
+
+  app.delete('/api/v1/admin/users/:uid/workspace', auth, adminOnly, async (req, res) => {
+    if (!req.body || req.body.confirm !== true) return res.status(400).json({error: 'Workspace deletion needs {confirm: true}.'});
+    const record = await adminUserOr404(req.params.uid, res);
+    if (!record) return;
+    const ref = db.doc(`users/${req.params.uid}/private/workspace`);
+    const result = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return {error: 'no-workspace'};
+      const current = normalizeDoc(snap.data());
+      const tasks = (current.workspace.tasks || []).filter((t) => !t.archivedAt).length;
+      const projects = (current.workspace.projects || []).filter((p) => p.status !== 'archived').length;
+      tx.delete(ref);
+      tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: 'admin.workspace_deleted', actorUid: req.uid, targetUid: req.params.uid, targetEmail: record.email ?? null, detail: `Workspace deleted for ${record.email ?? req.params.uid}. This permanently deleted ${tasks} active tasks and ${projects} projects.`}));
+      return {deleted: true};
+    });
+    if (result.error === 'no-workspace') return res.status(404).json({error: 'This account has no workspace to delete.'});
+    res.json(result);
+  });
+
+  app.delete('/api/v1/admin/users/:uid', auth, adminOnly, async (req, res) => {
+    if (!req.body || req.body.confirm !== true) return res.status(400).json({error: 'Account deletion needs {confirm: true}.'});
+    const record = await adminUserOr404(req.params.uid, res);
+    if (!record) return;
+    // D-108: the Auth user and the workspace doc go first; the audit
+    // entry follows. A failed audit write returns the 502 that says
+    // the deletion applied but the record did not.
+    await db.doc(`users/${req.params.uid}/private/workspace`).delete();
+    await getAuth().deleteUser(req.params.uid);
+    try {
+      await writeAudit(auditEntry({action: 'admin.account_deleted', actorUid: req.uid, targetUid: req.params.uid, targetEmail: record.email ?? null, detail: `Account deleted for ${record.email ?? req.params.uid} by the founder.`}));
+    } catch (e) { console.error('Audit write failed after admin account deletion', e.name); return auditWriteFailed(res); }
+    res.json({deleted: true});
+  });
+
+  app.get('/api/v1/admin/users/:uid/export', auth, adminOnly, async (req, res) => {
+    const record = await adminUserOr404(req.params.uid, res);
+    if (!record) return;
+    const docData = await readUserDoc(req.params.uid);
+    if (!docData) return res.status(404).json({error: 'This account has no workspace to export.'});
+    const data = normalizeDoc(docData);
+    // D-111: the export is a read, so the audit entry is written
+    // first — a failed audit write returns the 502 and no data leaves
+    // the server unrecorded.
+    try {
+      await writeAudit(auditEntry({action: 'admin.workspace_exported', actorUid: req.uid, targetUid: req.params.uid, targetEmail: record.email ?? null, detail: `Workspace exported for ${record.email ?? req.params.uid} (revision ${data.revision}).`}));
+    } catch (e) { console.error('Audit write failed before admin export', e.name); return auditWriteFailed(res); }
+    res.json({uid: req.params.uid, email: record.email ?? null, workspace: data.workspace, revision: data.revision, exportedAt: new Date().toISOString()});
+  });
+
+  app.get('/api/v1/admin/audit', auth, adminOnly, async (req, res) => {
+    const limit = parseLimit(req.query.limit, ADMIN_AUDIT_DEFAULT_LIMIT, ADMIN_AUDIT_MAX_LIMIT);
+    let query = db.collection(AUDIT_COLLECTION).orderBy('at', 'desc');
+    const cursor = decodeAuditCursor(req.query.cursor);
+    if (cursor) {
+      // Restart after the named document; a missing cursor doc (the
+      // log is append-only, so this should not happen) reads as the
+      // first page rather than an error.
+      const cursorSnap = await db.doc(`${AUDIT_COLLECTION}/${cursor.id}`).get();
+      if (cursorSnap.exists) query = query.startAfter(cursorSnap);
+    }
+    const snap = await query.limit(limit + 1).get();
+    const docs = snap.docs.slice(0, limit);
+    const entries = docs.map((d) => normalizeAuditEntry(d.data(), d.id)).filter(Boolean);
+    const hasMore = snap.docs.length > limit && entries.length > 0;
+    const nextCursor = hasMore ? encodeAuditCursor(entries[entries.length - 1].at, entries[entries.length - 1].id) : null;
+    res.json({entries, nextCursor});
   });
 
   app.use((err, req, res, next) => { console.error('API failure', err.name); res.status(err.status === 413 ? 413 : 500).json({error: 'Request could not be completed'}); });
