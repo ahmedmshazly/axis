@@ -66,7 +66,10 @@ export function ProjectsView() {
               </div>
               <Link to={`/projects/${p.id}`} className="project-card-body">
                 <h2>
-                  {p.name}
+                  {/* The name clamps to two lines so a long project name
+                      cannot push this card's progress bar out of line with
+                      every other card in the row. */}
+                  <span className="project-card-name">{p.name}</span>
                   {p.favorite ? (
                     <span className="favorite" aria-label="Favorite project">
                       ★
