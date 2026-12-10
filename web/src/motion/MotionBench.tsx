@@ -10,6 +10,9 @@ import { useRef, useState } from 'react';
 import { Seo } from '../Seo.js';
 import { Link } from 'react-router-dom';
 import { Reveal } from './reveal.js';
+import { BoardDemo } from './bench/BoardDemo.js';
+import { FocusDemo } from './bench/FocusDemo.js';
+import { UndoDemo } from './bench/UndoDemo.js';
 import { Stagger, staggerChildren } from './stagger.js';
 import {
   MOTION_ATTR,
@@ -434,13 +437,54 @@ export function MotionPage() {
         </div>
       </section>
 
+      <section className="motion-section" aria-labelledby="motion-board">
+        <h2 id="motion-board">
+          <span className="motion-num">07</span> The board
+        </h2>
+        <p className="motion-note">
+          The two moments the language exists for. A task moving between lanes travels from where it was
+          to where it is now, and the lane it left closes the gap in the same frame. A completed task is gone
+          in the frame of the click, and the cards below it settle up. Both are transforms on the survivors;
+          no height, no margin, no layout property is animated anywhere.
+        </p>
+        <p className="motion-note">
+          The travel earns time with distance, up to 320ms, so a card crossing the board keeps the speed of a
+          card nudged one lane. At a constant 220ms a long move reads as thrown rather than placed.
+        </p>
+        <BoardDemo />
+      </section>
+
+      <section className="motion-section" aria-labelledby="motion-focus">
+        <h2 id="motion-focus">
+          <span className="motion-num">08</span> A focus session
+        </h2>
+        <p className="motion-note">
+          Starting is three cards arriving 60ms apart. Finishing one is that card leaving and the next
+          arriving with the same 8px rise, so the session reads as continuing.
+        </p>
+        <FocusDemo />
+      </section>
+
+      <section className="motion-section" aria-labelledby="motion-undo">
+        <h2 id="motion-undo">
+          <span className="motion-num">09</span> Undo
+        </h2>
+        <p className="motion-note">
+          Appears with the standard rise, waits six seconds, leaves with the leave curve. The hairline is the
+          countdown: a transform, not a width, so it cannot move anything. Hover or focus the toast and it
+          stops, exactly as the real timer does. Under reduced motion the hairline is not drawn, and the
+          toast still expires on time.
+        </p>
+        <UndoDemo />
+      </section>
+
       {/* The checks measure a real element, so it has to exist even when it is
           not on screen. It is inert: no text, no size, no place in the flow. */}
       <div ref={probeRef} className="motion-probe" aria-hidden="true" />
 
       <section className="motion-section" aria-labelledby="motion-perf">
         <h2 id="motion-perf">
-          <span className="motion-num">07</span> Measured, not claimed
+          <span className="motion-num">10</span> Measured, not claimed
         </h2>
         <p className="motion-note">
           Run records real frame times while eight cards arrive in a stagger, and reports the worst frame and

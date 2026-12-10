@@ -53,6 +53,75 @@ await page.evaluate(() => window.scrollTo(0, 0));
 await page.waitForTimeout(250);
 await page.screenshot({ path: `${OUT}/motion-1440-full.png`, fullPage: true });
 
+
+// ---------- the board: the two moments that matter ----------
+await page.locator('.mb-board').scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+facts.board = await page.evaluate(() => ({
+  lanes: document.querySelectorAll('.mb-lane').length,
+  cards: document.querySelectorAll('[data-flip-key]').length,
+}));
+
+const readAnimations = () =>
+  page.evaluate(() =>
+    document.getAnimations().map((a) => {
+      const effect = a.effect;
+      const keys = effect && 'getKeyframes' in effect ? effect.getKeyframes() : [];
+      const timing = effect ? effect.getTiming() : {};
+      return {
+        duration: timing.duration,
+        easing: timing.easing,
+        from: keys.length ? keys[0].transform : null,
+        to: keys.length ? keys[keys.length - 1].transform : null,
+      };
+    }),
+  );
+
+// One lane across.
+await page.getByRole('button', { name: 'Move one lane' }).click();
+await page.waitForTimeout(40);
+facts.moveOneLane = await readAnimations();
+await page.waitForTimeout(400);
+
+// Across the board, and the reset that follows it.
+await page.getByRole('button', { name: 'Move across the board' }).click();
+await page.waitForTimeout(40);
+facts.moveAcrossBoard = await readAnimations();
+await page.waitForTimeout(450);
+await page.screenshot({ path: `${OUT}/board-after-move.png` });
+
+// Completing a task.
+await page.getByRole('button', { name: 'Complete a task' }).click();
+await page.waitForTimeout(40);
+facts.complete = await readAnimations();
+await page.waitForTimeout(400);
+await page.getByRole('button', { name: 'Reset' }).click();
+await page.waitForTimeout(500);
+
+// The focus session.
+await page.locator('.mf-list').scrollIntoViewIfNeeded();
+await page.waitForTimeout(250);
+await page.getByRole('button', { name: 'Finish the first' }).click();
+await page.waitForTimeout(40);
+facts.focusFinish = await readAnimations();
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${OUT}/focus-after-finish.png` });
+
+// Undo: appears, then is paused by the pointer, then expires.
+await page.locator('.mu-stage').scrollIntoViewIfNeeded();
+await page.getByRole('button', { name: 'Move a task' }).click();
+await page.waitForTimeout(80);
+facts.undoAppeared = await page.locator('.mu-toast').count();
+await page.screenshot({ path: `${OUT}/undo-toast.png` });
+await page.locator('.mu-toast').hover();
+await page.waitForTimeout(200);
+facts.undoTimerPaused = await page.evaluate(() => {
+  const line = document.querySelector('.m-timer');
+  return line ? line.getAttribute('data-paused') : 'no line';
+});
+await page.getByRole('button', { name: 'Clear' }).last().click();
+await page.waitForTimeout(200);
+
 // Checks with motion on.
 await page.getByRole('button', { name: 'Run the checks' }).scrollIntoViewIfNeeded();
 await page.getByRole('button', { name: 'Run the checks' }).click();

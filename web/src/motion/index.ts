@@ -15,6 +15,12 @@ export type { StaggerProps } from './stagger.js';
 export { PageEnter } from './page-enter.js';
 export type { PageEnterProps } from './page-enter.js';
 
+export { captureRects, playRects, useFlip } from './flip.js';
+export type { FlipOptions, Rect } from './flip.js';
+
+export { Count } from './count.js';
+export type { CountProps } from './count.js';
+
 export {
   MOTION_ATTR,
   MOTION_REDUCED,
