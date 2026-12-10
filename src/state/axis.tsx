@@ -311,6 +311,16 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const [cloudFirstRunSeen, setCloudFirstRunSeen] = useState<boolean | null>(() =>
     remote && firstRunSeen !== undefined ? firstRunSeen : null,
   );
+  // D-125: the welcome panel is about an EMPTY account, so the cloud gate
+  // also needs to know whether this session loaded with anything on the
+  // board. Snapshotted at mount (the workspace the session loaded with),
+  // never read live: a brand-new account must keep its getting-started
+  // checklist while the user captures and organises that first task — the
+  // items tick as they act — but an account that loads WITH tasks must
+  // never see the panel, however stale `firstRunSeen` is. That stale flag
+  // is what put "Welcome to Axis" above a full task list on production:
+  // the mark-seen POST is fire-and-forget and 404'd on Vercel before D-122.
+  const [loadedEmpty] = useState<boolean>(() => data.tasks.length === 0 && data.projects.length === 0);
   const dismissFirstRun = useCallback(() => {
     if (remote) {
       // Cloud mode marks seen server-side; the local flag is untouched
@@ -971,7 +981,8 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     // driven by the server-side flag — `firstRunSeen === false` means a
     // new cloud account. Local mode keeps its own flag (see
     // `firstRunKey`); the two are independent.
-    firstRun: remote ? cloudFirstRunSeen === false : firstRun,
+    // D-125: and only for an account that loaded empty (see `loadedEmpty`).
+    firstRun: remote ? cloudFirstRunSeen === false && loadedEmpty : firstRun,
     dismissFirstRun,
     notify,
     patchTask,

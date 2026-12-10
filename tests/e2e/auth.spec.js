@@ -282,6 +282,12 @@ function mockedWorkspace() {
   };
 }
 
+// D-125: a genuinely new account — no tasks, no projects. The panel is
+// about an empty workspace, so a first-run fixture must be empty.
+function emptyMockedWorkspace() {
+  return { schemaVersion: 1, settings: { doneAgeDays: 30, remindersEnabled: false }, projects: [], tasks: [] };
+}
+
 async function signInVerified(page, store) {
   await mockAuth(page, 'signin-verified');
   mockWorkspace(page, store);
@@ -385,7 +391,7 @@ test('auth: resend verification recovers a failed first send (mocked) and restar
 // first-run; dismissing it sends the mark-seen POST, and a reload shows
 // no panel (the mock now answers firstRunSeen true).
 test('cloud: first-run panel shows for a new cloud account; dismiss marks seen (mocked)', async ({ page }) => {
-  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: false, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
+  const store = { workspace: emptyMockedWorkspace(), revision: 3, firstRunSeen: false, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
   const errors = await signInVerified(page, store);
   const panel = page.locator('.first-run');
   await expect(panel).toBeVisible();
@@ -395,7 +401,22 @@ test('cloud: first-run panel shows for a new cloud account; dismiss marks seen (
   await expect(panel).toHaveCount(0);
   await expect.poll(() => store.firstRunSeenPosts).toBe(1);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  // The empty workspace renders the empty-state h2 as well, so match the
+  // page title exactly (D-125: this fixture is an empty account now).
+  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible();
+  await expect(page.locator('.first-run')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// D-125: the reported production bug — a real account with tasks on the
+// board still carried `firstRunSeen: false` (the mark-seen POST is
+// fire-and-forget and 404'd on Vercel before D-122), so "Welcome to Axis"
+// rendered above the task list. A workspace that loads with content must
+// never show the panel, whatever the flag says.
+test('cloud: a non-empty workspace never shows the first-run panel, even with a stale flag (D-125)', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: false, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
+  const errors = await signInVerified(page, store);
+  await expect(page.getByRole('button', { name: 'Mocked garden task', exact: true }).first()).toBeVisible();
   await expect(page.locator('.first-run')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

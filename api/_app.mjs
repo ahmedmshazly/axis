@@ -15,7 +15,7 @@ import {ChecklistItemSchema, ProjectSchema, RecurrenceSchema, ResourceSchema, Ta
 // delta application live in pure modules shared with the unit tests, so
 // the budget math cannot drift between the API and its tests.
 import {applyDelta} from '../src/cloud-diff.mjs';
-import {chargeWrite, findIdempotencyKey, normalizeDoc, recordIdempotencyKey, utcDay} from '../src/workspace-doc.mjs';
+import {chargeWrite, findIdempotencyKey, markFirstRunSeenForContent, normalizeDoc, recordIdempotencyKey, utcDay} from '../src/workspace-doc.mjs';
 // Phase 5 (D-84/D-85): entitlements — plan resolution, trial windows,
 // usage summaries, and the caps (re-exported from `src/domain.mjs`).
 import {planCapViolation, resolvePlan, trialWindow, usageSummary} from '../src/entitlements.mjs';
@@ -231,7 +231,7 @@ export function createApp(env = process.env) {
       const charged = chargeWrite(current.usage);
       if (!charged.allowed) return {error: 'budget', retryAfter: charged.retryAfter};
       const revision = current.revision + 1;
-      tx.set(ref, {workspace: parsed.data.workspace, revision, usage: charged.usage, meta: current.meta, docVersion: 2, recentKeys: current.recentKeys});
+      tx.set(ref, {workspace: parsed.data.workspace, revision, usage: charged.usage, meta: markFirstRunSeenForContent(current.meta, parsed.data.workspace), docVersion: 2, recentKeys: current.recentKeys});
       if (!existed) tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: 'account.created', actorUid: req.uid, targetUid: req.uid, detail: 'Account workspace created.'}));
       return {revision};
     });
@@ -276,7 +276,7 @@ export function createApp(env = process.env) {
         workspace: merged,
         revision,
         usage: charged.usage,
-        meta: current.meta,
+        meta: markFirstRunSeenForContent(current.meta, merged),
         docVersion: 2,
         recentKeys: recordIdempotencyKey(current.recentKeys, key, revision),
       });

@@ -10,6 +10,7 @@ import {
   defaultUsage,
   findIdempotencyKey,
   normalizeDoc,
+  markFirstRunSeenForContent,
   normalizeMeta,
   normalizeUsage,
   recordIdempotencyKey,
@@ -116,4 +117,23 @@ test('budgetNotice: plain language from the Retry-After seconds, never a time it
   assert.match(budgetNotice(1800), /in about 30 minutes/);
   assert.match(budgetNotice(90), /in about 2 minutes/);
   assert.match(budgetNotice(30), /in about 1 minute[^s]/);
+});
+
+// D-125: the first-run flag must never outlive an empty board. The client
+// marks it with a fire-and-forget POST that 404'd on Vercel before D-122
+// wired /api/v1/*, which is how a real account with five tasks kept
+// "Welcome to Axis" above its task list on production. The save path now
+// marks it from the content itself.
+test('markFirstRunSeenForContent: content marks the account seen, an empty save does not', () => {
+  const fresh = { firstRunSeen: false, plan: 'free' };
+  assert.equal(markFirstRunSeenForContent(fresh, { tasks: [{ id: 't1' }], projects: [] }).firstRunSeen, true);
+  assert.equal(markFirstRunSeenForContent(fresh, { tasks: [], projects: [{ id: 'p1' }] }).firstRunSeen, true);
+  assert.equal(markFirstRunSeenForContent(fresh, { tasks: [], projects: [] }).firstRunSeen, false);
+  assert.equal(markFirstRunSeenForContent(fresh, {}).firstRunSeen, false);
+  // Already seen stays seen, and nothing else in meta is touched.
+  const seen = { firstRunSeen: true, plan: 'pro', trialUsed: true };
+  assert.deepEqual(markFirstRunSeenForContent(seen, { tasks: [{ id: 't1' }] }), seen);
+  const out = markFirstRunSeenForContent(fresh, { tasks: [{ id: 't1' }], projects: [] });
+  assert.equal(out.plan, 'free');
+  assert.equal(fresh.firstRunSeen, false); // input not mutated
 });
