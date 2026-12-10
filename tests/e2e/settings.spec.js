@@ -98,7 +98,7 @@ test('Markdown export downloads a file matching the workspace (D-24)', async ({ 
   expect(md).toContain('## Garden Renovation');
   expect(md).toContain('Review the irrigation layout');
   expect(md).toContain('Refine the garden timeline layout');
-  expect(md).toContain('- [x] Audit breakpoints');
+  expect(md).toContain('- [x] Define the planting zones');
   await expect(page.getByRole('status')).toContainText('Workspace exported as Markdown');
 });
 
@@ -163,6 +163,6 @@ test('Clear sample data needs the §3.29 acknowledgement, then clears', async ({
   await confirm.click();
   await expect(page.getByRole('status')).toContainText('Sample data cleared');
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  await page.getByRole('heading', { name: 'Your board', exact: true }).waitFor();
   expect(await page.locator('.task-card').count()).toBe(0);
 });

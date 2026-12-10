@@ -106,6 +106,16 @@ export function CommandPalette({ actions, tasks, projects, onSelectTask, onSelec
   const [announced, setAnnounced] = useState('');
   const [recents, setRecents] = useState<RecentItem[]>(loadRecents);
   const listboxId = useRef(`palette-list-${Math.random().toString(36).slice(2, 8)}`).current;
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // Slice 19: focus the input on mount. The palette loads lazily inside a
+  // Suspense boundary, so the Radix Dialog's auto-focus can run before the
+  // input exists and never re-run — the user's first keystrokes would then
+  // go nowhere. Focusing here is deterministic; the input is inside the
+  // dialog's focus trap, so this agrees with it.
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   // Debounce ≤150 ms: filtering and the count announcement settle after
   // the query stops changing.
@@ -236,6 +246,7 @@ export function CommandPalette({ actions, tasks, projects, onSelectTask, onSelec
   return (
     <div className="ui-palette">
       <input
+        ref={inputRef}
         type="text"
         role="combobox"
         value={query}

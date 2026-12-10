@@ -73,7 +73,7 @@ for (const n of [10, 50, 200, 500]) {
   await page.waitForTimeout(1000);
   const longTasks = await page.evaluate(() => window.__longTasks);
   const m0 = Date.now();
-  await page.locator('.view-switch').getByRole('button', { name: 'Matrix', exact: true }).click();
+  await page.locator('.view-switch').getByRole('button', { name: 'Matrix view', exact: true }).click();
   await page.locator('.matrix-grid').waitFor();
   const matrixMs = Date.now() - m0;
   out.scaling.push({ tasks: n, loadToBoardMs: loadMs, longTasksOver50ms: longTasks.length, maxLongTaskMs: longTasks.length ? Math.round(Math.max(...longTasks)) : 0, matrixSwitchMs: matrixMs });

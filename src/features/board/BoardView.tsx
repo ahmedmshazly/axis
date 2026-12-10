@@ -383,7 +383,9 @@ export function BoardView() {
         ) : (
           <span className="muted">No actionable tasks yet.</span>
         )}
-        <Button className="button subtle" icon="arrow" onClick={() => navigateTo('/focus')}>
+        {/* Slice 19 (G-18): the sidebar nav already has a "Focus" link, so
+            this button's accessible name must not be "Focus" too. */}
+        <Button className="button subtle" icon="arrow" ariaLabel="Focus view" onClick={() => navigateTo('/focus')}>
           Focus
         </Button>
       </div>
@@ -468,10 +470,12 @@ export function BoardView() {
         </div>
         <div className="toolbar-right">
           <div className="view-switch">
-            <Button className={!matrix ? 'selected' : ''} icon="board" onClick={() => updateParams({ view: 'board' })}>
+            {/* Slice 19 (G-18): the sidebar nav already has a "Board" link,
+                so the view-switch buttons are "Board view" / "Matrix view". */}
+            <Button className={!matrix ? 'selected' : ''} icon="board" ariaLabel="Board view" onClick={() => updateParams({ view: 'board' })}>
               Board
             </Button>
-            <Button className={matrix ? 'selected' : ''} icon="grid" onClick={() => updateParams({ view: 'matrix' })}>
+            <Button className={matrix ? 'selected' : ''} icon="grid" ariaLabel="Matrix view" onClick={() => updateParams({ view: 'matrix' })}>
               Matrix
             </Button>
           </div>
@@ -617,7 +621,13 @@ export function BoardView() {
                       renderItem={renderCard}
                       onDragChange={handleDragChange}
                     />
-                    <Button className="add-card" icon="plus" onClick={() => openCapture(v as Status, captureProject, null, false)}>
+                    {/* Slice 19 (G-18): five columns each render an "Add task"
+                        footer — without a label they share one accessible
+                        name. The label must contain the visible text "Add
+                        task" (WCAG 2.5.3 Label in Name — "Add a task to …"
+                        failed axe) and stay distinct from the column "+"
+                        button's "Add task to …", so it names the column. */}
+                    <Button className="add-card" icon="plus" ariaLabel={`Add task to ${l} column`} onClick={() => openCapture(v as Status, captureProject, null, false)}>
                       Add task
                     </Button>
                     {windowing && ts.length > visible.length ? (

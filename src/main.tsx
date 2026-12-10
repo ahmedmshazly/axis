@@ -11,8 +11,12 @@ const root = createRoot(document.getElementById('root') as HTMLElement);
 if (import.meta.env.VITE_AXIS_MODE === 'cloud') {
   import('./cloud.js')
     .then((m) => m.mountCloud(root, App))
-    .catch((e: unknown) =>
-      root.render(<p role="alert">{'Cloud configuration failed: ' + (e instanceof Error ? e.message : String(e))}</p>),
+    .catch(() =>
+      // Slice 19 (§8.4 residual): a generic message, never the config
+      // error string — the raw error can name env vars, project ids, or
+      // Firebase internals, and it helps nobody on the screen. The
+      // recovery (reload / check connection) is the actionable part.
+      root.render(<p role="alert">Cloud mode couldn&apos;t start. Check your connection and try again.</p>),
     );
 } else {
   root.render(<App />);

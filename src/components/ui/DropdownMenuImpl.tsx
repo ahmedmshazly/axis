@@ -24,7 +24,9 @@ export function DropdownMenuImpl({ triggerLabel, items }: DropdownMenuImplProps)
   return (
     <RadixMenu.Root>
       <RadixMenu.Trigger asChild>
-        <button type="button" className="icon-button" aria-label={triggerLabel}>
+        {/* Slice 19 (G-07): icon-only trigger — title mirrors the label so
+            hover shows a tooltip with the same text. */}
+        <button type="button" className="icon-button" aria-label={triggerLabel} title={triggerLabel}>
           <Icon name="more" />
         </button>
       </RadixMenu.Trigger>

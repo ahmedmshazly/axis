@@ -16,7 +16,7 @@ test('direct navigation to board, settings and a project page', async ({ page })
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await page.goto('/projects/garden');
   await expect(page.getByRole('heading', { name: 'Garden Renovation', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/projects\/trace$/);
+  await expect(page).toHaveURL(/\/projects\/garden$/);
 });
 
 test('refresh on a project page stays on that project', async ({ page }) => {
@@ -24,7 +24,7 @@ test('refresh on a project page stays on that project', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Garden Renovation', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Garden Renovation', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/projects\/trace$/);
+  await expect(page).toHaveURL(/\/projects\/garden$/);
 });
 
 test('board URL with filters pasted in a new tab shows the same view', async ({ page, context }) => {

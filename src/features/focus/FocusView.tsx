@@ -27,7 +27,9 @@ export function FocusView() {
               <h2>{t.title}</h2>
               <p className="muted">{t.description || 'Ready for the next step.'}</p>
             </div>
-            <Button className="button" icon="arrow" onClick={() => openDetail(t.id)}>
+            {/* Slice 19 (G-18): each focus item renders an "Open task"
+                button — without a label the three share one accessible name. */}
+            <Button className="button" icon="arrow" ariaLabel={`Open task: ${t.title}`} onClick={() => openDetail(t.id)}>
               Open task
             </Button>
           </div>
@@ -44,7 +46,8 @@ export function FocusView() {
                 {t.title}
                 <small>{dateLabel(t.due)}</small>
               </button>
-              <Button className="button" onClick={() => openDetail(t.id)}>
+              {/* Slice 19 (G-18): same as above — one "Open" per due item. */}
+              <Button className="button" ariaLabel={`Open ${t.title}`} onClick={() => openDetail(t.id)}>
                 Open
               </Button>
             </div>

@@ -4,13 +4,13 @@
 
 ## Run immediately (no npm install)
 
-Requires Node.js 22 for the local server, but an optional single-file preview is also provided.
+Requires Node.js 22 for the local server.
 
 ```bash
 npm run preview
 ```
 
-Open http://127.0.0.1:4173 in your browser. This is local-only, binds to loopback and uses localStorage. First launch contains synthetic demonstration data. Settings → Clear demo data gives you an empty workspace. Export JSON before clearing or importing. Prefer the localhost server for durable use.
+Open http://127.0.0.1:4173 in your browser. This is local-only, binds to loopback and uses localStorage. First launch contains fictional sample data (Garden Renovation, Book Club, Language Practice, Home Studio — no real products or people). Settings → Clear sample data gives you an empty workspace. Export JSON before clearing or importing. Prefer the localhost server for durable use.
 
 ## Normal modern development
 
@@ -23,11 +23,11 @@ npm run typecheck
 npm run build
 ```
 
-The npm registry was inaccessible during generation, so no lockfile or installed dependencies are included. Generate and commit a lockfile after checking stable dependency versions and audits. Normal frontend uses React 18 + Vite; implementation is JS ES modules with separate strict TypeScript data contracts. The no-install preview uses an available React 16.0.0 distribution strictly for loopback demonstration. Migrate/refactor the shared UI to typed functional components and current compatible libraries before public release. `npm run typecheck` checks the contracts, not the whole JS UI.
+The frontend is React 18 + Vite + TypeScript (strict) throughout, with Radix UI Primitives for the overlay components and hand-built DatePicker/Table/drag-and-drop/ComboBox/command palette (`src/components/ui/`). `npm run typecheck` covers `src/`; `npm run check` enforces the design-system grep rules (no hex colour outside `tokens.css`, among others).
 
 ## Cloud configuration
 
-Read `docs/DEPLOYMENT.md` before setting `.env`. The cloud path is Google Sign-In via Firebase Auth, an Express API with ID-token verification and an exact UID allowlist, and Firestore via Admin SDK. The client cannot access Firestore directly (deny-all rules). Cloud writes use a revision check and a capped single-document workspace as a deliberately small, replaceable V0 persistence adapter. It is NOT the intended scalable final model. Production builds refuse to expose local demo mode without cloud configuration. No credentials, cloud resources, DNS or deployments were created.
+Read `docs/DEPLOYMENT.md` before setting `.env`. The cloud path is Google Sign-In via Firebase Auth (email verification + password reset included), an Express API with ID-token verification and per-user ownership (any verified UID owns exactly its own document — no allow-list), and Firestore via Admin SDK behind that API. The client never writes to Firestore directly (ownership-scoped rules: read own, writes denied). Cloud writes are debounced, coalesced delta PATCHes with idempotency keys (plus a snapshot PUT for restore/import), under a per-user 200 writes/day budget (HTTP 429 + `Retry-After`). Local mode is the default when no cloud config is present; production runs in cloud mode. See `docs/DELIVERY.md` for the deployment record and `ascend/` (Project Ascend) for the commercial-transformation work.
 
 ## Features in the local build
 
@@ -51,9 +51,12 @@ Read `docs/DEPLOYMENT.md` before setting `.env`. The cloud path is Google Sign-I
 
 Working local prototype, not a verified production release. See QA report for exact test evidence, constraints and next steps. Do not deploy until the production gates are met. Trace's public case study and repository informed the visual principles; colors and assets here are independently designed approximations, not copied or verified against the exact Trace design-token source.
 
-**2026-12-09 delivery update:** the production Vite build now renders in local
-mode (see `docs/DELIVERY.md` for the full record, test evidence and limits).
-Deployed to Vercel free tier as a static local-workspace app — no backend, no
-account, data stays in the browser. Firebase cloud sync remains unverified
-starter code only; it was not deployed and no Firebase project, credentials,
-billing, or custom domain were created.
+**2026-12-09 delivery update:** the production Vite build renders in local
+mode and in cloud mode (see `docs/DELIVERY.md` for the full record, test
+evidence and limits). Deployed to Vercel as the `axis` project with the
+Express API as serverless functions; Firebase project `axis-ahmdmshazly`
+(Spark, Firestore `europe-west1`) holds the live workspace, and
+`axis.ahmdmshazly.me` is the live custom domain. Cloud sync is implemented
+and emulator-tested (multi-user isolation 47/47, backup/restore + migration
+21/21); the commercial transformation (Project Ascend) is in progress on
+branch `ascend/phase-3` and production stays frozen until it lands.
