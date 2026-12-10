@@ -1,6 +1,3 @@
-import { Link } from 'react-router-dom';
-import { Seo } from './Seo.js';
-
 // Route registry for the Phase 4 public website. All pages live in
 // web/src/pages/ and are re-exported here; App.tsx imports every page from
 // here, so routes do not change when a page is replaced. Agent A owns home,
@@ -33,20 +30,4 @@ export { GettingStartedPage } from './pages/getting-started.js';
 export { FaqPage } from './pages/faq.js';
 export { ChangelogPage } from './pages/changelog.js';
 export { SecurityPage } from './pages/security.js';
-
-export function NotFoundPage() {
-  return (
-    <article className="page">
-      <Seo title="Page not found" description="This page does not exist on the axis. website." />
-      <h1>Page not found</h1>
-      <p className="page-scope">
-        There is no page at this address. The link may be out of date, or the page may not have been written yet.
-      </p>
-      <p>
-        <Link className="button primary" to="/">
-          Go home
-        </Link>
-      </p>
-    </article>
-  );
-}
+export { NotFoundPage } from './pages/not-found.js';
