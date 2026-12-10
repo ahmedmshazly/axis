@@ -71,6 +71,11 @@ results.push(await runAxe('settings-dark'));
 await page.locator('.nav-item').filter({ hasText: 'Account' }).click();
 await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
 results.push(await runAxe('account-dark'));
+// Admin console (Phase 6, Slice B) — lazy route, local-mode honest
+// state (no sidebar entry by design, D-103, so navigate directly).
+await page.goto('http://127.0.0.1:4173/admin');
+await page.getByRole('heading', { name: 'Admin', exact: true }).waitFor();
+results.push(await runAxe('admin-dark'));
 // Capture modal
 await page.getByRole('button', { name: 'New task', exact: true }).click();
 await page.locator('.modal').waitFor();
@@ -88,6 +93,10 @@ results.push(await runAxe('board-light'));
 await page.locator('.nav-item').filter({ hasText: 'Account' }).click();
 await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
 results.push(await runAxe('account-light'));
+// Admin console, light theme (Phase 6, Slice B) — local-mode state.
+await page.goto('http://127.0.0.1:4173/admin');
+await page.getByRole('heading', { name: 'Admin', exact: true }).waitFor();
+results.push(await runAxe('admin-light'));
 
 const total = results.reduce((n, r) => n + r.violations.length, 0);
 const byImpact = {};

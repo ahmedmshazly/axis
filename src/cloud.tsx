@@ -49,9 +49,22 @@ import {
 } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import type { AxisProps } from './state/axis.js';
-import type { AccountApi, AccountSession, Workspace } from './schema.js';
+import type { AccountApi, AccountSession, AdminApi, Workspace } from './schema.js';
 import { authMessage } from './auth-messages.mjs';
 import { getAccount, startTrial, endTrial, revokeSessions, deleteAccount, WEBSITE_FAQ_URL } from './account-api.mjs';
+import {
+  getMe as adminGetMe,
+  getOverview as adminGetOverview,
+  listUsers as adminListUsers,
+  getUser as adminGetUser,
+  suspendUser as adminSuspendUser,
+  restoreUser as adminRestoreUser,
+  changePlan as adminChangePlan,
+  deleteWorkspace as adminDeleteWorkspace,
+  deleteAccount as adminDeleteAccount,
+  exportWorkspace as adminExportWorkspace,
+  listAudit as adminListAudit,
+} from './admin-api.mjs';
 import { Button, Field } from './components/ui/index.js';
 // Slice 18 (D-41/D-48): the workspace diff is a pure module imported ONLY
 // here — never by `src/state/axis.tsx` or anything in the entry chunk, so
@@ -736,6 +749,23 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         changePassword: (newPassword: string) => updatePassword(user, newPassword),
         changeEmail: (newEmail: string) => verifyBeforeUpdateEmail(user, newEmail),
       };
+      // Phase 6 (D-103): the admin operations the founder console needs,
+      // bound to this signed-in user the same way. The server gates every
+      // call on AXIS_ADMIN_UIDS — a non-admin caller gets a 403, which
+      // the AdminView turns into its honest non-admin state.
+      const adminApi: AdminApi = {
+        getMe: () => adminGetMe(getToken),
+        getOverview: () => adminGetOverview(getToken),
+        listUsers: (opts) => adminListUsers(getToken, opts),
+        getUser: (uid) => adminGetUser(getToken, uid),
+        suspendUser: (uid) => adminSuspendUser(getToken, uid),
+        restoreUser: (uid) => adminRestoreUser(getToken, uid),
+        changePlan: (uid, plan) => adminChangePlan(getToken, uid, plan),
+        deleteWorkspace: (uid) => adminDeleteWorkspace(getToken, uid),
+        deleteAccount: (uid) => adminDeleteAccount(getToken, uid),
+        exportWorkspace: (uid) => adminExportWorkspace(getToken, uid),
+        listAudit: (opts) => adminListAudit(getToken, opts),
+      };
       // Slice 18 (D-41/D-47/D-48): the cloud saver is the debounced,
       // coalescing adapter — not a raw PUT per commit. It owns the
       // first-run-seen POST after the first save lands, and the panel
@@ -754,6 +784,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           trialEndsAt={trialEndsAt ?? null}
           usage={usage ?? null}
           accountApi={accountApi}
+          adminApi={adminApi}
           // Email sign-in for this account: the password credential is linked
           // to the same UID, so the workspace stays the same whichever way
           // the owner signs in.

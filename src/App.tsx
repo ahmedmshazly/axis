@@ -31,6 +31,11 @@ const ArchiveView = lazy(() => import('./features/archive/ArchiveView.js').then(
 // so none of its code enters the board's first-paint bundle.
 const AccountView = lazy(() => import('./features/account/AccountView.js').then((m) => ({ default: m.AccountView })));
 
+// Phase 6 (D-103): the founder admin console is router-lazy like the
+// portal, with its own in-route nav — NOT a sidebar item, NOT an app
+// tab — so none of its code enters the board's first-paint bundle.
+const AdminView = lazy(() => import('./features/admin/AdminView.js').then((m) => ({ default: m.AdminView })));
+
 // Slice 8 component harness (test bed for the hand-built five, not part of
 // the product, not linked from the nav). Lazy so its code — the DnD list
 // and sortable table — stays out of the entry bundle.
@@ -105,6 +110,14 @@ function Shell() {
               element={
                 <Suspense fallback={null}>
                   <AccountView />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <Suspense fallback={null}>
+                  <AdminView />
                 </Suspense>
               }
             />
