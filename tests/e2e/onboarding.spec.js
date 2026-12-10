@@ -291,8 +291,11 @@ test('template from the Projects view: applies and navigates to the new project'
   await page.getByRole('button', { name: 'Start from a template', exact: true }).click();
   await page.getByRole('button', { name: /Job applications/ }).click();
   await expect(page.getByRole('heading', { name: 'Job Applications', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Shortlist three roles to apply for Job Applications', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Tailor the CV for the first role Job Applications', exact: true })).toBeVisible();
+  // The project page no longer repeats the project's own name inside every
+  // task row (light-theme pass), so the row's accessible name is the task
+  // title alone.
+  await expect(page.getByRole('button', { name: 'Shortlist three roles to apply for', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tailor the CV for the first role', exact: true })).toBeVisible();
   // The template project persists across a reload.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Job Applications', exact: true })).toBeVisible();
