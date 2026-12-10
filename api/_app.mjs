@@ -27,6 +27,10 @@ import {BILLING_EVENTS_COLLECTION, BILLING_PROVIDERS, BILLING_WEBHOOK_SECRET_ENV
 // sandbox API, no SDK. The token and product ids live only in env vars;
 // the client refuses any non-sandbox base URL.
 import {PolarApiError, createPolarCheckout, createPolarCustomerSession, listPolarSubscriptions, polarConfig, polarSubscriptionStatus} from '../src/polar.mjs';
+// Phase 7 fix: deleting an account cancels the subscription at the
+// provider first — a failed cancel refuses the deletion instead of
+// leaving a paying customer with no account (src/account-deletion.mjs).
+import {DELETION_BLOCKED_MESSAGE, cancelBillingBeforeDeletion} from '../src/account-deletion.mjs';
 import {AUDIT_COLLECTION, auditEntry, normalizeAuditEntry} from '../src/audit.mjs';
 import {ADMIN_AUDIT_DEFAULT_LIMIT, ADMIN_AUDIT_MAX_LIMIT, ADMIN_OVERVIEW_MAX_USERS, ADMIN_USERS_DEFAULT_LIMIT, ADMIN_USERS_MAX_LIMIT, adminPlanMeta, decodeAuditCursor, encodeAuditCursor, overviewTotals, parseLimit, userRow} from '../src/admin.mjs';
 
@@ -402,6 +406,16 @@ export function createApp(env = process.env) {
 
   app.delete('/api/v1/account', auth, async (req, res) => {
     if (!req.body || req.body.confirm !== true) return res.status(400).json({error: 'Account deletion needs {confirm: true}.'});
+    // Phase 7 fix: cancel at the provider BEFORE anything is removed. A
+    // failed cancel returns 502 and the account is left exactly as it was
+    // — a charged customer with no account is the one outcome this route
+    // must never produce. Idempotent: no provider, no subscription, or a
+    // subscription already gone at the provider all pass.
+    const billing = await cancelBillingBeforeDeletion({env, axisUid: req.uid});
+    if (!billing.ok) {
+      console.error('Billing cancel failed before account deletion:', billing.detail);
+      return res.status(502).json({error: DELETION_BLOCKED_MESSAGE, code: billing.code});
+    }
     // Phase 6 (D-113): the deletion is recorded before the data is
     // gone — the audit entry is the only record that this account
     // existed. A failed audit write is logged, not hidden, but it does
@@ -627,6 +641,14 @@ export function createApp(env = process.env) {
     if (!req.body || req.body.confirm !== true) return res.status(400).json({error: 'Account deletion needs {confirm: true}.'});
     const record = await adminUserOr404(req.params.uid, res);
     if (!record) return;
+    // Phase 7 fix: the founder's delete cancels billing first, exactly as
+    // the customer's own delete does. Same rule: a failed cancel refuses
+    // the deletion (502) rather than orphaning a paying customer.
+    const billing = await cancelBillingBeforeDeletion({env, axisUid: req.params.uid});
+    if (!billing.ok) {
+      console.error('Billing cancel failed before admin account deletion:', billing.detail);
+      return res.status(502).json({error: DELETION_BLOCKED_MESSAGE, code: billing.code});
+    }
     // D-108: the Auth user and the workspace doc go first; the audit
     // entry follows. A failed audit write returns the 502 that says
     // the deletion applied but the record did not.

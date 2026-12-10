@@ -206,6 +206,31 @@ export async function listPolarSubscriptions({ fetchImpl, baseUrl, accessToken, 
   return mapped;
 }
 
+// Cancel one subscription at the provider. Polar revokes immediately on
+// `DELETE /subscriptions/{id}`: no further charge is taken and the paid
+// period ends now. Used only by account deletion (src/account-deletion.mjs)
+// — there, ending access immediately is correct, because the account is
+// about to stop existing.
+//
+// A 404 is success, not an error: the subscription is already gone (deleted
+// out of band, or a repeated call), so the outcome we need — this customer
+// cannot be charged again — already holds. Every other failure throws, so
+// the caller can refuse the deletion instead of orphaning a payer.
+export async function cancelPolarSubscription({ fetchImpl, baseUrl, accessToken, subscriptionId }) {
+  if (!subscriptionId || typeof subscriptionId !== 'string') throw new Error('Polar cancellation needs a subscription id');
+  try {
+    const json = await polarFetch({
+      fetchImpl, baseUrl, accessToken, method: 'DELETE', path: `/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    });
+    return { id: subscriptionId, status: typeof json?.status === 'string' ? json.status : 'canceled', alreadyCanceled: false };
+  } catch (e) {
+    if (e instanceof PolarApiError && e.status === 404) {
+      return { id: subscriptionId, status: 'canceled', alreadyCanceled: true };
+    }
+    throw e;
+  }
+}
+
 // Map a Polar subscription list to the frozen billing-status shape:
 // `{status, interval, currentPeriodEnd, cancelAtPeriodEnd}` or null
 // when there is no live subscription. `interval` comes from which
