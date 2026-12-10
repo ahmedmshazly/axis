@@ -412,6 +412,8 @@
   font-size:12px;
   color:var(--muted);
   font-weight:600;
+  background:var(--surface2);
+  border-bottom:1px solid var(--border);
 }
 
 .ui-table-sort {
@@ -475,7 +477,9 @@
   width:20px;
   height:20px;
   border-radius:999px;
-  background:var(--text);
+  /* The knob is a mid tone, not --text: in the light theme --text is
+     near-black, so the off-state thumb read as a heavy black dot. */
+  background:var(--border-strong);
   transition:left 120ms var(--ease);
 }
 

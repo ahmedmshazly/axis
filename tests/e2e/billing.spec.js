@@ -276,8 +276,8 @@ test('billing: no subscription shows the proposed prices and both subscribe butt
   const billing = { status: NO_SUBSCRIPTION, calls: [], checkout: null, portal: null };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await expect(section).toContainText('Axis Pro — $5/month or $48/year. Proposed prices, sandbox test mode');
-  await expect(section.getByRole('button', { name: 'Subscribe — $5/month', exact: true })).toBeVisible();
+  await expect(section).toContainText('Axis Pro — $6 a month or $48 a year, after a free 14-day trial');
+  await expect(section.getByRole('button', { name: 'Subscribe — $6/month', exact: true })).toBeVisible();
   await expect(section.getByRole('button', { name: 'Subscribe — $48/year', exact: true })).toBeVisible();
   await expect(section.getByRole('button', { name: 'Manage subscription', exact: true })).toHaveCount(0);
   await expect(section.locator('table')).toHaveCount(0);
@@ -293,7 +293,7 @@ test('billing: subscribe monthly posts polar/monthly and redirects to the Polar-
   };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await section.getByRole('button', { name: 'Subscribe — $5/month', exact: true }).click();
+  await section.getByRole('button', { name: 'Subscribe — $6/month', exact: true }).click();
   await expect(page).toHaveURL('https://sandbox.polar.sh/checkout/cs_test1', { timeout: 15000 });
   await expect(page.getByRole('heading', { name: 'Mock Polar checkout' })).toBeVisible();
   const call = billing.calls.find((c) => c.route === 'checkout');
@@ -353,7 +353,7 @@ test('billing: a checkout failure shows the server message and stays on the acco
   };
   const errors = await signInVerified(page, { workspace: emptyCloudWorkspace(), revision: 0, firstRunSeen: true }, billing);
   const section = await openAccount(page);
-  await section.getByRole('button', { name: 'Subscribe — $5/month', exact: true }).click();
+  await section.getByRole('button', { name: 'Subscribe — $6/month', exact: true }).click();
   await expect(section.getByRole('alert')).toHaveText('The billing provider could not start checkout. Try again later.');
   await expect(page).toHaveURL(/\/account$/);
   expect(errors).toEqual([]);

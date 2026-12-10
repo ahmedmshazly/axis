@@ -7,7 +7,7 @@
 // Billing is a sandbox prototype (Phase 7 Slice B, Polar) — the section
 // below shows the live sandbox state and NEVER fakes billing data,
 // invoices, or payment methods. Prices are the PROPOSED sandbox prices
-// ($5/month, $48/year), labelled as such. MFA is an honest note, never
+// ($6/month, $48/year), labelled as such. MFA is an honest note, never
 // a faked control (D-83).
 // Email notifications do not exist yet; the Reminders switch below is
 // the same setting Settings owns (single source, same storage).
@@ -694,7 +694,7 @@ export function AccountView() {
               {billing.subscription.currentPeriodEnd ? `, current period ends ${formatDate(billing.subscription.currentPeriodEnd)}` : ''}.
               {billing.subscription.cancelAtPeriodEnd ? ' It ends at the current period and will not renew.' : ''}
             </p>
-            <p className="muted">Sandbox test mode — no real payment is taken.</p>
+            <p className="muted">Sandbox test mode — no real payment is taken. Pro is $6 a month or $48 a year.</p>
             <Button onClick={() => void openPortal()} disabled={billingBusy}>
               Manage subscription
             </Button>
@@ -709,12 +709,12 @@ export function AccountView() {
               </p>
             )}
             <p>
-              Axis Pro — $5/month or $48/year. Proposed prices, sandbox test mode — no real payment is taken and no payment method
-              is stored.
+              Axis Pro — $6 a month or $48 a year, after a free 14-day trial. Sandbox test mode — no real payment is taken and no
+              payment method is stored.
             </p>
             <div className="row-actions">
               <Button onClick={() => void subscribe('monthly')} disabled={billingBusy}>
-                Subscribe — $5/month
+                Subscribe — $6/month
               </Button>
               <Button onClick={() => void subscribe('annual')} disabled={billingBusy}>
                 Subscribe — $48/year
