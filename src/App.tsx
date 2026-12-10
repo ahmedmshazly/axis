@@ -212,6 +212,10 @@ function Shell() {
               Undo
             </Button>
           ) : null}
+          {/* The countdown, as a transform on a 2px hairline (docs/MOTION.md).
+              It shows the six seconds the timer already runs; it does not
+              decide them, and under reduced motion it is not drawn at all. */}
+          <span className="m-timer" style={{ ['--m-life' as string]: '6000ms' }} />
           <Button className="icon-button" icon="x" ariaLabel="Dismiss notification" onClick={dismissToast} />
         </div>
       ) : null}

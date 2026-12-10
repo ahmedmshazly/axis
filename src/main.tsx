@@ -1,6 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.js';
 import './styles.css';
+// The motion language (docs/MOTION.md). One import, after the app's own
+// stylesheet, so its reduced-motion rules win over the per-component ones.
+import '../web/src/motion/motion.css';
 
 const root = createRoot(document.getElementById('root') as HTMLElement);
 // Shipped mode is local: the workspace lives in this browser's localStorage

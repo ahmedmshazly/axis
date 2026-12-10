@@ -42,6 +42,7 @@ import type { DragItem, DragRenderApi } from '../../components/ui/index.js';
 import { reorderDiff, windowItems } from '../../components/ui/dnd-utils.mjs';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
+import { useFlip } from '../../../web/src/motion/index.js';
 
 const DEFAULTS: Record<string, string> = { project: 'all', priority: 'all', view: 'board', backlog: '1', done: '1', q: '' };
 
@@ -51,7 +52,7 @@ const VIRTUALIZE_AT = 200;
 const COLUMN_WINDOW = 40;
 
 export function BoardView() {
-  const { data, density, move, reorder, setQuadrant, navigateTo, openCapture, openDetail, askDelete, remote } = useAxis();
+  const { data, density, move: moveTask, reorder: reorderTask, setQuadrant: setQuadrantTask, navigateTo, openCapture, openDetail, askDelete, remote } = useAxis();
   const [params, setParams] = useSearchParams();
   const [mobileStatus, setMobileStatus] = useState('todo');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -61,6 +62,31 @@ export function BoardView() {
   const [canScrollRight, setCanScrollRight] = useState(false);
   const dragIdRef = useRef<string | null>(null);
   const kanbanRef = useRef<HTMLDivElement | null>(null);
+  // Motion (docs/MOTION-WIRING.md): capture where every card is, then let the
+  // three actions that move a card run. The displaced cards close the gap in
+  // the same frame and settle; the moved card travels from where it was.
+  const { capture } = useFlip(kanbanRef);
+  const move = useCallback(
+    (id: string, status: Status, before?: string | null) => {
+      capture();
+      moveTask(id, status, before);
+    },
+    [capture, moveTask],
+  );
+  const reorder = useCallback(
+    (id: string, status: Status, before?: string | null) => {
+      capture();
+      reorderTask(id, status, before);
+    },
+    [capture, reorderTask],
+  );
+  const setQuadrant = useCallback(
+    (id: string, q: string) => {
+      capture();
+      setQuadrantTask(id, q);
+    },
+    [capture, setQuadrantTask],
+  );
 
   const filterProject = params.get('project') ?? 'all';
   const priority = params.get('priority') ?? 'all';

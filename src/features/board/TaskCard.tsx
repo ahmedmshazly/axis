@@ -48,6 +48,7 @@ function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, 
   return (
     <article
       className={`task-card ${t.status === 'done' ? 'completed' : ''} ${dragging ? 'dragging' : ''} ${dropTarget ? 'drop-target' : ''}`}
+      data-flip-key={t.id}
     >
       <div className="card-top">
         <span className="project-label" title={p?.name || 'Personal'}>

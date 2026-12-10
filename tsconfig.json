@@ -1,1 +1,1 @@
-{"compilerOptions":{"allowJs":true,"jsx":"react-jsx","module":"NodeNext","moduleResolution":"NodeNext","noEmit":true,"skipLibCheck":true,"strict":true,"target":"ES2022"},"include":["src/**/*"]}
+{"compilerOptions":{"allowJs":true,"jsx":"react-jsx","module":"NodeNext","moduleResolution":"NodeNext","noEmit":true,"skipLibCheck":true,"strict":true,"target":"ES2022"},"include":["src/**/*","web/src/motion/**/*"]}
