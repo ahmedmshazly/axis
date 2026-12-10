@@ -971,7 +971,15 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     // driven by the server-side flag — `firstRunSeen === false` means a
     // new cloud account. Local mode keeps its own flag (see
     // `firstRunKey`); the two are independent.
-    firstRun: remote ? cloudFirstRunSeen === false : firstRun,
+    // D-125: and only while the board is actually empty. The flag is
+    // written by a fire-and-forget POST that 404'd on Vercel before D-122,
+    // so real accounts were left with `firstRunSeen: false` and saw
+    // "Welcome to Axis" above a full task list. A workspace with tasks or
+    // projects is never a first run, whatever the flag says; the server
+    // now also heals the flag on the next save.
+    firstRun: remote
+      ? cloudFirstRunSeen === false && data.tasks.length === 0 && data.projects.length === 0
+      : firstRun,
     dismissFirstRun,
     notify,
     patchTask,
