@@ -16,7 +16,6 @@ import { useAxis } from '../../state/axis.js';
 import { Button, Field, Switch, TextInput } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/rows.js';
 import { authMessage } from '../../auth-messages.mjs';
-import { WEBSITE_FAQ_URL, WEBSITE_GETTING_STARTED_URL } from '../../account-api.mjs';
 import { today } from '../../domain.mjs';
 import type { AccountInfo, AccountSession, BillingStatus, Plan } from '../../schema.js';
 
@@ -79,6 +78,10 @@ export function AccountView() {
   const [emailMsg, setEmailMsg] = useState<string | null>(null);
   const [emailBusy, setEmailBusy] = useState(false);
   const [revokeBusy, setRevokeBusy] = useState(false);
+  // "Sign out everywhere" ends every session on every device, so it asks
+  // first (the plain Sign out above needs no confirmation).
+  const [revokeArmed, setRevokeArmed] = useState(false);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
   const [deleteArmed, setDeleteArmed] = useState(false);
   const [deleteAck, setDeleteAck] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -269,14 +272,20 @@ export function AccountView() {
   const signOutEverywhere = async () => {
     if (!accountApi || revokeBusy) return;
     setRevokeBusy(true);
+    setRevokeError(null);
     try {
       await accountApi.revokeSessions();
     } catch {
       // The local sign-out below still ends this session; a failed
       // revoke is not a reason to leave the user signed in here. The
       // revoke itself can be retried from this page.
+      setRevokeError(
+        'Other sessions could not be ended. This session was signed out — sign in and try "Sign out everywhere" again if another device is still signed in.',
+      );
       notify('Could not revoke other sessions. This session was signed out — try "Sign out everywhere" again after signing in.');
     }
+    setRevokeArmed(false);
+    setRevokeBusy(false);
     signOut?.();
   };
 
@@ -519,11 +528,42 @@ export function AccountView() {
               <p className="muted">Session details are not available right now.</p>
             )}
             <div className="button-row">
-              <Button onClick={signOutEverywhere} disabled={revokeBusy}>
-                {revokeBusy ? 'Please wait…' : 'Sign out everywhere'}
+              <Button className="button primary" onClick={() => signOut?.()}>
+                Sign out
               </Button>
             </div>
-            <p className="muted">Signs you out on every device. You will need to sign in again here.</p>
+            <p className="muted">Signs you out on this device. Your workspace stays in the cloud and is waiting when you sign back in.</p>
+            <div className="button-row">
+              {revokeArmed ? (
+                <>
+                  <Button className="button danger" onClick={signOutEverywhere} disabled={revokeBusy}>
+                    {revokeBusy ? 'Please wait…' : 'Yes, sign out everywhere'}
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setRevokeArmed(false);
+                      setRevokeError(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button className="button danger" onClick={() => setRevokeArmed(true)}>
+                  Sign out everywhere
+                </Button>
+              )}
+            </div>
+            {revokeError ? (
+              <p className="error-text" role="alert">
+                {revokeError}
+              </p>
+            ) : null}
+            <p className="muted">
+              {revokeArmed
+                ? 'This signs you out on every device, including this one. You will have to sign in again here.'
+                : 'For a lost or shared device: ends every session, including this one. It asks before it does anything.'}
+            </p>
           </>
         ) : (
           <p>No account here — this workspace lives in this browser only. Sign in from cloud mode to manage security.</p>
@@ -578,9 +618,14 @@ export function AccountView() {
           <div>
             <p>
               {remote
-                ? 'Deleting your account permanently deletes your workspace too. Export your data first — deletion can’t be undone, and there is no recovery afterwards.'
-                : 'Deleting your local data permanently clears this workspace from this browser. Export your data first — deletion can’t be undone.'}
+                ? 'Deleting your account deletes your workspace and your sign-in for good — export first if you want a copy, there is no way back.'
+                : 'Deleting your local data clears this workspace from this browser for good — export first if you want a copy.'}
             </p>
+            {remote && billing?.subscription ? (
+              <p>
+                Your subscription is cancelled at the same moment. If that cancellation fails, nothing is deleted and you keep your account.
+              </p>
+            ) : null}
             <div className="button-row">
               <Button icon="download" onClick={exportAccount}>
                 Export account
@@ -618,16 +663,10 @@ export function AccountView() {
 
       <section className="settings-panel" aria-labelledby="account-support-h">
         <h2 id="account-support-h">Support</h2>
-        <p>
-          <a href={WEBSITE_FAQ_URL} target="_blank" rel="noopener noreferrer">
-            Frequently asked questions
-          </a>
-          {' · '}
-          <a href={WEBSITE_GETTING_STARTED_URL} target="_blank" rel="noopener noreferrer">
-            Getting started
-          </a>
+        <p>There is no support channel yet — no email, chat, or ticket system — and no help pages are published.</p>
+        <p className="muted">
+          Until there is, Export account above is how you get a copy of your data. Help pages will be linked from here once they exist, not before.
         </p>
-        <p className="muted">There is no support channel yet — no email, chat, or ticket system. The FAQ and Getting started guide are the help available today.</p>
       </section>
 
       <section className="settings-panel" aria-labelledby="account-billing-h">

@@ -51,7 +51,7 @@ import type { User } from 'firebase/auth';
 import type { AxisProps } from './state/axis.js';
 import type { AccountApi, AccountSession, AdminApi, Workspace } from './schema.js';
 import { authMessage } from './auth-messages.mjs';
-import { getAccount, startTrial, endTrial, revokeSessions, deleteAccount, getBillingStatus, startCheckout, openCustomerPortal, WEBSITE_FAQ_URL } from './account-api.mjs';
+import { getAccount, startTrial, endTrial, revokeSessions, deleteAccount, getBillingStatus, startCheckout, openCustomerPortal } from './account-api.mjs';
 import {
   getMe as adminGetMe,
   getOverview as adminGetOverview,
@@ -804,19 +804,18 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     } catch (e: unknown) {
       if (g !== generation) return;
       // Phase 5 (D-84): a suspended account gets its own card — not the
-      // generic workspace-unavailable one — with a link to the website
-      // FAQ. The server maps `auth/user-disabled` to 403
+      // generic workspace-unavailable one. There is no FAQ to link to (the
+      // website is not deployed and the old `/faq` path landed on the
+      // board), so the card says what is actually true instead. The server
+      // maps `auth/user-disabled` to 403
       // `{error, code: 'account-disabled'}`; anything else falls through
       // to the generic card below.
       if ((e as { code?: string }).code === 'account-disabled') {
         card('Account suspended', 'This account has been suspended.', (
           <>
             <p className="muted">
-              If you think this is a mistake, see the{' '}
-              <a href={WEBSITE_FAQ_URL} target="_blank" rel="noopener noreferrer">
-                FAQ on the Axis website
-              </a>
-              .
+              If you think this is a mistake, there is no support channel to raise it through yet — suspensions are set by hand and can be reversed
+              the same way.
             </p>
             <button className="button primary" type="button" onClick={() => signOut(auth)}>
               Sign out

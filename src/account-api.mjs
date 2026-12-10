@@ -23,13 +23,13 @@
 // 'plan-cap') is attached to the thrown error as `.code` when present,
 // so callers can branch on it without parsing a message.
 //
-// Website links (D-92): the marketing website (web/) has no live domain
-// yet — the Phase 4 preview was never deployed and no custom domain is
-// assigned — so these are the website's route paths, not full URLs.
-// Prefix with the website origin when it deploys; until then they
-// resolve against the app origin. Do NOT invent a website domain here.
-export const WEBSITE_FAQ_URL = 'https://axis.ahmdmshazly.me/faq';
-export const WEBSITE_GETTING_STARTED_URL = '/getting-started';
+// Website links (D-92): the marketing website (web/) is a separate app.
+// `https://axis.ahmdmshazly.me/faq` is where it will serve the FAQ once it
+// is deployed at the apex; until that deploy lands, that URL and
+// `/getting-started` both hit the app, which has no such routes — clicking
+// FAQ landed on the board. The account page therefore links to neither
+// today. When the website is live, restore the two links here as absolute
+// URLs against its origin (one place, not in the view).
 
 async function request(getToken, method, path, body) {
   const response = await fetch(path, {
