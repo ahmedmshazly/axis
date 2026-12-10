@@ -1,0 +1,82 @@
+/* Admin console (Phase 6, Slice B). No hex literals here. */
+
+/* Overview stat cards: a wrapping grid of number + label. */
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.admin-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.admin-stat-num {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.admin-stat-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Users filters: the text filter takes the wide column, the two selects
+   share the rest; they stack on narrow screens. */
+.admin-filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 4px;
+}
+
+.admin-filters .field {
+  margin-bottom: 0;
+}
+
+@media (max-width: 620px) {
+  .admin-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Audit entries: one entry per row, action first, detail on its own
+   line so long sentences wrap without squeezing the metadata. */
+.admin-audit-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.admin-audit-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-audit-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.admin-audit-action {
+  font-weight: 600;
+}
+
+.admin-audit-detail {
+  font-size: 13px;
+}

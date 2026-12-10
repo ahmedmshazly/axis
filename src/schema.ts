@@ -105,6 +105,66 @@ export interface AccountApi {
   changePassword: (newPassword: string) => Promise<void>;
   changeEmail: (newEmail: string) => Promise<void>;
 }
+// Phase 6 (D-103–D-113): the founder admin operations, bound by
+// cloud.tsx to the signed-in user. The fetch calls go through
+// `src/admin-api.mjs`. Undefined in local mode — there is no server,
+// no Auth users, and no audit log there (D-110). The client never
+// computes these numbers itself; every value comes from the API.
+// `revenue` is always null until Phase 7 billing exists (D-107).
+export interface AdminUserRow {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  disabled: boolean;
+  createdAt: string | null;
+  providers: string[];
+  plan: Plan;
+  storedPlan: Plan;
+  trialEndsAt: string | null;
+  trialUsed: boolean;
+  usage: PlanUsage;
+}
+export interface AdminOverviewTotals {
+  accounts: number;
+  byPlan: { free: number; trial: number; pro: number };
+  trialsActive: number;
+  trialsExpired: number;
+  suspended: number;
+  activeTasks: number;
+  activeProjects: number;
+  writesToday: number;
+}
+export interface AdminOverview {
+  totals: AdminOverviewTotals;
+  revenue: null;
+  truncated: boolean;
+}
+export interface AdminAuditEntry {
+  id: string | null;
+  at: string;
+  actorUid: string;
+  actorEmail: string | null;
+  action: string;
+  targetUid: string | null;
+  targetEmail: string | null;
+  detail: string;
+}
+export interface AdminUserDetail extends AdminUserRow {
+  audit: AdminAuditEntry[];
+}
+export interface AdminApi {
+  getMe: () => Promise<{ isAdmin: boolean }>;
+  getOverview: () => Promise<AdminOverview>;
+  listUsers: (opts?: { limit?: number; cursor?: string | null }) => Promise<{ users: AdminUserRow[]; nextCursor: string | null }>;
+  getUser: (uid: string) => Promise<AdminUserDetail>;
+  suspendUser: (uid: string) => Promise<{ disabled: boolean }>;
+  restoreUser: (uid: string) => Promise<{ disabled: boolean }>;
+  changePlan: (uid: string, plan: Plan) => Promise<{ plan: Plan; trialEndsAt: string | null }>;
+  deleteWorkspace: (uid: string) => Promise<{ deleted: boolean }>;
+  deleteAccount: (uid: string) => Promise<{ deleted: boolean }>;
+  exportWorkspace: (uid: string) => Promise<{ uid: string; email: string | null; workspace: unknown; revision: number; exportedAt: string }>;
+  listAudit: (opts?: { limit?: number; cursor?: string | null }) => Promise<{ entries: AdminAuditEntry[]; nextCursor: string | null }>;
+}
 export interface WorkspaceAdapter {
   // Slice 18 (D-41/D-48): the adapter debounces + coalesces saves and
   // resolves when the batch is acknowledged (or, on a 429, when the batch

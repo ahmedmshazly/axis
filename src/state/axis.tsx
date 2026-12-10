@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace, canCreateTask, canCreateProject, activeTaskCount, activeProjectCount, planCaps } from '../domain.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
-import type { Accent, AccountApi, Plan, PlanUsage, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
+import type { Accent, AccountApi, AdminApi, Plan, PlanUsage, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
 import { labelQ, statusLabel } from '../components/format.js';
 
 const storageKey = 'axis.workspace.v1';
@@ -142,6 +142,9 @@ export interface AxisProps {
   // Phase 5 (D-84): bound account operations (cloud.tsx). Undefined in
   // local mode — there is no account there.
   accountApi?: AccountApi;
+  // Phase 6 (D-103/D-110): bound admin operations (cloud.tsx). Undefined
+  // in local mode — there is no server, no Auth users, no audit log there.
+  adminApi?: AdminApi;
 }
 
 export interface AxisContextValue {
@@ -155,6 +158,9 @@ export interface AxisContextValue {
   trialEndsAt: string | null;
   usage: PlanUsage;
   accountApi?: AccountApi;
+  // Phase 6 (D-103/D-110): the bound admin operations (undefined in
+  // local mode — no server there).
+  adminApi?: AdminApi;
   data: Workspace;
   corrupt: { key: string; raw: string | null } | null;
   restoreError: string | null;
@@ -244,7 +250,7 @@ export function useAxis(): AxisContextValue {
   return ctx;
 }
 
-export function AxisProvider({ initial, revision: revisionProp = 0, remote, signOut, authInfo, linkEmail, firstRunSeen, onMarkFirstRunSeen, plan: planProp, trialEndsAt: trialEndsAtProp, usage: usageProp, accountApi, children }: AxisProps & { children: ReactNode }) {
+export function AxisProvider({ initial, revision: revisionProp = 0, remote, signOut, authInfo, linkEmail, firstRunSeen, onMarkFirstRunSeen, plan: planProp, trialEndsAt: trialEndsAtProp, usage: usageProp, accountApi, adminApi, children }: AxisProps & { children: ReactNode }) {
   const navigate = useNavigate();
   const [stored] = useState(() => (initial ? { data: initial, corrupt: null } : readLocal()));
   const [data, setData] = useState<Workspace>(() => normalizeWorkspace(stored.data));
@@ -945,6 +951,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     trialEndsAt,
     usage,
     accountApi,
+    adminApi,
     data,
     corrupt,
     restoreError,
