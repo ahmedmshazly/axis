@@ -158,10 +158,10 @@ test('Clear sample data needs the §3.29 acknowledgement, then clears', async ({
   expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Cancel');
   const confirm = page.getByRole('button', { name: 'Clear sample data', exact: true });
   await expect(confirm).toBeDisabled();
-  await page.getByRole('checkbox', { name: /I understand this can't be undone/ }).check();
+  await page.getByRole('checkbox', { name: /I understand this deletes everything here/ }).check();
   await expect(confirm).toBeEnabled();
   await confirm.click();
-  await expect(page.getByRole('status')).toContainText('Sample data cleared');
+  await expect(page.getByRole('status')).toContainText('Workspace cleared');
   await page.goto('/board');
   await page.getByRole('heading', { name: 'Your board', exact: true }).waitFor();
   expect(await page.locator('.task-card').count()).toBe(0);

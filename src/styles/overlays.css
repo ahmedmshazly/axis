@@ -41,8 +41,41 @@
   display:flex;
   justify-content:space-between;
   align-items:center;
+  gap:16px;
   color:var(--status-danger);
   background:var(--surface2);
+  /* A save can fail while the person is scrolled to the switch or the field
+     they just changed. Pinned to the top of the window, the message is in
+     view whatever the scroll position, instead of sitting above the fold
+     where nobody sees it. Below the drawer (30) and the modal (40). */
+  position:sticky;
+  top:0;
+  z-index:20;
+  border-bottom:1px solid var(--line);
+}
+
+/* The failure banner carries a sentence, not a code: it wraps instead of
+   squeezing the actions, and the actions keep their place on the right. */
+.error-banner-text {
+  flex:1 1 auto;
+  min-width:0;
+  line-height:1.45;
+}
+
+.error-banner-actions {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  flex:none;
+}
+
+@media (max-width:620px) {
+  .error-banner {
+    align-items:flex-start;
+    flex-direction:column;
+    gap:6px;
+    padding:9px 16px;
+  }
 }
 
 .error-text {
@@ -68,6 +101,16 @@
 .auth-card img {
   width:64px;
   margin-bottom:15px;
+}
+
+/* The mark on the sign-in card: the small cut at the size it is drawn for.
+   Its strokes are in the paths, so CSS sets only the box and the colour. */
+.auth-mark {
+  width:32px;
+  height:32px;
+  display:block;
+  margin-bottom:15px;
+  color:var(--text);
 }
 
 .auth-card p {

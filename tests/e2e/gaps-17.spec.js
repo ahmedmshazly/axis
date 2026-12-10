@@ -192,9 +192,9 @@ test('D-126: an emptied workspace shows no panel; the empty board keeps its one 
   // survives a reload.
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
-  await page.getByRole('checkbox', { name: /I understand this can't be undone/ }).check();
+  await page.getByRole('checkbox', { name: /I understand this deletes everything here/ }).check();
   await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Sample data cleared');
+  await expect(page.getByRole('status')).toContainText('Workspace cleared');
   await page.goto('/board');
   await expect(page.locator('.first-run')).toHaveCount(0);
   // The strip says the workspace is empty in one line, with no panel above it.

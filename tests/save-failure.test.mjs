@@ -1,0 +1,174 @@
+// Plain words for a failed save: the classifier decides which of the seven
+// failure kinds an error is, and every kind must answer three questions a
+// person actually asks: what happened, is my work still here, what do I do.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DRAFT_FAILURE,
+  PENDING_DRAFT_KEY,
+  SAVE_FAILURE_KINDS,
+  classifySaveFailure,
+  clearDraft,
+  describeSaveFailure,
+  readDraft,
+  rememberDraft,
+  sameWorkspace,
+} from '../src/save-failure.mjs';
+
+function httpError(message, status) {
+  const e = new Error(message);
+  e.status = status;
+  return e;
+}
+
+test('classifySaveFailure: a status beats the message text', () => {
+  assert.equal(classifySaveFailure(httpError('Cloud request failed', 401)), 'session');
+  assert.equal(classifySaveFailure(httpError('Cloud request failed', 403)), 'session');
+  assert.equal(classifySaveFailure(httpError('Cloud request failed', 409)), 'conflict');
+  assert.equal(classifySaveFailure(httpError('Cloud request failed', 429)), 'limit');
+  assert.equal(classifySaveFailure(httpError('Cloud request failed', 500)), 'server');
+  assert.equal(classifySaveFailure(httpError('Cloud request failed', 503)), 'server');
+});
+
+test('classifySaveFailure: a dropped connection reads as offline', () => {
+  assert.equal(classifySaveFailure(new TypeError('Failed to fetch')), 'offline');
+  assert.equal(classifySaveFailure(new TypeError('NetworkError when attempting to fetch resource.')), 'offline');
+  assert.equal(classifySaveFailure(new Error('The Internet connection appears to be offline.')), 'offline');
+});
+
+test('classifySaveFailure: a full browser is its own kind, not a server error', () => {
+  const quota = new Error('The quota has been exceeded.');
+  quota.name = 'QuotaExceededError';
+  assert.equal(classifySaveFailure(quota), 'storage');
+  assert.equal(classifySaveFailure(new Error('Setting the value exceeded the storage quota.')), 'storage');
+});
+
+test('classifySaveFailure: a lost session is recognised without a status', () => {
+  assert.equal(classifySaveFailure(new Error('Not signed in')), 'session');
+  assert.equal(classifySaveFailure(new Error('Your session has ended. Sign in again.')), 'session');
+});
+
+test('classifySaveFailure: an unrecognised error falls back to unknown, never to silence', () => {
+  assert.equal(classifySaveFailure(new Error('something odd')), 'unknown');
+  assert.equal(classifySaveFailure(undefined), 'unknown');
+  assert.equal(classifySaveFailure('a bare string'), 'unknown');
+});
+
+test('describeSaveFailure: every kind says the work is still here and offers one action', () => {
+  const samples = [
+    new TypeError('Failed to fetch'),
+    httpError('nope', 401),
+    httpError('nope', 409),
+    httpError('nope', 429),
+    httpError('nope', 500),
+    (() => {
+      const e = new Error('quota');
+      e.name = 'QuotaExceededError';
+      return e;
+    })(),
+    new Error('something odd'),
+  ];
+  const seen = new Set();
+  for (const error of samples) {
+    const failure = describeSaveFailure(error);
+    seen.add(failure.kind);
+    assert.ok(SAVE_FAILURE_KINDS.includes(failure.kind), `unknown kind ${failure.kind}`);
+    assert.ok(failure.title.length > 3, `${failure.kind} has no title`);
+    assert.ok(failure.body.length > 20, `${failure.kind} has no body`);
+    assert.ok(failure.actionLabel.length > 1, `${failure.kind} has no action label`);
+    assert.ok(
+      /still on this screen|saved first|free some space|Reload to see/i.test(failure.body),
+      `${failure.kind} does not say what happened to the work: ${failure.body}`,
+    );
+    assert.ok(!/\u2014/.test(failure.title + failure.body), `${failure.kind} contains an em dash`);
+    assert.ok(
+      !/persist|synchroni[sz]|quota|exception|payload|http \d|undefined/i.test(failure.title + failure.body),
+      `${failure.kind} uses jargon: ${failure.title} ${failure.body}`,
+    );
+  }
+  assert.equal(seen.size, SAVE_FAILURE_KINDS.length);
+});
+
+test('describeSaveFailure: each action maps to something the person can actually do', () => {
+  const actions = new Set(SAVE_FAILURE_KINDS.map((kind) => describeSaveFailure({ status: kind === 'server' ? 500 : undefined, message: kind === 'offline' ? 'Failed to fetch' : '' }).action));
+  for (const action of actions) {
+    assert.ok(['retry', 'reload', 'export', 'signin', 'none'].includes(action), `unknown action ${action}`);
+  }
+  assert.equal(describeSaveFailure(httpError('x', 409)).action, 'reload');
+  assert.equal(describeSaveFailure(httpError('x', 401)).action, 'signin');
+  assert.equal(describeSaveFailure(httpError('x', 500)).action, 'retry');
+});
+
+// A small stand-in for the browser store: the module talks to `localStorage`
+// directly, and these tests run in node.
+function withStore(run) {
+  const map = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+  try {
+    run(map);
+  } finally {
+    delete globalThis.localStorage;
+  }
+}
+
+test('the copy of an unsaved change survives a reload', () => {
+  withStore((map) => {
+    const workspace = { schemaVersion: 1, tasks: [{ id: 't1', title: 'Ship it' }], projects: [] };
+    assert.equal(readDraft(), null);
+    assert.equal(rememberDraft(workspace, 1234), true);
+    assert.ok(map.has(PENDING_DRAFT_KEY));
+    const draft = readDraft();
+    assert.equal(draft.at, 1234);
+    assert.deepEqual(draft.workspace, workspace);
+    clearDraft();
+    assert.equal(readDraft(), null);
+  });
+});
+
+test('a browser that cannot store the copy says so instead of throwing', () => {
+  globalThis.localStorage = {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error('QuotaExceededError');
+    },
+    removeItem: () => {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  try {
+    assert.equal(rememberDraft({ tasks: [], projects: [] }), false);
+    assert.equal(readDraft(), null);
+    clearDraft();
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+
+test('a damaged copy is ignored, not shown as a change', () => {
+  withStore((map) => {
+    map.set(PENDING_DRAFT_KEY, '{not json');
+    assert.equal(readDraft(), null);
+    map.set(PENDING_DRAFT_KEY, JSON.stringify({ at: 1 }));
+    assert.equal(readDraft(), null);
+  });
+});
+
+test('sameWorkspace: key order does not decide it, content does', () => {
+  const a = { tasks: [{ id: 't1', title: 'Ship' }], settings: { doneAgeDays: 30 } };
+  const b = { settings: { doneAgeDays: 30 }, tasks: [{ title: 'Ship', id: 't1' }] };
+  assert.equal(sameWorkspace(a, b), true);
+  assert.equal(sameWorkspace(a, { ...b, settings: { doneAgeDays: 7 } }), false);
+  assert.equal(sameWorkspace(a, null), false);
+});
+
+test('the draft banner says what happened, keeps the choice, and has no em dash', () => {
+  assert.equal(DRAFT_FAILURE.action, 'restore');
+  assert.ok(DRAFT_FAILURE.body.includes('still on this device'));
+  assert.ok(/dismiss/i.test(DRAFT_FAILURE.body), 'the body must say what dismissing does');
+  assert.ok(!/\u2014/.test(DRAFT_FAILURE.title + DRAFT_FAILURE.body));
+  assert.ok(!/persist|synchroni[sz]|quota|exception|payload|http \d/i.test(DRAFT_FAILURE.title + DRAFT_FAILURE.body));
+});

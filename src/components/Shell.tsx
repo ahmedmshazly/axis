@@ -30,7 +30,11 @@ export function Sidebar() {
   return (
     <aside className={`sidebar ${menu ? 'mobile-open' : ''}`} aria-label="Workspace navigation">
       <div className="brand">
-        <img src={'/brand/logomark-' + (resolvedTheme === 'light' ? 'light' : 'dark') + '.svg'} alt="" />
+        {/* No mark here: the wordmark already says the name, and the drawn
+            mark is an "a" and a period, so beside "axis." the row read
+            "a. axis." and said the letter twice. The mark lives where there
+            is no room for words: the tab, the favicons, the touch icon, the
+            social cards and the sign-in card. */}
         <div>
           <strong>axis.</strong>
           <small>WORK WITH DIRECTION</small>

@@ -437,12 +437,12 @@ export function Modals() {
       body = (
         <div>
           <p id="confirm-clear-desc" className="muted">
-            This permanently deletes every task and project in this workspace. This can&apos;t be undone. It is restorable only from a backup. Export
-            your data first if you want to keep it.
+            This deletes every task and project in this workspace, including anything you typed. Undo is in the message that appears next, for a
+            few seconds. Export your data first if you want a copy that lasts.
           </p>
           <label className="check-row">
             <input type="checkbox" checked={m.acknowledged ?? false} onChange={(e) => set({ acknowledged: e.target.checked })} />I understand this
-            can&apos;t be undone
+            deletes everything here
           </label>
         </div>
       );
@@ -451,7 +451,7 @@ export function Modals() {
         // Slice 17 (G-04 + F-04): only close when the save applied; the
         // workspace is now a real empty one, so the first-run panel must
         // not show over it afterwards.
-        if (commit(emptyWorkspace(), 'Sample data cleared')) {
+        if (commit(emptyWorkspace(), 'Workspace cleared', true)) {
           dismissFirstRun();
           closeModal();
         }
@@ -463,7 +463,7 @@ export function Modals() {
       body = (
         <div>
           <p id="confirm-delete-desc" className="muted">
-            {`This can't be undone. ${m.detail} It is restorable only from a backup.`}
+            {`${m.detail} Undo is in the message that appears next, for a few seconds. Export your data first if you want a copy that lasts.`}
           </p>
         </div>
       );
