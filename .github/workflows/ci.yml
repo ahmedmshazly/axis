@@ -16,6 +16,25 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
+  # Phase 4 fix (D-80): the website had no CI coverage — its typecheck
+  # and build were only ever run in worktrees with root node_modules
+  # present, which masked the unresolvable cross-app imports (zod /
+  # @radix-ui resolved via the repo root, not web/node_modules). This job
+  # installs exactly what the Vercel procedure installs (one `npm ci` at
+  # the workspace root, workspaces hoist the website's deps) and proves
+  # web/ typechecks and builds from that install alone.
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check --workspace=axis-website
+      - run: npm run typecheck --workspace=axis-website
+      - run: npm run build --workspace=axis-website
+
   # Slice 18 (D-45, V-08): prove the API boots and `verifyIdToken` works
   # on the deployed Node version (22, per `engines` + `.nvmrc`). The
   # isolation suite mints real ID tokens through the Auth emulator and

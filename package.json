@@ -2,6 +2,9 @@
   "name": "axis-workspace",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "web"
+  ],
   "type": "module",
   "engines": {
     "node": "22.x"
