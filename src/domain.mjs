@@ -134,6 +134,27 @@ export function moveSection(projects,projectId,sectionId,direction){return proje
 export function removeSection(workspace,projectId,sectionId){const p=workspace.projects.find(p=>p.id===projectId);if(!p||!p.sections.some(s=>s.id===sectionId))return workspace;return {...workspace,projects:workspace.projects.map(x=>x.id===projectId?{...x,sections:x.sections.filter(s=>s.id!==sectionId)}:x),tasks:workspace.tasks.map(t=>t.projectId===projectId&&t.sectionId===sectionId?{...t,sectionId:null}:t)};}
 /** @returns {Settings} */
 export function defaultSettings(){return {doneAgeDays:30,remindersEnabled:false};}
+// Phase 5 (D-84/D-85): plan caps. The single source for the numbers —
+// `src/entitlements.mjs` re-exports them, and the API enforces them.
+// Free: 5 projects / 200 active tasks; trial and pro: the published
+// workspace caps, 100 projects / 500 active tasks (PRICING.md §§6–7).
+// `activeTasks` counts non-archived tasks only; projects count all
+// projects in the workspace (archived projects still occupy a slot).
+// `canCreateTask` / `canCreateProject` answer "is there room for ONE
+// more?" — the server's enforcement (new ids beyond the cap) is the
+// authoritative check; these are the shared client-side reading of it.
+export const PLAN_CAPS = Object.freeze({
+  free: Object.freeze({ projects: 5, activeTasks: 200 }),
+  trial: Object.freeze({ projects: 100, activeTasks: 500 }),
+  pro: Object.freeze({ projects: 100, activeTasks: 500 }),
+});
+export const DEFAULT_DONE_AGE_DAYS = 30;
+/** @param {string} plan @returns {{projects: number, activeTasks: number}} */
+export function planCaps(plan){ return PLAN_CAPS[plan] || PLAN_CAPS.free; }
+/** @param {Workspace} workspace @param {string} plan @returns {boolean} */
+export function canCreateTask(workspace, plan){ return workspace.tasks.filter(activeTask).length < planCaps(plan).activeTasks; }
+/** @param {Workspace} workspace @param {string} plan @returns {boolean} */
+export function canCreateProject(workspace, plan){ return workspace.projects.length < planCaps(plan).projects; }
 /** @param {unknown} w @returns {Workspace} */
 export function normalizeWorkspace(w){if(!w||typeof w!=='object')return emptyWorkspace();const s=w.settings;const doneAgeDays=s&&typeof s==='object'?(s.doneAgeDays===null||(Number.isInteger(s.doneAgeDays)&&s.doneAgeDays>=0&&s.doneAgeDays<=365)?s.doneAgeDays:30):30;const remindersEnabled=s&&typeof s==='object'&&typeof s.remindersEnabled==='boolean'?s.remindersEnabled:false;return {...w,settings:{doneAgeDays,remindersEnabled}};}
 /** @param {Task[]} tasks @param {string} [day] @returns {{overdue: Task[], today: Task[], tomorrow: Task[]}} */

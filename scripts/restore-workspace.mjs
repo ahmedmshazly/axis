@@ -94,7 +94,9 @@ const newRevision = Math.max(currentRevision, backup.doc.revision) + 1;
 // be TRUE here: a v1 backup predates the flag, so its account already
 // existed (see the header note).
 const restored = normalizeDoc(backup.doc);
-if (!backup.doc.meta) restored.meta = { firstRunSeen: true };
+// Phase 5 (D-85): preserve the normalised plan fields — overwriting
+// `meta` wholesale here would drop `plan`/`trialUsed` from a v2 backup.
+if (!backup.doc.meta) restored.meta = {...restored.meta, firstRunSeen: true};
 console.log(`Backup: ${file} (backed up ${backup.backedUpAt}, revision ${backup.doc.revision}, tasks ${workspace.tasks.length}, projects ${workspace.projects.length})`);
 console.log(`Live now: revision ${currentRevision}${snap.exists ? '' : ' (no document)'}`);
 console.log(`Restore would write revision ${newRevision} (docVersion 2, usage day ${restored.usage.day}, firstRunSeen ${restored.meta.firstRunSeen}).`);

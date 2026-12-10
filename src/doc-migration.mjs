@@ -55,7 +55,9 @@ export function migrateDocToV2(doc, now = new Date()) {
       workspace,
       revision: doc.revision,
       usage: { day: utcDay(now), writes: 0 },
-      meta: { firstRunSeen: true },
+      // Phase 5 (D-85): migrated docs are explicitly free — the owner
+      // never had a plan, and no trial is started by migrating.
+      meta: { firstRunSeen: true, plan: 'free', trialEndsAt: null, trialStartedAt: null, trialUsed: false },
       docVersion: 2,
       recentKeys: [],
     },

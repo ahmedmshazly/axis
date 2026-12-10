@@ -50,6 +50,9 @@ check('backup holds both tasks', backup.doc.workspace.tasks.length === 2);
 // Slice 18 (D-39): the backup carries the whole v2 envelope even though
 // the seeded doc was v1-shaped — the backup script normalises on read.
 check('backup carries the v2 envelope (normalised from the v1 doc)', backup.doc.docVersion === 2 && backup.doc.usage.day === utcDay() && backup.doc.usage.writes === 0 && backup.doc.meta.firstRunSeen === false && Array.isArray(backup.doc.recentKeys));
+// Phase 5 (D-85): the normalised envelope carries the free plan for a
+// v1 doc (no plan was ever stored).
+check('backup envelope carries plan free for the v1 doc', backup.doc.meta.plan === 'free' && backup.doc.meta.trialUsed === false && backup.doc.meta.trialEndsAt === null);
 
 // 3. Simulate data loss: overwrite with an empty workspace.
 await ref.set({ workspace: { schemaVersion: 1, settings: { doneAgeDays: 30, remindersEnabled: false }, projects: [], tasks: [] }, revision: 8 });
@@ -112,6 +115,7 @@ console.log(migOut.trim());
 const afterMig = (await migRef.get()).data();
 check('migration writes docVersion 2, revision unchanged', afterMig.docVersion === 2 && afterMig.revision === 4);
 check('migration adds usage + meta (firstRunSeen true for an existing doc)', afterMig.usage.day === utcDay() && afterMig.usage.writes === 0 && afterMig.meta.firstRunSeen === true && Array.isArray(afterMig.recentKeys));
+check('migration sets plan free explicitly (D-85)', afterMig.meta.plan === 'free' && afterMig.meta.trialUsed === false && afterMig.meta.trialEndsAt === null && afterMig.meta.trialStartedAt === null);
 check('migration sets archivedAt null on ALL projects, incl. the archived one', afterMig.workspace.projects.every((p) => p.archivedAt === null));
 check('migration content hash unchanged', workspaceContentHash(afterMig.workspace) === migHashBefore);
 const migAgain = migRun(['--force']);
