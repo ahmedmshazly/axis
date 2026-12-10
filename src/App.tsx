@@ -4,7 +4,7 @@
 // through to Settings; the redirect is the router equivalent of "land
 // somewhere sane"). The drawer, modals and toast render above the routed
 // view, exactly as the class rendered them above the view switch.
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AxisProvider, useAxis } from './state/axis.js';
 import type { AxisProps } from './state/axis.js';
@@ -61,6 +61,31 @@ function Shell() {
     dismissSaveFailure,
     exportData,
   } = useAxis();
+  // The toast is fixed over the bottom of the window, and the footer is the one
+  // piece of chrome that lives there. A fixed offset was a guess that held at
+  // one width and one footer height; measuring the footer instead means the
+  // toast clears it whether the footer is one line or two, at any zoom. The
+  // docked-left mobile case keeps its own offset, which clears the drawer.
+  const [footerLift, setFooterLift] = useState<number | null>(null);
+  useEffect(() => {
+    const footer = document.querySelector('.main-footer');
+    if (!footer) return;
+    // Measured on mount, not when a toast appears: a toast that measured
+    // itself on arrival would show at the old offset for a frame and then
+    // jump. The observer keeps it right if the footer wraps to a second line.
+    const measure = () => {
+      const next = Math.round(footer.getBoundingClientRect().height + 12);
+      setFooterLift((prev) => (prev === next ? prev : next));
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(footer);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
   // Slice 13 (F-11, §3.17): the footer is derived from the live workspace
   // state — active-task and archived-item counts that update on every
   // commit. The pre-rebuild footer was static text claiming "demo data on
@@ -196,6 +221,7 @@ function Shell() {
         // cannot vanish before the user reaches it.
         <div
           className={detail ? 'toast toast-left' : 'toast'}
+          style={detail || footerLift === null ? undefined : { bottom: footerLift }}
           role="status"
           onMouseEnter={pauseToast}
           onMouseLeave={resumeToast}
