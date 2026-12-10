@@ -42,12 +42,42 @@ const AdminView = lazy(() => import('./features/admin/AdminView.js').then((m) =>
 const UiHarness = lazy(() => import('./features/ui/UiHarness.js').then((m) => ({ default: m.UiHarness })));
 
 function Shell() {
-  const { data, error, saving, corrupt, toast, remote, detail, dismissError, dismissToast, pauseToast, resumeToast } = useAxis();
+  const {
+    data,
+    error,
+    saving,
+    corrupt,
+    toast,
+    remote,
+    detail,
+    dismissError,
+    dismissToast,
+    pauseToast,
+    resumeToast,
+    saveFailure,
+    retrySave,
+    restoreDraft,
+    dismissSaveFailure,
+    exportData,
+  } = useAxis();
   // Slice 13 (F-11, §3.17): the footer is derived from the live workspace
   // state — active-task and archived-item counts that update on every
   // commit. The pre-rebuild footer was static text claiming "demo data on
   // first launch" even after the demo data had been cleared; a stale count
   // is a defect, not a cosmetic issue.
+  // One action per failure, chosen by the classifier: retry the save, reload
+  // because a newer copy exists elsewhere, export before freeing space, or
+  // sign in again. Nothing here is a guess about the server.
+  const onSaveFailureAction = () => {
+    if (!saveFailure) return;
+    if (saveFailure.action === 'retry') retrySave();
+    else if (saveFailure.action === 'reload') window.location.reload();
+    else if (saveFailure.action === 'export') exportData();
+    else if (saveFailure.action === 'signin') window.location.assign('/');
+    else if (saveFailure.action === 'restore') restoreDraft();
+    else dismissSaveFailure();
+  };
+
   const activeTasks = data.tasks.filter((t) => !t.archivedAt).length;
   const archivedItems = data.tasks.filter((t) => t.archivedAt).length + data.projects.filter((p) => p.status === 'archived').length;
   const skipToMain = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -66,9 +96,23 @@ function Shell() {
       <Sidebar />
       <main id="main" tabIndex={-1} className="main">
         <Topbar />
-        {error ? (
+        {saveFailure ? (
+          <div className="error-banner" role="alert" data-failure={saveFailure.kind}>
+            <span className="error-banner-text">
+              <strong>{saveFailure.title}.</strong> {saveFailure.body}
+            </span>
+            <span className="error-banner-actions">
+              <Button className="text-button" onClick={onSaveFailureAction}>
+                {saveFailure.actionLabel}
+              </Button>
+              <Button className="text-button" onClick={dismissSaveFailure}>
+                Dismiss
+              </Button>
+            </span>
+          </div>
+        ) : error ? (
           <div className="error-banner" role="alert">
-            {error}
+            <span className="error-banner-text">{error}</span>
             <Button className="text-button" onClick={dismissError}>
               Dismiss
             </Button>

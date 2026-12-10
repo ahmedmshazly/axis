@@ -8,7 +8,18 @@
 // No state library: context + `useState`/`useRef` + the pure domain layer
 // (`src/domain.mjs`, the single source of domain truth).
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { DRAFT_FAILURE, clearDraft, describeSaveFailure, readDraft, sameWorkspace } from '../save-failure.mjs';
 import type { ReactNode } from 'react';
+
+// The shape `describeSaveFailure` returns: what happened, in plain words,
+// plus the keyword for the one action the banner offers.
+export type SaveFailure = {
+  kind: string;
+  title: string;
+  body: string;
+  action: string;
+  actionLabel: string;
+};
 import { useNavigate } from 'react-router-dom';
 import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace, canCreateTask, canCreateProject, activeTaskCount, activeProjectCount, planCaps } from '../domain.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
@@ -173,6 +184,15 @@ export interface AxisContextValue {
   menuFor: { kind: 'task' | 'project'; id: string } | null;
   saving: boolean;
   error: string | null;
+  // A save that did not land, in words a person can act on. Null when the
+  // last save succeeded. The change itself is never reverted: the banner
+  // says it is still here, and offers the one action that helps.
+  saveFailure: SaveFailure | null;
+  retrySave: () => void;
+  // Puts back the copy of a change that never reached the server, kept on
+  // this device by the save adapter (the banner's action after a reload).
+  restoreDraft: () => void;
+  dismissSaveFailure: () => void;
   detail: string | null;
   modal: ModalState | null;
   // Slice 17: `commit` returns whether the edit was applied: false
@@ -293,6 +313,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const [menuFor, setMenuFor] = useState<{ kind: 'task' | 'project'; id: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
   // Slice 17 (F-04/G-13): first-run panel state. Read after `stored`
@@ -337,6 +358,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   // hooks equivalents read these so a callback never sees a stale render.
   const dataRef = useRef(data);
   const savingRef = useRef(false);
+  const saveFailureRef = useRef<SaveFailure | null>(null);
   const revisionRef = useRef(revisionProp);
   const notifiedRef = useRef(new Set<string>());
   const timerRef = useRef<number | undefined>(undefined);
@@ -402,6 +424,10 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         validateWorkspace(next);
         if (!remote) localStorage.setItem(storageKey, JSON.stringify(next));
       } catch (e) {
+        // A change Axis refused before sending it is not a failed save:
+        // nothing went to the server and retrying the same thing would be
+        // refused again. The plain message names what was wrong, and the
+        // edit stays where it was made so it can be fixed.
         setError(e instanceof Error ? e.message : String(e));
         return false;
       }
@@ -422,6 +448,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             revisionRef.current = result.revision;
             savingRef.current = false;
             setSaving(false);
+            setSaveFailure(null);
             // Slice 18 (D-48): a 429 notice replaces the edit toast — the
             // save is deferred, not done, and the notice says so in plain
             // language (with the retry time from `Retry-After`).
@@ -437,6 +464,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             savingRef.current = false;
             setSaving(false);
             setError(e instanceof Error ? e.message : String(e));
+            setSaveFailure(describeSaveFailure(e));
           });
       } else if (message) {
         notify(message, undo ? makeUndo : null);
@@ -952,6 +980,83 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       writesLimit: null,
     };
 
+  // The banner's one action: send the workspace again. `remote.save`
+  // queues the current state and flushes, the same path a normal edit
+  // takes, so a retry cannot invent a state the app would not save.
+  const retrySave = useCallback(() => {
+    if (!remote) return;
+    savingRef.current = true;
+    setSaving(true);
+    remote
+      .save(dataRef.current, revisionRef.current)
+      .then((result) => {
+        revisionRef.current = result.revision;
+        savingRef.current = false;
+        setSaving(false);
+        setSaveFailure(null);
+        setError(null);
+        if (result.notice) notify(result.notice.message);
+        else notify('Saved');
+      })
+      .catch((e: unknown) => {
+        savingRef.current = false;
+        setSaving(false);
+        setSaveFailure(describeSaveFailure(e));
+      });
+  }, [remote, notify]);
+
+  // The banner's copy of a change that never reached the server lives on this
+  // device. Putting it back re-applies it and saves it through the same path
+  // as any other edit; dismissing it throws that copy away on purpose.
+  const restoreDraft = useCallback(() => {
+    const draft = readDraft();
+    if (!draft) {
+      setSaveFailure(null);
+      return;
+    }
+    if (commit(draft.workspace, 'Change put back')) clearDraft();
+  }, [commit]);
+
+  const dismissSaveFailure = useCallback(() => {
+    if (saveFailureRef.current?.action === 'restore') clearDraft();
+    setSaveFailure(null);
+  }, []);
+
+  // Keep the latest banner in a ref so the background-save handler below can
+  // tell whether a banner is up without re-subscribing on every render.
+  useEffect(() => {
+    saveFailureRef.current = saveFailure;
+  }, [saveFailure]);
+
+  // A save the adapter sends by itself (the connection came back, the tab
+  // came back) can land while the banner is still saying it did not save.
+  // Clear it then, so the screen never claims a change is unsaved after it
+  // reached the server.
+  useEffect(() => {
+    if (!remote?.onSynced) return;
+    return remote.onSynced(() => {
+      if (!saveFailureRef.current) return;
+      setSaveFailure(null);
+      setError(null);
+      notify('Saved');
+    });
+  }, [remote, notify]);
+
+  // A change that never reached the server is kept on this device. If this
+  // load came up with a different workspace, offer the copy back instead of
+  // letting the reload quietly drop it. A copy that matches what is already
+  // here is stale and is removed without saying anything.
+  useEffect(() => {
+    if (!remote) return;
+    const draft = readDraft();
+    if (!draft) return;
+    if (sameWorkspace(draft.workspace, dataRef.current)) {
+      clearDraft();
+      return;
+    }
+    setSaveFailure(DRAFT_FAILURE);
+  }, [remote]);
+
   const value: AxisContextValue = {
     remote: !!remote,
     signOut,
@@ -1016,6 +1121,10 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     startFresh,
     importData,
     dismissError: () => setError(null),
+    saveFailure,
+    retrySave,
+    restoreDraft,
+    dismissSaveFailure,
     dismissToast: () => setToast(null),
     pauseToast,
     resumeToast,
