@@ -24,6 +24,10 @@ type ArchiveRow =
 
 export function ArchiveView() {
   const { data, patchTask, patchProject, openDetail, navigateTo, askDelete } = useAxis();
+  // Light-theme pass: newest archive first. The rows used to arrive in
+  // storage order (tasks then projects), which on a recovery screen means the
+  // thing you archived five minutes ago can sit at the bottom. Anything with
+  // no recorded date sorts last rather than pretending to be newest.
   const rows: ArchiveRow[] = [
     ...data.tasks
       .filter((t) => t.archivedAt)
@@ -32,6 +36,12 @@ export function ArchiveView() {
       .filter((p) => p.status === 'archived')
       .map((p): ArchiveRow => ({ kind: 'project', id: p.id, name: p.name, archivedAt: p.archivedAt ?? null, project: p })),
   ];
+  const byArchiveDate = (a: ArchiveRow, b: ArchiveRow) => {
+    const at = a.archivedAt ? Date.parse(a.archivedAt) : Number.NEGATIVE_INFINITY;
+    const bt = b.archivedAt ? Date.parse(b.archivedAt) : Number.NEGATIVE_INFINITY;
+    return bt - at;
+  };
+  rows.sort(byArchiveDate);
   const columns: TableColumn<ArchiveRow>[] = [
     {
       key: 'item',
@@ -54,6 +64,15 @@ export function ArchiveView() {
       label: 'Type',
       sortable: true,
       getValue: (r) => (r.kind === 'task' ? 'Task' : 'Project'),
+      // Light-theme pass: "Task" and "Project" in body text made the two kinds
+      // indistinguishable at a glance. The chip carries the kind, and a project
+      // keeps its own colour dot so it is recognisable from the grid.
+      render: (r) => (
+        <span className={`type-chip ${r.kind}`}>
+          <span className={`dot ${r.kind === 'project' ? `color-${r.project.color}` : ''}`} />
+          {r.kind === 'task' ? 'Task' : 'Project'}
+        </span>
+      ),
     },
     {
       key: 'archived',

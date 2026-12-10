@@ -244,3 +244,33 @@
     background-repeat: no-repeat;
   }
 }
+
+   Archive: the two kinds read apart at a glance. Tokens only.
+   ------------------------------------------------------------------ */
+
+.inbox-archive .type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.inbox-archive .type-chip .dot {
+  width: 6px;
+  height: 6px;
+}
+
+/* A project keeps its own colour from the grid; a task stays neutral, so
+   the chip says "kind" and never competes with the priority colours. */
+.inbox-archive .type-chip.project {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
