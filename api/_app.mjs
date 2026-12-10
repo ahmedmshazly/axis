@@ -23,6 +23,10 @@ import {planCapViolation, resolvePlan, trialWindow, usageSummary} from '../src/e
 // verifiers, event normalisation, and plan mapping. The API layer owns
 // the env-var secrets, the raw body, and the Firestore writes.
 import {BILLING_EVENTS_COLLECTION, BILLING_PROVIDERS, BILLING_WEBHOOK_SECRET_ENV, billingPlanChange, normalizeBillingEvent, verifyBillingSignature} from '../src/billing.mjs';
+// Phase 7 Slice B (D-119): Polar sandbox client — raw fetch over the
+// sandbox API, no SDK. The token and product ids live only in env vars;
+// the client refuses any non-sandbox base URL.
+import {PolarApiError, createPolarCheckout, createPolarCustomerSession, listPolarSubscriptions, polarConfig, polarSubscriptionStatus} from '../src/polar.mjs';
 import {AUDIT_COLLECTION, auditEntry, normalizeAuditEntry} from '../src/audit.mjs';
 import {ADMIN_AUDIT_DEFAULT_LIMIT, ADMIN_AUDIT_MAX_LIMIT, ADMIN_OVERVIEW_MAX_USERS, ADMIN_USERS_DEFAULT_LIMIT, ADMIN_USERS_MAX_LIMIT, adminPlanMeta, decodeAuditCursor, encodeAuditCursor, overviewTotals, parseLimit, userRow} from '../src/admin.mjs';
 
@@ -96,7 +100,12 @@ export function createApp(env = process.env) {
     }
     let payload;
     try { payload = JSON.parse(rawBody.toString('utf8')); } catch { return res.status(400).json({error: 'Webhook body is not valid JSON.'}); }
-    const event = normalizeBillingEvent(provider, payload);
+    // Slice B (D-119): for Polar the event id is the `webhook-id`
+    // header, not the body — the payload has no id, and `data.id` is
+    // the RESOURCE id. Pass the header through so idempotency keys on
+    // the real event id (a cancel after a create for one subscription
+    // must not be swallowed as a replay).
+    const event = normalizeBillingEvent(provider, payload, provider === 'polar' ? req.headers['webhook-id'] : undefined);
     if (!event) return res.json({received: true, ignored: true});
     // Idempotency (D-117): the event doc, the plan change, and the audit
     // entry commit in one transaction — a replayed delivery finds its
@@ -405,14 +414,24 @@ export function createApp(env = process.env) {
     res.json({deleted: true});
   });
 
-  // Phase 7 (D-117): billing status + checkout seam. SANDBOX ONLY —
-  // no provider is wired in Slice A, so checkout always answers 503
-  // `billing-not-configured` and status always reports no subscription.
-  // Slice E wires the winning sandbox prototype behind these exact
-  // shapes; the client must not invent a checkout URL or a price.
+  // Phase 7 (D-117/D-119): billing status + checkout + customer portal.
+  // SANDBOX ONLY. Slice B wires Polar behind the frozen shapes; Creem
+  // and Paddle stay 503 until their slices wire them. The checkout
+  // success redirect is NOT proof of payment — the plan changes only
+  // from a verified webhook delivery.
   app.get('/api/v1/billing/status', auth, async (req, res) => {
     const provider = typeof env.BILLING_PROVIDER === 'string' && BILLING_PROVIDERS.includes(env.BILLING_PROVIDER) ? env.BILLING_PROVIDER : null;
-    res.json({provider, sandbox: true, subscription: null});
+    if (provider !== 'polar') return res.json({provider, sandbox: true, subscription: null});
+    let cfg;
+    try { cfg = polarConfig(env); } catch { return res.json({provider, sandbox: true, subscription: null}); }
+    if (!cfg.accessToken) return res.json({provider, sandbox: true, subscription: null});
+    try {
+      const subs = await listPolarSubscriptions({baseUrl: cfg.baseUrl, accessToken: cfg.accessToken, axisUid: req.uid});
+      return res.json({provider, sandbox: true, subscription: polarSubscriptionStatus(subs, cfg.productMonthly, cfg.productAnnual)});
+    } catch (e) {
+      console.error('Polar status lookup failed', e instanceof PolarApiError ? e.status : '', e.polarDetail || e.message);
+      return res.status(502).json({error: 'The billing provider could not be reached. Try again later.'});
+    }
   });
 
   app.post('/api/v1/billing/checkout', auth, async (req, res) => {
@@ -420,9 +439,58 @@ export function createApp(env = process.env) {
     const interval = req.body?.interval;
     if (!BILLING_PROVIDERS.includes(provider)) return res.status(400).json({error: 'Provider must be polar, creem, or paddle.'});
     if (interval !== 'monthly' && interval !== 'annual') return res.status(400).json({error: 'Interval must be monthly or annual.'});
-    // No provider is wired yet (Slice E). A 503 here is the honest
-    // answer — never a fabricated checkout URL.
-    return res.status(503).json({error: 'Billing is not configured yet.', code: 'billing-not-configured'});
+    if (provider !== 'polar') {
+      // Creem / Paddle are not wired yet (Slices C/D). A 503 here is
+      // the honest answer — never a fabricated checkout URL.
+      return res.status(503).json({error: 'Billing is not configured yet.', code: 'billing-not-configured'});
+    }
+    let cfg;
+    try { cfg = polarConfig(env); } catch (e) { return res.status(500).json({error: e.message}); }
+    const productId = interval === 'monthly' ? cfg.productMonthly : cfg.productAnnual;
+    if (!cfg.accessToken || !productId) {
+      return res.status(503).json({error: 'Billing is not configured yet.', code: 'billing-not-configured'});
+    }
+    let email = null;
+    try { email = (await getAuth().getUser(req.uid)).email || null; } catch { /* checkout without a prefilled email */ }
+    try {
+      const checkout = await createPolarCheckout({
+        baseUrl: cfg.baseUrl, accessToken: cfg.accessToken, productId,
+        axisUid: req.uid, email,
+        successUrl: `${origins[0]}/account?billing=success&checkout_id={CHECKOUT_ID}`,
+        returnUrl: `${origins[0]}/account`,
+      });
+      return res.json({checkoutUrl: checkout.checkoutUrl});
+    } catch (e) {
+      console.error('Polar checkout failed', e instanceof PolarApiError ? e.status : '', e.polarDetail || e.message);
+      return res.status(502).json({error: 'The billing provider could not start checkout. Try again later.'});
+    }
+  });
+
+  // Slice B (D-119): customer portal link. The portal session is
+  // created server-side (it needs the access token); the client only
+  // ever receives the short-lived URL. Not in the Slice A frozen
+  // contract — added here because Slice B's funnel needs it; Slice E
+  // inherits it.
+  app.post('/api/v1/billing/portal', auth, async (req, res) => {
+    const provider = req.body?.provider || env.BILLING_PROVIDER;
+    if (!BILLING_PROVIDERS.includes(provider)) return res.status(400).json({error: 'Provider must be polar, creem, or paddle.'});
+    if (provider !== 'polar') {
+      return res.status(503).json({error: 'Billing is not configured yet.', code: 'billing-not-configured'});
+    }
+    let cfg;
+    try { cfg = polarConfig(env); } catch (e) { return res.status(500).json({error: e.message}); }
+    if (!cfg.accessToken) {
+      return res.status(503).json({error: 'Billing is not configured yet.', code: 'billing-not-configured'});
+    }
+    try {
+      const session = await createPolarCustomerSession({
+        baseUrl: cfg.baseUrl, accessToken: cfg.accessToken, axisUid: req.uid, returnUrl: `${origins[0]}/account`,
+      });
+      return res.json({portalUrl: session.portalUrl});
+    } catch (e) {
+      console.error('Polar portal session failed', e instanceof PolarApiError ? e.status : '', e.polarDetail || e.message);
+      return res.status(502).json({error: 'The billing provider could not open the customer portal. Try again later.'});
+    }
   });
 
   // Phase 6 (D-103–D-112): the admin + business platform API. Every

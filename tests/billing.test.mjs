@@ -110,16 +110,49 @@ test('dispatcher: unknown provider is false; known providers dispatch', () => {
 });
 
 // --- Normalisation --------------------------------------------------------
+// Real Polar deliveries carry NO top-level id — the event id is the
+// `webhook-id` header, passed as the override. The body fallback
+// (`payload.id`) exists only for direct calls.
 test('normalize: polar subscription.created carries the axis uid from metadata', () => {
   const e = normalizeBillingEvent('polar', {
-    id: 'evt_p1', type: 'subscription.created',
+    type: 'subscription.created', timestamp: '2026-12-10T10:00:00Z',
     data: { id: 'sub_1', status: 'active', cancel_at_period_end: false, current_period_end: '2027-01-10T00:00:00Z', metadata: { axisUid: 'user-1' } },
-  });
+  }, 'msg_evt_p1');
   assert.equal(e.provider, 'polar');
-  assert.equal(e.eventId, 'evt_p1');
+  assert.equal(e.eventId, 'msg_evt_p1');
   assert.equal(e.axisUid, 'user-1');
   assert.equal(e.status, 'active');
   assert.equal(e.cancelAtPeriodEnd, false);
+});
+
+test('normalize: polar header id is authoritative — two events for one subscription are distinct', () => {
+  const created = normalizeBillingEvent('polar', {
+    type: 'subscription.created', timestamp: '2026-12-10T10:00:00Z',
+    data: { id: 'sub_1', status: 'active', metadata: { axisUid: 'user-1' } },
+  }, 'msg_created');
+  const canceled = normalizeBillingEvent('polar', {
+    type: 'subscription.canceled', timestamp: '2026-12-10T10:05:00Z',
+    data: { id: 'sub_1', status: 'canceled', cancel_at_period_end: false, metadata: { axisUid: 'user-1' } },
+  }, 'msg_canceled');
+  // Same resource id, different header ids → different event ids.
+  // (Before the Slice B fix both normalised to `sub_1`, so the cancel
+  // was swallowed as a replay of the create.)
+  assert.notEqual(created.eventId, canceled.eventId);
+  assert.equal(created.eventId, 'msg_created');
+  assert.equal(canceled.eventId, 'msg_canceled');
+});
+
+test('normalize: polar without a header id falls back to the body id, then the resource id', () => {
+  const withBodyId = normalizeBillingEvent('polar', {
+    id: 'evt_p1', type: 'subscription.created',
+    data: { id: 'sub_1', status: 'active', metadata: { axisUid: 'user-1' } },
+  });
+  assert.equal(withBodyId.eventId, 'evt_p1');
+  const resourceOnly = normalizeBillingEvent('polar', {
+    type: 'subscription.created',
+    data: { id: 'sub_1', status: 'active', metadata: { axisUid: 'user-1' } },
+  });
+  assert.equal(resourceOnly.eventId, 'sub_1');
 });
 
 test('normalize: creem subscription.paid carries the axis uid from object.metadata', () => {
@@ -155,6 +188,21 @@ test('plan mapping: activation grants pro; effective cancel grants free', () => 
   assert.deepEqual(billingPlanChange({ eventType: 'subscription.paid', status: 'active' }), { plan: 'pro', action: 'billing.subscription_activated' });
   assert.deepEqual(billingPlanChange({ eventType: 'subscription.canceled', status: 'canceled', cancelAtPeriodEnd: false }), { plan: 'free', action: 'billing.subscription_cancelled' });
   assert.deepEqual(billingPlanChange({ eventType: 'subscription.expired', status: 'expired' }), { plan: 'free', action: 'billing.subscription_cancelled' });
+  // Slice B (D-119): revocation is Polar's end-of-period downgrade
+  // signal — a scheduled cancel ends in `subscription.revoked` with
+  // status `canceled`, and that must downgrade, not be ignored.
+  assert.deepEqual(billingPlanChange({ eventType: 'subscription.revoked', status: 'canceled' }), { plan: 'free', action: 'billing.subscription_cancelled' });
+});
+
+test('plan mapping: cancel-scheduling update audits as a cancel, not an activation', () => {
+  // End-of-period cancellation sends `subscription.updated` then
+  // `subscription.canceled`, both with cancel_at_period_end: true and
+  // status still active. The update must not be audited as an
+  // activation (Slice B, D-119).
+  assert.deepEqual(
+    billingPlanChange({ eventType: 'subscription.updated', status: 'active', cancelAtPeriodEnd: true }),
+    { plan: null, action: 'billing.subscription_cancelled' },
+  );
 });
 
 test('plan mapping: cancel-at-period-end audits but does not downgrade yet', () => {
