@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { Seo } from '../Seo.js';
 import { APP_URL } from '../brand.js';
 import { Reveal, Stagger } from '../motion/index.js';
+import { markSrc } from './section-mark.js';
 
 const FACTS: Array<{ term: string; line: string }> = [
   { term: 'Free plan', line: '5 projects and 200 active tasks, with the whole loop included.' },
@@ -92,13 +93,10 @@ export function HomePage() {
           <div className="ed-hero-grid">
             <div>
               <p className="ed-eyebrow">A task board for one person</p>
-              <h1 className="ed-display">
-                A list holds
-                <br />
-                everything and
-                <br />
-                decides nothing.
-              </h1>
+              {/* No hard breaks: at 1440 they left the word "and" alone on its
+                  own line. The display is set with text-wrap: balance, so it
+                  breaks where the measure is even instead of where a tag says. */}
+              <h1 className="ed-display">A list holds everything and decides nothing.</h1>
             </div>
             <div className="ed-hero-side">
               <p>
@@ -124,6 +122,9 @@ export function HomePage() {
               </div>
             ))}
           </dl>
+          <p className="ed-fact-line">
+            One person, one board: no sharing, no assigning, no team billing.
+          </p>
 
           <figure className="ed-plate">
             <div className="ed-plate-frame">
@@ -145,7 +146,10 @@ export function HomePage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">01</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc('A list holds everything and decides nothing.')} alt="" width={22} height={22} aria-hidden="true" />
+              01
+            </p>
             <div className="ed-section-body">
               <h2 className="ed-h2">A list holds everything and decides nothing.</h2>
               <div className="ed-body">
@@ -168,7 +172,10 @@ export function HomePage() {
       <Reveal as="section" className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">02</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc('Three moves, repeated.')} alt="" width={22} height={22} aria-hidden="true" />
+              02
+            </p>
             <div className="ed-section-body">
               <h2 className="ed-h2">Three moves, repeated.</h2>
               <Stagger className="ed-moves">
@@ -191,7 +198,10 @@ export function HomePage() {
       <Reveal as="section" className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">03</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc('The rest of it.')} alt="" width={22} height={22} aria-hidden="true" />
+              03
+            </p>
             <div className="ed-section-body">
               <h2 className="ed-h2">The rest of it.</h2>
               <div className="ed-rows">
@@ -215,7 +225,10 @@ export function HomePage() {
       <Reveal as="section" className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">04</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc('Where it runs.')} alt="" width={22} height={22} aria-hidden="true" />
+              04
+            </p>
             <div className="ed-section-body">
               <h2 className="ed-h2">Where it runs.</h2>
               <div className="ed-body">
@@ -244,7 +257,10 @@ export function HomePage() {
       </div>
 
       <section className="ed-limits ed-wrap">
-        <p className="ed-num">05</p>
+        <p className="ed-num">
+              <img className="ed-mark" src={markSrc('What it does not do.')} alt="" width={22} height={22} aria-hidden="true" />
+              05
+            </p>
         <div>
           <h2 className="ed-h2">What it does not do.</h2>
           <ul className="ed-limits-list">

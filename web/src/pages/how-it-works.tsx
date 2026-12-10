@@ -2,7 +2,20 @@
 // that walks the loop in the order a person actually meets it, and states
 // what the app needs from them and what it refuses to do.
 import { Link } from 'react-router-dom';
+import { markSrc } from './section-mark.js';
 import { EdPage, EdStep, EdClose } from './ed.js';
+
+// The drawn figures (web/src/art/diagrams.mjs, written to web/public/art by
+// render.mjs). Each one shows the product as it actually looks, on the art
+// kit's own example workspace, so the alt text names what is in the drawing
+// rather than describing a mood.
+function Figure({ name, alt }: { name: string; alt: string }) {
+  return (
+    <figure className="ed-figure">
+      <img src={`/art/figures/${name}.svg`} alt={alt} width={520} height={340} loading="lazy" />
+    </figure>
+  );
+}
 
 export function HowItWorksPage() {
   return (
@@ -27,6 +40,7 @@ export function HowItWorksPage() {
             </p>
           </EdStep>
           <EdStep num="02" title="Capture">
+            <Figure name="capture" alt="A title field holding the task An idea for a herb bed, with the note Enter to capture above an Inbox of four captured tasks, each marked no project, and the line Nothing is filed yet. Deciding comes later." />
             <p>
               Press N. Type what is on your mind. Press Enter. It goes to the Inbox with a title and nothing else: no project, no
               date, no priority. You have just moved something out of your head and into a list, which is the only part of this
@@ -41,6 +55,7 @@ export function HowItWorksPage() {
             <p>That is the whole filing system. Two yes-or-no questions and a column.</p>
           </EdStep>
           <EdStep num="04" title="Sort what is left">
+            <Figure name="sort" alt="The matrix in four quadrants labelled Do now, Plan, Simplify and Reconsider, each holding example tasks such as Review the irrigation layout and Tidy the garden shed, with the line Important on one axis, urgent on the other." />
             <p>
               The board holds everything you have promoted, in five columns. The matrix holds the same tasks by importance and
               urgency, so you can see the shape of the week: too much in Do now, or a Plan quadrant that has been empty for a
@@ -48,6 +63,7 @@ export function HowItWorksPage() {
             </p>
           </EdStep>
           <EdStep num="05" title="Do one thing">
+            <Figure name="focus" alt="Focus showing one card, Refine the garden timeline layout from Garden Renovation, marked Important and due today, with a Done button and the line Everything else waits outside the card." />
             <p>
               Open Focus. Three tasks, in order, each with a reason it is there. Do the first one. Come back when it is done.
             </p>
@@ -72,7 +88,8 @@ export function HowItWorksPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">07</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("What it needs from you.")} alt="" width={22} height={22} aria-hidden="true" />07</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">What it needs from you.</h2>
               <div className="ed-body">
@@ -90,7 +107,8 @@ export function HowItWorksPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">08</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("What it costs.")} alt="" width={22} height={22} aria-hidden="true" />08</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">What it costs.</h2>
               <div className="ed-body">
@@ -114,7 +132,8 @@ export function HowItWorksPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">09</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("What it will not do.")} alt="" width={22} height={22} aria-hidden="true" />09</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">What it will not do.</h2>
               <div className="ed-body">

@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { EdPage } from './ed.js';
 import { APP_URL } from '../brand.js';
 import { parseDoc, inline, type Block } from '../md.js';
+import { markSrc } from './section-mark.js';
 
 function resolveHref(href: string) {
   return href === 'APP_URL' ? APP_URL : href;
@@ -129,7 +130,10 @@ export function DocPage({ raw, eyebrow }: { raw: string; eyebrow?: string }) {
           <section className="ed-section" key={i}>
             <div className="ed-wrap">
               <div className="ed-section-head">
-                <p className="ed-num">{String(counter).padStart(2, '0')}</p>
+                <p className="ed-num">
+                  <img className="ed-mark" src={markSrc(s.heading)} alt="" width={22} height={22} aria-hidden="true" />
+                  {String(counter).padStart(2, '0')}
+                </p>
                 <div className="ed-section-body">
                   <h2 className="ed-h2">{inline(s.heading, `h2-${i}`)}</h2>
                   <div className="ed-body">

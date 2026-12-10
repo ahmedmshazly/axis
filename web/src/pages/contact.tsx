@@ -1,6 +1,7 @@
 // Contact. One address, one reader. This page is only routed when the
 // address has been tested for delivery: CONTACT_LIVE in brand.ts is the
 // switch, and nothing on the site links here while it is false.
+import { markSrc } from './section-mark.js';
 import { EdPage } from './ed.js';
 import { CONTACT_EMAIL } from '../brand.js';
 
@@ -22,7 +23,8 @@ export function ContactPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">01</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("What to send.")} alt="" width={22} height={22} aria-hidden="true" />01</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">What to send.</h2>
               <div className="ed-body">
@@ -47,7 +49,8 @@ export function ContactPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">02</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("The thing most people write about.")} alt="" width={22} height={22} aria-hidden="true" />02</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">The thing most people write about.</h2>
               <div className="ed-body">
@@ -65,7 +68,8 @@ export function ContactPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">03</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("What happens to your message.")} alt="" width={22} height={22} aria-hidden="true" />03</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">What happens to your message.</h2>
               <div className="ed-body">

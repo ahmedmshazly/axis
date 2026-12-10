@@ -1,5 +1,6 @@
 // About. One person, one board, and the reason the scope stays narrow.
 import { Link } from 'react-router-dom';
+import { markSrc } from './section-mark.js';
 import { EdPage, EdClose } from './ed.js';
 
 export function AboutPage() {
@@ -14,7 +15,8 @@ export function AboutPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">01</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("Who.")} alt="" width={22} height={22} aria-hidden="true" />01</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">Who.</h2>
               <div className="ed-body">
@@ -36,7 +38,8 @@ export function AboutPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">02</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("What it is.")} alt="" width={22} height={22} aria-hidden="true" />02</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">What it is.</h2>
               <div className="ed-body">
@@ -53,7 +56,8 @@ export function AboutPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">03</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("Why it exists.")} alt="" width={22} height={22} aria-hidden="true" />03</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">Why it exists.</h2>
               <div className="ed-body">
@@ -75,7 +79,8 @@ export function AboutPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">04</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("What it is not.")} alt="" width={22} height={22} aria-hidden="true" />04</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">What it is not.</h2>
               <div className="ed-body">
@@ -97,7 +102,8 @@ export function AboutPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">05</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("Where it stands.")} alt="" width={22} height={22} aria-hidden="true" />05</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">Where it stands.</h2>
               <div className="ed-body">

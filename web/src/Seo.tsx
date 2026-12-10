@@ -13,7 +13,7 @@ import { BRAND_NAME, BRAND_TAGLINE, SITE_URL } from './brand.js';
 export function Seo({
   title,
   description,
-  ogImage = '/brand/og-dark.png',
+  ogImage = '/art/og/home.png',
 }: {
   title: string;
   description: string;

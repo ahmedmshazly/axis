@@ -369,6 +369,215 @@
       "drawnFrom": "How we built and tested EduBridge Analytica, what the 342 s to 45 s result means, and where a two-educator pilot stops."
     }
   ],
-  "socialCards": [],
+  "socialCards": [
+    {
+      "file": "og/home.svg",
+      "png": "og/home.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /",
+      "title": "Work with direction",
+      "motif": "converge"
+    },
+    {
+      "file": "og/about.svg",
+      "png": "og/about.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /about",
+      "title": "About",
+      "motif": "layers"
+    },
+    {
+      "file": "og/changelog.svg",
+      "png": "og/changelog.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /changelog",
+      "title": "Changelog",
+      "motif": "steps"
+    },
+    {
+      "file": "og/contact.svg",
+      "png": "og/contact.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /contact",
+      "title": "Contact",
+      "motif": "grid"
+    },
+    {
+      "file": "og/demo.svg",
+      "png": "og/demo.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /demo",
+      "title": "Demo",
+      "motif": "grid"
+    },
+    {
+      "file": "og/faq.svg",
+      "png": "og/faq.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /faq",
+      "title": "FAQ",
+      "motif": "columns"
+    },
+    {
+      "file": "og/features.svg",
+      "png": "og/features.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features",
+      "title": "Features",
+      "motif": "grid"
+    },
+    {
+      "file": "og/features-board.svg",
+      "png": "og/features-board.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features/board",
+      "title": "The board",
+      "motif": "columns"
+    },
+    {
+      "file": "og/features-export.svg",
+      "png": "og/features-export.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features/export",
+      "title": "Export",
+      "motif": "swap"
+    },
+    {
+      "file": "og/features-inbox.svg",
+      "png": "og/features-inbox.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features/inbox",
+      "title": "The Inbox",
+      "motif": "fan"
+    },
+    {
+      "file": "og/features-local-mode.svg",
+      "png": "og/features-local-mode.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features/local-mode",
+      "title": "Local mode",
+      "motif": "grid"
+    },
+    {
+      "file": "og/features-matrix-focus.svg",
+      "png": "og/features-matrix-focus.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features/matrix-focus",
+      "title": "Matrix and Focus",
+      "motif": "grid"
+    },
+    {
+      "file": "og/features-projects.svg",
+      "png": "og/features-projects.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features/projects",
+      "title": "Projects",
+      "motif": "layers"
+    },
+    {
+      "file": "og/features-recurrence.svg",
+      "png": "og/features-recurrence.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features/recurrence",
+      "title": "Recurrence",
+      "motif": "orbit"
+    },
+    {
+      "file": "og/features-search.svg",
+      "png": "og/features-search.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features/search",
+      "title": "Search",
+      "motif": "lens"
+    },
+    {
+      "file": "og/how-it-works.svg",
+      "png": "og/how-it-works.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /how-it-works",
+      "title": "How Axis works",
+      "motif": "grid"
+    },
+    {
+      "file": "og/motion.svg",
+      "png": "og/motion.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /motion",
+      "title": "Motion bench",
+      "motif": "grid"
+    },
+    {
+      "file": "og/pricing.svg",
+      "png": "og/pricing.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /pricing",
+      "title": "Pricing",
+      "motif": "ledger"
+    },
+    {
+      "file": "og/privacy.svg",
+      "png": "og/privacy.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /privacy",
+      "title": "Privacy",
+      "motif": "grid"
+    },
+    {
+      "file": "og/security.svg",
+      "png": "og/security.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /security",
+      "title": "Security",
+      "motif": "shards"
+    },
+    {
+      "file": "og/solutions.svg",
+      "png": "og/solutions.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /solutions",
+      "title": "Who Axis is for",
+      "motif": "scatter"
+    },
+    {
+      "file": "og/solutions-freelancers.svg",
+      "png": "og/solutions-freelancers.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /solutions/freelancers",
+      "title": "Axis for freelancers",
+      "motif": "columns"
+    },
+    {
+      "file": "og/solutions-solo.svg",
+      "png": "og/solutions-solo.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /solutions/solo",
+      "title": "Axis for solo work",
+      "motif": "lattice"
+    },
+    {
+      "file": "og/solutions-students.svg",
+      "png": "og/solutions-students.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /solutions/students",
+      "title": "Axis for study",
+      "motif": "layers"
+    },
+    {
+      "file": "og/terms.svg",
+      "png": "og/terms.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /terms",
+      "title": "Terms",
+      "motif": "grid"
+    },
+    {
+      "file": "og/writing.svg",
+      "png": "og/writing.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /writing",
+      "title": "Writing",
+      "motif": "grid"
+    }
+  ],
   "sources": "Every asset here is drawn by this code. Nothing is stock, traced, or a generated raster image. The only outside things are the two self-hosted typefaces already in the repository, Inter and IBM Plex Mono, both open source, which need no credit line on the page."
 }

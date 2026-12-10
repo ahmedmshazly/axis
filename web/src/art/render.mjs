@@ -95,7 +95,9 @@ function routeCards() {
   if (!fs.existsSync(routesFile)) return [];
   const source = fs.readFileSync(routesFile, 'utf8');
   const cards = [];
-  const re = /\{\s*path:\s*'([^']+)',\s*title:\s*'([^']*)'/g;
+  // The route table is generated, and its strings are double-quoted; accept
+  // either quote so a quote style can never silently empty the card set.
+  const re = /\{\s*path:\s*['"]([^'"]+)['"],\s*title:\s*['"]([^'"]*)['"]/g;
   let m = re.exec(source);
   while (m) {
     const route = m[1];
@@ -242,7 +244,7 @@ write('hero-plate-phone.svg', wrap(heroSvg({
   entry: 'top',
 })));
 
-for (const name of DIAGRAM_NAMES) write(`figures/${name}.svg`, wrap(diagram(name, { palette: 'light' })));
+for (const name of DIAGRAM_NAMES) write(`figures/${name}.svg`, diagram(name, { palette: 'light' }));
 for (const name of SECTION_MARKS) write(`sections/${name}.svg`, sectionMark(name, { size: 24, colour: STATIC.light.ink }));
 for (const plate of plates) write(`covers/${plate.slug}.svg`, coverSvg(plate, { palette: 'light' }));
 

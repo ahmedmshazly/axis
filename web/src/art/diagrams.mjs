@@ -95,7 +95,7 @@ const figures = {
       panel(0, 0, W, H, p),
       rect(cx, 40, cw, 104, { rx: 3, fill: p.paper, stroke: p.line, 'stroke-width': 1.2 }),
       check(cx + 22, 60, p, { done: true, accent: true }),
-      text('Refine the garden timeline layout', cx + 42, 70, { font: `500 13px ${SANS}`, fill: p.muted, 'text-decoration': 'line-through' }),
+      text('Refine the garden timeline layout', cx + 42, 70, { font: `500 14px ${SANS}`, fill: p.muted, 'text-decoration': 'line-through', style: 'text-decoration-thickness:2px;text-decoration-color:#7d8f83' }),
       text('Done today · Garden Renovation', cx + 22, 104, { font: `400 10px ${MONO}`, fill: p.faint }),
       text('The next one is already picked.', cx + 22, 128, { font: `400 10.5px ${SANS}`, fill: p.muted }),
       arrow(cx + cw / 2, 156, cx + cw / 2, 194, p.border),
@@ -216,7 +216,7 @@ const figures = {
       y += 22;
       rows.forEach(([t, done]) => {
         parts.push(check(26, y, p, { done }));
-        parts.push(text(t, 46, y + 9, { font: `500 11px ${SANS}`, fill: done ? p.muted : p.ink, 'text-decoration': done ? 'line-through' : undefined }));
+        parts.push(text(t, 46, y + 9, { font: `500 ${done ? 12 : 11.5}px ${SANS}`, fill: done ? p.muted : p.ink, 'text-decoration': done ? 'line-through' : undefined, style: done ? 'text-decoration-thickness:2px;text-decoration-color:#7d8f83' : undefined }));
         y += 26;
       });
       y += 10;
@@ -233,7 +233,7 @@ const figures = {
       panel(0, 0, W, H, p),
       rect(cx, 34, cw, 74, { rx: 3, fill: p.paper, stroke: p.line, 'stroke-width': 1.2 }),
       check(cx + 18, 50, p, { done: true, accent: true }),
-      text('Water the seedlings', cx + 38, 60, { font: `500 12px ${SANS}`, fill: p.muted, 'text-decoration': 'line-through' }),
+      text('Water the seedlings', cx + 38, 60, { font: `500 13px ${SANS}`, fill: p.muted, 'text-decoration': 'line-through', style: 'text-decoration-thickness:2px;text-decoration-color:#7d8f83' }),
       text('Every Monday · finished 8 Dec', cx + 18, 92, { font: `400 9.5px ${MONO}`, fill: p.faint }),
       arrow(cx + cw / 2, 116, cx + cw / 2, 152, p.border),
       text('spawns the next one', cx + cw / 2 + 12, 138, { font: `400 9px ${MONO}`, fill: p.muted }),

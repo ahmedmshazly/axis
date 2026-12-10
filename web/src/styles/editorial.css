@@ -450,6 +450,35 @@ html[data-theme="dark"] {
   padding: var(--ed-section-gap) 0 0;
 }
 
+.ed-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  opacity: 0.55;
+}
+
+/* One line under the three facts: the shape of what it does not do, stated as
+   a fact. A stranger who never scrolls should still learn it is a tool for one
+   person. Not a fourth column, so the strip keeps its three beats. */
+.ed-figure {
+  margin: 22px 0 26px;
+}
+
+.ed-figure img {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  border: 1px solid var(--ed-rule);
+}
+
+.ed-fact-line {
+  margin: 14px 0 0;
+  font-size: var(--ed-small);
+  line-height: 1.5;
+  color: var(--ed-ink-faint);
+}
+
 .ed-section-head {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
@@ -459,6 +488,10 @@ html[data-theme="dark"] {
 }
 
 .ed-num {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
   font-family: var(--ed-mono);
   font-size: var(--ed-label);
   letter-spacing: 0.14em;
@@ -726,6 +759,9 @@ html[data-theme="dark"] {
   }
 
   .ed-num {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
     padding-top: 0;
     margin-bottom: 14px;
   }

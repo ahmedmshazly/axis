@@ -2,6 +2,7 @@
 // out. There is no checkout button on this page on purpose: the only button
 // is Start free, which goes to the app. Billing questions go to contact.
 import { Link } from 'react-router-dom';
+import { markSrc } from './section-mark.js';
 import { EdPage, EdClose } from './ed.js';
 import { CONTACT_LIVE } from '../brand.js';
 
@@ -70,7 +71,8 @@ export function PricingPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">01</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("The 14 day trial.")} alt="" width={22} height={22} aria-hidden="true" />01</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">The 14 day trial.</h2>
               <div className="ed-body">
@@ -87,7 +89,8 @@ export function PricingPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">02</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("If you stop paying.")} alt="" width={22} height={22} aria-hidden="true" />02</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">If you stop paying.</h2>
               <div className="ed-body">
@@ -107,7 +110,8 @@ export function PricingPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">03</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("The two plans, side by side.")} alt="" width={22} height={22} aria-hidden="true" />03</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">The two plans, side by side.</h2>
               <div className="ed-table-wrap">
@@ -179,7 +183,8 @@ export function PricingPage() {
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
-            <p className="ed-num">04</p>
+            <p className="ed-num">
+              <img className="ed-mark" src={markSrc("Prices and cancellation.")} alt="" width={22} height={22} aria-hidden="true" />04</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">Prices and cancellation.</h2>
               <div className="ed-body">
