@@ -16,19 +16,22 @@ const ProjectsPage = lazy(() => import('./pages/features.js').then((m) => ({ def
 const RecurrencePage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.RecurrencePage })));
 const SearchPage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.SearchPage })));
 const ExportPage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.ExportPage })));
-const SignInPage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.SignInPage })));
-const TourPage = lazy(() => import('./pages/tour.js').then((m) => ({ default: m.TourPage })));
+const LocalModePage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.LocalModePage })));
 const DemoPage = lazy(() => import('./pages/demo.js').then((m) => ({ default: m.DemoPage })));
 const SolutionsPage = lazy(() => import('./pages/solutions.js').then((m) => ({ default: m.SolutionsPage })));
 const SoloPage = lazy(() => import('./pages/solutions.js').then((m) => ({ default: m.SoloPage })));
 const FreelancersPage = lazy(() => import('./pages/solutions.js').then((m) => ({ default: m.FreelancersPage })));
 const StudentsPage = lazy(() => import('./pages/solutions.js').then((m) => ({ default: m.StudentsPage })));
 const PricingPage = lazy(() => import('./pages/pricing.js').then((m) => ({ default: m.PricingPage })));
+const HowItWorksPage = lazy(() => import('./pages/how-it-works.js').then((m) => ({ default: m.HowItWorksPage })));
+const WritingPage = lazy(() => import('./pages/writing.js').then((m) => ({ default: m.WritingPage })));
 const AboutPage = lazy(() => import('./pages/about.js').then((m) => ({ default: m.AboutPage })));
-const GettingStartedPage = lazy(() => import('./pages/getting-started.js').then((m) => ({ default: m.GettingStartedPage })));
 const FaqPage = lazy(() => import('./pages/faq.js').then((m) => ({ default: m.FaqPage })));
 const ChangelogPage = lazy(() => import('./pages/changelog.js').then((m) => ({ default: m.ChangelogPage })));
 const SecurityPage = lazy(() => import('./pages/security.js').then((m) => ({ default: m.SecurityPage })));
+const PrivacyPage = lazy(() => import('./pages/privacy.js').then((m) => ({ default: m.PrivacyPage })));
+const TermsPage = lazy(() => import('./pages/terms.js').then((m) => ({ default: m.TermsPage })));
+
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -54,8 +57,9 @@ export default function App() {
             <Route path="/features/recurrence" element={<RecurrencePage />} />
             <Route path="/features/search" element={<SearchPage />} />
             <Route path="/features/export" element={<ExportPage />} />
-            <Route path="/features/sign-in" element={<SignInPage />} />
-            <Route path="/tour" element={<TourPage />} />
+            <Route path="/features/local-mode" element={<LocalModePage />} />
+            <Route path="/how-it-works" element={<HowItWorksPage />} />
+            <Route path="/writing" element={<WritingPage />} />
             <Route path="/demo" element={<DemoPage />} />
             <Route path="/solutions" element={<SolutionsPage />} />
             <Route path="/solutions/solo" element={<SoloPage />} />
@@ -63,10 +67,11 @@ export default function App() {
             <Route path="/solutions/students" element={<StudentsPage />} />
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/about" element={<AboutPage />} />
-            <Route path="/getting-started" element={<GettingStartedPage />} />
             <Route path="/faq" element={<FaqPage />} />
             <Route path="/changelog" element={<ChangelogPage />} />
             <Route path="/security" element={<SecurityPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
             {/* Unknown routes render a real "Page not found" view, not a redirect. */}
             <Route path="*" element={<NotFoundPage />} />
           </Route>

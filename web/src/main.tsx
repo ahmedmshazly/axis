@@ -7,6 +7,8 @@ import App from './App.js';
 import '../../src/styles/tokens.css';
 import '../../src/styles/buttons.css';
 import './styles/web.css';
+// The editorial layer: the public site's own type scale, rules and shells.
+import './styles/editorial.css';
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

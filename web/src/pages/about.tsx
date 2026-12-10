@@ -1,69 +1,127 @@
+// About. One person, one board, and the reason the scope stays narrow.
 import { Link } from 'react-router-dom';
-import { APP_URL, BRAND_NAME } from '../brand.js';
-import { CtaRow, Lede, LoopLine, PageShell } from './shared.js';
-
-// About — only what is real: one person, no invented company, team,
-// office, funding, history, dates, or milestones beyond the repository
-// history. The public record: a personal app that went live 2026-12-09,
-// rebuilt in Phase 3, and given this public site in Phase 4.
+import { EdPage, EdClose } from './ed.js';
 
 export function AboutPage() {
   return (
-    <PageShell
+    <EdPage
       title="About"
-      description="axis. is a personal task board built by one person, for their own day, and shaped by daily use."
-      heading="About"
+      description="Axis is built by Ahmed Elshazlly, a data engineer in Cairo, for his own working day. One person, no company, and a deliberately narrow scope."
+      eyebrow="About"
+      heading="Built by one person, for his own day."
+      lede="Axis is built by one person, for his own day, and it is still shaped by that use."
     >
-      <Lede>
-        {BRAND_NAME} is a personal task board for one person. It was built by one person, Ahmed, for his own day. And it is still
-        shaped by that use.
-      </Lede>
+      <section className="ed-section">
+        <div className="ed-wrap">
+          <div className="ed-section-head">
+            <p className="ed-num">01</p>
+            <div className="ed-section-body">
+              <h2 className="ed-h2">Who.</h2>
+              <div className="ed-body">
+                <p>
+                  Ahmed Elshazlly is a data engineer from Assiut, now working from Cairo, Egypt. He builds pipelines, writes the
+                  validation that decides whether their output can be trusted, and publishes the research behind both.
+                </p>
+                <p>
+                  That background is why this app looks the way it does. Data work teaches you that a number nobody can trace is
+                  worse than no number, and that a system which fails quietly is worse than one that fails loudly. Axis is built
+                  to the same rule: every task shows where it stands and why it was chosen, and nothing is hidden behind a score.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <h2>What it is</h2>
-      <p>
-        A calm board that turns a scattered day into one clear next step. You capture anything that comes to mind in seconds, sort it by
-        what is important versus merely urgent, and focus on one next action until it is done. That is the whole product: capture, sort,
-        focus. Everything else in the app exists to serve that loop, and anything that does not serve it is not in the app.
-      </p>
+      <section className="ed-section">
+        <div className="ed-wrap">
+          <div className="ed-section-head">
+            <p className="ed-num">02</p>
+            <div className="ed-section-body">
+              <h2 className="ed-h2">What it is.</h2>
+              <div className="ed-body">
+                <p>
+                  A board, a matrix and a focus list, on top of one list of tasks. Capture, sort, focus. Everything in the app
+                  serves that loop, and anything that did not serve it was cut rather than postponed.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <h2>Who builds it</h2>
-      <p>
-        One person. There is no company behind {BRAND_NAME}, no team, no office, and no funding to announce. Ahmed builds it, uses it
-        daily, and decides what changes, which is why the scope stays narrow: one founder can support a single-user web app honestly,
-        and cannot support a team product, a mobile app, and an integrations platform at the same time.
-      </p>
-      <p>
-        That narrowness is deliberate. A tool built by one person for their own day either works in daily use or it does not, and there
-        is nowhere to hide a broken basic. The rebuilds in the repository history are the record of that: defect repairs first, then the
-        board, the matrix, focus, projects, recurrence, search, export, and cloud sign-in. Each verified before the next began.
-      </p>
+      <section className="ed-section">
+        <div className="ed-wrap">
+          <div className="ed-section-head">
+            <p className="ed-num">03</p>
+            <div className="ed-section-body">
+              <h2 className="ed-h2">Why it exists.</h2>
+              <div className="ed-body">
+                <p>
+                  His day was being decided by the loudest input instead of the most important work. Free list apps are
+                  shapeless: everything sits in one list and the urgent shouts over the important. The bigger tools take longer to
+                  manage than the work itself.
+                </p>
+                <p>
+                  What was missing was a decision. One place where important and urgent are visible at the same time, and one next
+                  action put in front of you until it is done. Axis is that place, and he uses it every day.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <h2>Why it exists</h2>
-      <p>
-        The day was being decided by the loudest input, not the most important work. Free list apps are shapeless: everything sits in
-        one list and the urgent shouts over the important. Bigger workspace tools take longer to manage than the work itself. What was
-        missing was a decision. One place where important versus urgent is visible at a glance, and one next action is put in front of
-        you until it is done. {BRAND_NAME} is that place.
-      </p>
+      <section className="ed-section">
+        <div className="ed-wrap">
+          <div className="ed-section-head">
+            <p className="ed-num">04</p>
+            <div className="ed-section-body">
+              <h2 className="ed-h2">What it is not.</h2>
+              <div className="ed-body">
+                <p>
+                  Not a company. There is no team, no office, no funding and no roadmap meeting. One person builds it, uses it and
+                  decides what changes, which is exactly why the scope stays narrow: a single person can support one honest web
+                  app, and cannot support a team product, a mobile app and an integrations platform at the same time.
+                </p>
+                <p>
+                  Not a startup either. There is one paid plan at $6 a month, it exists to keep the thing running, and the free
+                  plan is not a demo of it.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <h2>What it is not</h2>
-      <ul>
-        <li>Not a team tool: no sharing, no assignment, no team billing.</li>
-        <li>Not a calendar or a scheduler: it does not lay out your day or move tasks onto a timetable for you.</li>
-        <li>Not a second brain: the Inbox holds tasks, not notes or documents.</li>
-        <li>Not a mobile app: it is a web app with an offline shell you can install.</li>
-        <li>Not a habit tracker, not a notes app, not a project-management platform.</li>
-      </ul>
+      <section className="ed-section">
+        <div className="ed-wrap">
+          <div className="ed-section-head">
+            <p className="ed-num">05</p>
+            <div className="ed-section-body">
+              <h2 className="ed-h2">Where it stands.</h2>
+              <div className="ed-body">
+                <p>
+                  The app is live, accounts are open, and the pricing is real. This site is the public face of it. The changelog
+                  lists what actually shipped, in the order it shipped, from the repository history. If it is not there, it is not
+                  in the product.
+                </p>
+              </div>
+              <p className="ed-linkrow">
+                <Link className="ed-text-link" to="/changelog">
+                  The changelog
+                </Link>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <h2>Where it stands</h2>
-      <p>
-        The app is live as a personal board with cloud sync, and this website is its new public face. Accounts are now open, {' '}
-        <a href={APP_URL}>create an account or sign in</a> in the app. And the{' '}
-        <Link to="/pricing">pricing</Link> is $0 forever, or $6 a month and $48 a year for Pro, with billing not yet switched on. What
-        is written here is what has actually been built; the <Link to="/changelog">changelog</Link> lists it, change by change, from the repository history.
-      </p>
-      <LoopLine />
-      <CtaRow />
-    </PageShell>
+      <EdClose
+        heading="The board is the whole pitch."
+        lede="One list of tasks, five columns, a matrix, and one next action. That is what there is."
+        secondary={{ to: '/how-it-works', label: 'See how it works' }}
+      />
+    </EdPage>
   );
 }

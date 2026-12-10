@@ -1,20 +1,52 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-// D-22 sharing: the site uses the core app's shared UI barrel only — never
-// *Impl files, never @radix-ui/* directly. Button's .button styling comes
-// from the shared src/styles/buttons.css imported in main.tsx.
-import { Button } from '../../src/components/ui/index.js';
 import { BRAND_NAME, BRAND_TAGLINE, APP_URL, HONEST_LIMITS_LINE } from './brand.js';
 import { THEME_KEY, THEMES, isValidTheme, resolveTheme, type StoredTheme } from './theme.js';
 
+// The masthead carries the four things a visitor actually needs: what it is,
+// how it works, what it costs, and who makes it. Everything else lives in the
+// footer, where it can be found without competing with the page.
 const PRIMARY_NAV: Array<{ to: string; label: string }> = [
   { to: '/features', label: 'Features' },
-  { to: '/tour', label: 'Tour' },
-  { to: '/demo', label: 'Demo' },
-  { to: '/solutions', label: 'Solutions' },
+  { to: '/how-it-works', label: 'How it works' },
   { to: '/pricing', label: 'Pricing' },
   { to: '/about', label: 'About' },
-  { to: '/faq', label: 'FAQ' },
+];
+
+// Pages that have been rebuilt on the editorial layer run full width and own
+// their own margins; everything else keeps the reading column web.css sets.
+const ED_ROUTES = ['/', '/how-it-works', '/pricing', '/features'];
+
+function isEditorial(pathname: string) {
+  return ED_ROUTES.includes(pathname) || pathname.startsWith('/features/');
+}
+
+const FOOTER: Array<{ heading: string; links: Array<{ to: string; label: string }> }> = [
+  {
+    heading: 'Product',
+    links: [
+      { to: '/features', label: 'Features' },
+      { to: '/how-it-works', label: 'How it works' },
+      { to: '/pricing', label: 'Pricing' },
+      { to: '/demo', label: 'Demo' },
+    ],
+  },
+  {
+    heading: 'The site',
+    links: [
+      { to: '/about', label: 'About' },
+      { to: '/faq', label: 'Questions' },
+      { to: '/changelog', label: 'Changelog' },
+    ],
+  },
+  {
+    heading: 'Fine print',
+    links: [
+      { to: '/security', label: 'Security' },
+      { to: '/privacy', label: 'Privacy' },
+      { to: '/terms', label: 'Terms' },
+    ],
+  },
 ];
 
 function readStoredTheme(): StoredTheme {
@@ -41,12 +73,10 @@ export function SiteLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
 
-  // Close the mobile menu on every route change.
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
 
-  // Re-resolve 'system' when the OS preference changes.
   useEffect(() => {
     if (theme !== 'system' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(prefers-color-scheme: light)');
@@ -66,95 +96,82 @@ export function SiteLayout() {
     applyTheme(next);
   };
 
-  const resolved = resolveTheme(
-    theme,
-    typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-color-scheme: light)').matches,
-  );
-
   return (
     <div className="site">
-      {/* Skip link — first focusable element on every page (DESIGN_SYSTEM.md §1). */}
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
-      <header className="site-header">
-        <Link className="site-lockup" to="/" aria-label={`${BRAND_NAME} , ${BRAND_TAGLINE}, home`}>
-          <img
-            className="site-wordmark"
-            src={resolved === 'light' ? '/brand/wordmark-light.svg' : '/brand/wordmark-dark.svg'}
-            alt={BRAND_NAME}
-            width={120}
-            height={36}
-          />
-          <span className="site-lockup-tagline">{BRAND_TAGLINE}</span>
-        </Link>
-        <nav className="site-nav" aria-label="Primary">
-          {PRIMARY_NAV.map((item) => (
-            <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? 'site-nav-link site-nav-link-active' : 'site-nav-link')}>
-              {item.label}
-            </NavLink>
-          ))}
-          {/* Phase 5 (D-99): accounts exist in the app now. The nav links
-              to the app for sign-in instead of claiming there is no
-              sign-up yet (D-66, superseded for sign-in by Phase 5). */}
-          <a className="site-nav-link" href={APP_URL}>
-            Sign in
-          </a>
-        </nav>
-        <div className="site-header-actions">
-          <Button className="button" onClick={cycleTheme} ariaLabel={`Theme: ${theme}. Activate to switch theme.`} title={`Theme: ${theme}`}>
-            {theme === 'dark' ? 'Dark' : theme === 'light' ? 'Light' : 'System'}
-          </Button>
-          <Button
-            className="button site-menu-button"
-            onClick={() => setMenuOpen((open) => !open)}
-            ariaLabel={menuOpen ? 'Close menu' : 'Open menu'}
-          >
-            {menuOpen ? 'Close' : 'Menu'}
-          </Button>
+      <header className="masthead">
+        <div className="masthead-inner">
+          <Link className="masthead-mark" to="/" aria-label={`${BRAND_NAME} home`}>
+            axis<span>.</span>
+          </Link>
+          <nav className="masthead-nav" aria-label="Primary">
+            {PRIMARY_NAV.map((item) => (
+              <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? 'masthead-nav-active' : '')}>
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="masthead-actions">
+            <button className="ed-theme" onClick={cycleTheme} title={`Theme: ${theme}`} aria-label={`Theme: ${theme}. Switch theme.`}>
+              {theme === 'dark' ? 'Dark' : theme === 'light' ? 'Light' : 'System'}
+            </button>
+            <a className="masthead-start" href={APP_URL}>
+              Start free
+            </a>
+            <button
+              className="ed-menu"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            >
+              {menuOpen ? 'Close' : 'Menu'}
+            </button>
+          </div>
         </div>
       </header>
       {menuOpen ? (
-        <nav className="site-mobile-nav" aria-label="Mobile">
-          <Link to="/">Home</Link>
+        <nav className="ed-drawer" aria-label="Menu">
           {PRIMARY_NAV.map((item) => (
             <Link key={item.to} to={item.to}>
               {item.label}
             </Link>
           ))}
-          <Link to="/getting-started">Getting started</Link>
+          <Link to="/demo">Demo</Link>
+          <Link to="/faq">Questions</Link>
           <Link to="/changelog">Changelog</Link>
           <Link to="/security">Security</Link>
-          <a href={APP_URL}>Sign in</a>
         </nav>
       ) : null}
-      {/* The home page carries screenshots at full width, so its main column is
-          wider than the reading measure every other page uses. */}
-      <main id="main" className={location.pathname === '/' ? 'site-main site-main--wide' : 'site-main'}>
+      <main id="main" className={isEditorial(location.pathname) ? 'site-main site-main--ed' : 'site-main'}>
         <Outlet />
       </main>
-      <footer className="site-footer">
-        <nav className="site-footer-nav" aria-label="Footer">
-          <Link to="/">Home</Link>
-          <Link to="/features">Features</Link>
-          <Link to="/tour">Tour</Link>
-          <Link to="/demo">Demo</Link>
-          <Link to="/solutions">Solutions</Link>
-          <Link to="/pricing">Pricing</Link>
-          <Link to="/about">About</Link>
-          <Link to="/getting-started">Getting started</Link>
-          <Link to="/faq">FAQ</Link>
-          <Link to="/changelog">Changelog</Link>
-          <Link to="/security">Security</Link>
-        </nav>
-        <p className="site-footer-limits">{HONEST_LIMITS_LINE}</p>
-        <p className="site-footer-note">
-          {BRAND_NAME} is a personal task board for one person. Free forever, or Pro at $6 a month or $48 a year with a 14-day
-          trial; billing is not switched on yet, so nothing is charged today, see <Link to="/pricing">Pricing</Link>. <a href={APP_URL}>Create an account or sign in</a> in the app, or try the{' '}
-          <Link to="/demo">interactive demo</Link> first.
-        </p>
+      <footer className="ed-footer">
+        <div className="ed-wrap">
+          <div className="ed-footer-grid">
+            <div>
+              <Link className="ed-footer-mark" to="/">
+                axis<span>.</span>
+              </Link>
+              <p className="ed-footer-tag">{BRAND_TAGLINE}. A personal task board for one person.</p>
+            </div>
+            {FOOTER.map((col) => (
+              <div className="ed-footer-col" key={col.heading}>
+                <h2>{col.heading}</h2>
+                {col.links.map((l) => (
+                  <Link key={l.to} to={l.to}>
+                    {l.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="ed-footer-base">
+            <span>{HONEST_LIMITS_LINE}</span>
+            <span>{BRAND_NAME} {new Date().getFullYear()}</span>
+          </div>
+        </div>
       </footer>
     </div>
   );

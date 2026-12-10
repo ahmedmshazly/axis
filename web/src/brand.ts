@@ -24,6 +24,12 @@ export const APP_URL = 'https://app.axis.ahmdmshazly.me/';
 // absolute og:image URLs (scrapers ignore relative ones) and the sitemap.
 export const SITE_URL = 'https://axis.ahmdmshazly.me';
 
+// The one public address, and the switch that keeps it off the site until it
+// has been tested for delivery. A dead address on a contact page is worse
+// than no contact page, so nothing links to /contact while this is false.
+export const CONTACT_EMAIL = 'ahmed@ahmdmshazly.me';
+export const CONTACT_LIVE = false;
+
 // Value proposition (BRAND_GUIDELINES.md §1): a line to be tested, not a
 // proven claim (D-03). It describes the capture → sort → focus loop that
 // the shipped build does.

@@ -27,7 +27,7 @@ const pageSource = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p);
-    else if (/\.(tsx|ts|mjs)$/.test(e.name) && !p.endsWith('routes.mjs')) pageSource.push(read(p));
+    else if (/\.(tsx|ts|mjs|md)$/.test(e.name) && !p.endsWith('routes.mjs')) pageSource.push(read(p));
   }
 })('src');
 const allSource = pageSource.join('\n');

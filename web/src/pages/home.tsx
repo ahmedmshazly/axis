@@ -1,185 +1,282 @@
-// Home page. The site's front door: a hero that puts the product in the
-// first screen, the capture-sort-focus loop, the feature list, real
-// screenshots at a size you can read, the honest limits, and a closing
-// call to action. Copy is unchanged from the earlier pass except where a
-// section needed a heading to carry its own weight; nothing here claims a
-// customer, a rating or a number we cannot show.
+// Home. The front door.
+//
+// Copy is the copy lane's, delivered as web/src/content/home.md and kept
+// word for word: the voice guide in web/src/content/voice-guide.md is the
+// house voice for the whole site. The structure around it is the editorial
+// layer: a display line, a fact strip, one plate of the real board, five
+// numbered sections, and a close.
+//
+// Every claim here is true of the shipped app on main: five fixed columns,
+// the Eisenhower matrix, Focus returning the top three with a reason each,
+// projects with sections, recurrence, the Waiting lane, search on Ctrl or
+// Cmd K, JSON and Markdown export, local mode with no account, cloud sync
+// when signed in.
 import { Link } from 'react-router-dom';
 import { Seo } from '../Seo.js';
-import { APP_URL, BRAND_NAME, HONEST_LIMITS_LINE, VALUE_PROPOSITION } from '../brand.js';
-import { Shot } from './shared.js';
+import { APP_URL } from '../brand.js';
 
-const HIGHLIGHTS: Array<{ to: string; title: string; line: string }> = [
-  { to: '/features/inbox', title: 'Inbox', line: 'Capture anything in seconds, with no filing up front.' },
-  { to: '/features/board', title: 'Board', line: 'One board, five columns, ordered by you.' },
-  { to: '/features/matrix-focus', title: 'Matrix and Focus', line: 'Sort by important versus urgent, then do one thing.' },
-  { to: '/features/projects', title: 'Projects', line: 'Group related work, with sections inside each project.' },
-  { to: '/features/recurrence', title: 'Recurrence', line: 'Repeating work spawns its next instance on its own.' },
-  { to: '/features/search', title: 'Search', line: 'Find any task or project with the command palette.' },
-  { to: '/features/export', title: 'Export', line: 'Take your data out as Markdown or JSON, in full.' },
-  { to: '/features/sign-in', title: 'Sign in', line: 'Local mode with no account, or cloud mode that syncs.' },
+const FACTS: Array<{ term: string; line: string }> = [
+  { term: 'Free plan', line: '5 projects and 200 active tasks, with the whole loop included.' },
+  { term: 'No account needed', line: 'Local mode keeps the workspace in this browser, and nothing leaves the machine.' },
+  { term: 'Export, never gated', line: 'Everything out as JSON or Markdown, on any plan, whenever you ask.' },
 ];
 
-const LOOP: Array<{ step: string; title: string; body: string; to: string; link: string }> = [
+const MOVES: Array<{ name: string; body: string; to: string; link: string }> = [
   {
-    step: '01',
-    title: 'Capture',
-    body: 'Anything that crosses your mind goes into the Inbox in seconds. No filing, no deciding yet.',
+    name: 'Capture',
+    body: 'Type a title, press Enter. It lands in the Inbox with no project, no date, no decision. Capture is the one moment that must never cost you a form.',
     to: '/features/inbox',
-    link: 'How the Inbox works',
+    link: 'The Inbox',
   },
   {
-    step: '02',
-    title: 'Sort',
-    body: 'The board sorts work by what is important versus merely urgent, in four quadrants you can see at a glance.',
+    name: 'Sort',
+    body: 'The board has five columns: Backlog, To do, In progress, Waiting, Done. The matrix sorts the same tasks by importance and urgency, in four quadrants you can read at a glance. A task keeps one identity wherever you look at it.',
     to: '/features/matrix-focus',
-    link: 'How the matrix works',
+    link: 'The matrix',
   },
   {
-    step: '03',
-    title: 'Focus',
-    body: 'One next action, in front of you, until it is done, with the reason it was picked shown next to it.',
+    name: 'Focus',
+    body: 'Focus puts the three tasks that most deserve today in front of you, each with a plain reason: overdue by two days, due today, pinned by you. Start at the top. When it is done, the next one is already there.',
     to: '/features/matrix-focus',
-    link: 'How Focus works',
+    link: 'How Focus picks',
   },
+];
+
+const REST: Array<{ name: string; line: string; to: string }> = [
+  {
+    name: 'Projects',
+    line: 'Related work in one place, with sections inside each project.',
+    to: '/features/projects',
+  },
+  {
+    name: 'Recurrence',
+    line: 'Repeating tasks spawn their own next instance, so the weekly thing stays weekly without being retyped.',
+    to: '/features/recurrence',
+  },
+  {
+    name: 'Waiting',
+    line: 'What is blocked sits in its own column, out of the way of what is not.',
+    to: '/features/board',
+  },
+  {
+    name: 'Search',
+    line: 'Every title, description, checklist item, link and project name, on Ctrl or Cmd K.',
+    to: '/features/search',
+  },
+  {
+    name: 'Export',
+    line: 'JSON or Markdown, in full, at any plan. Your work is not a hostage.',
+    to: '/features/export',
+  },
+];
+
+const LIMITS: Array<{ what: string; line: string }> = [
+  { what: 'Teams', line: 'No sharing, no assigning work to someone else, no team billing.' },
+  { what: 'Scheduling', line: 'No calendar time-blocking, no automatic scheduling, no integrations.' },
+  { what: 'Mobile', line: 'No native app. Axis runs in a browser tab, which is the whole install.' },
+  { what: 'Reminders', line: 'They appear while the app is open, not when it is closed.' },
+  { what: 'Columns', line: 'Five, fixed. A board that lets you design columns is a board you spend the morning designing.' },
 ];
 
 export function HomePage() {
   return (
-    <article className="page page-home">
-      <Seo title="Home" description={VALUE_PROPOSITION} />
+    <div className="ed">
+      <Seo
+        title="Axis: a task board for one person"
+        description="Capture in seconds, sort by what is important rather than what is loudest, then work on one thing. Axis is a personal task board that runs in your browser."
+      />
 
-      <header className="hero">
-        <p className="hero-kicker">{BRAND_NAME}</p>
-        <h1 className="hero-title">Work with direction</h1>
-        <p className="hero-lede">{VALUE_PROPOSITION}</p>
-        <p className="hero-actions">
-          <Link className="button primary hero-cta" to="/demo">
-            Try the interactive demo
-          </Link>
-          <Link className="button" to="/tour">
-            Take the tour
-          </Link>
-        </p>
-        <Shot
-          src="/media/01-board.png"
-          alt="The Axis board in the app: a sidebar with Board, Inbox, Projects and Focus, a row of four priority counts, and five columns from Backlog to Done holding tasks with project and priority labels"
-          caption="The board, as it actually looks. Demo data, not a mock-up."
-          width={1440}
-          height={1165}
-          phoneSrc="/media/06-mobile-board.png"
-          phoneWidth={390}
-          phoneHeight={844}
-        />
-      </header>
+      <section className="ed-hero">
+        <div className="ed-wrap">
+          <div className="ed-hero-grid">
+            <div>
+              <p className="ed-eyebrow">A task board for one person</p>
+              <h1 className="ed-display">
+                A list holds
+                <br />
+                everything and
+                <br />
+                decides nothing.
+              </h1>
+            </div>
+            <div className="ed-hero-side">
+              <p>
+                Capture anything in a second. Sort it by what is important, not what is loudest. Then work on one thing, with the
+                reason it was picked in front of you.
+              </p>
+              <div className="ed-actions">
+                <a className="ed-button ed-button--solid" href={APP_URL}>
+                  Start free
+                </a>
+                <Link className="ed-text-link" to="/demo">
+                  Try the demo
+                </Link>
+              </div>
+            </div>
+          </div>
 
-      <section className="home-band" aria-labelledby="how-it-works">
-        <p className="section-eyebrow">The loop</p>
-        <h2 id="how-it-works">Three moves, repeated</h2>
-        <ol className="loop-grid">
-          {LOOP.map((item) => (
-            <li className="loop-step" key={item.step}>
-              <span className="loop-num">{item.step}</span>
-              <strong>{item.title}</strong>
-              <p>{item.body}</p>
-              <Link to={item.to}>{item.link}</Link>
-            </li>
-          ))}
-        </ol>
-        <p className="band-note">
-          That is the whole loop. Projects group related work, recurrence keeps repeating work going, search finds anything, and
-          export takes your data out whenever you want it.
-        </p>
+          <dl className="ed-facts">
+            {FACTS.map((f) => (
+              <div className="ed-fact" key={f.term}>
+                <dt>{f.term}</dt>
+                <dd>{f.line}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <figure className="ed-plate">
+            <div className="ed-plate-frame">
+              <img
+                src="/media/01-board.png"
+                alt="The Axis board: a sidebar with Board, Inbox, Projects and Focus, a row of four priority counts, and five columns from Backlog to Done holding tasks with project and priority labels"
+                width={1440}
+                height={1165}
+                loading="eager"
+              />
+            </div>
+            <figcaption>
+              <b>The board</b> Demo data from the app, not a mock-up
+            </figcaption>
+          </figure>
+        </div>
       </section>
 
-      <section className="home-section" aria-labelledby="home-look">
-        <p className="section-eyebrow">The product</p>
-        <h2 id="home-look">What it looks like</h2>
-        <p className="section-lede">Every screen below is the shipped app with demo data, not a design mock-up.</p>
-        <Shot
-          src="/media/02-projects.png"
-          alt="The projects list in the app, each project showing its progress and next task"
-          caption="Projects group related work, with sections inside each one."
-          width={1440}
-          height={1000}
-        />
-        <div className="shot-pair">
-          <Shot
-            src="/media/03-project-workspace.png"
-            alt="A project's own page in the app: a header with its description, task completion and in-progress counts, the work broken into sections, and a side panel for status, objective, target date and links"
-            caption="A project opens into its own workspace."
-            width={1440}
-            height={1000}
-          />
-          <div className="shot-phone">
-            <p className="section-eyebrow">On a phone</p>
-            <p>One column at a time, with a switcher to move between them.</p>
-            <Shot
-              src="/media/06-mobile-board.png"
-              alt="The board on a phone, one column at a time with a column switcher"
-              caption="The board on a phone."
-              width={390}
-              height={844}
-            />
+      <section className="ed-section">
+        <div className="ed-wrap">
+          <div className="ed-section-head">
+            <p className="ed-num">01</p>
+            <div className="ed-section-body">
+              <h2 className="ed-h2">A list holds everything and decides nothing.</h2>
+              <div className="ed-body">
+                <p>
+                  That is the problem with every to-do app you have already tried. The work that shouts gets done; the work that
+                  matters waits until it is on fire. By evening you have finished a lot of the wrong things, and the list is longer
+                  than it was this morning.
+                </p>
+                <p>
+                  Axis adds the part a list leaves out: the decision. Important and urgent are two separate switches, not one
+                  priority field. So important, not urgent has somewhere to live before it becomes a crisis, and urgent, not
+                  important is visible for what it is.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="home-band" aria-labelledby="features-at-a-glance">
-        <p className="section-eyebrow">Features</p>
-        <h2 id="features-at-a-glance">Everything it does</h2>
-        <div className="feature-grid">
-          {HIGHLIGHTS.map((c) => (
-            <section className="feature-card" key={c.to} aria-labelledby={`home-${c.title.replace(/\s+/g, '-').toLowerCase()}`}>
-              <h3 id={`home-${c.title.replace(/\s+/g, '-').toLowerCase()}`}>
-                <Link to={c.to}>{c.title}</Link>
-              </h3>
-              <p>{c.line}</p>
-            </section>
-          ))}
+      <section className="ed-section">
+        <div className="ed-wrap">
+          <div className="ed-section-head">
+            <p className="ed-num">02</p>
+            <div className="ed-section-body">
+              <h2 className="ed-h2">Three moves, repeated.</h2>
+              <div className="ed-moves">
+                {MOVES.map((m, i) => (
+                  <div className="ed-move" key={m.name}>
+                    <p className="ed-mono">{String(i + 1).padStart(2, '0')}</p>
+                    <h3 className="ed-h3">{m.name}</h3>
+                    <p className="ed-move-body">{m.body}</p>
+                    <Link className="ed-text-link" to={m.to}>
+                      {m.link}
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
-        <p className="band-note">
-          <Link to="/features">All features, in detail</Link>
-        </p>
       </section>
 
-      <section className="home-section limits-box" aria-labelledby="home-limits">
-        <p className="section-eyebrow">The limits</p>
-        <h2 id="home-limits">What it does not do</h2>
-        <p>{HONEST_LIMITS_LINE}</p>
-        <p>
-          Reminders work inside the app only. There are no push reminders. There is no way to share a board or assign work to
-          someone else, and no calendar time-blocking. What the app does, it does for one person and their day.
-        </p>
+      <section className="ed-section">
+        <div className="ed-wrap">
+          <div className="ed-section-head">
+            <p className="ed-num">03</p>
+            <div className="ed-section-body">
+              <h2 className="ed-h2">The rest of it.</h2>
+              <div className="ed-rows">
+                {REST.map((r) => (
+                  <Link className="ed-row" to={r.to} key={r.name}>
+                    <span className="ed-row-name">{r.name}</span>
+                    <span className="ed-row-line">{r.line}</span>
+                  </Link>
+                ))}
+              </div>
+              <p className="ed-linkrow">
+                <Link className="ed-text-link" to="/features">
+                  Every feature, one page each
+                </Link>
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <section className="home-band home-closing" aria-labelledby="home-next">
-        <p className="section-eyebrow">Try it</p>
-        <h2 id="home-next">See it with your own tasks</h2>
-        <p className="section-lede">
-          The demo runs in this browser on fictional example data. Nothing you type into it leaves your browser, and no account is
-          needed.
-        </p>
-        <p className="hero-actions">
-          <Link className="button primary hero-cta" to="/demo">
-            Try the interactive demo
-          </Link>
-          <a className="button" href={APP_URL}>
-            Create an account or sign in
-          </a>
-        </p>
-        <p className="band-note">
-          Free forever, or Pro at $6 a month or $48 a year with a 14-day trial. Billing is not switched on yet, so nothing is
-          charged today. See <Link to="/pricing">pricing</Link>.
-        </p>
+      <section className="ed-section">
+        <div className="ed-wrap">
+          <div className="ed-section-head">
+            <p className="ed-num">04</p>
+            <div className="ed-section-body">
+              <h2 className="ed-h2">Where it runs.</h2>
+              <div className="ed-body">
+                <p>
+                  In a browser tab. That is the whole install. With no account, it keeps your workspace in that browser and nothing
+                  leaves the machine. Sign in with Google or an email address and the same workspace syncs to your own private
+                  space, so it is there on your next machine.
+                </p>
+                <p>The offline shell can be installed if you want it on a home screen.</p>
+              </div>
+              <p className="ed-linkrow">
+                <Link className="ed-text-link" to="/features/local-mode">
+                  Local mode and cloud mode
+                </Link>
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <p className="page-scope">
-        {BRAND_NAME} is a personal task board for one person, built to be calm and fast. You can{' '}
-        <a href={APP_URL}>create an account or sign in</a> in the app, or try the demo on this site. It runs on fictional example
-        data, and nothing you type into it leaves your browser. Free is $0 forever; Pro is $6 a month or $48 a year with a 14-day
-        trial, and nothing is charged until billing is switched on.
-      </p>
-    </article>
+      <div className="ed-wrap">
+        <blockquote className="ed-quote">
+          <p>If any of that is what you need, Axis is the wrong tool, and it is better to know now.</p>
+          <cite>What it does not do</cite>
+        </blockquote>
+      </div>
+
+      <section className="ed-limits ed-wrap">
+        <p className="ed-num">05</p>
+        <div>
+          <h2 className="ed-h2">What it does not do.</h2>
+          <ul className="ed-limits-list">
+            {LIMITS.map((l) => (
+              <li key={l.what}>
+                <b>{l.what}</b>
+                <span>{l.line}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="ed-close">
+        <div className="ed-wrap">
+          <h2 className="ed-display">Try it before you decide.</h2>
+          <p className="ed-lede">
+            The demo runs in this page on fictional example data. Type into it, drag a card, complete something. No account, and
+            nothing you type leaves your browser.
+          </p>
+          <div className="ed-actions">
+            <Link className="ed-button ed-button--solid" to="/demo">
+              Try the demo
+            </Link>
+            <a className="ed-text-link" href={APP_URL}>
+              Start free
+            </a>
+          </div>
+          <p className="ed-close-note">
+            Free to use, no card. Pro is $6 a month or $48 a year, after a 14 day trial. <Link to="/pricing">Pricing</Link>
+          </p>
+        </div>
+      </section>
+    </div>
   );
 }

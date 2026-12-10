@@ -15,18 +15,18 @@ export {
   ExportPage,
   FeaturesPage,
   InboxPage,
+  LocalModePage,
   MatrixFocusPage,
   ProjectsPage,
   RecurrencePage,
   SearchPage,
-  SignInPage,
 } from './pages/features.js';
-export { TourPage } from './pages/tour.js';
 export { DemoPage } from './pages/demo.js';
 export { SolutionsPage, SoloPage, FreelancersPage, StudentsPage } from './pages/solutions.js';
 export { PricingPage } from './pages/pricing.js';
+export { HowItWorksPage } from './pages/how-it-works.js';
+export { WritingPage } from './pages/writing.js';
 export { AboutPage } from './pages/about.js';
-export { GettingStartedPage } from './pages/getting-started.js';
 export { FaqPage } from './pages/faq.js';
 export { ChangelogPage } from './pages/changelog.js';
 export { SecurityPage } from './pages/security.js';
