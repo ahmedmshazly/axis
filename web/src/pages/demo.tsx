@@ -1,204 +1,184 @@
-// Interactive demo (Phase 4, agent A). A working mini-board from the
-// fictional fixture workspace, in LOCAL React state only: nothing is
-// persisted (no localStorage, no account, no cloud), and nothing the visitor
-// types leaves the browser.
-//
-// Interactions: capture a task (title + quadrant), complete / uncomplete a
-// task, move a task between quadrants with a "Move to…" control (keyboard
-// accessible — no drag-only operation), filter by quadrant, and clear the
-// demo back to the fixture.
-import { useRef, useState } from 'react';
+// The demo. A working board on the fictional fixture workspace, in local
+// React state only: nothing is persisted, no account, nothing sent anywhere.
+// The copy lane owns every other page's words; this one is mine, because the
+// page is a component.
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PageShell, QuadrantChip, useFixture } from './shared.js';
-import { APP_URL, BRAND_NAME } from '../brand.js';
-import { quadrant } from '../../../src/domain.mjs';
+import { EdPage } from './ed.js';
+import { APP_URL } from '../brand.js';
+import { fixtureWorkspace, quadrant } from '../../../src/domain.mjs';
 
-type QuadrantId = 'q1' | 'q2' | 'q3' | 'q4' | 'none';
+type Quad = 'q1' | 'q2' | 'q3' | 'q4' | 'none';
 
-const QUADRANT_OPTIONS: Array<{ id: QuadrantId; label: string }> = [
-  { id: 'q1', label: 'Do now' },
-  { id: 'q2', label: 'Plan' },
-  { id: 'q3', label: 'Simplify' },
-  { id: 'q4', label: 'Reconsider' },
-  { id: 'none', label: 'Unclassified' },
+const QUADRANTS: Array<{ id: Quad; label: string; line: string }> = [
+  { id: 'q1', label: 'Do now', line: 'Important and urgent' },
+  { id: 'q2', label: 'Plan', line: 'Important, not urgent' },
+  { id: 'q3', label: 'Simplify', line: 'Urgent, not important' },
+  { id: 'q4', label: 'Reconsider', line: 'Neither' },
 ];
 
-type DemoTask = {
-  id: string;
-  title: string;
-  project: string;
-  q: QuadrantId;
-  done: boolean;
-};
+type DemoTask = { id: string; title: string; project: string; q: Quad; done: boolean };
 
-function quadrantIdOf(t: { important: boolean | null; urgent: boolean | null }): QuadrantId {
+function qOf(t: { important: boolean | null; urgent: boolean | null }): Quad {
   const q = quadrant(t);
   return q === 'q1' || q === 'q2' || q === 'q3' || q === 'q4' ? q : 'none';
 }
 
 export function DemoPage() {
-  const ws = useFixture();
-  const initialTasks = (): DemoTask[] =>
-    ws.tasks.map((t) => ({
+  const ws = useMemo(() => fixtureWorkspace(), []);
+  const initial = (): DemoTask[] =>
+    ws.tasks.slice(0, 8).map((t) => ({
       id: t.id,
       title: t.title,
       project: ws.projects.find((p) => p.id === t.projectId)?.name ?? 'No project',
-      q: quadrantIdOf(t),
+      q: qOf(t),
       done: t.status === 'done',
     }));
-  const [tasks, setTasks] = useState<DemoTask[]>(initialTasks);
-  const [filter, setFilter] = useState<'all' | QuadrantId>('all');
-  const [newTitle, setNewTitle] = useState('');
-  const [newQuadrant, setNewQuadrant] = useState<QuadrantId>('q2');
+
+  const [tasks, setTasks] = useState<DemoTask[]>(initial);
+  const [title, setTitle] = useState('');
   const [notice, setNotice] = useState('');
-  const idCounter = useRef(0);
+  const nextId = useRef(0);
 
-  const visible = tasks.filter((t) => filter === 'all' || t.q === filter);
-  const doneCount = tasks.filter((t) => t.done).length;
-
-  const addTask = (e: React.FormEvent) => {
+  const add = (e: React.FormEvent) => {
     e.preventDefault();
-    const title = newTitle.trim();
-    if (title === '') {
-      setNotice('Give the task a title first.');
+    const t = title.trim();
+    if (!t) {
+      setNotice('Give it a title first.');
       return;
     }
-    idCounter.current += 1;
-    setTasks((prev) => [
-      ...prev,
-      { id: `demo-new-${idCounter.current}`, title, project: 'No project', q: newQuadrant, done: false },
-    ]);
-    setNewTitle('');
-    setNotice(`Added “${title}”. Nothing here is saved. It only lives in this page.`);
+    nextId.current += 1;
+    setTasks((prev) => [...prev, { id: `demo-${nextId.current}`, title: t, project: 'Inbox', q: 'none', done: false }]);
+    setTitle('');
+    setNotice('Captured. It is in the Inbox, unclassified, until you sort it.');
   };
 
+  const toggle = (id: string) =>
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+
+  const move = (id: string, q: Quad) =>
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, q } : t)));
+
+  const reset = () => {
+    setTasks(initial());
+    setTitle('');
+    setNotice('Back to the example workspace.');
+  };
+
+  const done = tasks.filter((t) => t.done).length;
+
   return (
-    <PageShell
-      title="Interactive demo"
-      description="Try axis. in your browser: a fictional workspace with example tasks, no account, no data leaves your browser."
-      heading="Interactive demo"
+    <EdPage
+      title="Demo"
+      description="Try Axis in this page. A fictional workspace, example tasks, no account, and nothing you type leaves your browser."
+      eyebrow="Demo"
+      heading="The board, with nothing at stake."
+      lede="This is a working board, not a video. Add a task, sort it, complete it. It runs on a fictional workspace and it keeps everything in this page: no account, nothing saved, nothing sent anywhere."
     >
-      <p className="demo-notice">
-        <strong>Demo data. A fictional sample workspace. Nothing you do here is saved.</strong> There is no account, no
-        sign-in, and nothing leaves your browser: no local storage, no cloud. Clearing the demo puts the example tasks back as
-        they were.
-      </p>
-      <p>
-        This is a small board, not the full app: it shows the capture → sort → focus loop on example tasks. The full app adds
-        projects with sections, recurrence, search, export, and cloud sync, see the{' '}
-        <Link to="/features">Features</Link> page.
-      </p>
-
-      <section className="demo-section" aria-labelledby="demo-capture">
-        <h2 id="demo-capture">Capture a task</h2>
-        <form className="demo-form" onSubmit={addTask}>
-          <label htmlFor="demo-new-title">Task title</label>
-          <input
-            id="demo-new-title"
-            type="text"
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="e.g. Water the seedlings"
-            autoComplete="off"
-          />
-          <label htmlFor="demo-new-quadrant">Quadrant</label>
-          <select id="demo-new-quadrant" value={newQuadrant} onChange={(e) => setNewQuadrant(e.target.value as QuadrantId)}>
-            {QUADRANT_OPTIONS.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <button className="button primary" type="submit">
-            Add to the demo board
-          </button>
-        </form>
-        {notice !== '' ? (
-          <p className="demo-notice-line" aria-live="polite">
-            {notice}
+      <div className="ed-wrap">
+        <form className="demo-capture" onSubmit={add}>
+          <label className="ed-mono" htmlFor="demo-title">
+            Capture
+          </label>
+          <div className="demo-capture-row">
+            <input
+              id="demo-title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Anything on your mind"
+              autoComplete="off"
+            />
+            <button className="ed-button ed-button--solid" type="submit">
+              Add to Inbox
+            </button>
+          </div>
+          <p className="demo-notice" role="status">
+            {notice || `${tasks.length} tasks, ${done} done. Nothing here is saved.`}
           </p>
-        ) : null}
-      </section>
-
-      <section className="demo-section" aria-labelledby="demo-board">
-        <h2 id="demo-board">The demo board</h2>
-        <form
-          className="demo-form demo-filter"
-          onSubmit={(e) => e.preventDefault()}
-        >
-          <label htmlFor="demo-filter">Show tasks in quadrant</label>
-          <select id="demo-filter" value={filter} onChange={(e) => setFilter(e.target.value as 'all' | QuadrantId)}>
-            <option value="all">All quadrants</option>
-            {QUADRANT_OPTIONS.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <button
-            className="button"
-            type="button"
-            onClick={() => {
-              setTasks(initialTasks());
-              setFilter('all');
-              setNewTitle('');
-              setNotice('Demo cleared. The example tasks are back as they were.');
-            }}
-          >
-            Clear the demo
-          </button>
         </form>
-        <p aria-live="polite">
-          Showing {visible.length} of {tasks.length} example task(s), {doneCount} done.
-        </p>
-        {visible.length === 0 ? (
-          <p className="mini-empty">No tasks in this quadrant. Add one above, or move one here.</p>
-        ) : (
+
+        <div className="demo-matrix">
+          {QUADRANTS.map((q) => {
+            const list = tasks.filter((t) => t.q === q.id);
+            return (
+              <div className="demo-quad" key={q.id}>
+                <p className="ed-mono">
+                  {q.label} <span className="demo-count">{list.length}</span>
+                </p>
+                <p className="demo-quad-line">{q.line}</p>
+                <ul className="demo-list">
+                  {list.map((t) => (
+                    <li className={t.done ? 'demo-task demo-task-done' : 'demo-task'} key={t.id}>
+                      <label>
+                        <input type="checkbox" checked={t.done} onChange={() => toggle(t.id)} />
+                        <span>{t.title}</span>
+                      </label>
+                      <span className="demo-project">{t.project}</span>
+                      <select
+                        aria-label={`Move ${t.title}`}
+                        value={t.q}
+                        onChange={(e) => move(t.id, e.target.value as Quad)}
+                      >
+                        {QUADRANTS.map((o) => (
+                          <option value={o.id} key={o.id}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="demo-unclassified">
+          <p className="ed-mono">Inbox, unclassified</p>
           <ul className="demo-list">
-            {visible.map((t) => (
-              <li className="demo-task" key={t.id}>
-                <label className="demo-task-check">
-                  <input
-                    type="checkbox"
-                    checked={t.done}
-                    onChange={() => setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))}
-                  />
-                  <span className={t.done ? 'demo-task-done' : undefined}>{t.title}</span>
-                </label>
-                <span className="mini-task-meta">{t.project}</span>{' '}
-                <QuadrantChip q={t.q} />
-                <label className="demo-move">
-                  <span className="demo-move-label">Move to…</span>{' '}
-                  <select
-                    aria-label={`Move ${t.title} to quadrant`}
-                    value={t.q}
-                    onChange={(e) =>
-                      setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, q: e.target.value as QuadrantId } : x)))
-                    }
-                  >
-                    {QUADRANT_OPTIONS.map((o) => (
-                      <option key={o.id} value={o.id}>
+            {tasks
+              .filter((t) => t.q === 'none')
+              .map((t) => (
+                <li className={t.done ? 'demo-task demo-task-done' : 'demo-task'} key={t.id}>
+                  <label>
+                    <input type="checkbox" checked={t.done} onChange={() => toggle(t.id)} />
+                    <span>{t.title}</span>
+                  </label>
+                  <select aria-label={`Sort ${t.title}`} value={t.q} onChange={(e) => move(t.id, e.target.value as Quad)}>
+                    <option value="none">Unclassified</option>
+                    {QUADRANTS.map((o) => (
+                      <option value={o.id} key={o.id}>
                         {o.label}
                       </option>
                     ))}
                   </select>
-                </label>
-              </li>
-            ))}
+                </li>
+              ))}
           </ul>
-        )}
-      </section>
+          <button className="ed-text-link demo-reset" onClick={reset} type="button">
+            Reset the example
+          </button>
+        </div>
+      </div>
 
-      <p>
-        This demo is the way to try {BRAND_NAME} without an account. When you are ready for the shortest path into the
-        real app, <a href={APP_URL}>create an account or sign in</a>, or see <Link to="/getting-started">Getting started</Link>.
-        Free forever, or Pro at $6 a month or $48 a year, see <Link to="/pricing">pricing</Link>.
-      </p>
-      <p>
-        <Link className="button" to="/tour">
-          Take the tour first
-        </Link>
-      </p>
-    </PageShell>
+      <section className="ed-close">
+        <div className="ed-wrap">
+          <h2 className="ed-display">Your own board, then.</h2>
+          <p className="ed-lede">
+            The demo is the shape of the thing, not the thing: your tasks stay, your projects exist, and nothing is lost when you
+            close the tab.
+          </p>
+          <div className="ed-actions">
+            <a className="ed-button ed-button--solid" href={APP_URL}>
+              Start free
+            </a>
+            <Link className="ed-text-link" to="/how-it-works">
+              How it works
+            </Link>
+          </div>
+        </div>
+      </section>
+    </EdPage>
   );
 }

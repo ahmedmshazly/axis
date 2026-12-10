@@ -17,7 +17,17 @@ import { ROUTES } from '../src/routes.mjs';
 const SITE = 'https://axis.ahmdmshazly.me';
 const BRAND = 'axis.';
 const TAGLINE = 'Work with direction';
-const OG_IMAGE = `${SITE}/brand/og-dark.png`;
+const OG_IMAGE = `${SITE}/art/og/home.png`;
+
+// Every route has its own drawn card (web/src/art/og.mjs, rasterised by
+// render.mjs). The name is the route with slashes turned into dashes, which is
+// the rule render.mjs writes them by; anything unknown falls back to home
+// rather than pointing at a file that does not exist.
+const CARD = (routePath) => {
+  const name = routePath === '/' ? 'home' : routePath.replace(/^\//, '').replace(/\//g, '-');
+  const file = path.join(dist, 'art', 'og', `${name}.png`);
+  return `${SITE}/art/og/${fs.existsSync(file) ? name : 'home'}.png`;
+};
 
 
 
@@ -31,6 +41,7 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 function headFor({ title, description, path: routePath, noindex }) {
   const full = `${title} · ${BRAND} ${TAGLINE}`;
   const url = `${SITE}${routePath}`;
+  const card = CARD(routePath);
   return [
     `<title>${esc(full)}</title>`,
     `<meta name="description" content="${esc(description)}">`,
@@ -41,14 +52,14 @@ function headFor({ title, description, path: routePath, noindex }) {
     `<meta property="og:title" content="${esc(`${title} · ${BRAND}`)}">`,
     `<meta property="og:description" content="${esc(description)}">`,
     `<meta property="og:url" content="${url}">`,
-    `<meta property="og:image" content="${OG_IMAGE}">`,
+    `<meta property="og:image" content="${card}">`,
     `<meta property="og:image:width" content="1200">`,
     `<meta property="og:image:height" content="630">`,
     `<meta property="og:image:alt" content="${esc(`${BRAND} · ${description}`)}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
     `<meta name="twitter:title" content="${esc(`${title} · ${BRAND}`)}">`,
     `<meta name="twitter:description" content="${esc(description)}">`,
-    `<meta name="twitter:image" content="${OG_IMAGE}">`,
+    `<meta name="twitter:image" content="${card}">`,
   ].filter(Boolean).join('\n');
 }
 
@@ -95,13 +106,14 @@ for (const route of ROUTES) {
 // rewrite exists any more, so a wrong URL answers 404 instead of 200.
 fs.writeFileSync(
   path.join(dist, '404.html'),
-  render({ title: 'Page not found', description: 'There is no page at this address on the axis. website.', path: '/404', noindex: true }),
+  render({ title: 'Page not found', description: 'There is no page at this address on the Axis website.', path: '/404', noindex: true }),
 );
 
 const today = new Date().toISOString().slice(0, 10);
+const INDEXABLE = ROUTES.filter((r) => !r.noindex);
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${ROUTES.map((r) => `  <url>\n    <loc>${SITE}${r.path}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`).join('\n')}
+${INDEXABLE.map((r) => `  <url>\n    <loc>${SITE}${r.path}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`).join('\n')}
 </urlset>
 `;
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemap);
@@ -111,4 +123,4 @@ fs.writeFileSync(
   `User-agent: *\nAllow: /\n\n# The application lives on its own origin and is not for indexing.\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`,
 );
 
-console.log(`Prerendered ${written} routes, sitemap.xml (${ROUTES.length} URLs), robots.txt and 404.html into web/dist`);
+console.log(`Prerendered ${written} routes, sitemap.xml (${INDEXABLE.length} URLs), robots.txt and 404.html into web/dist`);

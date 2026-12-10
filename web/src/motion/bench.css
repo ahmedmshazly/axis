@@ -1,0 +1,613 @@
+/* The bench's own layout. Deliberately not part of the language: the language
+   is motion.css, and nothing here is imported by a real page. No hex literals;
+   every colour is a token so the bench follows the theme. */
+
+.motion-page {
+  max-width: 1080px;
+}
+
+.motion-lede {
+  max-width: 62ch;
+  color: var(--muted);
+  margin: 12px 0 0;
+}
+
+.motion-note {
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  margin: 10px 0 0;
+}
+
+.motion-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--sidebar);
+}
+
+.motion-toolbar-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.motion-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.motion-switch[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.motion-state {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.motion-section {
+  margin: 64px 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+
+.motion-section > h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
+}
+
+.motion-num {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.motion-rules {
+  list-style: none;
+  padding: 0;
+  margin: 24px 0 0;
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+
+.motion-rule {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr;
+  gap: 8px 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.motion-rule-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.motion-rule p {
+  margin: 0;
+  max-width: 68ch;
+}
+
+.motion-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 24px 0 0;
+  font-size: 0.9375rem;
+}
+
+.motion-table th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-weight: 500;
+  padding: 0 12px 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.motion-table td {
+  padding: 12px 12px 12px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.motion-table code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.motion-table .motion-ms {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.motion-sample-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 20px 0 0;
+}
+
+.motion-sample {
+  flex: 1 1 220px;
+  min-width: 200px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.motion-sample h3 {
+  font-size: 0.9375rem;
+  margin: 0 0 4px;
+}
+
+.motion-sample p {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.motion-sample-body {
+  height: 56px;
+  border-radius: var(--radius-md);
+  background: var(--surface2);
+  border: 1px solid var(--line);
+}
+
+.motion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 0;
+}
+
+.motion-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.motion-button:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.motion-loop {
+  list-style: none;
+  padding: 0;
+  margin: 24px 0 0;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 760px) {
+  .motion-loop {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px;
+  }
+}
+
+.motion-loop-step {
+  border-top: 2px solid var(--accent);
+  padding-top: 14px;
+}
+
+.motion-loop-num {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+.motion-loop-step strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.motion-loop-step p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.motion-long {
+  list-style: none;
+  padding: 0;
+  margin: 24px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.motion-long li {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  font-size: 0.875rem;
+}
+
+.motion-frame {
+  margin: 24px 0 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.motion-frame-inner {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+
+.motion-frame-inner h3 {
+  margin: 0 0 8px;
+}
+
+.motion-frame-inner p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.motion-probe {
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  position: absolute;
+  clip-path: inset(50%);
+  border: 0;
+}
+
+.motion-frame-stack {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.motion-frame-row {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  font-size: 0.875rem;
+}
+
+.motion-overlay-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--faint);
+  font-size: 0.875rem;
+}
+
+.motion-readout {
+  margin: 16px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.motion-overlay-frame {
+  position: relative;
+  height: 180px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface2);
+}
+
+.motion-overlay-item {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  font-size: 0.875rem;
+}
+
+.motion-overlay-drawer {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 62%;
+  padding: 16px;
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  font-size: 0.875rem;
+}
+
+.motion-overlay-dialog {
+  position: absolute;
+  inset: 50% 24px auto 24px;
+  transform-origin: center;
+  margin: -46px 0 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  font-size: 0.875rem;
+}
+
+.motion-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+
+.motion-check {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.motion-check li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.motion-check li[data-ok='true'] {
+  color: var(--text);
+}
+
+.motion-check-mark {
+  font-family: var(--font-mono);
+  color: var(--accent);
+}
+
+.motion-foot {
+  margin: 64px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 0.875rem;
+}
+
+/* Below 720px the five-column table becomes a stack of rows. A duration table
+   is not worth a horizontal scroll on a phone: the token, its value and what
+   it is for are three lines, and that is the whole point of the page. */
+@media (max-width: 720px) {
+  .motion-table thead {
+    display: none;
+  }
+
+  .motion-table,
+  .motion-table tbody,
+  .motion-table tr,
+  .motion-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .motion-table tr {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .motion-table td {
+    padding: 0 0 6px;
+    border: 0;
+  }
+
+  .motion-table td::before {
+    content: attr(data-label) ': ';
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  .motion-table td[data-label='Play'] {
+    padding-top: 8px;
+  }
+
+  .motion-table td[data-label='Play']::before {
+    content: '';
+  }
+}
+
+/* ---- The board ---- */
+
+.mb-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.mb-lane {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 250px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--lane);
+}
+
+.mb-lane-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 2px;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--text);
+}
+
+.mb-lane-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.mb-card {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.mb-card strong {
+  font-weight: 600;
+}
+
+.mb-card p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* ---- A focus session ---- */
+
+.mf-list {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0 0;
+}
+
+.mf-card {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.mf-num {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.mf-card strong {
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+
+.mf-card p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* ---- Undo ---- */
+
+.mu-stage {
+  position: relative;
+  min-height: 96px;
+  margin: 22px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface2);
+}
+
+.mu-stage-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.mu-toast {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-overlay);
+  font-size: 0.8125rem;
+}
+
+.mu-undo {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 720px) {
+  .mb-board {
+    grid-template-columns: 1fr;
+  }
+
+  .mb-lane {
+    min-height: 0;
+  }
+
+  .mu-toast {
+    left: 16px;
+    right: 16px;
+  }
+}

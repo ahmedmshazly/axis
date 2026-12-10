@@ -27,7 +27,7 @@ const pageSource = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p);
-    else if (/\.(tsx|ts|mjs)$/.test(e.name) && !p.endsWith('routes.mjs')) pageSource.push(read(p));
+    else if (/\.(tsx|ts|mjs|md)$/.test(e.name) && !p.endsWith('routes.mjs')) pageSource.push(read(p));
   }
 })('src');
 const allSource = pageSource.join('\n');
@@ -36,6 +36,9 @@ const problems = [];
 if (missingFromTable.length) problems.push(`routes in App.tsx with no entry in src/routes.mjs: ${missingFromTable.join(', ')}`);
 if (missingFromApp.length) problems.push(`routes in src/routes.mjs with no page in App.tsx: ${missingFromApp.join(', ')}`);
 for (const r of ROUTES) {
+  // A noindex route (the motion bench) is not a public page, so its head tags
+  // are its own business; the parity checks above still cover its path.
+  if (r.noindex) continue;
   if (!allSource.includes(r.description)) problems.push(`description for ${r.path} is not in any page source: ${r.description.slice(0, 60)}...`);
 }
 

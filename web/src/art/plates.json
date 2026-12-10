@@ -1,0 +1,210 @@
+[
+  {
+    "slug": "what-a-compiler-can-prove",
+    "title": "What a Compiler Can Prove",
+    "kind": "Philosophy",
+    "numeral": "XXV",
+    "motif": "proof",
+    "excerpt": "Four proofs come free with the language, and each one is smaller than the slogan it gets summarized as."
+  },
+  {
+    "slug": "what-a-billion-connections-cost",
+    "title": "What a Billion Connections Cost",
+    "kind": "Research notes",
+    "numeral": "XXIV",
+    "motif": "converge",
+    "excerpt": "One engineer held a billion TCP connections open on a 16 GB laptop for seventeen hours. What that took, and what the number does not prove."
+  },
+  {
+    "slug": "the-shortcut-the-kernel-trusted",
+    "title": "The Shortcut the Kernel Trusted for Nine Years",
+    "kind": "History",
+    "numeral": "XXIII",
+    "motif": "bands",
+    "excerpt": "A nine-year-old kernel cache let any local user take over a TCP port and read its traffic. The fix keeps the speed instead of removing the shortcut."
+  },
+  {
+    "slug": "duckdb-runs-your-query-twice",
+    "title": "DuckDB Runs Your Query Twice",
+    "kind": "Method",
+    "numeral": "XXII",
+    "motif": "orbit",
+    "excerpt": "A 75x headline that is mostly more cores, a 2x claim from a one-gigabyte test, and a list in the docs of what the cluster quietly will not run."
+  },
+  {
+    "slug": "the-better-machine-broke-first",
+    "title": "The Better Machine Broke First",
+    "kind": "Case law",
+    "numeral": "XXI",
+    "motif": "branch",
+    "excerpt": "Microsoft's own report says the November outage needed four conditions at once and that the safeguards spread it. A close read of what a test lab cannot see."
+  },
+  {
+    "slug": "dead-and-calm-look-the-same",
+    "title": "Dead and Calm Look the Same",
+    "kind": "Anatomy",
+    "numeral": "XX",
+    "motif": "twotraces",
+    "excerpt": "On 14 August 2003 a control room in Ohio lost its alarms and did not know. Everything needed was available in other rooms. The official record shows what was missing: a way to tell a silent room from a calm one."
+  },
+  {
+    "slug": "what-cmu-free-courses-do-not-give-you",
+    "title": "What CMU's Free Courses Do Not Give You",
+    "kind": "Essay",
+    "numeral": "XIX",
+    "motif": "frame",
+    "excerpt": "Carnegie Mellon put lectures from eight of its courses on YouTube for free. The lectures are real; the part that corrects you is still marked coming."
+  },
+  {
+    "slug": "what-a-stolen-github-account-reaches",
+    "title": "What a Stolen GitHub Account Reaches",
+    "kind": "Essay",
+    "numeral": "XVIII",
+    "motif": "shards",
+    "excerpt": "One employee's GitHub account was enough to push code into a company's backend. The defaults that decide how far that goes are worth reading in your own organization."
+  },
+  {
+    "slug": "the-quantum-warning-is-not-addressed-to-you",
+    "title": "The Quantum Warning Is Not Addressed to You",
+    "kind": "Essay",
+    "numeral": "XVII",
+    "motif": "lattice",
+    "excerpt": "The NSA told national security systems to move to post-quantum cryptography now. The headlines read as if it were about everyone. It is not, and the difference matters."
+  },
+  {
+    "slug": "the-upgrade-postgres-will-refuse",
+    "title": "The Upgrade Postgres Will Refuse",
+    "kind": "Essay",
+    "numeral": "XVI",
+    "motif": "stepsgap",
+    "excerpt": "PostgreSQL 19 refuses two kinds of cluster, changes the meaning of three settings, and adds REPACK with a warning of its own. What to check first."
+  },
+  {
+    "slug": "what-a-stateless-protocol-gives-up",
+    "title": "What a Stateless Protocol Gives Up",
+    "kind": "Essay",
+    "numeral": "XV",
+    "motif": "breaks",
+    "excerpt": "MCP's 2026-07-28 revision removes sessions, the handshake and stream resumption. The gains are real; here is where each cost lands in a working server."
+  },
+  {
+    "slug": "a-default-that-outruns-its-readers",
+    "title": "A Default That Outruns Its Readers",
+    "kind": "Essay",
+    "numeral": "XIV",
+    "motif": "layers",
+    "excerpt": "Apache Iceberg may make format v3 the default for new tables. Two of the gaps return wrong rows instead of an error, and the metadata file cannot warn you."
+  },
+  {
+    "slug": "what-accountants-knew",
+    "title": "What Accountants Knew",
+    "kind": "History",
+    "numeral": "XIII",
+    "motif": "ledger",
+    "excerpt": "Nearly every practice that data engineering has adopted in the last twenty years is in a merchant's treatise on bookkeeping. A short history of what the accountants knew."
+  },
+  {
+    "slug": "sixteen-megahertz-of-the-same-problems",
+    "title": "Sixteen Megahertz of the Same Problems",
+    "kind": "Analogy",
+    "numeral": "XII",
+    "motif": "waves",
+    "excerpt": "A microcontroller reading a sensor and a pipeline reading an API are both small programs trying to keep a faithful record of a world that will not wait for them."
+  },
+  {
+    "slug": "where-the-model-may-not-go",
+    "title": "Where the Model May Not Go",
+    "kind": "Position piece",
+    "numeral": "XI",
+    "motif": "limit",
+    "excerpt": "No language model takes part in a verdict that my eligibility checker gives. Where the line runs, and why I think it is the right line for more products than mine."
+  },
+  {
+    "slug": "how-do-you-know-it-is-gone",
+    "title": "How Do You Know It Is Gone?",
+    "kind": "Investigation",
+    "numeral": "X",
+    "motif": "lens",
+    "excerpt": "A fellowship is in the catalog on Monday and missing on Tuesday. On the distance between \"no longer listed\" and \"closed\", and the rule I settled on for crossing it."
+  },
+  {
+    "slug": "a-devils-dictionary-of-data-engineering",
+    "title": "A Devil's Dictionary of Data Engineering",
+    "kind": "Satire",
+    "numeral": "IX",
+    "motif": "columns",
+    "excerpt": "After Ambrose Bierce: the cynical definitions of the terms of our trade. Partial, unfair and, I believe, accurate."
+  },
+  {
+    "slug": "what-makes-two-rows-the-same-thing",
+    "title": "What Makes Two Rows the Same Thing",
+    "kind": "Philosophy",
+    "numeral": "VIII",
+    "motif": "scatter",
+    "excerpt": "Deduplication declares two records to be one thing. The question underneath is among the oldest in philosophy, and its difficulties turn up, one for one, as bugs."
+  },
+  {
+    "slug": "manners-for-machines",
+    "title": "Manners for Machines",
+    "kind": "Code of conduct",
+    "numeral": "VII",
+    "motif": "fan",
+    "excerpt": "A program that collects pages from other people's servers is a guest who was not invited. The collection policy of my catalog pipeline, set out in ten articles."
+  },
+  {
+    "slug": "write-the-slow-one-first",
+    "title": "Write the Slow One First",
+    "kind": "Method",
+    "numeral": "VI",
+    "motif": "steps",
+    "excerpt": "The first implementation of my rules engine is 591 lines of Python that will never run in production. A note on why the slow program you can believe comes first."
+  },
+  {
+    "slug": "the-smallest-trustworthy-thing-is-a-rename",
+    "title": "The Smallest Trustworthy Thing Is a Rename",
+    "kind": "Design note",
+    "numeral": "V",
+    "motif": "swap",
+    "excerpt": "How a catalog of a few hundred files is published so that a reader sees yesterday's, complete, or today's, complete, and why the design rests on a single rename."
+  },
+  {
+    "slug": "the-machine-that-learned-to-always-say-yes",
+    "title": "The Machine That Learned to Always Say Yes",
+    "kind": "Research notes",
+    "numeral": "IV",
+    "motif": "orbit",
+    "excerpt": "I trained an agent that had six things it could do, and it decided to do one of them forever. Notes on finding out why, including the explanation I had to take back."
+  },
+  {
+    "slug": "reading-a-file-you-have-not-downloaded",
+    "title": "Reading a File You Have Not Downloaded",
+    "kind": "Anatomy",
+    "numeral": "III",
+    "motif": "layers",
+    "excerpt": "A Parquet file can answer a question from a few thousand bytes at its end. An anatomy of the footer, followed by hand, and of what it can and cannot rule out."
+  },
+  {
+    "slug": "a-month-is-not-a-number",
+    "title": "A Month Is Not a Number",
+    "kind": "Case law",
+    "numeral": "II",
+    "motif": "grid",
+    "excerpt": "Eligibility rules sound like arithmetic and are not, because a month is not a number. Six cases on dates, each with its facts, its question and what was held."
+  },
+  {
+    "slug": "the-third-answer",
+    "title": "The Third Answer",
+    "kind": "Essay",
+    "numeral": "I",
+    "motif": "branch",
+    "excerpt": "SQL answers \"unknown\" and then throws the answer away. Notes on a rules engine that is forbidden to do that, and on what it does when it does not know."
+  },
+  {
+    "slug": "behind-edubridge-analytica",
+    "title": "Behind the paper: EduBridge Analytica",
+    "kind": "Research",
+    "numeral": "",
+    "motif": "drop",
+    "excerpt": "How we built and tested EduBridge Analytica, what the 342 s to 45 s result means, and where a two-educator pilot stops."
+  }
+]
