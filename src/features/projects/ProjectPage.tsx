@@ -91,7 +91,9 @@ export function ProjectPage() {
             <small>{`${items.filter((t) => t.status === 'done').length} / ${items.length} complete`}</small>
           </div>
           {/* The section's own controls read as one quiet cluster: move,
-              rename, remove, then the section's add. */}
+              rename, remove, then the section's add. The unsectioned group
+              has none: its one action is the "Add task" row underneath, so
+              a bare plus in the header was a second, unlabelled way in. */}
           {section ? (
             <div className="section-tools">
               <Button
@@ -118,9 +120,7 @@ export function ProjectPage() {
               </Button>
               <Button className="icon-button add-section-task" icon="plus" ariaLabel="Add section task" onClick={() => openCapture('backlog', p.id, section.id, false)} />
             </div>
-          ) : (
-            <Button className="icon-button add-section-task" icon="plus" ariaLabel="Add section task" onClick={() => openCapture('backlog', p.id, null, false)} />
-          )}
+          ) : null}
         </div>
         {items
           .sort((a, b) => a.order - b.order)

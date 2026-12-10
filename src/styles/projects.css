@@ -670,4 +670,28 @@
     min-width: 0;
     text-align: start;
   }
+
+  /* On a phone the glyph sits above the text block. Beside a four-line
+     title it crowded the first line, and the text block's left edge then
+     differed from the buttons under it. */
+  .project-hero-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .project-hero-text {
+    width: 100%;
+  }
+
+  /* The checkbox belongs to the title's first line; centring it against a
+     wrapped title left it floating in the middle of the block. */
+  .task-row .task-main {
+    align-items: flex-start;
+  }
+
+  .task-row .task-main .complete-button {
+    width: 26px;
+    height: 26px;
+  }
 }
