@@ -14,9 +14,21 @@ test('Move to… keyboard path moves a task between columns (WCAG 2.5.7)', async
   // focused item (Radix moves focus into the menu on open; the starting
   // item is implementation detail, so navigate by focused text, not by a
   // fixed count of ArrowDowns), then Enter runs it.
-  for (let i = 0; i < 6; i++) {
-    if ((await page.evaluate(() => document.activeElement?.textContent)) === 'Move to In progress') break;
+  // Harden against the CI focus-timing flake (board.spec.js:5 failed on
+  // four consecutive CI runs while passing locally): focus lands on the
+  // menu CONTAINER first (role="menu"), and only the first ArrowDown
+  // moves it into the first item — so wait for focus to be inside the
+  // menu before pressing, and after each press wait for the focus change
+  // to land before the next read. The loop still breaks on sight and the
+  // final assertion is unchanged, so the test is no weaker.
+  await page.waitForFunction(() => ['menu', 'menuitem'].includes(document.activeElement?.getAttribute('role') ?? ''));
+  for (let i = 0; i < 8; i++) {
+    const focused = await page.evaluate(() => document.activeElement?.textContent);
+    if (focused === 'Move to In progress') break;
     await page.keyboard.press('ArrowDown');
+    await page
+      .waitForFunction((prev) => document.activeElement?.textContent !== prev, focused, { timeout: 1000 })
+      .catch(() => {});
   }
   expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Move to In progress');
   await page.keyboard.press('Enter');
