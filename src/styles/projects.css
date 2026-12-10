@@ -113,6 +113,10 @@
   .project-card h2 {
     min-height:2.6em;
   }
+
+  .project-card p {
+    min-height:2.9em;
+  }
 }
 
 /* Two lines of name, clamped: with a long project name the old card grew a
@@ -140,7 +144,6 @@
   -webkit-box-orient:vertical;
   -webkit-line-clamp:2;
   overflow:hidden;
-  min-height:2.9em;
 }
 
 .project-progress-label {
