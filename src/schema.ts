@@ -59,6 +59,52 @@ export interface WorkspaceResponse {
   // Slice 18 (D-47): server-side first-run flag, from the doc's `meta`.
   firstRunSeen: boolean;
 }
+
+// Phase 5 (D-84): plan + usage, from the workspace GET (additive fields)
+// and the account GET. `writesToday`/`writesLimit` are null in local mode
+// — there is no daily write budget there (D-40 is server-side only).
+export type Plan = 'free' | 'trial' | 'pro';
+export interface PlanUsage {
+  activeTasks: number;
+  projects: number;
+  taskCap: number;
+  projectCap: number;
+  writesToday: number | null;
+  writesLimit: number | null;
+}
+export interface AccountInfo {
+  email: string;
+  emailVerified: boolean;
+  providers: string[];
+  createdAt: string;
+  disabled: boolean;
+  plan: Plan;
+  trialEndsAt: string | null;
+  trialStartedAt: string | null;
+  trialUsed: boolean;
+  usage: PlanUsage;
+}
+export interface AccountSession {
+  provider: string | null;
+  email: string | null;
+  // ISO string of the ID token's `auth_time`, or null when unavailable.
+  signedInAt: string | null;
+}
+// Phase 5 (D-84): the account operations the portal needs, bound by
+// cloud.tsx to the signed-in user. The fetch calls go through
+// `src/account-api.mjs`; `getSession`/`changePassword`/`changeEmail` are
+// Firebase Auth calls on the same user object. Undefined in local mode —
+// there is no account there.
+export interface AccountApi {
+  getAccount: () => Promise<AccountInfo>;
+  startTrial: () => Promise<{ plan: Plan; trialEndsAt: string | null }>;
+  endTrial: () => Promise<{ plan: Plan; trialEndsAt: string | null }>;
+  revokeSessions: () => Promise<{ revoked: boolean }>;
+  deleteAccount: () => Promise<{ deleted: boolean }>;
+  getSession: () => Promise<AccountSession>;
+  changePassword: (newPassword: string) => Promise<void>;
+  changeEmail: (newEmail: string) => Promise<void>;
+}
 export interface WorkspaceAdapter {
   // Slice 18 (D-41/D-48): the adapter debounces + coalesces saves and
   // resolves when the batch is acknowledged (or, on a 429, when the batch

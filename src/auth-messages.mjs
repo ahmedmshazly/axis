@@ -10,8 +10,9 @@
 // Google popup, which is not an error to show.
 //
 // Contexts: 'signin' (default), 'reset' (forgot-password email send),
-// 'verify' (verification email send). The fallback sentence names the flow
-// that failed, not a code.
+// 'verify' (verification email send), 'password' (change password),
+// 'email' (change email). The fallback sentence names the flow that
+// failed, not a code.
 export function authMessage(e, context = 'signin') {
   const code = e?.code || '';
   switch (code) {
@@ -34,6 +35,17 @@ export function authMessage(e, context = 'signin') {
       return 'Network error. Check your connection and try again.';
     case 'auth/user-disabled':
       return 'This account has been disabled.';
+    case 'auth/requires-recent-login':
+      // Phase 5 (portal password/email change; same guidance Settings
+      // already uses for linkEmail): no re-auth flow is built — the user
+      // signs out and signs in again, then retries.
+      return 'For security, sign out and sign in again, then try again.';
+    case 'auth/multi-factor':
+    case 'auth/second-factor-required':
+      // Phase 5, D-83: MFA is not offered (Identity Platform upgrade
+      // deferred, pending P-10), but an account with MFA enrolled via the
+      // console must never show a raw code at sign-in. Defensive only.
+      return 'This sign-in needs a second verification step that is not available here. Sign out and sign in again.';
     case 'auth/operation-not-allowed':
       return 'Email sign-in is not available right now. Try again later.';
     case 'auth/invalid-action-code':
@@ -45,6 +57,8 @@ export function authMessage(e, context = 'signin') {
     default:
       if (context === 'reset') return 'Could not send the reset email. Try again.';
       if (context === 'verify') return 'Could not send the verification email. Try again.';
+      if (context === 'password') return 'Could not change your password. Try again.';
+      if (context === 'email') return 'Could not change your email. Try again.';
       return 'Sign-in failed. Try again.';
   }
 }

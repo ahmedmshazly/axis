@@ -1,0 +1,77 @@
+// Customer account API client (Phase 5, D-84). Pure fetch wrappers over
+// the Phase 5 account contract — no Firebase import, no I/O of its own, so
+// `npm test` can cover it with a mocked global fetch.
+//
+// Contract (server + client agree; the server side is workstream A's):
+//   GET    /api/v1/account               → {email, emailVerified, providers,
+//                                           createdAt, disabled, plan,
+//                                           trialEndsAt, trialStartedAt,
+//                                           trialUsed, usage}
+//   POST   /api/v1/account/trial         → {plan, trialEndsAt}; 409 when the
+//                                           trial was already used or the plan
+//                                           is not 'free'
+//   POST   /api/v1/account/end-trial     → plan back to 'free'
+//   POST   /api/v1/account/revoke-sessions → {revoked: true}; the client
+//                                           then signs out locally
+//   DELETE /api/v1/account {confirm: true} → {deleted: true}; 400 without it
+//
+// Every function takes `getToken: () => Promise<string>` — the caller
+// (cloud.tsx) binds it to the signed-in user's `getIdToken()`. Errors
+// throw `Error` carrying the server's plain-language `error` string when
+// the body has one, so the UI never has to invent copy for a failure the
+// server already described. The `code` (e.g. 'account-disabled',
+// 'plan-cap') is attached to the thrown error as `.code` when present,
+// so callers can branch on it without parsing a message.
+//
+// Website links (D-92): the marketing website (web/) has no live domain
+// yet — the Phase 4 preview was never deployed and no custom domain is
+// assigned — so these are the website's route paths, not full URLs.
+// Prefix with the website origin when it deploys; until then they
+// resolve against the app origin. Do NOT invent a website domain here.
+export const WEBSITE_FAQ_URL = '/faq';
+export const WEBSITE_GETTING_STARTED_URL = '/getting-started';
+
+async function request(getToken, method, path, body) {
+  const response = await fetch(path, {
+    method,
+    headers: {
+      Authorization: `Bearer ${await getToken()}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: 'no-store',
+  });
+  let json = null;
+  try {
+    json = await response.json();
+  } catch {
+    // Empty body: callers check the status first.
+  }
+  if (response.status < 200 || response.status >= 300) {
+    const error = new Error(json?.error || 'Account request failed');
+    if (json?.code) error.code = json.code;
+    error.status = response.status;
+    throw error;
+  }
+  return json;
+}
+
+export function getAccount(getToken) {
+  return request(getToken, 'GET', '/api/v1/account');
+}
+
+export function startTrial(getToken) {
+  return request(getToken, 'POST', '/api/v1/account/trial', {});
+}
+
+export function endTrial(getToken) {
+  return request(getToken, 'POST', '/api/v1/account/end-trial', {});
+}
+
+export function revokeSessions(getToken) {
+  return request(getToken, 'POST', '/api/v1/account/revoke-sessions', {});
+}
+
+export function deleteAccount(getToken) {
+  return request(getToken, 'DELETE', '/api/v1/account', { confirm: true });
+}

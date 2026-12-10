@@ -17,3 +17,55 @@
   font-size:13px;
   margin-bottom:8px;
 }
+
+/* Account portal (Phase 5, D-84). Definition-list rows + usage bars.
+   No hex literals here. */
+.account-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.account-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+}
+
+.account-row dt {
+  color: var(--muted);
+}
+
+.account-row dd {
+  margin: 0;
+  text-align: right;
+}
+
+.account-usage {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.account-usage .account-row {
+  margin-bottom: 6px;
+}
+
+.usage-bar {
+  height: 6px;
+  background: var(--surface2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.usage-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+}
+
+.settings-panel h3 {
+  margin-top: 20px;
+  margin-bottom: 8px;
+}

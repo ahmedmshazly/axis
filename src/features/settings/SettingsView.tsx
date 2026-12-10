@@ -21,6 +21,7 @@ export function SettingsView() {
     signOut,
     authInfo,
     linkEmail,
+    plan,
     theme,
     setTheme,
     motion,
@@ -37,6 +38,12 @@ export function SettingsView() {
   const [linkPassword, setLinkPassword] = useState('');
   const [linkMsg, setLinkMsg] = useState<string | null>(null);
   const [linked, setLinked] = useState(false);
+  // Phase 5 (D-84): the free plan keeps done hygiene at 30 days; any
+  // other value is a Pro setting. The server enforces the same rule —
+  // this note is the UX copy of it, and the change is not committed.
+  // (Local mode is on the free plan too, so the note applies there as
+  // well — flagged in the Phase 5 portal log for the coordinator.)
+  const [doneAgeProNote, setDoneAgeProNote] = useState(false);
 
   const addEmailSignIn = async () => {
     const email = (linkEmailAddr || '').trim();
@@ -110,6 +117,14 @@ export function SettingsView() {
             value={data.settings?.doneAgeDays === null ? '' : String(data.settings?.doneAgeDays ?? 30)}
             onChange={(v) => {
               const days = v === '' ? null : Number(v);
+              // Phase 5 (D-84): free plan + a value other than 30 → Pro
+              // note, no commit. The stored value is unchanged, so the
+              // select snaps back to it.
+              if (plan === 'free' && days !== 30) {
+                setDoneAgeProNote(true);
+                return;
+              }
+              setDoneAgeProNote(false);
               commit(
                 (w) => applyDoneAgePolicy({ ...w, settings: { ...w.settings, doneAgeDays: days } }),
                 'Done hygiene updated',
@@ -125,6 +140,12 @@ export function SettingsView() {
             ]}
           />
         </Field>
+        {doneAgeProNote ? (
+          <p className="error-text" role="alert">
+            Done hygiene beyond 30 days is a Pro feature. This change was not saved — your setting stays at{' '}
+            {data.settings?.doneAgeDays === null ? 'Never' : `${data.settings?.doneAgeDays ?? 30} days`}.
+          </p>
+        ) : null}
       </section>
       <section className="settings-panel">
         <h2>Reminders</h2>

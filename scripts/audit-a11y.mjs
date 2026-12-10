@@ -67,6 +67,10 @@ results.push(await runAxe('focus-dark'));
 await page.locator('.nav-item').filter({ hasText: 'Settings' }).click();
 await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
 results.push(await runAxe('settings-dark'));
+// Account portal (Phase 5, D-84) — lazy route, local-mode state.
+await page.locator('.nav-item').filter({ hasText: 'Account' }).click();
+await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
+results.push(await runAxe('account-dark'));
 // Capture modal
 await page.getByRole('button', { name: 'New task', exact: true }).click();
 await page.locator('.modal').waitFor();
@@ -80,6 +84,10 @@ await page.evaluate(() => localStorage.setItem('axis.theme', 'light'));
 await page.reload({ waitUntil: 'networkidle' });
 await page.getByRole('heading', { name: 'Your board' }).waitFor({ timeout: 10000 });
 results.push(await runAxe('board-light'));
+// Account portal, light theme (Phase 5, D-84).
+await page.locator('.nav-item').filter({ hasText: 'Account' }).click();
+await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
+results.push(await runAxe('account-light'));
 
 const total = results.reduce((n, r) => n + r.violations.length, 0);
 const byImpact = {};

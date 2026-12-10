@@ -17,6 +17,39 @@ export const STATUSES=StatusSchema.options.map(v=>[v,STATUS_LABELS[v]]);
 export const QUADRANTS=[['q1','Do now','Important + urgent'],['q2','Plan','Important, not urgent'],['q3','Simplify','Urgent, not important'],['q4','Reconsider','Neither'],['none','Unclassified','Not yet classified']];
 export const PROJECT_STATES=ProjectStatusSchema.options;
 export const COLORS=AccentSchema.options;
+// Plan caps (Phase 5, D-84 — the published workspace caps, single source
+// of truth for the CLIENT check; the server enforces the same numbers and
+// is the authority — the client check is UX only, never a security
+// boundary). Free: 5 projects, 200 active tasks. Trial and Pro: 100
+// projects, 500 active tasks. 'pro' is never set by a Phase 5 endpoint.
+// Counts match the server's: active tasks are non-archived tasks,
+// projects are non-archived projects. Unknown plan values fall back to
+// the free caps — a plan the client does not recognise must not open a
+// wider door than the free tier.
+export const PLAN_CAPS = {
+  free: { projects: 5, activeTasks: 200 },
+  trial: { projects: 100, activeTasks: 500 },
+  pro: { projects: 100, activeTasks: 500 },
+};
+export function planCaps(plan) {
+  return PLAN_CAPS[plan] || PLAN_CAPS.free;
+}
+export function activeTaskCount(workspace) {
+  return workspace.tasks.filter((t) => !t.archivedAt).length;
+}
+export function activeProjectCount(workspace) {
+  return workspace.projects.filter((p) => p.status !== 'archived').length;
+}
+// Client cap gates (Phase 5, D-84). The provider calls these before
+// creating; over cap the UI shows an inline error + upgrade hint and the
+// draft is kept — never a silent drop. Edits, completes, archives and
+// deletes are never gated (the server allows them at any count too).
+export function canCreateTask(workspace, plan) {
+  return activeTaskCount(workspace) < planCaps(plan).activeTasks;
+}
+export function canCreateProject(workspace, plan) {
+  return activeProjectCount(workspace) < planCaps(plan).projects;
+}
 export const uid=()=>globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const stamp=()=>new Date().toISOString();
 export function today(zone='Africa/Cairo', now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
