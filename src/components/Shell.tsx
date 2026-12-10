@@ -3,11 +3,13 @@
 // navigation items are now router links, not buttons (DESIGN_SYSTEM.md
 // §5 G-17: "The sidebar uses links, not buttons"). The e2e tests were
 // updated for the role change (`button` → `link`).
+import { useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAxis } from '../state/axis.js';
 import { Icon } from './icons.js';
 import { Button } from './ui/index.js';
 import { pretty } from './format.js';
+import { routeTitle } from '../titles.mjs';
 
 function NavItem({ to, icon, label, count }: { to: string; icon: string; label: string; count?: number }) {
   return (
@@ -88,6 +90,11 @@ export function Sidebar() {
 export function Topbar() {
   const { data, menu, setMenu, openModal, openCapture } = useAxis();
   const { pathname } = useLocation();
+  // D-127: one document.title per route, so a tab, a history entry and a
+  // screen reader can tell the screens apart.
+  useEffect(() => {
+    document.title = routeTitle(pathname, data.projects);
+  }, [pathname, data.projects]);
   const projectMatch = pathname.match(/^\/projects\/([^/]+)$/);
   const projectId = projectMatch ? projectMatch[1] : null;
   const project = projectId ? data.projects.find((p) => p.id === projectId) : undefined;
