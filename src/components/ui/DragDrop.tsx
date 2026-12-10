@@ -233,6 +233,7 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
                     className="icon-button ui-drag-handle"
                     aria-label={handleProps['aria-label']}
                     aria-describedby={handleProps['aria-describedby']}
+                    title={handleProps['aria-label']}
                     onClick={handleProps.onClick}
                     onKeyDown={handleProps.onKeyDown}
                   >

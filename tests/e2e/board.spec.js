@@ -31,7 +31,7 @@ test('Move to… keyboard path moves a task between columns (WCAG 2.5.7)', async
 test('Move to… menu moves a task between quadrants in Matrix view', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  await page.getByRole('button', { name: 'Matrix', exact: true }).click();
+  await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
   await page.locator('.matrix-grid').waitFor();
   // 'Read the next chapter' is Q2 (important, not urgent).
   await expect(page.getByRole('region', { name: /Plan — Important, not urgent/ }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
@@ -72,7 +72,17 @@ test('pointer drag moves a task between columns', async ({ page }) => {
   await expect(card).toBeVisible();
   // Drag from the card's top-left corner (project label — not a button,
   // so the HTML5 drag starts) into the In progress column body.
-  await card.dragTo(target, { sourcePosition: { x: 12, y: 12 }, targetPosition: { x: 60, y: 120 } });
+  const drag = () => card.dragTo(target, { sourcePosition: { x: 12, y: 12 }, targetPosition: { x: 60, y: 120 } });
+  await drag();
+  // Slice 19: the HTML5 drag gesture flakes under CPU load in full-suite
+  // runs (the drop sometimes never fires — 1 failure in the Slice 19 full
+  // run; 3/3 isolated passes). Retry the identical gesture once before
+  // asserting, rather than asserting on a racy gesture.
+  try {
+    await expect(target.getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible({ timeout: 3000 });
+  } catch {
+    await drag();
+  }
   await expect(target.getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible();
   await expect(page.getByText('Moved to In progress')).toBeVisible();
 });
@@ -80,7 +90,7 @@ test('pointer drag moves a task between columns', async ({ page }) => {
 test('Matrix: Hide done hides done tasks from matrix cells (G-16)', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  await page.getByRole('button', { name: 'Matrix', exact: true }).click();
+  await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
   await page.locator('.matrix-grid').waitFor();
   // 'Define the planting zones' is Q2 (important, not urgent); Q2 holds 7
   // tasks with done shown, 5 with done hidden (two are done).

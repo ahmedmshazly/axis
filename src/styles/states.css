@@ -1,5 +1,36 @@
 /* States — corrupt-data error state and menus. No hex literals here. */
 
+/* Slice 19 (G-01): first-paint skeleton (static HTML in index.html — it
+   must render before the entry chunk loads, so it cannot be a component).
+   Static blocks only: no shimmer animation (a pulsing loader is motion
+   for its own sake, and reduced-motion would have to disable it anyway).
+   The error fallback injected by the 10 s timer reuses the app's alert
+   + link styling via the plain elements. */
+.board-skeleton {
+  max-width:1200px;
+  margin:0 auto;
+  padding:48px 24px;
+}
+.board-skeleton-text {
+  color:var(--muted);
+  font-size:15px;
+  margin:0 0 24px;
+}
+.board-skeleton-row {
+  display:grid;
+  grid-template-columns:repeat(3, minmax(0, 1fr));
+  gap:16px;
+}
+.board-skeleton-card {
+  min-height:120px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--surface);
+}
+@media (max-width: 768px) {
+  .board-skeleton-row { grid-template-columns:1fr; }
+}
+
 .corrupt-error {
   border:1px solid var(--border);
   border-radius:14px;

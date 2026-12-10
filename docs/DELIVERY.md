@@ -401,6 +401,12 @@ except when Ahmed exports JSON himself.
   `empty-orbit.svg`) are in the repo and are all the running app references.
   The PNGs remain in the local workspace copy; nothing in the deployed app
   depends on them.
+  - **Correction (Slice 19, 2026-12-10 — V-10): the note above is stale and
+    is preserved here as history.** The 12 PNGs ARE in the repo now: the
+    first push via the GitHub CLI (`e3f1e88`, 2026-12-09) included them,
+    verified by reading the commit back through the connector (see the
+    "Repository" bullet above, which already said so). Nothing in the
+    deployed app depends on the PNGs either way.
 - **No two-account isolation / emulator tests.** Those gates belong to the
   cloud path and remain untested, as in the starter QA report.
 - **Done hygiene age policy, Matrix drag, recurrence, reminders, PWA**:

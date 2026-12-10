@@ -191,6 +191,12 @@ test('shared scrim fix: a Select inside the capture modal is clickable (Slice 8 
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   await page.getByRole('button', { name: 'New task', exact: true }).click();
   await page.locator('.modal').waitFor();
+  // Slice 19: the capture modal defaults "Capture into Inbox" on
+  // (m.inbox ?? true), and Slice 17's G-15 rule disables the Status select
+  // while Inbox is checked — so uncheck it first, or the combobox is
+  // disabled and this click waits forever. The disabled behaviour itself
+  // is covered by the G-15 test in gaps-17.spec.js.
+  await page.getByLabel('Capture into Inbox').uncheck();
   await page.getByRole('combobox', { name: 'Task status', exact: true }).click();
   await page.getByRole('option', { name: 'In progress', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Task status', exact: true })).toContainText('In progress');

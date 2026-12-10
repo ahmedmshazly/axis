@@ -334,6 +334,15 @@
 
 .kanban-wrap {
   position:relative;
+  /* Slice 19 (G-08): the kanban is its own horizontal scroller
+     (overflow:auto at ≤1180 px), but a scroll container's scrollable
+     overflow still propagates to this wrapper's scrollWidth — at
+     viewports 621–740 px the wrapper was 705 px wide inside a 604 px
+     box, leaking 83 px of page-level horizontal scroll at 200% zoom
+     (640 px viewport). Clipping the wrapper contains it; the kanban
+     keeps its internal scroll, the hint stays outside, and the fade
+     (right:0 inside the wrapper) is unaffected. */
+  overflow-x:clip;
 }
 
 .kanban-fade {

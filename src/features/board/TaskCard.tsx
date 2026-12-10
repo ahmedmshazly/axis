@@ -61,6 +61,7 @@ function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, 
               className="icon-button drag-handle"
               aria-label={drag.handleProps['aria-label']}
               aria-describedby={drag.handleProps['aria-describedby']}
+              title={drag.handleProps['aria-label']}
               onClick={drag.handleProps.onClick}
               onKeyDown={drag.handleProps.onKeyDown}
             >

@@ -23,7 +23,7 @@ const PROJECTS: ReadonlyArray<readonly [string, string]> = [
 
 const PALETTE_TASKS = [
   { id: 't1', title: 'Write launch notes' },
-  { id: 't2', title: 'Review API error handling' },
+  { id: 't2', title: 'Review the irrigation layout' },
   { id: 't3', title: 'Plan quarterly offsite' },
 ];
 
@@ -40,9 +40,14 @@ export function UiHarness() {
   const [comboValue, setComboValue] = useState('');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteAction, setPaletteAction] = useState('');
+  // Drag items MUST keep the fixture task titles below: tests/e2e/ui.spec.js
+  // (keyboard + pointer DnD) asserts these exact labels and their order.
+  // Slice 19: the harness still carried the pre-fixture 'Review API error
+  // handling' while the tests expected 'Review the irrigation layout' —
+  // the suite was red on the merged branch until this was fixed.
   const [dragItems, setDragItems] = useState<DragItem[]>([
     { id: 'd1', label: 'Write launch notes' },
-    { id: 'd2', label: 'Review API error handling' },
+    { id: 'd2', label: 'Review the irrigation layout' },
     { id: 'd3', label: 'Plan quarterly offsite' },
   ]);
   const [tab, setTab] = useState('work');
@@ -141,7 +146,7 @@ export function UiHarness() {
           ]}
           rows={[
             { task: 'Write launch notes', priority: 'Q1', due: '2026-12-10' },
-            { task: 'Review API error handling', priority: 'Q2', due: '2026-12-12' },
+            { task: 'Review the irrigation layout', priority: 'Q2', due: '2026-12-12' },
             { task: 'Plan quarterly offsite', priority: 'Q3', due: '2026-12-09' },
           ]}
           rowKey={(r) => r.task}

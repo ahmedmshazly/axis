@@ -18,7 +18,7 @@ test('project card is a link and the ⋯ menu is a separate button (no nested in
   expect(nested).toEqual({ buttonInsideLink: false, menuInsideLink: false, linkInsideButton: false });
   // Clicking the card body navigates; the menu button does not navigate.
   await card.getByRole('link').click();
-  await expect(page).toHaveURL(/\/projects\/trace$/);
+  await expect(page).toHaveURL(/\/projects\/garden$/);
   await expect(page.getByRole('heading', { name: 'Garden Renovation', exact: true })).toBeVisible();
 });
 
@@ -27,7 +27,7 @@ test('project card link and ⋯ menu both work from the keyboard', async ({ page
   const card = page.locator('.project-card').filter({ hasText: 'Garden Renovation' });
   await card.getByRole('link').focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/projects\/trace$/);
+  await expect(page).toHaveURL(/\/projects\/garden$/);
   await page.goto('/projects');
   await card.getByRole('button', { name: 'More actions for Garden Renovation' }).focus();
   await page.keyboard.press('Enter');
@@ -100,9 +100,9 @@ test('F-10: section/link counts use singular for 1 (copy check)', async ({ page 
   await page.goto('/projects');
   const footer = (name) => page.locator('.project-card').filter({ hasText: name }).locator('.project-card-footer');
   await expect(footer('Garden Renovation')).toContainText('2 sections · 2 links');
-  await expect(footer('Career')).toContainText('1 section · 0 links');
-  await expect(footer('Research')).toContainText('1 section · 0 links');
-  await expect(footer('Content studio')).toContainText('1 section · 0 links');
+  await expect(footer('Book Club')).toContainText('1 section · 0 links');
+  await expect(footer('Language Practice')).toContainText('1 section · 0 links');
+  await expect(footer('Home Studio')).toContainText('1 section · 0 links');
 });
 
 test('G-18: project-page task-row status selects name the task', async ({ page }) => {

@@ -16,9 +16,16 @@ test('Select: mouse pick and keyboard pick change the value', async ({ page }) =
   await page.getByRole('option', { name: 'Career', exact: true }).click();
   await expect(page.getByTestId('harness-select-value')).toContainText('Chosen project: Career');
   // Keyboard: focus the trigger, ArrowDown opens, ArrowDown moves, Enter picks.
+  // Slice 19: same race as the Menu test below — Radix moves focus into the
+  // listbox asynchronously after opening; wait for the selected option to
+  // actually hold focus before arrowing, otherwise the second ArrowDown
+  // lands on the trigger and Enter keeps "Career" (the known flaky Select
+  // failure: 2 of 6 ui.spec runs failed here before this wait).
   await combo.focus();
   await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option', { name: 'Career', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option', { name: 'Research', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('harness-select-value')).toContainText('Chosen project: Research');
   // Escape closes without changing.
@@ -179,7 +186,14 @@ test('Drag and drop: keyboard pickup, move, drop, and Escape cancel', async ({ p
 test('Drag and drop: pointer drag moves the row', async ({ page }) => {
   const first = page.locator('.ui-drag-item').first();
   const last = page.locator('.ui-drag-item').last();
-  await first.dragTo(last);
+  // Slice 19: explicit drag points, as in the board pointer-drag test.
+  // The default centre-to-centre drag flaked under load (2 batch failures
+  // with the order unchanged; 3/3 isolated passes + a manual replay all
+  // drag fine) — the rows sit below the fold at the default 720px viewport
+  // and the scroll-into-view + drag gesture races. Dragging from the first
+  // row's label into the last row's label is the same user gesture,
+  // deterministic: drop on the last row moves the first row to position 3.
+  await first.dragTo(last, { sourcePosition: { x: 100, y: 24 }, targetPosition: { x: 100, y: 24 } });
   await expect(page.getByTestId('harness-dnd-order')).toContainText(
     'Order: Review the irrigation layout | Plan quarterly offsite | Write launch notes',
   );
