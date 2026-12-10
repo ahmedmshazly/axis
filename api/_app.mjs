@@ -100,7 +100,7 @@ export function createApp(env = process.env) {
     }
     let payload;
     try { payload = JSON.parse(rawBody.toString('utf8')); } catch { return res.status(400).json({error: 'Webhook body is not valid JSON.'}); }
-    // Slice B (D-119): for Polar the event id is the `webhook-id`
+    // Slice B (D-121): for Polar the event id is the `webhook-id`
     // header, not the body — the payload has no id, and `data.id` is
     // the RESOURCE id. Pass the header through so idempotency keys on
     // the real event id (a cancel after a create for one subscription
