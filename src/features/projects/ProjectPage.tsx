@@ -21,15 +21,17 @@ function TaskRow({ task: t }: { task: Task }) {
   const q = quadrant(t);
   return (
     <div className="task-row">
-      <Button
-        className={`complete-button ${t.status === 'done' ? 'checked' : ''}`}
-        icon={t.status === 'done' ? 'check' : undefined}
-        ariaLabel={`${t.status === 'done' ? 'Reopen' : 'Complete'} ${t.title}`}
-        onClick={() => move(t.id, t.status === 'done' ? 'todo' : 'done')}
-      />
-      <button className="row-title" onClick={() => openDetail(t.id)} dir="auto">
-        {t.title}
-      </button>
+      <div className="task-main">
+        <Button
+          className={`complete-button ${t.status === 'done' ? 'checked' : ''}`}
+          icon={t.status === 'done' ? 'check' : undefined}
+          ariaLabel={`${t.status === 'done' ? 'Reopen' : 'Complete'} ${t.title}`}
+          onClick={() => move(t.id, t.status === 'done' ? 'todo' : 'done')}
+        />
+        <button className="row-title" onClick={() => openDetail(t.id)} dir="auto">
+          {t.title}
+        </button>
+      </div>
       {q !== 'none' ? <span className={`priority-pill ${q}`}>{labelQ(q)}</span> : null}
       <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />
       {t.due ? <span className="date-meta">{dateLabel(t.due)}</span> : null}

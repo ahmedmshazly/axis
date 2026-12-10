@@ -576,3 +576,74 @@
 .empty-state-action {
   margin-top:14px;
 }
+
+/* ------------------------------------------------------------------
+   Phone (≤620px): the project workspace's rows and section heads.
+   The section's controls sat in one centred row with the gaps of a wide
+   header; the task row pushed the status select to the right edge and left
+   the overflow menu orphaned under it. On a phone the section controls are
+   one quiet row aligned right beneath the section title, and the task row
+   is title first with status, due and menu on one line beneath it.
+   ------------------------------------------------------------------ */
+.task-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.task-main .row-title {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 620px) {
+  .section-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .section-head > .section-tools {
+    margin-left: 0;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .task-row {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 10px 0;
+  }
+
+  .task-row .task-main {
+    flex: 1 1 100%;
+    order: 0;
+  }
+
+  .task-row select,
+  .task-row .priority-pill,
+  .task-row .date-meta,
+  .task-row .menu-wrap {
+    order: 1;
+  }
+
+  /* Status, priority and due stay left in reading order; the overflow menu
+     takes the right edge of the same line instead of wrapping under it. */
+  .task-row {
+    align-items: center;
+  }
+
+  .task-row .menu-wrap {
+    margin-left: auto;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+  }
+
+  .task-row .date-meta {
+    min-width: 0;
+    text-align: start;
+  }
+}

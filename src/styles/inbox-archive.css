@@ -274,3 +274,91 @@
   border-color: transparent;
   color: var(--accent);
 }
+
+/* ------------------------------------------------------------------
+   Phone (≤620px): Inbox and Archive rows become cards.
+   A horizontally scrolling table cut the due date in half, which is worse
+   than no column: a date you cannot read is not information. Each row is
+   its own card now — title and note first, then priority, due and the
+   action on a second line. The table semantics stay in the DOM (thead is
+   visually hidden, not removed), so a screen reader still gets the headers.
+   ------------------------------------------------------------------ */
+@media (max-width: 620px) {
+  .inbox-archive .ui-table-wrap {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .inbox-archive .ui-table,
+  .inbox-archive .ui-table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .inbox-archive .ui-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .inbox-archive .ui-table tr {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    padding: 12px 14px;
+    margin-bottom: var(--space-2);
+  }
+
+  .inbox-archive .ui-table tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .inbox-archive .ui-table td {
+    display: inline-block;
+    width: auto;
+    border: 0;
+    padding: 0;
+    white-space: normal;
+  }
+
+  .inbox-archive .ui-table td:first-child {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Second line: priority, then due, then the row's actions on the right. */
+  .inbox-archive .ui-table td:nth-child(2),
+  .inbox-archive .ui-table td:nth-child(3) {
+    width: auto;
+    margin-top: 8px;
+    margin-inline-end: 12px;
+  }
+
+  .inbox-archive .ui-table td:last-child {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    text-align: start;
+  }
+
+  .inbox-archive .row-actions {
+    justify-content: flex-start;
+  }
+
+  .inbox-archive .ui-table .row-title {
+    font-size: 15px;
+  }
+
+  /* The live count sits under the title, not under the action button. */
+  .inbox-archive .list-count {
+    text-align: start;
+  }
+}

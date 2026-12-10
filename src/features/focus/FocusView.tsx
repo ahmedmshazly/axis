@@ -65,7 +65,7 @@ export function FocusView() {
         <div className="list-panel focus-due">
           <div className="focus-due-head">
             <h2>Due soon</h2>
-            <span className="muted">{`${dueItems.length} more`}</span>
+            <span className="muted">{`${dueItems.length} more due soon`}</span>
           </div>
           {dueItems.map(({ t, label }) => (
             <div key={t.id} className="task-row">
