@@ -21,3 +21,7 @@ dist-admin-cloud/
 
 # Website screenshots are copied from media/ at build and dev time.
 web/public/media/
+
+# Throwaway local harnesses (screenshot runs, one-off audits). They write to
+# machine-local paths and must never be committed.
+/tests/e2e/_*.spec.js
