@@ -80,7 +80,7 @@ export function SiteLayout() {
         Skip to main content
       </a>
       <header className="site-header">
-        <Link className="site-lockup" to="/" aria-label={`${BRAND_NAME} — home`}>
+        <Link className="site-lockup" to="/" aria-label={`${BRAND_NAME} ${BRAND_TAGLINE} — home`}>
           <img
             className="site-wordmark"
             src={resolved === 'light' ? '/brand/wordmark-light.svg' : '/brand/wordmark-dark.svg'}
