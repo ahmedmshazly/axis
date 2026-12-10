@@ -200,14 +200,14 @@ test('D-126: an emptied workspace shows no panel; the empty board keeps its one 
   // The strip says the workspace is empty in one line, with no panel above it.
   await expect(page.locator('.focus-strip')).toContainText('No tasks yet');
   const empty = page.locator('.empty-state');
-  await expect(empty.getByRole('heading', { name: 'Your board is empty' })).toBeVisible();
-  await expect(empty).toContainText('capture your first task');
+  await expect(empty.getByRole('heading', { name: 'Nothing here yet', exact: true })).toBeVisible();
+  await expect(empty).toContainText('Capture your first task and it will show up on this board.');
   await empty.getByRole('button', { name: 'Capture your first task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.locator('.first-run')).toHaveCount(0);
-  await expect(page.locator('.empty-state').getByRole('heading', { name: 'Your board is empty' })).toBeVisible();
+  await expect(page.locator('.empty-state').getByRole('heading', { name: 'Nothing here yet', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
