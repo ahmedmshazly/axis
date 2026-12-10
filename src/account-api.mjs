@@ -88,3 +88,10 @@ export function getBillingStatus(getToken) {
 export function startCheckout(getToken, provider, interval) {
   return request(getToken, 'POST', '/api/v1/billing/checkout', { provider, interval });
 }
+
+// Slice B (D-119): customer portal link. The session is created
+// server-side (it needs the access token); the client only ever
+// receives the short-lived portal URL, which it opens as a redirect.
+export function openCustomerPortal(getToken, provider) {
+  return request(getToken, 'POST', '/api/v1/billing/portal', { provider });
+}

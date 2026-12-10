@@ -104,6 +104,31 @@ export interface AccountApi {
   getSession: () => Promise<AccountSession>;
   changePassword: (newPassword: string) => Promise<void>;
   changeEmail: (newEmail: string) => Promise<void>;
+  // Phase 7 Slice B (D-119): Polar sandbox billing, bound by cloud.tsx
+  // the same way. The server is the only thing that talks to Polar;
+  // the client only ever receives a checkout/portal URL. Prices are
+  // the PROPOSED sandbox prices ($5/month, $48/year) — never final
+  // commercial terms. `subscription` is null until a sandbox
+  // subscription exists; the client never invents one.
+  getBillingStatus: () => Promise<BillingStatus>;
+  startCheckout: (provider: string, interval: 'monthly' | 'annual') => Promise<{ checkoutUrl: string }>;
+  openCustomerPortal: (provider: string) => Promise<{ portalUrl: string }>;
+}
+
+// Phase 7 Slice B (D-119): the frozen billing-status shape (plan §Slice
+// A, extended with the portal route). `interval` is null when the
+// subscription's product is not one of the configured ones — the client
+// must not invent it.
+export interface BillingSubscription {
+  status: string;
+  interval: 'monthly' | 'annual' | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+export interface BillingStatus {
+  provider: string | null;
+  sandbox: boolean;
+  subscription: BillingSubscription | null;
 }
 // Phase 6 (D-103–D-113): the founder admin operations, bound by
 // cloud.tsx to the signed-in user. The fetch calls go through

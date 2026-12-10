@@ -51,7 +51,7 @@ import type { User } from 'firebase/auth';
 import type { AxisProps } from './state/axis.js';
 import type { AccountApi, AccountSession, AdminApi, Workspace } from './schema.js';
 import { authMessage } from './auth-messages.mjs';
-import { getAccount, startTrial, endTrial, revokeSessions, deleteAccount, WEBSITE_FAQ_URL } from './account-api.mjs';
+import { getAccount, startTrial, endTrial, revokeSessions, deleteAccount, getBillingStatus, startCheckout, openCustomerPortal, WEBSITE_FAQ_URL } from './account-api.mjs';
 import {
   getMe as adminGetMe,
   getOverview as adminGetOverview,
@@ -735,6 +735,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         endTrial: () => endTrial(getToken),
         revokeSessions: () => revokeSessions(getToken),
         deleteAccount: () => deleteAccount(getToken),
+        // Phase 7 Slice B (D-119): Polar sandbox billing, same binding.
+        getBillingStatus: () => getBillingStatus(getToken),
+        startCheckout: (provider, interval) => startCheckout(getToken, provider, interval),
+        openCustomerPortal: (provider) => openCustomerPortal(getToken, provider),
         getSession: async (): Promise<AccountSession> => {
           // Signed-in time comes from the ID token's `auth_time` claim —
           // no device name is invented (there is none to show).

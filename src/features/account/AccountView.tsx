@@ -4,9 +4,11 @@
 // portal shows an honest local-mode state (plan + local usage, export,
 // delete local data) and says so plainly.
 //
-// Billing is an honest "not yet available" state — NEVER fake billing
-// data, invoices, or payment methods (billing connects in Phase 7,
-// sandbox). MFA is an honest note, never a faked control (D-83).
+// Billing is a sandbox prototype (Phase 7 Slice B, Polar) — the section
+// below shows the live sandbox state and NEVER fakes billing data,
+// invoices, or payment methods. Prices are the PROPOSED sandbox prices
+// ($5/month, $48/year), labelled as such. MFA is an honest note, never
+// a faked control (D-83).
 // Email notifications do not exist yet; the Reminders switch below is
 // the same setting Settings owns (single source, same storage).
 import { useEffect, useState } from 'react';
@@ -16,7 +18,7 @@ import { PageTitle } from '../../components/rows.js';
 import { authMessage } from '../../auth-messages.mjs';
 import { WEBSITE_FAQ_URL, WEBSITE_GETTING_STARTED_URL } from '../../account-api.mjs';
 import { today } from '../../domain.mjs';
-import type { AccountInfo, AccountSession, Plan } from '../../schema.js';
+import type { AccountInfo, AccountSession, BillingStatus, Plan } from '../../schema.js';
 
 const PLAN_LABELS: Record<Plan, string> = { free: 'Free', trial: 'Trial', pro: 'Pro' };
 const PROVIDER_LABELS: Record<string, string> = { google: 'Google', password: 'Email and password', 'google.com': 'Google' };
@@ -83,6 +85,14 @@ export function AccountView() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
   const [localDeleted, setLocalDeleted] = useState(false);
+  // Phase 7 Slice B (D-119): Polar sandbox billing state. Null until
+  // the server answers; the section below renders the honest state for
+  // each case (not configured / no subscription / subscription live).
+  const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const [billingBusy, setBillingBusy] = useState(false);
+  const billingSuccess = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('billing') === 'success';
 
   // Cloud mode: the account record + this session come from the API and
   // the ID token. The workspace GET (cloud.tsx) already carries plan +
@@ -114,6 +124,69 @@ export function AccountView() {
       setAccount(await accountApi.getAccount());
     } catch (e: unknown) {
       setAccountError(e instanceof Error ? e.message : 'Could not load your account.');
+    }
+  };
+
+  // Phase 7 Slice B (D-119): billing status comes from the server (the
+  // only thing that talks to Polar). A failed load leaves the section
+  // in its honest "not configured" state with the server's message.
+  useEffect(() => {
+    if (!accountApi) return;
+    let cancelled = false;
+    setBillingLoading(true);
+    accountApi
+      .getBillingStatus()
+      .then((b) => {
+        if (cancelled) return;
+        setBilling(b);
+        setBillingLoading(false);
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setBillingError(e instanceof Error ? e.message : 'Could not load billing status.');
+        setBillingLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountApi]);
+
+  const refreshBilling = async () => {
+    if (!accountApi) return;
+    setBillingError(null);
+    try {
+      setBilling(await accountApi.getBillingStatus());
+    } catch (e: unknown) {
+      setBillingError(e instanceof Error ? e.message : 'Could not load billing status.');
+    }
+  };
+
+  const subscribe = async (interval: 'monthly' | 'annual') => {
+    if (!accountApi || billingBusy) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      const { checkoutUrl } = await accountApi.startCheckout('polar', interval);
+      // The hosted checkout is Polar's page; the success redirect is
+      // NOT proof of payment — the plan changes only from a verified
+      // webhook delivery (the portal refreshes the status on return).
+      window.location.href = checkoutUrl;
+    } catch (e: unknown) {
+      setBillingError(e instanceof Error ? e.message : 'Could not start checkout. Try again.');
+      setBillingBusy(false);
+    }
+  };
+
+  const openPortal = async () => {
+    if (!accountApi || billingBusy) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      const { portalUrl } = await accountApi.openCustomerPortal('polar');
+      window.location.href = portalUrl;
+    } catch (e: unknown) {
+      setBillingError(e instanceof Error ? e.message : 'Could not open the customer portal. Try again.');
+      setBillingBusy(false);
     }
   };
 
@@ -559,7 +632,60 @@ export function AccountView() {
 
       <section className="settings-panel" aria-labelledby="account-billing-h">
         <h2 id="account-billing-h">Billing</h2>
-        <p>Billing is in sandbox testing — no live billing yet. No payment method is stored and no invoices exist.</p>
+        {!accountApi ? (
+          <p>Billing is in sandbox testing — no live billing yet. No payment method is stored and no invoices exist.</p>
+        ) : billingLoading && !billing ? (
+          <p>Checking billing status…</p>
+        ) : billingError && !billing ? (
+          <>
+            <p>{billingError}</p>
+            <Button onClick={() => void refreshBilling()}>Retry</Button>
+          </>
+        ) : billing && billing.provider === 'polar' && billing.subscription ? (
+          <>
+            {billingSuccess && (
+              <p>
+                Checkout complete — Polar is confirming the payment. Your Pro access activates once Polar confirms it; the plan
+                changes from a verified webhook, not from this redirect.
+              </p>
+            )}
+            <p>
+              Pro subscription — {billing.subscription.status}
+              {billing.subscription.interval ? `, ${billing.subscription.interval}` : ''}
+              {billing.subscription.currentPeriodEnd ? `, current period ends ${formatDate(billing.subscription.currentPeriodEnd)}` : ''}.
+              {billing.subscription.cancelAtPeriodEnd ? ' It ends at the current period and will not renew.' : ''}
+            </p>
+            <p className="muted">Sandbox test mode — no real payment is taken.</p>
+            <Button onClick={() => void openPortal()} disabled={billingBusy}>
+              Manage subscription
+            </Button>
+            {billingError && <p role="alert">{billingError}</p>}
+          </>
+        ) : billing && billing.provider === 'polar' ? (
+          <>
+            {billingSuccess && (
+              <p>
+                Checkout complete — Polar is confirming the payment. Your Pro access activates once Polar confirms it; the plan
+                changes from a verified webhook, not from this redirect.
+              </p>
+            )}
+            <p>
+              Axis Pro — $5/month or $48/year. Proposed prices, sandbox test mode — no real payment is taken and no payment method
+              is stored.
+            </p>
+            <div className="row-actions">
+              <Button onClick={() => void subscribe('monthly')} disabled={billingBusy}>
+                Subscribe — $5/month
+              </Button>
+              <Button onClick={() => void subscribe('annual')} disabled={billingBusy}>
+                Subscribe — $48/year
+              </Button>
+            </div>
+            {billingError && <p role="alert">{billingError}</p>}
+          </>
+        ) : (
+          <p>Billing is in sandbox testing — no live billing yet. No payment method is stored and no invoices exist.</p>
+        )}
       </section>
     </div>
   );

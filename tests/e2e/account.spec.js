@@ -30,7 +30,7 @@ test('local mode shows the honest no-account state and local usage', async ({ pa
   await expect(page.getByText('Trials and paid plans need a cloud account.')).toBeVisible();
 });
 
-test('Billing is honestly not yet available — no fake invoices or payment methods', async ({ page }) => {
+test('Billing is honestly sandbox-only — no fake invoices or payment methods', async ({ page }) => {
   const billing = page.locator('section', { has: page.getByRole('heading', { name: 'Billing', exact: true }) });
   await expect(billing).toContainText('Billing is in sandbox testing — no live billing yet.');
   await expect(billing).toContainText('No payment method is stored and no invoices exist.');

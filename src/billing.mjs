@@ -22,6 +22,15 @@
 //   of the whole `whsec_…` string). Polar's SDKs try both, and so do we
 //   (U-21 RESOLVED by the official docs — but the truth test is still a
 //   real sandbox delivery in Slice B, not this unit test).
+//   Slice B (D-119): the event ID is the `webhook-id` header — the docs
+//   say "The event ID. The same on every retry and redelivery, so use
+//   it to deduplicate", and the payload body carries NO id
+//   (`{type, timestamp, data}`). `data.id` is the RESOURCE id
+//   (subscription / checkout / order), so keying idempotency on it
+//   collapses distinct events for one subscription into one "event"
+//   (a cancel after a create would be swallowed as a replay).
+//   `normalizeBillingEvent` therefore takes the header id as an
+//   override for Polar, and the route passes it.
 // - Creem: OFFICIAL (docs.creem.io/code/webhooks) — `creem-signature`
 //   header, bare lowercase hex HMAC-SHA256 of the raw body, key is the
 //   endpoint secret as a UTF-8 string. No timestamp is sent (U-36
@@ -194,9 +203,17 @@ export function verifyBillingSignature(provider, opts) {
 // real sandbox delivery in Slices B–D.
 //
 // Polar events (2026-10): `subscription.created`, `subscription.updated`,
-// `subscription.canceled`, `checkout.updated`, `order.paid`. Resource:
-// `data` (subscription: `data.metadata.axisUid`, `data.status`,
-// `data.cancel_at_period_end`, `data.current_period_end`).
+// `subscription.canceled`, `subscription.revoked` (end-of-period
+// revocation — the downgrade signal), `subscription.cycled` (renewal /
+// trial conversion — drives no plan change), `checkout.updated`,
+// `order.paid`. Resource: `data` (subscription: `data.metadata.axisUid`,
+// `data.status`, `data.cancel_at_period_end`, `data.current_period_end`).
+// The event id is the `webhook-id` HEADER — the body has none — so the
+// caller passes it as `eventIdOverride` (see normalizeBillingEvent).
+// Metadata round-trip: Polar copies checkout `metadata` onto the
+// resulting order and subscription (confirmed by three independent
+// secondary sources, 2026-12-10; the real-delivery truth test in Slice
+// B is still the proof for this deployment).
 // Creem events: `checkout.completed`, `subscription.paid`,
 // `subscription.canceled`, `subscription.expired`, `refund.created`,
 // `dispute.created`. Envelope: `{id: 'evt_…', eventType, object}`;
@@ -206,14 +223,26 @@ export function verifyBillingSignature(provider, opts) {
 // `{event_id, event_type, data}`; resource: `data`
 // (`data.custom_data.axisUid`, `data.status`,
 // `data.scheduled_change` for cancel-at-period-end).
-export function normalizeBillingEvent(provider, payload) {
+// `eventIdOverride` is the event id from a transport header when the
+// provider puts it there instead of the body. Polar is that case: the
+// body has no id, and the `webhook-id` header IS the event id (official
+// docs: "The event ID. The same on every retry and redelivery, so use
+// it to deduplicate"). Without the override, the Polar branch falls
+// back to `payload.id` (defensive; real deliveries have none) and then
+// `data.id` — which is the RESOURCE id, so two events for one
+// subscription would share an idempotency key. The route always passes
+// the header for Polar (a delivery without it fails signature
+// verification first), so the fallback never runs on the live path.
+export function normalizeBillingEvent(provider, payload, eventIdOverride) {
   if (!BILLING_PROVIDERS.includes(provider)) return null;
   if (!payload || typeof payload !== 'object') return null;
   if (provider === 'polar') {
     const type = typeof payload.type === 'string' ? payload.type : null;
     const data = payload.data && typeof payload.data === 'object' ? payload.data : null;
     if (!type || !data) return null;
-    const eventId = typeof payload.id === 'string' ? payload.id : (typeof data.id === 'string' ? data.id : null);
+    const eventId = (typeof eventIdOverride === 'string' && eventIdOverride)
+      || (typeof payload.id === 'string' ? payload.id : null)
+      || (typeof data.id === 'string' ? data.id : null);
     if (!eventId) return null;
     return {
       provider, eventId, eventType: type,
@@ -262,9 +291,12 @@ export function normalizeBillingEvent(provider, payload) {
 // - Activated (subscription created/active, trial converting, renewal
 //   paid, checkout completed for a subscription): plan → 'pro',
 //   audit `billing.subscription_activated`.
-// - Cancelled with effect now, or expired: plan → 'free', audit
-//   `billing.subscription_cancelled`. Downgrade is view-only over-cap,
-//   never data loss (D-84).
+// - Cancelled with effect now, or expired, or revoked: plan → 'free',
+//   audit `billing.subscription_cancelled`. Downgrade is view-only
+//   over-cap, never data loss (D-84). Revocation is Polar's actual
+//   end-of-period signal (`subscription.revoked` arrives when the paid
+//   period ends after a scheduled cancel) — without it, a scheduled
+//   cancel would never downgrade (Slice B, D-119).
 // - Cancelled at period end: plan UNCHANGED (the customer paid through
 //   the period) — audit `billing.subscription_cancelled` records the
 //   scheduled end. KNOWN GAP: nothing downgrades the plan when the
@@ -277,7 +309,7 @@ const ACTIVATED = new Set([
   'subscription.created', 'subscription.active', 'subscription.updated',
   'subscription.paid', 'checkout.completed', 'transaction.completed',
 ]);
-const CANCELLED = new Set(['subscription.canceled', 'subscription.expired']);
+const CANCELLED = new Set(['subscription.canceled', 'subscription.expired', 'subscription.revoked']);
 const PAYMENT_FAILED = new Set(['subscription.payment_failed', 'subscription.past_due', 'transaction.payment_failed']);
 
 export function billingPlanChange(event) {
@@ -297,6 +329,14 @@ export function billingPlanChange(event) {
     // A `subscription.updated` that merely changes quantity/metadata
     // must not re-grant pro to a cancelled subscription.
     if (eventType === 'subscription.updated' && status && !['active', 'trialing'].includes(status)) return null;
+    // A `subscription.updated` that SCHEDULES the cancel (end-of-period
+    // cancellation sends `subscription.updated` then
+    // `subscription.canceled`, both with `cancel_at_period_end: true`)
+    // is a cancel, not an activation — auditing it as an activation
+    // would be wrong and noisy (Slice B, D-119).
+    if (eventType === 'subscription.updated' && event.cancelAtPeriodEnd) {
+      return { plan: null, action: 'billing.subscription_cancelled' };
+    }
     // A completed checkout/transaction for a one-time (non-subscription)
     // product carries no subscription status — it grants nothing.
     if ((eventType === 'checkout.completed' || eventType === 'transaction.completed') && !status) return null;
