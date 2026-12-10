@@ -32,7 +32,7 @@ export const SITE_URL = 'https://axis.ahmdmshazly.me';
 // has been tested for delivery. A dead address on a contact page is worse
 // than no contact page, so nothing links to /contact while this is false.
 export const CONTACT_EMAIL = 'ahmed@ahmdmshazly.me';
-export const CONTACT_LIVE = false;
+export const CONTACT_LIVE = true;
 
 // Value proposition (BRAND_GUIDELINES.md §1): a line to be tested, not a
 // proven claim (D-03). It describes the capture → sort → focus loop that

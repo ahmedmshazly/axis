@@ -31,7 +31,7 @@ Your paid time runs to the end of the period you paid for. Nothing is deleted. E
 
 Your workspace is stored under your own account id, and the database rules only let a signed-in account read its own. Every write goes through the server, which checks the account and validates the data against the same schema the app uses. Account records (your email, your plan, trial dates) and account events (created, plan changed, deleted) are kept in an audit log on the server.
 
-There is no analytics script on this site and no ad network in the app. Nothing is sold, and nothing is used to train anything. The privacy page lists exactly what is stored and where.
+There is no analytics script on this site and no ad network in the app. Nothing is sold, and nothing is used to train anything. One person runs the service and can export a workspace for a support request or a deletion; the privacy page says exactly what is stored, where, and who can reach it.
 
 ## Can I use it with a team?
 

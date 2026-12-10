@@ -21,7 +21,7 @@ Clearing that browser's stored data removes the workspace, which is why export e
 
 **Your account record.** Your email address, whether the address is verified, the plan you are on, your trial dates, and the identifier and status of any subscription. If you sign in with Google, Google passes the name and profile picture on your account; Axis uses the email address and nothing else.
 
-**An audit log.** Account events, written by the server: account created, trial started, trial ended, sessions revoked, plan changed, account deleted. Each entry records the account id and the action. These entries are append-only, and there is no retention job for them yet.
+**An audit log.** Account events, written by the server: account created, trial started, trial ended, sessions revoked, plan changed, workspace exported, account deleted. Each entry records the account id and the action. These entries are append-only, and there is no retention job for them yet.
 
 Passwords are handled by Firebase Authentication. Axis never sees your password and never stores it. Card details are handled by the payment provider; Axis stores the subscription identifier and its status, never a card number.
 
@@ -29,7 +29,11 @@ Passwords are handled by Firebase Authentication. Axis never sees your password 
 
 Your workspace is readable only by a signed-in session for your own account. The database rules scope reads to the owner, and writes from the browser are denied entirely: every change goes through the server API, which verifies your session, validates the data against the same schema the app uses, and only then writes.
 
-The service is run by one person, and the server holds the credentials that any server needs to work. There is no admin screen that displays the contents of anyone's tasks. Account-level records (email, plan, usage counts) are visible to the administrator for support and billing.
+The service is run by one person, and the server holds the credentials that any server needs to work.
+
+The administrator can see account-level records: your email, your plan, your usage counts. The administrator can also export a whole workspace from the admin screen, which means every task, description, checklist item, link and note in it. That export exists for two reasons: a support request where you have asked for help with your own data, and handling a deletion properly. It is not used for anything else.
+
+There is no screen that lists someone's tasks for browsing. The export is a deliberate action taken on one account, and it is recorded in the audit log like every other admin action.
 
 ## What is not done
 

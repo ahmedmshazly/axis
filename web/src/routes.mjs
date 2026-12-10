@@ -5,6 +5,7 @@ export const ROUTES = [
   { path: "/", title: "Axis: a task board for one person", description: "Capture in seconds, sort by what is important rather than what is loudest, then work on one thing. Axis is a personal task board that runs in your browser." },
   { path: "/about", title: "About", description: "Axis is built by Ahmed Elshazlly, a data engineer in Cairo, for his own working day. One person, no company, and a deliberately narrow scope." },
   { path: "/changelog", title: "Changelog", description: "What changed in Axis, in the order it shipped, taken from the repository history. If a change has not shipped, it is not listed." },
+  { path: "/contact", title: "Contact", description: "Write to Ahmed at ahmed@ahmdmshazly.me about Axis, a bug, a question, or what the app got wrong in your day." },
   { path: "/demo", title: "Demo", description: "Try Axis in this page. A fictional workspace, example tasks, no account, and nothing you type leaves your browser." },
   { path: "/faq", title: "FAQ", description: "Twelve questions about Axis, answered plainly, including the uncomfortable ones: privacy, teams, what happens after the trial, and what happens if you stop paying." },
   { path: "/features", title: "Features", description: "Capture, a five column board, the Eisenhower matrix, Focus, projects, recurrence, search and export, with the limits stated next to each." },

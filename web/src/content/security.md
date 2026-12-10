@@ -21,6 +21,8 @@ Local mode has no sign-in at all, because there is no account: the workspace sta
 
 The database rules are one short file, and they do one thing. A signed-in account can read its own workspace subtree and nothing else. Writes are denied for everyone at that layer, so no browser can write to the database directly. Everything outside that subtree is denied by default.
 
+One exception, and it is a person rather than a rule. The administrator can export a whole workspace from the admin screen, for a support request or a deletion. It is not used for anything else, and every admin action is written to the audit log.
+
 ## Every write goes through the server
 
 The app never writes to the database itself. Every change is sent to the server API, which verifies the session, checks the account, and validates the data against the same schema the app uses before it writes anything. A malformed or out-of-range change cannot get in by going around the app.

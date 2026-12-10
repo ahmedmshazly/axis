@@ -36,6 +36,7 @@ const FOOTER: Array<{ heading: string; links: Array<{ to: string; label: string 
     heading: 'The site',
     links: [
       { to: '/about', label: 'About' },
+      { to: '/contact', label: 'Contact' },
       { to: '/faq', label: 'Questions' },
       { to: '/changelog', label: 'Changelog' },
     ],

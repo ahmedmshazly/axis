@@ -30,6 +30,7 @@ const FaqPage = lazy(() => import('./pages/faq.js').then((m) => ({ default: m.Fa
 const ChangelogPage = lazy(() => import('./pages/changelog.js').then((m) => ({ default: m.ChangelogPage })));
 const SecurityPage = lazy(() => import('./pages/security.js').then((m) => ({ default: m.SecurityPage })));
 const MotionPage = lazy(() => import('./motion/MotionBench.js').then((m) => ({ default: m.MotionPage })));
+const ContactPage = lazy(() => import('./pages/contact.js').then((m) => ({ default: m.ContactPage })));
 const PrivacyPage = lazy(() => import('./pages/privacy.js').then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import('./pages/terms.js').then((m) => ({ default: m.TermsPage })));
 
@@ -72,6 +73,7 @@ export default function App() {
             <Route path="/changelog" element={<ChangelogPage />} />
             <Route path="/security" element={<SecurityPage />} />
             <Route path="/motion" element={<MotionPage />} />
+            <Route path="/contact" element={<ContactPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             {/* Unknown routes render a real "Page not found" view, not a redirect. */}

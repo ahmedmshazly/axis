@@ -82,11 +82,19 @@ motion tokens, named for what they are for so nobody has to guess.
 | `--m-respond` | 120 | the immediate answer to a press, hover or focus | a button's fill, a link's underline, a card's 1px lift |
 | `--m-arrive` | 200 | something entering | a section on scroll, a page, a toast, a card |
 | `--m-move` | 220 | something changing place | a task moving between lanes, a list re-sorting |
+| `--m-move-max` | 320 | the far end of a move | a card crossing the whole board |
 | `--m-surface` | 300 | a surface opening or closing | the drawer, a sheet, a dialog |
 | `--m-count` | 450 | a number changing | priority counts, project progress |
 
 The bench uses these names and nothing else. A primitive that needs a sixth
 duration is wrong.
+
+**A move earns time with distance, inside that band.** A card nudged to the
+next lane travels in 220ms. A card crossing the board gets more time, at about
+a third of a millisecond per pixel past 240px, capped at 320ms. Without this, a
+long move runs at several times the speed of a short one and reads as thrown
+rather than placed. Measured on the bench: one lane, 233px, 220ms; across the
+board, 466px, 299ms. Same curve, roughly the same speed at the card.
 
 ## 4. Easing
 
@@ -147,9 +155,10 @@ or entering the screen, and scale never goes above 1.
 
 | moment | motion |
 | --- | --- |
-| a task dropped in another lane | it travels from its old position to its new one, 220ms settle, and the cards it displaced close the gap in the same 220ms |
+| a task dropped in another lane | it travels from its old position to its new one, 220ms settle, 320ms at the far end of the board, and the cards it displaced close the gap in the same time. It paints above the cards it crosses, and only while it moves. |
 | a task completed | it leaves in the frame of the click; the cards below rise to fill the space, 220ms |
 | undo appearing | 8px rise, 200ms, and the countdown is the only thing that runs while it sits |
+| the undo countdown | a 2px hairline that shortens by transform, linear over its life, paused while the toast is hovered or focused. Not drawn under reduced motion; the toast still expires on time. |
 | undo expiring | 8px down, 200ms leave curve, then gone |
 | a panel or drawer opening | 300ms settle from its edge; the scrim appears over 120ms |
 | a dialog | 8px rise and 0.99 to 1, 200ms; the scrim over 120ms |
@@ -193,4 +202,9 @@ the compositor is not holding layers for the whole session.
   `web/src/main.tsx`.
 - Primitives never touch layout, copy or colour. If a primitive needs a colour
   it takes a token.
+- A list that reorders, or a card that moves between two lists, uses `useFlip`
+  from `web/src/motion/flip.js` and puts `data-flip-key` on each item. The DOM
+  changes in the frame of the click; only the survivors move.
+- A number that changes uses `Count`, never a hand-rolled ticker: it carries
+  tabular figures and announces only the final value.
 - No em dashes in any text this language writes, including the bench.

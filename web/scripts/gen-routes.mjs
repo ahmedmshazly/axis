@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const contentDir = path.resolve(here, '..', 'src', 'content');
 const out = path.resolve(here, '..', 'src', 'routes.mjs');
 
-const files = fs.readdirSync(contentDir).filter((f) => f.endsWith('.md') && f !== 'voice-guide.md' && f !== 'errors.md' && f !== 'contact.md');
+const files = fs.readdirSync(contentDir).filter((f) => f.endsWith('.md') && f !== 'voice-guide.md' && f !== 'errors.md');
 const rows = [];
 for (const file of files) {
   const raw = fs.readFileSync(path.join(contentDir, file), 'utf8');
