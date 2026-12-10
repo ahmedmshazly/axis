@@ -205,7 +205,7 @@ export function PricingPage() {
       <EdClose
         heading="Start on Free."
         lede="The whole loop, 5 projects and 200 active tasks, with no card and no trial clock."
-        secondary={{ to: '/how-it-works', label: 'See how it works' }}
+        secondary={{ to: '/demo', label: 'Try the demo' }}
         note={<>Pro is there when you need more room, not before.</>}
       />
     </EdPage>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BRAND_NAME, BRAND_TAGLINE, APP_URL, HONEST_LIMITS_LINE } from './brand.js';
 import { THEME_KEY, THEMES, isValidTheme, resolveTheme, type StoredTheme } from './theme.js';
+import { PageEnter } from './motion/index.js';
 
 // The masthead carries the four things a visitor actually needs: what it is,
 // how it works, what it costs, and who makes it. Everything else lives in the
@@ -145,7 +146,9 @@ export function SiteLayout() {
         </nav>
       ) : null}
       <main id="main" className={isEditorial(location.pathname) ? 'site-main site-main--ed' : 'site-main'}>
-        <Outlet />
+        <PageEnter>
+          <Outlet />
+        </PageEnter>
       </main>
       <footer className="ed-footer">
         <div className="ed-wrap">

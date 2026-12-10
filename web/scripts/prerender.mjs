@@ -95,13 +95,14 @@ for (const route of ROUTES) {
 // rewrite exists any more, so a wrong URL answers 404 instead of 200.
 fs.writeFileSync(
   path.join(dist, '404.html'),
-  render({ title: 'Page not found', description: 'There is no page at this address on the axis. website.', path: '/404', noindex: true }),
+  render({ title: 'Page not found', description: 'There is no page at this address on the Axis website.', path: '/404', noindex: true }),
 );
 
 const today = new Date().toISOString().slice(0, 10);
+const INDEXABLE = ROUTES.filter((r) => !r.noindex);
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${ROUTES.map((r) => `  <url>\n    <loc>${SITE}${r.path}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`).join('\n')}
+${INDEXABLE.map((r) => `  <url>\n    <loc>${SITE}${r.path}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`).join('\n')}
 </urlset>
 `;
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemap);
@@ -111,4 +112,4 @@ fs.writeFileSync(
   `User-agent: *\nAllow: /\n\n# The application lives on its own origin and is not for indexing.\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`,
 );
 
-console.log(`Prerendered ${written} routes, sitemap.xml (${ROUTES.length} URLs), robots.txt and 404.html into web/dist`);
+console.log(`Prerendered ${written} routes, sitemap.xml (${INDEXABLE.length} URLs), robots.txt and 404.html into web/dist`);

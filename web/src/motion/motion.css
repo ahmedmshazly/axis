@@ -1,0 +1,176 @@
+/* Axis motion language. docs/MOTION.md holds the rules; this file is the code.
+   Nothing here has a hex literal: every colour is a token, and every duration
+   is the app's own motion token under a name that says what it is for.
+
+   Three ways motion happens in this product, and they do not mix:
+   1. CSS keyframes (.m-enter) for something that mounts and plays once.
+   2. CSS transitions (.m-lift, .m-rise) for a state that changes in place.
+   3. The Web Animations API, through web/src/motion/*.tsx, for entrances that
+      depend on where the element is on screen (reveal, stagger, page change).
+   Everything honours both reduced-motion switches: the OS query, and the app's
+   own html[data-motion="reduced"]. */
+
+:root {
+  /* Durations. These alias the app's motion tokens so the two can never drift. */
+  --m-respond: var(--motion-instant, 120ms);
+  --m-arrive: var(--motion-fast, 200ms);
+  --m-move: var(--motion-medium, 220ms);
+  --m-surface: var(--motion-slow, 300ms);
+  --m-count: var(--motion-progress, 450ms);
+  /* Easing. Two curves and a linear tick. Nothing else. */
+  --m-settle: var(--ease, cubic-bezier(.2, .75, .2, 1));
+  --m-leave: cubic-bezier(.6, 0, .9, .4);
+  /* Distance. */
+  --m-rise: 8px;
+  --m-lift: 1px;
+}
+
+/* ---- 1. Entrance, played once when an element mounts ---- */
+
+@keyframes m-rise-in {
+  from {
+    transform: translateY(var(--m-rise));
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* A toast, a menu, a banner: mounted, then played once. Text inside is never
+   faded (R2), so this is transform only. */
+.m-enter {
+  animation: m-rise-in var(--m-arrive) var(--m-settle) both;
+}
+
+/* A surface arriving from its own edge. Used by sheets and drawers. */
+@keyframes m-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes m-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes m-dialog-in {
+  from {
+    transform: translateY(var(--m-rise)) scale(.99);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* A leaving element accelerates away. Used by an expiring toast. */
+@keyframes m-rise-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(var(--m-rise));
+  }
+}
+
+.m-leave {
+  animation: m-rise-out var(--m-arrive) var(--m-leave) both;
+}
+
+.m-enter-sheet {
+  animation: m-sheet-in var(--m-surface) var(--m-settle) both;
+}
+
+.m-enter-drawer {
+  animation: m-drawer-in var(--m-surface) var(--m-settle) both;
+}
+
+.m-enter-dialog {
+  animation: m-dialog-in var(--m-arrive) var(--m-settle) both;
+}
+
+/* The scrim holds no text, so it is allowed to fade (R2). Short, so nothing
+   behind it is ever read at less than its final contrast. */
+@keyframes m-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.m-enter-scrim {
+  animation: m-scrim-in var(--m-respond) linear both;
+}
+
+/* ---- 2. State, changed in place ---- */
+
+/* A card or a row lifting under the pointer. One pixel, its own element only. */
+.m-lift {
+  transition:
+    transform var(--m-respond) var(--m-settle),
+    border-color var(--m-respond) var(--m-settle),
+    background-color var(--m-respond) var(--m-settle);
+}
+
+.m-lift:hover,
+.m-lift:focus-visible {
+  transform: translateY(calc(var(--m-lift) * -1));
+}
+
+/* A block that starts displaced and settles when data-shown flips. For markup
+   that is already mounted before it is revealed (a banner that expands). */
+.m-rise {
+  transform: translateY(var(--m-rise));
+  transition: transform var(--m-arrive) var(--m-settle);
+}
+
+.m-rise[data-shown="true"] {
+  transform: none;
+}
+
+/* ---- 3. The page ---- */
+
+/* The wrapper PageEnter animates. A block box, so a transform on it cannot
+   disturb a fixed-position child anywhere else in the shell (R10). */
+.m-page {
+  display: block;
+}
+
+/* ---- 4. Reduced motion: off, not faster (R7) ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  .m-enter,
+  .m-leave,
+  .m-enter-sheet,
+  .m-enter-drawer,
+  .m-enter-dialog,
+  .m-enter-scrim,
+  .m-rise,
+  .m-lift {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+html[data-motion="reduced"] .m-enter,
+html[data-motion="reduced"] .m-leave,
+html[data-motion="reduced"] .m-enter-sheet,
+html[data-motion="reduced"] .m-enter-drawer,
+html[data-motion="reduced"] .m-enter-dialog,
+html[data-motion="reduced"] .m-enter-scrim,
+html[data-motion="reduced"] .m-rise,
+html[data-motion="reduced"] .m-lift {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}

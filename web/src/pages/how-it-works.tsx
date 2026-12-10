@@ -136,7 +136,7 @@ export function HowItWorksPage() {
       <EdClose
         heading="Open a tab and try the loop."
         lede="Capture one thing, promote it, and let Focus tell you what to do next."
-        secondary={{ to: '/demo', label: 'Try the demo first' }}
+        secondary={{ to: '/demo', label: 'Try the demo' }}
         note={
           <>
             Free to use, no card. Pro is $6 a month or $48 a year after a 14 day trial. <Link to="/pricing">Pricing</Link>

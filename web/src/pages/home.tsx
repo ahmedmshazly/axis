@@ -14,6 +14,7 @@
 import { Link } from 'react-router-dom';
 import { Seo } from '../Seo.js';
 import { APP_URL } from '../brand.js';
+import { Reveal, Stagger } from '../motion/index.js';
 
 const FACTS: Array<{ term: string; line: string }> = [
   { term: 'Free plan', line: '5 projects and 200 active tasks, with the whole loop included.' },
@@ -164,13 +165,13 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="ed-section">
+      <Reveal as="section" className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
             <p className="ed-num">02</p>
             <div className="ed-section-body">
               <h2 className="ed-h2">Three moves, repeated.</h2>
-              <div className="ed-moves">
+              <Stagger className="ed-moves">
                 {MOVES.map((m, i) => (
                   <div className="ed-move" key={m.name}>
                     <p className="ed-mono">{String(i + 1).padStart(2, '0')}</p>
@@ -181,13 +182,13 @@ export function HomePage() {
                     </Link>
                   </div>
                 ))}
-              </div>
+              </Stagger>
             </div>
           </div>
         </div>
-      </section>
+      </Reveal>
 
-      <section className="ed-section">
+      <Reveal as="section" className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
             <p className="ed-num">03</p>
@@ -209,9 +210,9 @@ export function HomePage() {
             </div>
           </div>
         </div>
-      </section>
+      </Reveal>
 
-      <section className="ed-section">
+      <Reveal as="section" className="ed-section">
         <div className="ed-wrap">
           <div className="ed-section-head">
             <p className="ed-num">04</p>
@@ -233,7 +234,7 @@ export function HomePage() {
             </div>
           </div>
         </div>
-      </section>
+      </Reveal>
 
       <div className="ed-wrap">
         <blockquote className="ed-quote">

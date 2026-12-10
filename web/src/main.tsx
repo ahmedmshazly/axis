@@ -9,6 +9,8 @@ import '../../src/styles/buttons.css';
 import './styles/web.css';
 // The editorial layer: the public site's own type scale, rules and shells.
 import './styles/editorial.css';
+// The motion language's stylesheet (docs/MOTION.md), once for the whole site.
+import './motion/motion.css';
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

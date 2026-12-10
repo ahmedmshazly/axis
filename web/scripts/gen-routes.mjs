@@ -27,10 +27,14 @@ for (const file of files) {
   if (!meta.route) continue;
   rows.push({ path: meta.route, title: meta.title ?? '', description: meta.description ?? '', file });
 }
+// Routes that are not content pages: the motion bench is a development
+// surface, so it is noindex and stays out of the sitemap.
+rows.push({ path: '/motion', title: 'Motion bench', description: 'Every animation state in the motion language of this site, side by side.', noindex: true, file: 'motion' });
+
 rows.sort((a, b) => (a.path === '/' ? -1 : b.path === '/' ? 1 : a.path.localeCompare(b.path)));
 
 const body = rows
-  .map((r) => `  { path: ${JSON.stringify(r.path)}, title: ${JSON.stringify(r.title)}, description: ${JSON.stringify(r.description)} },`)
+  .map((r) => `  { path: ${JSON.stringify(r.path)}, title: ${JSON.stringify(r.title)}, description: ${JSON.stringify(r.description)}${r.noindex ? ', noindex: true' : ''} },`)
   .join('\n');
 
 fs.writeFileSync(

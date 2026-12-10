@@ -120,7 +120,7 @@ export function AboutPage() {
       <EdClose
         heading="The board is the whole pitch."
         lede="One list of tasks, five columns, a matrix, and one next action. That is what there is."
-        secondary={{ to: '/how-it-works', label: 'See how it works' }}
+        secondary={{ to: '/demo', label: 'Try the demo' }}
       />
     </EdPage>
   );
