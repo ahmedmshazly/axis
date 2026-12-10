@@ -15,11 +15,11 @@ const GROUPS: Array<{ date: string; entries: Entry[] }> = [
     entries: [
       {
         hash: '773ac58',
-        text: 'Public website scaffold — this site: a separate Vite app in web/, a single-source name token, and the site budgets (entry JS ≤110 KB, CSS ≤15 KB gzip).',
+        text: 'Public website scaffold. This site: a separate Vite app in web/, a single-source name token, and the site budgets (entry JS ≤110 KB, CSS ≤15 KB gzip).',
       },
       {
         hash: '976c2ef',
-        text: 'Slice 19: verification pass over Phase 3 — the full build re-verified before this site was started.',
+        text: 'Slice 19: verification pass over Phase 3. The full build re-verified before this site was started.',
       },
       {
         hash: '8321b82',
@@ -27,7 +27,7 @@ const GROUPS: Array<{ date: string; entries: Entry[] }> = [
       },
       {
         hash: 'c6c0c78',
-        text: 'Slice 17: gap closure — first-run onboarding, the capture contradiction fixed, silent validation fixed, mobile toast.',
+        text: 'Slice 17: gap closure, first-run onboarding, the capture contradiction fixed, silent validation fixed, mobile toast.',
       },
     ],
   },
@@ -40,7 +40,7 @@ const GROUPS: Array<{ date: string; entries: Entry[] }> = [
       },
       {
         hash: 'a1ed576',
-        text: 'Production fix: firebase-admin downgraded from 14 to 13.10 — version 14 pulls an ESM-only library the server runtime cannot load, which had broken the workspace API.',
+        text: 'Production fix: firebase-admin downgraded from 14 to 13.10, version 14 pulls an ESM-only library the server runtime cannot load, which had broken the workspace API.',
       },
       {
         hash: '931c2fe',
@@ -72,11 +72,11 @@ const GROUPS: Array<{ date: string; entries: Entry[] }> = [
       },
       {
         hash: 'b07bc54',
-        text: 'Slice 15: auth — email verification, password reset, and resend.',
+        text: 'Slice 15: auth, email verification, password reset, and resend.',
       },
       {
         hash: 'f491d92',
-        text: 'Slice 14: settings — theme System option, skip link, reduced-motion toggle, Markdown export.',
+        text: 'Slice 14: settings, theme System option, skip link, reduced-motion toggle, Markdown export.',
       },
       {
         hash: 'e3ae6d5',
@@ -88,7 +88,7 @@ const GROUPS: Array<{ date: string; entries: Entry[] }> = [
       },
       {
         hash: '3692c56',
-        text: 'Slice 11: projects and project page — card links, hand-built tabs, a defect repair, a 390 px overflow fix, and an animation-contrast accessibility fix.',
+        text: 'Slice 11: projects and project page, card links, hand-built tabs, a defect repair, a 390 px overflow fix, and an animation-contrast accessibility fix.',
       },
       {
         hash: '594f16b',
@@ -100,15 +100,15 @@ const GROUPS: Array<{ date: string; entries: Entry[] }> = [
       },
       {
         hash: '2042d47',
-        text: 'Slice 8: foundation C — the shared UI components on Radix, plus five hand-built components.',
+        text: 'Slice 8: foundation C. The shared UI components on Radix, plus five hand-built components.',
       },
       {
         hash: '19a44ac',
-        text: 'Slice 7: foundation B — JSX/TypeScript migration, a single shared schema, React Router.',
+        text: 'Slice 7: foundation B, JSX/TypeScript migration, a single shared schema, React Router.',
       },
       {
         hash: '069bd62',
-        text: 'Slice 6: foundation A — design tokens and base CSS split, self-hosted fonts, theme contract against flashing the wrong theme.',
+        text: 'Slice 6: foundation A, design tokens and base CSS split, self-hosted fonts, theme contract against flashing the wrong theme.',
       },
       {
         hash: '5808d2a',
@@ -132,7 +132,7 @@ const GROUPS: Array<{ date: string; entries: Entry[] }> = [
       },
       {
         hash: 'e3f1e88',
-        text: 'First delivery: the production local-workspace build — bundled React with no CDN.',
+        text: 'First delivery: the production local-workspace build, bundled React with no CDN.',
       },
       { hash: 'f304c9a', text: 'Initial commit.' },
     ],
@@ -147,7 +147,7 @@ export function ChangelogPage() {
       heading="Changelog"
     >
       <Lede>
-        What changed, in the order it shipped. Every entry below comes from the repository history — commit dates and commit subjects,
+        What changed, in the order it shipped. Every entry below comes from the repository history, commit dates and commit subjects,
         nothing invented, nothing dated in the future. If a change has not shipped, it is not listed here.
       </Lede>
       {GROUPS.map((group) => (
@@ -158,7 +158,7 @@ export function ChangelogPage() {
           <ul>
             {group.entries.map((entry) => (
               <li key={entry.hash}>
-                <code>{entry.hash}</code> — {entry.text}
+                <code>{entry.hash}</code>, {entry.text}
               </li>
             ))}
           </ul>

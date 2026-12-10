@@ -23,7 +23,7 @@ export function Seo({
   useEffect(() => {
     const url = `${SITE_URL}${pathname === '/' ? '/' : pathname.replace(/\/$/, '')}`;
     const image = ogImage.startsWith('http') ? ogImage : `${SITE_URL}${ogImage}`;
-    document.title = `${title} — ${BRAND_NAME} Work with direction`;
+    document.title = `${title} , ${BRAND_NAME} Work with direction`;
 
     const setMeta = (selector: string, attr: 'content' | 'href', value: string, create?: { tag: string; key: string; keyValue: string }) => {
       let el = document.head.querySelector(selector) as HTMLElement | null;
@@ -37,15 +37,15 @@ export function Seo({
 
     setMeta('meta[name="description"]', 'content', description);
     setMeta('link[rel="canonical"]', 'href', url, { tag: 'link', key: 'rel', keyValue: 'canonical' });
-    setMeta('meta[property="og:title"]', 'content', `${title} — ${BRAND_NAME}`, { tag: 'meta', key: 'property', keyValue: 'og:title' });
+    setMeta('meta[property="og:title"]', 'content', `${title} , ${BRAND_NAME}`, { tag: 'meta', key: 'property', keyValue: 'og:title' });
     setMeta('meta[property="og:description"]', 'content', description, { tag: 'meta', key: 'property', keyValue: 'og:description' });
     setMeta('meta[property="og:url"]', 'content', url, { tag: 'meta', key: 'property', keyValue: 'og:url' });
     setMeta('meta[property="og:type"]', 'content', 'website', { tag: 'meta', key: 'property', keyValue: 'og:type' });
     setMeta('meta[property="og:site_name"]', 'content', BRAND_NAME, { tag: 'meta', key: 'property', keyValue: 'og:site_name' });
     setMeta('meta[property="og:image"]', 'content', image);
-    setMeta('meta[property="og:image:alt"]', 'content', `${BRAND_NAME} — ${description}`, { tag: 'meta', key: 'property', keyValue: 'og:image:alt' });
+    setMeta('meta[property="og:image:alt"]', 'content', `${BRAND_NAME} , ${description}`, { tag: 'meta', key: 'property', keyValue: 'og:image:alt' });
     setMeta('meta[name="twitter:card"]', 'content', 'summary_large_image', { tag: 'meta', key: 'name', keyValue: 'twitter:card' });
-    setMeta('meta[name="twitter:title"]', 'content', `${title} — ${BRAND_NAME}`, { tag: 'meta', key: 'name', keyValue: 'twitter:title' });
+    setMeta('meta[name="twitter:title"]', 'content', `${title} , ${BRAND_NAME}`, { tag: 'meta', key: 'name', keyValue: 'twitter:title' });
     setMeta('meta[name="twitter:description"]', 'content', description, { tag: 'meta', key: 'name', keyValue: 'twitter:description' });
     setMeta('meta[name="twitter:image"]', 'content', image, { tag: 'meta', key: 'name', keyValue: 'twitter:image' });
   }, [title, description, pathname, ogImage]);

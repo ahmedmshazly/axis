@@ -134,9 +134,9 @@ export function PricingPage() {
 
       <h2>How to start</h2>
       <p>
-        There is no payment to make — billing is not connected yet. The way to try {BRAND_NAME} today is the{' '}
-        <Link to="/demo">interactive demo</Link> — fictional example data, nothing you type leaves your browser — or{' '}
-        <a href={APP_URL}>create an account</a> in the app, and the{' '}
+        There is no payment to make. Billing is not connected yet. The way to try {BRAND_NAME} today is the{' '}
+        <Link to="/demo">interactive demo</Link>, which runs on fictional example data and keeps everything in your browser. You can
+        also <a href={APP_URL}>create an account</a> in the app, and the{' '}
         <Link to="/getting-started">getting-started guide</Link> walks through the loop step by step.
       </p>
       <CtaRow />

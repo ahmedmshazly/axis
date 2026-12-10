@@ -60,7 +60,7 @@ export function FeaturesPage() {
       <LimitsBox>
         <p>
           Each feature page below states its own limits next to its claims. In short: there are no teams, no shared boards, no
-          calendar time-blocking, no integrations, and no mobile app. Reminders work inside the app only — there are no push
+          calendar time-blocking, no integrations, and no mobile app. Reminders work inside the app only. There are no push
           reminders. Pricing is free forever, or Pro at $6 a month or $48 a year: see{' '}
           <Link to="/pricing">pricing</Link>.
         </p>
@@ -82,7 +82,7 @@ export function BoardPage() {
   return (
     <PageShell
       title="Board"
-      description="The axis. board: one personal board with five columns — Backlog, To do, In progress, Waiting, Done."
+      description="The axis. board: one personal board with five columns, Backlog, To do, In progress, Waiting, Done."
       heading="Board"
     >
       <p>
@@ -97,7 +97,7 @@ export function BoardPage() {
       </p>
       <p>
         The board shows one project at a time, or everything at once. Done tasks stay visible for a while, then age out of view
-        after 30 days — the work is archived, not deleted, and you can still find it with search.
+        after 30 days. The work is archived, not deleted, and you can still find it with search.
       </p>
       <h2>The board in the app</h2>
       <Shot
@@ -113,15 +113,15 @@ export function BoardPage() {
       <LimitsBox>
         <p>
           The board is personal: one person, one board. There are no shared boards, no assigning tasks to other people, and no
-          custom columns — the five columns are fixed. The board does not time-block your calendar, and it does not estimate how
+          custom columns. The five columns are fixed. The board does not time-block your calendar, and it does not estimate how
           long a task will take.
         </p>
       </LimitsBox>
       <SeeAlso
         links={[
-          { to: '/features/matrix-focus', label: 'Matrix and Focus — sort by important versus urgent' },
-          { to: '/features/inbox', label: 'Inbox — where tasks start' },
-          { to: '/demo', label: 'Interactive demo — try a board' },
+          { to: '/features/matrix-focus', label: 'Matrix and Focus, sort by important versus urgent' },
+          { to: '/features/inbox', label: 'Inbox. Where tasks start' },
+          { to: '/demo', label: 'Interactive demo, try a board' },
         ]}
       />
     </PageShell>
@@ -137,7 +137,7 @@ export function MatrixFocusPage() {
       heading="Matrix and Focus"
     >
       <p>
-        Two questions sort every task: is it important, and is it urgent? The answers place it in one of four quadrants — Do
+        Two questions sort every task: is it important, and is it urgent? The answers place it in one of four quadrants, Do
         now, Plan, Simplify, Reconsider. The matrix makes the shape of a day visible at a glance: too much in Do now means the
         day is on fire; a full Plan quadrant means the important work is waiting for a slot.
       </p>
@@ -149,7 +149,7 @@ export function MatrixFocusPage() {
       </p>
       <p>
         Focus takes the sorted work and puts a single next action in front of you. It picks from the tasks you can actually work
-        on — not done, not waiting, not still in the Inbox — and it tells you why it picked that one: the reason comes from the
+        on. Not done, not waiting, not still in the Inbox. And it tells you why it picked that one: the reason comes from the
         task itself, such as overdue, due today, scheduled today, pinned by you, or already in progress.
       </p>
       <h2>An example</h2>
@@ -160,15 +160,15 @@ export function MatrixFocusPage() {
       <LimitsBox>
         <p>
           Focus shows one next action at a time. It does not keep a history of past focus sessions, and it does not schedule work
-          for you — it picks from what is already there. The matrix does not set due dates or send reminders; reminders in the app
+          for you. It picks from what is already there. The matrix does not set due dates or send reminders; reminders in the app
           work inside the app only, with no push notifications.
         </p>
       </LimitsBox>
       <SeeAlso
         links={[
-          { to: '/features/board', label: 'Board — the five columns' },
-          { to: '/features/inbox', label: 'Inbox — where tasks start' },
-          { to: '/tour', label: 'Tour — the whole loop, step by step' },
+          { to: '/features/board', label: 'Board. The five columns' },
+          { to: '/features/inbox', label: 'Inbox. Where tasks start' },
+          { to: '/tour', label: 'Tour. The whole loop, step by step' },
         ]}
       />
     </PageShell>
@@ -186,7 +186,7 @@ export function InboxPage() {
       heading="Inbox"
     >
       <p>
-        Anything that crosses your mind goes into the Inbox in seconds — no filing, no deciding yet. Capture is the start of the
+        Anything that crosses your mind goes into the Inbox in seconds. No filing, no deciding yet. Capture is the start of the
         loop, not a second brain: the Inbox holds tasks, not notes or documents.
       </p>
       <h2>How it works</h2>
@@ -196,7 +196,7 @@ export function InboxPage() {
         have already sorted.
       </p>
       <p>
-        The Inbox is for one person&apos;s loose ends. It helps when the day throws things at you faster than you can sort them —
+        The Inbox is for one person&apos;s loose ends. It helps when the day throws things at you faster than you can sort them ,
         a thought in a meeting, a chore you notice on the way out, a book someone recommends.
       </p>
       <h2>An example</h2>
@@ -208,16 +208,16 @@ export function InboxPage() {
       <TaskList ws={ws} tasks={inboxTasks} />
       <LimitsBox>
         <p>
-          The Inbox does not file things for you, and it does not guess a project or a due date from what you type — you decide
+          The Inbox does not file things for you, and it does not guess a project or a due date from what you type. You decide
           those when you promote a task. It holds tasks only: there is nowhere to keep notes, files, or links that are not attached
           to a task.
         </p>
       </LimitsBox>
       <SeeAlso
         links={[
-          { to: '/features/board', label: 'Board — where promoted tasks land' },
-          { to: '/features/matrix-focus', label: 'Matrix and Focus — sorting what you captured' },
-          { to: '/demo', label: 'Interactive demo — capture a task' },
+          { to: '/features/board', label: 'Board. Where promoted tasks land' },
+          { to: '/features/matrix-focus', label: 'Matrix and Focus, sorting what you captured' },
+          { to: '/demo', label: 'Interactive demo, capture a task' },
         ]}
       />
     </PageShell>
@@ -234,13 +234,13 @@ export function ProjectsPage() {
     >
       <p>
         A project groups the tasks that belong together: one project per area of work, so the board can show one project at a time
-        instead of everything at once. Each project has a name, a colour dot, and — inside it — sections that split the work into
+        instead of everything at once. Each project has a name, a colour dot, and, inside it, sections that split the work into
         smaller groups.
       </p>
       <h2>How it works</h2>
       <p>
         Every task belongs to at most one project, or to none. A project can also carry a short description, an objective, and
-        links of its own — the reference material for that area of work, kept next to the tasks. When a project is finished, you
+        links of its own. The reference material for that area of work, kept next to the tasks. When a project is finished, you
         archive it: it leaves the board, and you can restore it later. Deleting a project is permanent and asks you to confirm
         first, because it also deletes the project&apos;s tasks.
       </p>
@@ -271,15 +271,15 @@ export function ProjectsPage() {
       <LimitsBox>
         <p>
           Projects are personal organisers, not shared spaces: there is no inviting anyone, no shared project, and no per-project
-          member. A project has no deadline of its own and no progress bar — its state is the state of its tasks. Free covers 5
+          member. A project has no deadline of its own and no progress bar, its state is the state of its tasks. Free covers 5
           projects; Pro covers 100. See <Link to="/pricing">pricing</Link>.
         </p>
       </LimitsBox>
       <SeeAlso
         links={[
-          { to: '/features/board', label: 'Board — one project at a time' },
-          { to: '/features/recurrence', label: 'Recurrence — repeating work inside a project' },
-          { to: '/features/export', label: 'Export — take a project out with you' },
+          { to: '/features/board', label: 'Board. One project at a time' },
+          { to: '/features/recurrence', label: 'Recurrence, repeating work inside a project' },
+          { to: '/features/export', label: 'Export, take a project out with you' },
         ]}
       />
     </PageShell>
@@ -295,12 +295,12 @@ export function RecurrencePage() {
   return (
     <PageShell
       title="Recurrence"
-      description="Recurring tasks in axis. spawn their next instance on schedule — daily, weekly or monthly, with an end date."
+      description="Recurring tasks in axis. spawn their next instance on schedule, daily, weekly or monthly, with an end date."
       heading="Recurrence"
     >
       <p>
         Some work repeats. A recurring task spawns its next instance on schedule, so repeating work does not need to be re-entered
-        by hand. Set the rhythm once — daily, weekly, or monthly, every one or every few — and add an end date if the repetition
+        by hand. Set the rhythm once, daily, weekly, or monthly, every one or every few. And add an end date if the repetition
         should stop.
       </p>
       <h2>How it works</h2>
@@ -317,22 +317,22 @@ export function RecurrencePage() {
       <FixtureNote />
       <p>
         The example task &ldquo;{exampleTask?.title ?? 'Review the watering schedule'}&rdquo; repeats weekly. As an illustration
-        — this is an example, not a setting on the task — a weekly instance due today ({day}) would spawn its next instance due{' '}
+. This is an example, not a setting on the task. A weekly instance due today ({day}) would spawn its next instance due{' '}
         {exampleNext}, and a monthly rhythm from today would next fall on {exampleEnd}.
       </p>
       <LimitsBox>
         <p>
           Recurrence repeats the task as it is: the same title, the same project, the same details. It does not create calendar
-          events, and the next instance only appears when the current one is completed — there is no advance queue of future
+          events, and the next instance only appears when the current one is completed. There is no advance queue of future
           instances. The only rhythms are daily, weekly, and monthly (with an interval); there is no &ldquo;weekdays only&rdquo;
           or &ldquo;last Friday of the month&rdquo; pattern.
         </p>
       </LimitsBox>
       <SeeAlso
         links={[
-          { to: '/features/projects', label: 'Projects — where recurring tasks live' },
-          { to: '/features/board', label: 'Board — completing a task spawns the next one' },
-          { to: '/demo', label: 'Interactive demo — try the board' },
+          { to: '/features/projects', label: 'Projects. Where recurring tasks live' },
+          { to: '/features/board', label: 'Board, completing a task spawns the next one' },
+          { to: '/demo', label: 'Interactive demo, try the board' },
         ]}
       />
     </PageShell>
@@ -386,16 +386,16 @@ export function SearchPage() {
       <TaskList ws={ws} tasks={results} />
       <LimitsBox>
         <p>
-          Search covers your own workspace — your tasks and projects — and nothing outside it. It does not search notes,
+          Search covers your own workspace, your tasks and projects. And nothing outside it. It does not search notes,
           documents, or the web, because the product holds none of those. There are no saved searches or saved views: each search
           starts fresh.
         </p>
       </LimitsBox>
       <SeeAlso
         links={[
-          { to: '/features/export', label: 'Export — take what you found out with you' },
-          { to: '/features/projects', label: 'Projects — what search looks through' },
-          { to: '/demo', label: 'Interactive demo — try the board' },
+          { to: '/features/export', label: 'Export, take what you found out with you' },
+          { to: '/features/projects', label: 'Projects. What search looks through' },
+          { to: '/demo', label: 'Interactive demo, try the board' },
         ]}
       />
     </PageShell>
@@ -427,7 +427,7 @@ export function ExportPage() {
   return (
     <PageShell
       title="Export"
-      description="Take your data out of axis. with Markdown and JSON export — in full, never gated behind payment."
+      description="Take your data out of axis. with Markdown and JSON export, in full, never gated behind payment."
       heading="Export"
     >
       <p>
@@ -450,14 +450,14 @@ export function ExportPage() {
         <p>
           An export is a file you download: it reflects the workspace as it is when you export it, and it does not update itself
           afterwards. Export does not sync anything and does not back anything up on a schedule. Work stays readable and
-          exportable even if a limit ever applies to new work — an export is never the thing a limit takes away.
+          exportable even if a limit ever applies to new work. An export is never the thing a limit takes away.
         </p>
       </LimitsBox>
       <SeeAlso
         links={[
-          { to: '/features/search', label: 'Search — find what to export' },
-          { to: '/features/sign-in', label: 'Sign in — local mode and cloud mode' },
-          { to: '/features/projects', label: 'Projects — what an export contains' },
+          { to: '/features/search', label: 'Search, find what to export' },
+          { to: '/features/sign-in', label: 'Sign in, local mode and cloud mode' },
+          { to: '/features/projects', label: 'Projects. What an export contains' },
         ]}
       />
     </PageShell>
@@ -487,23 +487,23 @@ export function SignInPage() {
       <h2>What syncs</h2>
       <FixtureNote />
       <p>
-        In cloud mode, a workspace like this example — {ws.projects.length} projects ({ws.projects.map((p) => p.name).join(', ')})
-        and {ws.tasks.length} tasks — is what moves between your devices. In local mode, the same workspace stays in the one
+        In cloud mode, a workspace like this example, {ws.projects.length} projects ({ws.projects.map((p) => p.name).join(', ')})
+        and {ws.tasks.length} tasks, is what moves between your devices. In local mode, the same workspace stays in the one
         browser where you made it.
       </p>
       <LimitsBox>
         <p>
           Local mode keeps data in one browser only: there is no sync, and clearing that browser&apos;s stored data removes the
-          workspace, so export is the way to keep a copy. Cloud mode needs an account, and account recovery is by email only — if
+          workspace, so export is the way to keep a copy. Cloud mode needs an account, and account recovery is by email only, if
           you lose access to the email address on the account, there is no other way back in. One account holds one workspace:
           there are no teams, no shared accounts, and no way to hand a workspace to someone else.
         </p>
       </LimitsBox>
       <SeeAlso
         links={[
-          { to: '/features/export', label: 'Export — keep a copy of a local workspace' },
-          { to: '/demo', label: 'Interactive demo — no account needed' },
-          { to: '/getting-started', label: 'Getting started — the shortest path in' },
+          { to: '/features/export', label: 'Export, keep a copy of a local workspace' },
+          { to: '/demo', label: 'Interactive demo. No account needed' },
+          { to: '/getting-started', label: 'Getting started. The shortest path in' },
         ]}
       />
     </PageShell>

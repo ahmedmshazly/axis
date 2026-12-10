@@ -29,7 +29,7 @@ const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function headFor({ title, description, path: routePath, noindex }) {
-  const full = `${title} — ${BRAND} ${TAGLINE}`;
+  const full = `${title} · ${BRAND} ${TAGLINE}`;
   const url = `${SITE}${routePath}`;
   return [
     `<title>${esc(full)}</title>`,
@@ -38,15 +38,15 @@ function headFor({ title, description, path: routePath, noindex }) {
     `<link rel="canonical" href="${url}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="${BRAND}">`,
-    `<meta property="og:title" content="${esc(`${title} — ${BRAND}`)}">`,
+    `<meta property="og:title" content="${esc(`${title} · ${BRAND}`)}">`,
     `<meta property="og:description" content="${esc(description)}">`,
     `<meta property="og:url" content="${url}">`,
     `<meta property="og:image" content="${OG_IMAGE}">`,
     `<meta property="og:image:width" content="1200">`,
     `<meta property="og:image:height" content="630">`,
-    `<meta property="og:image:alt" content="${esc(`${BRAND} — ${description}`)}">`,
+    `<meta property="og:image:alt" content="${esc(`${BRAND} · ${description}`)}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
-    `<meta name="twitter:title" content="${esc(`${title} — ${BRAND}`)}">`,
+    `<meta name="twitter:title" content="${esc(`${title} · ${BRAND}`)}">`,
     `<meta name="twitter:description" content="${esc(description)}">`,
     `<meta name="twitter:image" content="${OG_IMAGE}">`,
   ].filter(Boolean).join('\n');

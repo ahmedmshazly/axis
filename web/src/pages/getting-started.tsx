@@ -17,15 +17,15 @@ export function GettingStartedPage() {
       heading="Getting started"
     >
       <Lede>
-        The shortest path into {BRAND_NAME} takes a few minutes — create an account, capture your first task, sort it, and focus on
+        The shortest path into {BRAND_NAME} takes a few minutes, create an account, capture your first task, sort it, and focus on
         one next step.
       </Lede>
 
       <h2>Create your account</h2>
       <p>
-        <a href={APP_URL}>Create an account in the app</a> — sign in with email or Google, and your workspace is yours from the first
+        <a href={APP_URL}>Create an account in the app</a>, sign in with email or Google, and your workspace is yours from the first
         capture. Creating an account is free. Free is $0 forever, Pro is $6 a month or $48 a year with a 14-day trial, and billing
-        is not switched on yet, so no payment is taken — see <Link to="/pricing">Pricing</Link>.
+        is not switched on yet, so no payment is taken, see <Link to="/pricing">Pricing</Link>.
       </p>
       <p>
         If you would rather try the product before creating an account, the <Link to="/demo">interactive demo</Link> is still there: the
@@ -37,7 +37,7 @@ export function GettingStartedPage() {
       <ol>
         <li>
           <strong>Capture one thing.</strong> Open the app and put the first thing on your mind into the{' '}
-          <Link to="/features/inbox">Inbox</Link>. Do not file it, do not prioritise it yet — just catch it. Capture takes seconds;
+          <Link to="/features/inbox">Inbox</Link>. Do not file it, do not prioritise it yet, just catch it. Capture takes seconds;
           that is the point.
         </li>
         <li>
@@ -47,7 +47,7 @@ export function GettingStartedPage() {
         </li>
         <li>
           <strong>Sort it by important versus urgent.</strong> Open the <Link to="/features/matrix-focus">Eisenhower matrix</Link> and
-          place the task in one of four quadrants: Do now, Plan, Simplify, Reconsider. The question is not how loud the task is — it is
+          place the task in one of four quadrants: Do now, Plan, Simplify, Reconsider. The question is not how loud the task is. It is
           whether it matters. Priority is always shown as a label with its colour, never as colour alone.
         </li>
         <li>
@@ -56,19 +56,19 @@ export function GettingStartedPage() {
         </li>
         <li>
           <strong>Make it repeat, if it repeats.</strong> If the task comes back every week, set it to{' '}
-          <Link to="/features/recurrence">recur</Link> — it spawns its next instance when the current one is done, and you can give it
+          <Link to="/features/recurrence">recur</Link>. It spawns its next instance when the current one is done, and you can give it
           an end date.
         </li>
         <li>
           <strong>Take your data with you.</strong> At any point, <Link to="/features/export">export your work as Markdown or JSON</Link>.
-          Export is free forever and never gated — try it in the demo and see exactly what leaves with you.
+          Export is free forever and never gated, try it in the demo and see exactly what leaves with you.
         </li>
       </ol>
 
       <h2>After your first session</h2>
       <p>
         That is the whole loop, and there is nothing hidden behind it: no second app to install, no settings maze to get through first.
-        A new account opens on the same steps — capture, sort, focus — with a short getting-started checklist on the board until each
+        A new account opens on the same steps, capture, sort, focus, with a short getting-started checklist on the board until each
         step is done. The <Link to="/tour">guided tour</Link> walks the loop one screen at a time if you would rather watch than click.
       </p>
       <p>

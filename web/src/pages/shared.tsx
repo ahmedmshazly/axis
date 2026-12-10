@@ -62,7 +62,7 @@ export function LoopLine() {
     <p>
       The loop is the same everywhere in {BRAND_NAME}: capture anything in seconds, sort it by what is important versus merely urgent,
       and focus on one next action. See the <Link to="/features">features</Link> or try it in the{' '}
-      <Link to="/demo">interactive demo</Link> — the demo runs on fictional example data and nothing you type leaves your browser.
+      <Link to="/demo">interactive demo</Link>. The demo runs on fictional example data and nothing you type leaves your browser.
     </p>
   );
 }
@@ -143,7 +143,7 @@ export function Shot({
 export function FixtureNote() {
   return (
     <p className="fixture-note">
-      Example data — a fictional sample workspace (Garden Renovation, Book Club, Language Practice, Home Studio). No real
+      Example data. A fictional sample workspace (Garden Renovation, Book Club, Language Practice, Home Studio). No real
       person&apos;s tasks appear on this site.
     </p>
   );
@@ -241,7 +241,7 @@ export function MiniMatrix({ ws }: { ws: Workspace }) {
         {cells.map((cell) => {
           const tasks = ws.tasks.filter((t) => quadrant(t) === cell.id);
           return (
-            <section className="mini-cell" key={cell.id} aria-label={`${cell.label} — ${cell.sub}`}>
+            <section className="mini-cell" key={cell.id} aria-label={`${cell.label} , ${cell.sub}`}>
               <h3>
                 <span className={`quad-dot quad-dot-${cell.id}`} aria-hidden="true" /> {cell.label}{' '}
                 <span className="mini-count">({tasks.length})</span>
@@ -264,7 +264,7 @@ export function MiniMatrix({ ws }: { ws: Workspace }) {
         })}
       </div>
       <p className="mini-note">
-        {ws.tasks.filter((t) => quadrant(t) === 'none').length} example task(s) are not yet classified — they sit outside
+        {ws.tasks.filter((t) => quadrant(t) === 'none').length} example task(s) are not yet classified. They sit outside
         the four quadrants until you answer the two questions (important? urgent?) for them.
       </p>
     </div>

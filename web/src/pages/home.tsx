@@ -148,7 +148,7 @@ export function HomePage() {
         <h2 id="home-limits">What it does not do</h2>
         <p>{HONEST_LIMITS_LINE}</p>
         <p>
-          Reminders work inside the app only — there are no push reminders. There is no way to share a board or assign work to
+          Reminders work inside the app only. There are no push reminders. There is no way to share a board or assign work to
           someone else, and no calendar time-blocking. What the app does, it does for one person and their day.
         </p>
       </section>
@@ -176,7 +176,7 @@ export function HomePage() {
 
       <p className="page-scope">
         {BRAND_NAME} is a personal task board for one person, built to be calm and fast. You can{' '}
-        <a href={APP_URL}>create an account or sign in</a> in the app, or try the demo on this site — it runs on fictional example
+        <a href={APP_URL}>create an account or sign in</a> in the app, or try the demo on this site. It runs on fictional example
         data, and nothing you type into it leaves your browser. Free is $0 forever; Pro is $6 a month or $48 a year with a 14-day
         trial, and nothing is charged until billing is switched on.
       </p>
