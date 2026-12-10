@@ -4,8 +4,8 @@
 // changes (the class's `nav()` reset it on every navigation).
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { PROJECT_STATES, STATUSES, progress, quadrant, today } from '../../domain.mjs';
-import type { Project, Section, Status, Task } from '../../schema.js';
+import { PROJECT_STATES, STATUSES, progress, quadrant, safeUrl, today } from '../../domain.mjs';
+import type { Project, Resource, Section, Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
 import { Button, Field, Select, Tabs } from '../../components/ui/index.js';
@@ -13,9 +13,11 @@ import { ProjectMenu, TaskMenu } from '../../components/Menus.js';
 import { EmptyState, LinkRow } from '../../components/rows.js';
 import { dateLabel, labelQ, pretty } from '../../components/format.js';
 
+// Light-theme pass: the row used to print the project's own name as its
+// subtitle on the project's own page, which told the reader nothing and
+// doubled the height of every row. The row is one line now.
 function TaskRow({ task: t }: { task: Task }) {
-  const { data, move, openDetail, askDelete } = useAxis();
-  const p = data.projects.find((x) => x.id === t.projectId);
+  const { move, openDetail, askDelete } = useAxis();
   const q = quadrant(t);
   return (
     <div className="task-row">
@@ -27,12 +29,40 @@ function TaskRow({ task: t }: { task: Task }) {
       />
       <button className="row-title" onClick={() => openDetail(t.id)} dir="auto">
         {t.title}
-        <small>{p?.name || 'Personal'}</small>
       </button>
       {q !== 'none' ? <span className={`priority-pill ${q}`}>{labelQ(q)}</span> : null}
       <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />
       {t.due ? <span className="date-meta">{dateLabel(t.due)}</span> : null}
       <TaskMenu task={t} onOpen={openDetail} onDelete={askDelete} />
+    </div>
+  );
+}
+
+// The sidebar's link list shows where a link goes, not the whole URL: the
+// drawer keeps the full-URL LinkRow, this compact variant is local to the
+// project page so the shared row stays untouched.
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+function ContextLink({ link }: { link: Resource }) {
+  const url = safeUrl(link.url);
+  return (
+    <div className="context-link">
+      <Icon name="link" size={14} />
+      {url ? (
+        <a href={url} target="_blank" rel="noopener noreferrer" title={link.title}>
+          <strong>{link.title}</strong>
+          <small>{hostOf(url)}</small>
+        </a>
+      ) : (
+        <span>{link.title}</span>
+      )}
+      {url ? <Icon name="external" size={12} /> : null}
     </div>
   );
 }
@@ -58,37 +88,37 @@ export function ProjectPage() {
             <h3>{section?.name || 'Unsectioned'}</h3>
             <small>{`${items.filter((t) => t.status === 'done').length} / ${items.length} complete`}</small>
           </div>
+          {/* The section's own controls read as one quiet cluster: move,
+              rename, remove, then the section's add. */}
           {section ? (
-            <Button className="text-button" onClick={() => openModal({ type: 'section', projectId: p.id, id: section.id, name: section.name })}>
-              Rename
-            </Button>
-          ) : null}
-          {section ? (
-            <Button
-              className="icon-button"
-              ariaLabel={`Move ${section.name} up`}
-              disabled={sectionIndex === 0}
-              onClick={() => moveSection(p.id, section.id, -1)}
-            >
-              ↑
-            </Button>
-          ) : null}
-          {section ? (
-            <Button
-              className="icon-button"
-              ariaLabel={`Move ${section.name} down`}
-              disabled={sectionIndex === p.sections.length - 1}
-              onClick={() => moveSection(p.id, section.id, 1)}
-            >
-              ↓
-            </Button>
-          ) : null}
-          {section ? (
-            <Button className="text-button" onClick={() => openModal({ type: 'section-remove', projectId: p.id, id: section.id, name: section.name })}>
-              Remove
-            </Button>
-          ) : null}
-          <Button className="icon-button" icon="plus" ariaLabel="Add section task" onClick={() => openCapture('backlog', p.id, section?.id || null, false)} />
+            <div className="section-tools">
+              <Button
+                className="icon-button"
+                ariaLabel={`Move ${section.name} up`}
+                disabled={sectionIndex === 0}
+                onClick={() => moveSection(p.id, section.id, -1)}
+              >
+                ↑
+              </Button>
+              <Button
+                className="icon-button"
+                ariaLabel={`Move ${section.name} down`}
+                disabled={sectionIndex === p.sections.length - 1}
+                onClick={() => moveSection(p.id, section.id, 1)}
+              >
+                ↓
+              </Button>
+              <Button className="text-button" onClick={() => openModal({ type: 'section', projectId: p.id, id: section.id, name: section.name })}>
+                Rename
+              </Button>
+              <Button className="text-button danger" onClick={() => openModal({ type: 'section-remove', projectId: p.id, id: section.id, name: section.name })}>
+                Remove
+              </Button>
+              <Button className="icon-button add-section-task" icon="plus" ariaLabel="Add section task" onClick={() => openCapture('backlog', p.id, section.id, false)} />
+            </div>
+          ) : (
+            <Button className="icon-button add-section-task" icon="plus" ariaLabel="Add section task" onClick={() => openCapture('backlog', p.id, null, false)} />
+          )}
         </div>
         {items
           .sort((a, b) => a.order - b.order)
@@ -112,19 +142,28 @@ export function ProjectPage() {
           <span className="project-glyph large">
             <Icon name="folder" size={28} />
           </span>
-          <div>
+          <div className="project-hero-text">
             <p className="eyebrow accent">PROJECT WORKSPACE</p>
-            <h1>{p.name}</h1>
+            {/* The status sits beside the heading, not inside it: the
+                heading's accessible name stays exactly the project name. */}
+            <div className="project-hero-title">
+              <h1>{p.name}</h1>
+              <span className="state-pill">{pretty(p.status)}</span>
+            </div>
             <p className="subtitle">{p.description || 'Add a purpose to your project.'}</p>
           </div>
         </div>
         <div className="page-actions">
-          <Button
-            className="button"
-            icon="star"
-            ariaLabel="Toggle favorite"
+          <button
+            type="button"
+            className={`button favorite-toggle ${p.favorite ? 'is-on' : ''}`}
+            aria-pressed={!!p.favorite}
+            aria-label="Toggle favorite"
+            title="Toggle favorite"
             onClick={() => patchProject(p.id, { favorite: !p.favorite }, p.favorite ? 'Removed favorite' : 'Project favorited')}
-          />
+          >
+            <Icon name="star" />
+          </button>
           <Button
             className="button"
             onClick={() =>
@@ -215,7 +254,7 @@ export function ProjectPage() {
             </Button>
           </div>
           {p.links.slice(0, 3).map((l) => (
-            <LinkRow key={l.id} link={l} />
+            <ContextLink key={l.id} link={l} />
           ))}
           {!p.links.length ? <p className="muted">No resources yet.</p> : null}
         </aside>
