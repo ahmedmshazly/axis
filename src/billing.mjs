@@ -29,9 +29,12 @@
 // - Paddle: OFFICIAL (developer.paddle.com/webhooks/about/
 //   signature-verification) — `Paddle-Signature: ts=…;h1=…`, HMAC-SHA256
 //   (hex) over `{ts}:{rawBody}` with the notification-destination
-//   secret. Paddle's SDKs reject stale timestamps; the exact tolerance
-//   is NOT published — we use 300 s and the sandbox truth test (Slice D)
-//   must confirm it (U-9 signature scheme VERIFIED; tolerance UNPINNED).
+//   secret. The timestamp tolerance IS published as a 5-second SDK
+//   default; manual verification is only told it "may like to" check.
+//   Our 300 s default is a deliberate leniency vs the SDK default, to
+//   be confirmed against a real sandbox delivery in Slice D (a 5 s
+//   window would reject legitimately delayed deliveries). U-9 signature
+//   scheme VERIFIED; tolerance handling UNPINNED for manual verification.
 //
 // A self-consistent unit test is NOT proof that a verifier matches a
 // real delivery: the truth test for each provider is a real sandbox
