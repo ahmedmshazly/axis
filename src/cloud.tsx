@@ -96,10 +96,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   try {
     storedTheme = localStorage.getItem('axis.theme');
   } catch {
-    /* private mode: stay dark */
+    /* private mode: keep the default theme */
   }
   const authTheme =
-    storedTheme === 'light' || (storedTheme === 'system' && !!window.matchMedia?.('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    storedTheme === 'dark' || (storedTheme === 'system' && !window.matchMedia?.('(prefers-color-scheme: light)').matches) ? 'dark' : 'light';
   document.documentElement.dataset.theme = authTheme;
   const markSrc = authTheme === 'light' ? '/brand/logomark-light.svg' : '/brand/logomark-dark.svg';
 

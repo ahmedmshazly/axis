@@ -16,11 +16,13 @@ test('theme System follows the OS live value', () => {
   assert.equal(resolveTheme('system', false), 'dark');
 });
 
-test('theme falls back to dark for missing or invalid stored values', () => {
-  assert.equal(resolveTheme(null, true), 'dark');
-  assert.equal(resolveTheme(undefined, true), 'dark');
-  assert.equal(resolveTheme('', true), 'dark');
-  assert.equal(resolveTheme('sepia', true), 'dark');
+test('theme falls back to light for missing or invalid stored values', () => {
+  // D-129: light is the product default, so a fresh install opens light whatever the OS says.
+  assert.equal(resolveTheme(null, true), 'light');
+  assert.equal(resolveTheme(null, false), 'light');
+  assert.equal(resolveTheme(undefined, true), 'light');
+  assert.equal(resolveTheme('', false), 'light');
+  assert.equal(resolveTheme('sepia', true), 'light');
   assert.deepEqual(THEMES, ['dark', 'light', 'system']);
   assert.equal(isValidTheme('system'), true);
   assert.equal(isValidTheme('sepia'), false);
