@@ -142,8 +142,8 @@ test('archive task Delete is behind the §3.29 confirmation: Cancel keeps, confi
   await page.getByRole('button', { name: 'Delete Doomed task', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Delete "Doomed task"?' }).first()).toBeVisible();
-  await expect(page.getByRole('alertdialog')).toContainText("can't be undone");
-  await expect(page.getByRole('alertdialog')).toContainText('restorable only from a backup');
+  await expect(page.getByRole('alertdialog')).toContainText('Undo is in the message that appears next');
+  await expect(page.getByRole('alertdialog')).toContainText('permanently deleted');
   expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Cancel');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
@@ -227,9 +227,9 @@ test('F-11: footer counts are live — no stale sample-data claim after clearing
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
-  await page.getByRole('checkbox', { name: /I understand this can't be undone/ }).check();
+  await page.getByRole('checkbox', { name: /I understand this deletes everything here/ }).check();
   await page.getByRole('button', { name: 'Clear sample data', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Sample data cleared');
+  await expect(page.getByRole('status')).toContainText('Workspace cleared');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 active tasks');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 archived');
   await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('0');

@@ -73,8 +73,8 @@ test('delete task from drawer: confirmation names it, Cancel keeps it, confirm d
   await page.locator('.drawer-footer').getByRole('button',{name:'Delete',exact:true}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Delete "Tidy the garden shed"?'}).first()).toBeVisible();
-  await expect(page.getByRole('alertdialog')).toContainText("can't be undone");
-  await expect(page.getByRole('alertdialog')).toContainText('restorable only from a backup');
+  await expect(page.getByRole('alertdialog')).toContainText('Undo is in the message that appears next');
+  await expect(page.getByRole('alertdialog')).toContainText('permanently deleted');
   expect(await page.evaluate(()=>document.activeElement?.textContent)).toBe('Cancel');
   await page.getByRole('button',{name:'Cancel',exact:true}).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
