@@ -329,6 +329,10 @@ test.describe('G-04 cloud (live only)', () => {
   // against the new home: the region is live, no refusal copy appears, and
   // no error banner interrupts the edit.
   await expect(page.getByTestId('workspace-footer')).toHaveAttribute('aria-live', 'polite');
+  // Presence, not just absence: while the write is in flight the live region
+  // must carry the words a person hears. Assert the words themselves, not a
+  // class or a role, because the words are what reaches the person.
+  await expect(page.getByTestId('workspace-footer')).toContainText('Saving to cloud');
   await expect(page.getByTestId('workspace-footer')).not.toContainText('A cloud write is pending');
   await expect(page.locator('.error-banner')).toHaveCount(0);
   await expect(page.locator('.drawer')).toBeVisible();
