@@ -32,7 +32,7 @@ test('local mode shows the honest no-account state and local usage', async ({ pa
 
 test('Billing is honestly not yet available — no fake invoices or payment methods', async ({ page }) => {
   const billing = page.locator('section', { has: page.getByRole('heading', { name: 'Billing', exact: true }) });
-  await expect(billing).toContainText('Billing is not available yet — billing connects in Phase 7 (sandbox).');
+  await expect(billing).toContainText('Billing is in sandbox testing — no live billing yet.');
   await expect(billing).toContainText('No payment method is stored and no invoices exist.');
   await expect(billing.locator('table')).toHaveCount(0);
 });
