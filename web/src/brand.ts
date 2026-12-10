@@ -12,6 +12,14 @@
 export const BRAND_NAME = 'axis.';
 export const BRAND_TAGLINE = 'Work with direction';
 
+// Canonical app URL (Phase 5, D-99): accounts now exist in the app, so
+// the site links here for "Sign in" and "Create an account". The site
+// itself is not deployed yet, so this is launch copy, not a live promise —
+// the wording around the link stays honest about the product state
+// (accounts can be created in the app; pricing/billing remain a proposal,
+// D-69).
+export const APP_URL = 'https://axis.ahmdmshazly.me/';
+
 // Value proposition (BRAND_GUIDELINES.md §1): a line to be tested, not a
 // proven claim (D-03). It describes the capture → sort → focus loop that
 // the shipped build does.

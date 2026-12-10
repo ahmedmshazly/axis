@@ -1,40 +1,42 @@
 import { Link } from 'react-router-dom';
-import { BRAND_NAME } from '../brand.js';
+import { APP_URL, BRAND_NAME } from '../brand.js';
 import { CtaRow, Lede, PageShell } from './shared.js';
 
-// Getting started — honest about the state of things: public sign-up is
-// not open yet (the customer platform is Phase 5). What a visitor CAN do
-// now is the interactive demo; the loop is explained as numbered steps
-// with links to the feature pages and the demo. No "create your account"
-// step that implies live sign-up.
+// Getting started (Phase 5, D-99): accounts now exist in the app, so the
+// page leads with "Create an account" linking to the app URL instead of
+// the old "no public sign-up yet" claim. The wording stays honest about
+// the product state: accounts can be created in the app; pricing and
+// billing remain a proposal (D-69), and the interactive demo is still the
+// way to try the product without an account.
 
 export function GettingStartedPage() {
   return (
     <PageShell
       title="Getting started"
-      description="Start with axis. in minutes: capture your first task, sort it, and focus on one next step."
+      description="Start with axis. in minutes: create an account, capture your first task, sort it, and focus on one next step."
       heading="Getting started"
     >
       <Lede>
-        The shortest path into {BRAND_NAME} takes a few minutes — and it starts in the demo, because there is no public sign-up yet.
+        The shortest path into {BRAND_NAME} takes a few minutes — create an account, capture your first task, sort it, and focus on
+        one next step.
       </Lede>
 
-      <h2>First, the honest part</h2>
+      <h2>Create your account</h2>
       <p>
-        Public sign-up is not open. {BRAND_NAME} is a personal app that is being turned into a commercial product, and the customer
-        platform that would let you create an account is the next phase of work, not something that exists today. So there is no
-        &ldquo;create your account&rdquo; step on this page, and nothing here will ask you for an email address.
+        <a href={APP_URL}>Create an account in the app</a> — sign in with email or Google, and your workspace is yours from the first
+        capture. Creating an account is free. Pricing and billing are still a proposal, not final terms — see{' '}
+        <Link to="/pricing">Pricing</Link> — and no payment is taken.
       </p>
       <p>
-        What you <em>can</em> do right now is the <Link to="/demo">interactive demo</Link>: the fictional example workspace (Garden
-        Renovation, Book Club, Language Practice, Home Studio) running in your browser, with no account and nothing you type leaving
-        your browser. The steps below are the same steps in the demo.
+        If you would rather try the product before creating an account, the <Link to="/demo">interactive demo</Link> is still there: the
+        fictional example workspace (Garden Renovation, Book Club, Language Practice, Home Studio) running in your browser, with no
+        account and nothing you type leaving your browser. The steps below are the same steps in the demo.
       </p>
 
       <h2>The loop, step by step</h2>
       <ol>
         <li>
-          <strong>Capture one thing.</strong> Open the demo and put the first thing on your mind into the{' '}
+          <strong>Capture one thing.</strong> Open the app and put the first thing on your mind into the{' '}
           <Link to="/features/inbox">Inbox</Link>. Do not file it, do not prioritise it yet — just catch it. Capture takes seconds;
           that is the point.
         </li>
@@ -63,12 +65,11 @@ export function GettingStartedPage() {
         </li>
       </ol>
 
-      <h2>After the demo</h2>
+      <h2>After your first session</h2>
       <p>
         That is the whole loop, and there is nothing hidden behind it: no second app to install, no settings maze to get through first.
-        When public sign-up opens, the same steps will be the first-run experience — capture, sort, focus — with the same board. Until
-        then, the demo is the product as it stands, and the <Link to="/tour">guided tour</Link> walks the loop one screen at a time if
-        you would rather watch than click.
+        A new account opens on the same steps — capture, sort, focus — with a short getting-started checklist on the board until each
+        step is done. The <Link to="/tour">guided tour</Link> walks the loop one screen at a time if you would rather watch than click.
       </p>
       <p>
         If you have a question the demo does not answer, the <Link to="/faq">frequently asked questions</Link> cover price, data,

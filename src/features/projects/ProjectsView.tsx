@@ -11,9 +11,10 @@ import { Button } from '../../components/ui/index.js';
 import { ProjectMenu } from '../../components/Menus.js';
 import { PageTitle } from '../../components/rows.js';
 import { pluralize, pretty } from '../../components/format.js';
+import { TemplatePicker } from '../onboarding/TemplatePicker.js';
 
 export function ProjectsView() {
-  const { data, openModal } = useAxis();
+  const { data, openModal, navigateTo } = useAxis();
   return (
     <div className="page">
       <PageTitle
@@ -26,6 +27,11 @@ export function ProjectsView() {
           </Button>
         }
       />
+      <div className="projects-templates">
+        {/* Phase 5 (§14): templates are also applicable here. Applying one
+            navigates to the new project, like creating a project does. */}
+        <TemplatePicker onApplied={(p) => navigateTo(`/projects/${p.id}`)} />
+      </div>
       <div className="project-grid">
         {data.projects
           .filter((p) => p.status !== 'archived')

@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 // *Impl files, never @radix-ui/* directly. Button's .button styling comes
 // from the shared src/styles/buttons.css imported in main.tsx.
 import { Button } from '../../src/components/ui/index.js';
-import { BRAND_NAME, BRAND_TAGLINE, HONEST_LIMITS_LINE } from './brand.js';
+import { BRAND_NAME, BRAND_TAGLINE, APP_URL, HONEST_LIMITS_LINE } from './brand.js';
 import { THEME_KEY, THEMES, isValidTheme, resolveTheme, type StoredTheme } from './theme.js';
 
 const PRIMARY_NAV: Array<{ to: string; label: string }> = [
@@ -96,6 +96,12 @@ export function SiteLayout() {
               {item.label}
             </NavLink>
           ))}
+          {/* Phase 5 (D-99): accounts exist in the app now — the nav links
+              to the app for sign-in instead of claiming there is no
+              sign-up yet (D-66, superseded for sign-in by Phase 5). */}
+          <a className="site-nav-link" href={APP_URL}>
+            Sign in
+          </a>
         </nav>
         <div className="site-header-actions">
           <Button className="button" onClick={cycleTheme} ariaLabel={`Theme: ${theme}. Activate to switch theme.`} title={`Theme: ${theme}`}>
@@ -121,6 +127,7 @@ export function SiteLayout() {
           <Link to="/getting-started">Getting started</Link>
           <Link to="/changelog">Changelog</Link>
           <Link to="/security">Security</Link>
+          <a href={APP_URL}>Sign in</a>
         </nav>
       ) : null}
       <main id="main" className="site-main">
@@ -143,8 +150,8 @@ export function SiteLayout() {
         <p className="site-footer-limits">{HONEST_LIMITS_LINE}</p>
         <p className="site-footer-note">
           {BRAND_NAME} is a personal task board for one person. Pricing on this site is a proposal, not a final price — see{' '}
-          <Link to="/pricing">Pricing</Link>. There is no sign-up yet: the way to try {BRAND_NAME} today is the{' '}
-          <Link to="/demo">interactive demo</Link>.
+          <Link to="/pricing">Pricing</Link>. <a href={APP_URL}>Create an account or sign in</a> in the app, or try the{' '}
+          <Link to="/demo">interactive demo</Link> first.
         </p>
       </footer>
     </div>

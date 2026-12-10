@@ -286,6 +286,96 @@
   right:10px;
 }
 
+.first-run-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-start;
+  gap:12px;
+}
+
+/* Phase 5 (§14): the getting-started checklist — cloud new accounts
+   only. A step is done exactly when the live workspace satisfies it; the
+   mark is a plain checkmark in a circle, empty until done. */
+.first-run-checklist-label {
+  font-size:11px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--muted);
+  margin-bottom:8px;
+}
+
+.first-run-checklist {
+  list-style:none;
+  margin:0 0 12px;
+  padding:0;
+  display:grid;
+  gap:6px;
+}
+
+.first-run-checklist li {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:13px;
+  color:var(--muted);
+}
+
+.first-run-checklist li.done {
+  color:var(--text);
+}
+
+.checklist-mark {
+  flex:none;
+  width:18px;
+  height:18px;
+  border:1px solid var(--border);
+  border-radius:50%;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:12px;
+  line-height:1;
+  color:var(--accent);
+}
+
+.first-run-checklist li.done .checklist-mark {
+  border-color:var(--accent);
+}
+
+/* Phase 5 (§14): template picker — a disclosure whose options read as
+   small cards, not a menu. */
+.template-picker {
+  display:inline-block;
+}
+
+.template-list {
+  display:grid;
+  gap:8px;
+  margin-top:8px;
+}
+
+.template-option {
+  display:grid;
+  gap:2px;
+  text-align:left;
+  padding:10px 12px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  cursor:pointer;
+  color:var(--text);
+  font:inherit;
+}
+
+.template-option:hover {
+  border-color:var(--accent);
+}
+
+.template-option span {
+  font-size:13px;
+  color:var(--muted);
+}
+
 .board-empty p {
   margin:0 0 12px;
 }
