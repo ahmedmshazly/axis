@@ -130,7 +130,9 @@ export function SiteLayout() {
           <a href={APP_URL}>Sign in</a>
         </nav>
       ) : null}
-      <main id="main" className="site-main">
+      {/* The home page carries screenshots at full width, so its main column is
+          wider than the reading measure every other page uses. */}
+      <main id="main" className={location.pathname === '/' ? 'site-main site-main--wide' : 'site-main'}>
         <Outlet />
       </main>
       <footer className="site-footer">

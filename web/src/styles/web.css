@@ -346,34 +346,202 @@ button:focus-visible {
   padding-left: 12px;
 }
 
-.home-kicker {
+/* ---- Home page: its own canvas, type scale and section rhythm ----
+
+   Content pages keep the 760px reading measure; the home page needs room for
+   screenshots that can actually be read, so SiteLayout widens the main column
+   on that route only and the rules below set a scale to match: a hero that
+   fills the first screen, sections that alternate between paper and a tonal
+   panel, and one heading size that steps down through the page. */
+
+.site-main--wide {
+  max-width: 1120px;
+  padding: 0 24px;
+}
+
+.page-home {
+  --home-h2: clamp(1.75rem, 2.2vw, 2.25rem);
+  --home-measure: 60ch;
+  padding-bottom: 56px;
+}
+
+/* Hero: kicker, headline, lede, actions, then the board at full canvas width. */
+.hero {
+  padding: 56px 0 0;
+}
+
+.hero-kicker,
+.section-eyebrow {
   font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--accent);
-  margin-bottom: 8px;
+  margin: 0 0 14px;
 }
 
-.home-lede {
-  font-size: 20px;
-  line-height: 1.5;
+.hero-title {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  margin: 0 0 20px;
+  max-width: 16ch;
+  text-wrap: balance;
 }
 
-.home-actions {
+.hero-lede {
+  font-size: clamp(1.0625rem, 1.35vw, 1.3125rem);
+  line-height: 1.55;
+  color: var(--muted);
+  max-width: 52ch;
+  margin: 0 0 28px;
+}
+
+.hero-actions {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  margin: 24px 0;
+  align-items: center;
+  margin: 0 0 44px;
 }
 
-.home-cta {
+.hero-actions .button {
+  min-height: 46px;
+  padding: 0 22px;
+  font-size: 15px;
+}
+
+.hero-cta {
   text-decoration: none;
 }
 
-.home-loop {
-  padding-left: 20px;
-  margin: 24px 0;
-  display: grid;
-  gap: 12px;
+.hero .shot {
+  margin: 0;
 }
+
+/* A section on paper, or a section in a tonal panel: two weights, alternating. */
+.home-section {
+  margin: 72px 0 0;
+}
+
+.home-band {
+  background: var(--sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 40px;
+  margin: 72px 0 0;
+}
+
+.page-home h2 {
+  font-size: var(--home-h2);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  margin: 0 0 12px;
+  max-width: 24ch;
+}
+
+.section-lede {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: var(--home-measure);
+  margin: 0 0 32px;
+}
+
+.band-note {
+  color: var(--muted);
+  max-width: var(--home-measure);
+  margin: 24px 0 0;
+}
+
+/* The loop: three steps on one line, each carrying a rule above it. */
+.loop-grid {
+  list-style: none;
+  padding: 0;
+  margin: 32px 0 0;
+  display: grid;
+  gap: 28px;
+  grid-template-columns: 1fr;
+}
+
+.loop-step {
+  border-top: 2px solid var(--accent);
+  padding-top: 16px;
+}
+
+.loop-num {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+.loop-step strong {
+  display: block;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+
+.loop-step p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  max-width: 40ch;
+}
+
+@media (min-width: 760px) {
+  .loop-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+  }
+}
+
+/* Home screenshots: full canvas width, one after another. */
+.page-home .shot {
+  margin: 32px 0 0;
+}
+
+.page-home .shot img {
+  border-radius: var(--radius-xl);
+}
+
+.page-home .shot figcaption {
+  font-size: 13px;
+}
+
+/* The workspace capture and the phone capture share a row: the wide one keeps
+   the canvas, the phone keeps its own narrow column. */
+.shot-pair {
+  display: grid;
+  gap: 32px;
+  grid-template-columns: 1fr;
+  margin-top: 40px;
+}
+
+.shot-pair .shot {
+  margin: 0;
+}
+
+.shot-phone p {
+  color: var(--muted);
+  max-width: 32ch;
+  margin: 0 0 20px;
+}
+
+.shot-phone .shot img {
+  max-width: 320px;
+}
+
+@media (min-width: 820px) {
+  .shot-pair {
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* Feature cards: two columns on desktop, one column on narrow screens. */
 
 .site-footer {
   border-top: 1px solid var(--border);
@@ -476,16 +644,6 @@ button:focus-visible {
 }
 
 /* ---- Phase 4 pages agent A: home / features / tour / demo ---- */
-
-.home-section {
-  margin: 40px 0;
-}
-
-.home-section h2 {
-  font-size: 24px;
-  line-height: 1.3;
-  margin: 0 0 12px;
-}
 
 /* Feature cards: two columns on desktop, one column on narrow screens. */
 .feature-grid {
@@ -709,6 +867,53 @@ button:focus-visible {
   margin-bottom: 0;
 }
 
+/* On the home page the limits panel is a section, not a footnote. */
+.page-home .limits-box {
+  padding: 32px 36px;
+  border-left-width: 1px;
+  border-color: var(--border);
+  border-top: 2px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+
+.page-home .limits-box h2 {
+  font-size: var(--home-h2);
+  line-height: 1.15;
+  margin: 0 0 12px;
+}
+
+.page-home .limits-box p {
+  color: var(--muted);
+  max-width: var(--home-measure);
+}
+
+.page-home .feature-grid {
+  gap: 16px;
+  margin: 32px 0 0;
+}
+
+.page-home .feature-card {
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+
+.page-home .feature-card h3 {
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+
+.page-home .feature-card p {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0;
+}
+
+.home-closing .hero-actions {
+  margin: 24px 0 0;
+}
+
 .see-also {
   margin: 32px 0 0;
 }
@@ -910,37 +1115,4 @@ button:focus-visible {
   font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
-}
-.shot-row {
-  display: grid;
-  gap: 20px;
-  grid-template-columns: 1fr;
-}
-@media (min-width: 760px) {
-  .shot-row {
-    grid-template-columns: repeat(3, 1fr);
-    align-items: start;
-  }
-}
-.shot-row .shot {
-  margin-top: 0;
-}
-
-/* A phone capture is narrow and tall, so it gets its own column beside a line
-   of copy instead of squeezing into the three-across row above. */
-.shot-phone {
-  display: grid;
-  gap: 20px;
-  grid-template-columns: 1fr;
-  margin-top: 28px;
-  align-items: start;
-}
-.shot-phone .shot {
-  margin-top: 0;
-  max-width: 320px;
-}
-@media (min-width: 760px) {
-  .shot-phone {
-    grid-template-columns: minmax(0, 1fr) 320px;
-  }
 }
