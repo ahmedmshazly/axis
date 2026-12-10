@@ -26,8 +26,8 @@ export function PricingPage() {
       </div>
 
       <Lede>
-        The shape is freemium, as the category works: a free tier that covers a real working week, and one flat solo paid tier. There is
-        no team plan, and no per-seat pricing — {BRAND_NAME} is a personal board for one person.
+        The free plan costs nothing and covers a real working week. Pro is $6 a month or $48 a year if you want the higher limits. There
+        is one paid plan, no team plan, and no per-person pricing: {BRAND_NAME} is a board for one person.
       </Lede>
 
       <h2>The two plans</h2>
@@ -37,8 +37,7 @@ export function PricingPage() {
       <p className="price-note">No card required. No trial clock. No ads.</p>
       <p>
         Free covers a real working set, not a demo: <strong>5 projects</strong> and <strong>200 active tasks</strong>. Those caps are not
-        yet enforced in the app. If measured usage shows a normal solo workspace runs past 200 tasks, the cap has to rise: a cap a normal
-        user hits in week one is crippleware, and crippleware does not convert, it churns.
+        yet enforced in the app, so today you get the whole product either way.
       </p>
 
       <h3>Pro</h3>
