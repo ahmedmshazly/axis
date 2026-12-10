@@ -1,14 +1,35 @@
+// Shared building blocks for the Phase 4 public website pages.
+// Agent A blocks (home, features, tour, demo): mini-renders are
+// presentational and read-only, built from the fictional fixture workspace
+// in `../../src/domain.mjs` (Garden Renovation, Book Club, Language
+// Practice, Home Studio; example.com links only). No real workspace data
+// appears here. Agent B blocks (solutions, pricing, about, getting-started,
+// FAQ, changelog, security): PageShell, Lede, LoopLine, CtaRow, NotForYou.
+//
+// Copy rules (BRAND_GUIDELINES §§5.2/7, coordinator brief): no fabricated
+// social proof, every capability named exists in Phase 3, no team /
+// integration / mobile-app claims, no banned superlative or AI wording.
+// Priority is always a label with its colour, never colour alone.
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Seo } from '../Seo.js';
-import { BRAND_NAME } from '../brand.js';
+import { BRAND_NAME, HONEST_LIMITS_LINE } from '../brand.js';
+import {
+  QUADRANTS,
+  STATUSES,
+  fixtureWorkspace,
+  focus,
+  quadrant,
+} from '../../../src/domain.mjs';
+import type { Project, Task, Workspace } from '../../../src/schema.js';
 
-// Shared shell for the Phase 4 pages-B routes (solutions, pricing, about,
-// getting-started, FAQ, changelog, security). Same contract as the scaffold
-// PageShell in pages.tsx: correct <h1>, correct SEO, no legal links, no
-// fabricated claims. Copy rules (BRAND_GUIDELINES.md §7): every capability
-// named must exist in the shipped Phase 3 build; no team, integration,
-// mobile-app or automated-scheduling claims; pricing figures only as the
-// Phase 1 proposal, labelled as such.
+export type { Project, Task, Workspace };
+
+export function useFixture(): Workspace {
+  // The fixture is deterministic per load (due dates are offsets from
+  // today), so memoise one copy per page mount.
+  return useMemo(() => fixtureWorkspace(), []);
+}
 
 export function PageShell({
   title,
@@ -74,5 +95,181 @@ export function NotForYou({ items }: { items: string[] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** The fixture-data note shown next to every mini-render. */
+export function FixtureNote() {
+  return (
+    <p className="fixture-note">
+      Example data — a fictional sample workspace (Garden Renovation, Book Club, Language Practice, Home Studio). No real
+      person&apos;s tasks appear on this site.
+    </p>
+  );
+}
+
+/** Quadrant label + colour dot. The label is always present: priority is
+    never shown as colour alone. */
+export function QuadrantChip({ q }: { q: string }) {
+  const found = QUADRANTS.find(([id]) => id === q);
+  const label = found ? found[1] : 'Unclassified';
+  const sub = found ? found[2] : 'Not yet classified';
+  return (
+    <span className="quad-chip">
+      <span className={`quad-dot quad-dot-${q}`} aria-hidden="true" />
+      {label} <span className="quad-chip-sub">({sub})</span>
+    </span>
+  );
+}
+
+export function quadrantOf(t: Task): string {
+  return quadrant(t);
+}
+
+function projectOf(ws: Workspace, t: Task): Project | undefined {
+  return ws.projects.find((p) => p.id === t.projectId);
+}
+
+export function projectNameOf(ws: Workspace, t: Task): string {
+  return projectOf(ws, t)?.name ?? 'No project';
+}
+
+/** One fixture task as a single line: title, project, quadrant, due date. */
+export function TaskLine({ ws, t }: { ws: Workspace; t: Task }) {
+  return (
+    <li className="mini-task">
+      <span className={t.status === 'done' ? 'mini-task-done' : undefined}>{t.title}</span>{' '}
+      <span className="mini-task-meta">
+        {projectNameOf(ws, t)}
+        {t.due ? ` · Due ${t.due}` : ''}
+      </span>{' '}
+      <QuadrantChip q={quadrantOf(t)} />
+    </li>
+  );
+}
+
+export function TaskList({ ws, tasks }: { ws: Workspace; tasks: Task[] }) {
+  if (tasks.length === 0) return <p className="mini-empty">Nothing here in the example workspace.</p>;
+  return (
+    <ul className="mini-list">
+      {tasks.map((t) => (
+        <TaskLine key={t.id} ws={ws} t={t} />
+      ))}
+    </ul>
+  );
+}
+
+/** Mini board: the five fixed status columns with the fixture tasks. */
+export function MiniBoard({ ws }: { ws: Workspace }) {
+  return (
+    <div className="mini-board" aria-label="Example board">
+      {STATUSES.map(([value, label]) => {
+        const tasks = ws.tasks.filter((t) => t.status === value && !t.inbox);
+        return (
+          <section className="mini-col" key={value} aria-label={label}>
+            <h3>
+              {label} <span className="mini-count">({tasks.length})</span>
+            </h3>
+            {tasks.length === 0 ? (
+              <p className="mini-empty">No example tasks.</p>
+            ) : (
+              <ul className="mini-list">
+                {tasks.map((t) => (
+                  <li className="mini-task" key={t.id}>
+                    <span className={t.status === 'done' ? 'mini-task-done' : undefined}>{t.title}</span>
+                    <span className="mini-task-meta"> · {projectNameOf(ws, t)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Mini Eisenhower matrix: four quadrants plus the unclassified tasks. */
+export function MiniMatrix({ ws }: { ws: Workspace }) {
+  const cells: Array<{ id: string; label: string; sub: string }> = QUADRANTS.filter(([id]) => id !== 'none').map(
+    ([id, label, sub]) => ({ id, label, sub }),
+  );
+  return (
+    <div>
+      <div className="mini-matrix" aria-label="Example Eisenhower matrix">
+        {cells.map((cell) => {
+          const tasks = ws.tasks.filter((t) => quadrant(t) === cell.id);
+          return (
+            <section className="mini-cell" key={cell.id} aria-label={`${cell.label} — ${cell.sub}`}>
+              <h3>
+                <span className={`quad-dot quad-dot-${cell.id}`} aria-hidden="true" /> {cell.label}{' '}
+                <span className="mini-count">({tasks.length})</span>
+              </h3>
+              <p className="mini-cell-sub">{cell.sub}</p>
+              {tasks.length === 0 ? (
+                <p className="mini-empty">No example tasks.</p>
+              ) : (
+                <ul className="mini-list">
+                  {tasks.map((t) => (
+                    <li className="mini-task" key={t.id}>
+                      {t.title}
+                      <span className="mini-task-meta"> · {projectNameOf(ws, t)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      <p className="mini-note">
+        {ws.tasks.filter((t) => quadrant(t) === 'none').length} example task(s) are not yet classified — they sit outside
+        the four quadrants until you answer the two questions (important? urgent?) for them.
+      </p>
+    </div>
+  );
+}
+
+/** Focus strip: the single next action the shipped Focus view picks, with
+    the reason derived from the task's real properties. */
+export function FocusStrip({ ws }: { ws: Workspace }) {
+  const picked = focus(ws.tasks, ws.projects);
+  const first = picked[0];
+  if (!first) return <p className="mini-empty">Nothing to focus on in the example workspace.</p>;
+  return (
+    <div className="focus-strip">
+      <p className="focus-strip-label">One next action</p>
+      <p className="focus-strip-title">{first.task.title}</p>
+      <p className="focus-strip-reason">
+        Why this one: {first.reason}. · {projectNameOf(ws, first.task)}
+      </p>
+    </div>
+  );
+}
+
+/** The honest-limits block that belongs on the same page as any feature
+    list or feature claim. */
+export function LimitsBox({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="limits-box" aria-labelledby="limits-heading">
+      <h2 id="limits-heading">What it does not do</h2>
+      <p>{HONEST_LIMITS_LINE}</p>
+      {children}
+    </section>
+  );
+}
+
+export function SeeAlso({ links }: { links: Array<{ to: string; label: string }> }) {
+  return (
+    <nav className="see-also" aria-label="Related pages">
+      <h2>See also</h2>
+      <ul>
+        {links.map((l) => (
+          <li key={l.to}>
+            <Link to={l.to}>{l.label}</Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
