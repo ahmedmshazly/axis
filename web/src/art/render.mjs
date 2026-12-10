@@ -244,11 +244,24 @@ write('hero-plate-phone.svg', wrap(heroSvg({
   entry: 'top',
 })));
 
+// The figures committed in web/public/art/figures are the art lane's final
+// pass, applied to the files themselves after he checked them at 390 (four
+// lanes not five, no strikethrough at phone size, the local card re-set). His
+// modules here are a step behind that pass, so this loop is kept for the day
+// the modules catch up: running it now writes the older drawings over the
+// final ones. Re-apply the final pass, or restore the folder from the kit,
+// after any run that regenerates figures.
 for (const name of DIAGRAM_NAMES) write(`figures/${name}.svg`, diagram(name, { palette: 'light' }));
 for (const name of SECTION_MARKS) write(`sections/${name}.svg`, sectionMark(name, { size: 24, colour: STATIC.light.ink }));
 for (const plate of plates) write(`covers/${plate.slug}.svg`, coverSvg(plate, { palette: 'light' }));
 
 const cards = routeCards();
+if (cards.length === 0) {
+  throw new Error(
+    'art: found no routes in web/src/routes.mjs, so no social cards would be written. ' +
+      'Refusing to finish: a card set that empties silently leaves every route unfurlable and nothing downstream can catch it.',
+  );
+}
 for (const card of cards) write(`og/${card.file}.svg`, ogSvg(card, { palette: 'light' }));
 
 fs.writeFileSync(path.join(out, 'manifest.json'), `${JSON.stringify(manifest(cards), null, 2)}\n`);
