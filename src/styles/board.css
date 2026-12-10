@@ -485,7 +485,10 @@
   box-shadow:var(--shadow-card);
   min-width:0;
   transition:border-color 120ms,transform 200ms var(--ease);
-  animation:card-in 200ms var(--ease) both;
+  /* No entrance animation here (docs/MOTION.md R4). It replayed on every
+     mount, so a moved card played an entrance on top of its travel and a
+     filter change replayed the whole board. Motion for a card that moves
+     comes from useFlip, once, from where the card actually was. */
 }
 
 .task-card:hover {

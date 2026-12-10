@@ -14,7 +14,14 @@
   padding:10px 12px;
   box-shadow:var(--shadow-overlay);
   font-size:12px;
-  animation:modal-in 200ms var(--ease);
+  animation:m-rise-in var(--m-arrive) var(--m-settle) both;
+}
+
+/* The countdown hairline pauses with the timer it shows: the app pauses on
+   hover and on focus, and the line follows the same two moments. */
+.toast:hover .m-timer,
+.toast:focus-within .m-timer {
+  animation-play-state:paused;
 }
 
 .toast>svg {

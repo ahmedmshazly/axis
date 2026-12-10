@@ -15,7 +15,7 @@
   border-radius:14px;
   box-shadow:var(--shadow-overlay);
   padding:20px;
-  animation:modal-in 200ms var(--ease) both;
+  animation:m-dialog-in var(--m-arrive) var(--m-settle) both;
   max-height:85dvh;
   overflow:auto;
 }

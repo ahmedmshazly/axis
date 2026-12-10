@@ -2,8 +2,11 @@
 
 Short. Read `docs/MOTION.md` for the rules; this is only what to type.
 
-The app is not wired. Everything below is the app lane's change, in its own
-files. Nothing in `web/src/motion/` needs editing to make it work.
+**Status: wired on branch `motion/app-wiring`** (the board, the drawer, the
+dialog, the scrim and the toast). What follows is what was done, so it can be
+checked rather than trusted, and so the app lane knows what to keep when it
+lands its own depth work on the same screens. Nothing in `web/src/motion/`
+needs editing to make it work.
 
 ## 1. Once, in the app entry
 

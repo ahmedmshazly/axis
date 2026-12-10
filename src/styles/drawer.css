@@ -12,7 +12,7 @@
   position:absolute;
   inset:0;
   background:var(--scrim);
-  animation:fade-in 200ms both;
+  animation:m-scrim-in var(--m-respond) linear both;
   cursor:default;
 }
 
@@ -25,7 +25,7 @@
   border-left:1px solid var(--border);
   height:100dvh;
   box-shadow:var(--shadow-overlay);
-  animation:drawer-in 300ms var(--ease) both;
+  animation:m-drawer-in var(--m-surface) var(--m-settle) both;
 }
 
 .drawer-header,.drawer-footer {
