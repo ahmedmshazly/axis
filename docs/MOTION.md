@@ -233,6 +233,9 @@ the compositor is not holding layers for the whole session.
 - A list that reorders, or a card that moves between two lists, uses `useFlip`
   from `web/src/motion/flip.js` and puts `data-flip-key` on each item. The DOM
   changes in the frame of the click; only the survivors move.
+- A path that replaces the board wholesale (undo, draft restore, import) calls
+  `captureNow()` before it commits, so a card that comes back travels instead of
+  appearing in place. `tests/e2e/motion.spec.js` is the guard.
 - A number that changes uses `Count`, never a hand-rolled ticker: it carries
   tabular figures and announces only the final value.
 - No em dashes in any text this language writes, including the bench.
