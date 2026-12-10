@@ -57,6 +57,12 @@
 
 /* Count caption above the table. It reads as the table's own label, not
    as a stray line under it, and the numerals never jitter on a change. */
+/* Archive keeps its count after the list, where it is a footer rather than a
+   caption; give that trailing count room above it instead of below. */
+.inbox-archive .list-count:last-child {
+  margin: 14px 2px 0;
+}
+
 .inbox-archive .list-count {
   margin: 0 2px 10px;
   text-align: end;
