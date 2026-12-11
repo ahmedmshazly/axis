@@ -44,7 +44,8 @@
   color:var(--accent);
 }
 
-.error-banner {
+.error-banner,
+.repair-banner {
   display:flex;
   justify-content:space-between;
   align-items:center;
@@ -59,6 +60,13 @@
   top:0;
   z-index:20;
   border-bottom:1px solid var(--line);
+}
+
+/* Slice 5.2: the goal-link repair banner is a warning, not an error — the
+   workspace loaded fine, only some links point at goals that no longer
+   exist. Same layout as the error banner, warning colour. */
+.repair-banner {
+  color:var(--status-warning);
 }
 
 /* The failure banner carries a sentence, not a code: it wraps instead of

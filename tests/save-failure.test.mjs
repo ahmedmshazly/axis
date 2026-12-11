@@ -1,4 +1,4 @@
-// Plain words for a failed save: the classifier decides which of the seven
+// Plain words for a failed save: the classifier decides which of the eight
 // failure kinds an error is, and every kind must answer three questions a
 // person actually asks: what happened, is my work still here, what do I do.
 import test from 'node:test';
@@ -28,6 +28,22 @@ test('classifySaveFailure: a status beats the message text', () => {
   assert.equal(classifySaveFailure(httpError('Cloud request failed', 429)), 'limit');
   assert.equal(classifySaveFailure(httpError('Cloud request failed', 500)), 'server');
   assert.equal(classifySaveFailure(httpError('Cloud request failed', 503)), 'server');
+});
+
+// Slice 5.2: the server's `client-outdated` code is a 409, so the code
+// must win over the generic 409 → conflict rule — and the copy must say
+// to reload, not to retype the change.
+test('classifySaveFailure: client-outdated is its own kind, not a conflict', () => {
+  const byCode = httpError('Workspace changed in another session.', 409);
+  byCode.code = 'client-outdated';
+  assert.equal(classifySaveFailure(byCode), 'outdated');
+  const byMessage = httpError('This version of Axis is out of date. Reload to update.', 409);
+  assert.equal(classifySaveFailure(byMessage), 'outdated');
+  const failure = describeSaveFailure(byCode);
+  assert.equal(failure.kind, 'outdated');
+  assert.equal(failure.action, 'reload');
+  assert.ok(/reload/i.test(failure.body), failure.body);
+  assert.ok(/nothing was lost/i.test(failure.body), failure.body);
 });
 
 test('classifySaveFailure: a dropped connection reads as offline', () => {
@@ -79,6 +95,13 @@ test('describeSaveFailure: every kind says the work is still here and offers one
     httpError('nope', 409),
     httpError('nope', 429),
     httpError('nope', 500),
+    // Slice 5.2: the server's client-outdated 409 is its own kind, with
+    // its own copy — it must not collapse into the generic conflict kind.
+    (() => {
+      const e = httpError('This version of Axis is out of date. Reload to update, then try again. Nothing was lost.', 409);
+      e.code = 'client-outdated';
+      return e;
+    })(),
     (() => {
       const e = new Error('quota');
       e.name = 'QuotaExceededError';

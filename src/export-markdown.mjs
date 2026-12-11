@@ -43,6 +43,8 @@ export function markdownFilename(date = today()) {
 export function workspaceToMarkdown(ws, date = today()) {
   const tasks = ws.tasks ?? [];
   const projects = ws.projects ?? [];
+  const goals = ws.goals ?? [];
+  const milestones = ws.milestones ?? [];
   const active = tasks.filter((t) => !t.archivedAt);
   const archived = tasks.filter((t) => t.archivedAt);
   const lines = [
@@ -82,6 +84,46 @@ export function workspaceToMarkdown(ws, date = today()) {
       for (const t of unsectioned) lines.push(...taskLines(t, ''));
       lines.push('');
     }
+  }
+  // Slice 5.2: the Goals section sits after Projects and before the
+  // task-only sections, mirroring the workspace order. Milestones are
+  // counts, never a percentage; linked tasks are the directly linked
+  // ones — tasks that inherit a goal through their project are listed
+  // under that project above, and re-deriving the effective goal here
+  // would duplicate `resolveTaskGoal` (see `src/goals.mjs`). No goals
+  // means no section, so a v1 export is byte-identical to before.
+  if (goals.length) {
+    const milestonesByGoal = new Map();
+    for (const m of milestones) {
+      if (!milestonesByGoal.has(m.goalId)) milestonesByGoal.set(m.goalId, []);
+      milestonesByGoal.get(m.goalId).push(m);
+    }
+    const directTasks = (goalId) =>
+      tasks.filter((t) => t.goalId === goalId && !t.archivedAt).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const goalLines = (g, indent) => {
+      const ms = milestonesByGoal.get(g.id) ?? [];
+      const done = ms.filter((m) => m.achievedAt != null).length;
+      const progress = ms.length === 0 ? 'No milestones set' : `${done} of ${ms.length} milestones achieved`;
+      const out = [`${indent}- ${mdText(g.title)} (${g.lifecycle}) — ${progress}`];
+      if (g.successCriterion) out.push(`${indent}  - Success: ${mdText(g.successCriterion)}`);
+      if (g.targetDate) out.push(`${indent}  - Target: ${g.targetDate}`);
+      for (const t of directTasks(g.id)) out.push(`${indent}  - Linked task: ${mdText(t.title)} (${STATUS_LABEL[t.status] ?? t.status})`);
+      return out;
+    };
+    const topLevel = goals.filter((g) => g.parentId == null && !g.archivedAt).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const archivedGoals = goals.filter((g) => g.archivedAt != null).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    lines.push('## Goals', '');
+    for (const g of topLevel) {
+      lines.push(...goalLines(g, ''));
+      for (const sub of goals.filter((x) => x.parentId === g.id && !x.archivedAt).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
+        lines.push(...goalLines(sub, '  '));
+      }
+    }
+    if (archivedGoals.length) {
+      lines.push('### Archived goals', '');
+      for (const g of archivedGoals) lines.push(...goalLines(g, ''));
+    }
+    lines.push('');
   }
   const personal = projectTasks('');
   if (personal.length) {

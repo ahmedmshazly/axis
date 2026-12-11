@@ -183,3 +183,29 @@ test('usageSummary: counts, caps, and write counter', () => {
     activeTasks: 0, projects: 0, taskCap: 200, projectCap: 5, writesToday: 0, writesLimit: 200,
   });
 });
+
+// Slice 5.2 (contracts §11): goals and milestones consume no plan cap on
+// any plan, linking bypasses nothing, and the usage summary does not
+// change shape or values when goal data is present.
+test('planCapViolation: 100 goals + 500 milestones on the free plan is allowed', () => {
+  const goals = Array.from({ length: 100 }, (_, i) => ({ id: `g${i}` }));
+  const milestones = Array.from({ length: 500 }, (_, i) => ({ id: `m${i}`, goalId: `g${i % 100}` }));
+  const withGoals = { ...ws(nTasks(10), nProjects(1)), goals, milestones };
+  assert.equal(planCapViolation(ws(), withGoals, 'free'), null);
+  // And a task at the free cap is still refused even with goals present.
+  const atCap = ws(nTasks(200), nProjects(1));
+  const over = { ...ws(nTasks(200), nProjects(1)), goals, milestones };
+  over.tasks = [...over.tasks, task('t200')];
+  assert.match(planCapViolation(atCap, over, 'free'), /200 active tasks/);
+});
+
+test('usageSummary: goal data changes nothing — same fields, same values', () => {
+  const base = ws(nTasks(3), nProjects(1));
+  const withGoals = {
+    ...base,
+    goals: Array.from({ length: 100 }, (_, i) => ({ id: `g${i}` })),
+    milestones: Array.from({ length: 500 }, (_, i) => ({ id: `m${i}`, goalId: `g${i % 100}` })),
+  };
+  const freeMeta = { plan: 'free' };
+  assert.deepEqual(usageSummary(withGoals, freeMeta, null, NOW), usageSummary(base, freeMeta, null, NOW));
+});

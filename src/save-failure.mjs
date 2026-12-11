@@ -18,7 +18,7 @@
 //   export  download the workspace first, then make room
 //   signin  the session is gone, sign in again
 //   none    nothing the person can do from here
-export const SAVE_FAILURE_KINDS = ['offline', 'session', 'limit', 'conflict', 'storage', 'server', 'unknown'];
+export const SAVE_FAILURE_KINDS = ['offline', 'session', 'limit', 'conflict', 'outdated', 'storage', 'server', 'unknown'];
 
 const COPY = {
   offline: {
@@ -46,6 +46,15 @@ const COPY = {
     body: 'Another tab or device saved first, so it did not reach the server. A copy is kept on this device: reload to see the latest, then put it back.',
     bodyNoCopy:
       'Another tab or device saved first, so it did not reach the server, and this browser had no room to keep a copy. Note what you changed, then reload and do it again.',
+    action: 'reload',
+    actionLabel: 'Reload',
+  },
+  // Slice 5.2: this version of Axis is too old for the goals already on
+  // the server. The change is kept on this screen and nothing was lost
+  // — the fix is to reload so the app updates, then try again.
+  outdated: {
+    title: 'This version of Axis is out of date',
+    body: 'Your change is still on this screen. Reload to update, then try again. Nothing was lost.',
     action: 'reload',
     actionLabel: 'Reload',
   },
@@ -81,6 +90,7 @@ export function classifySaveFailure(error) {
   const message = messageOf(error);
   const name = error && typeof error === 'object' && typeof error.name === 'string' ? error.name : '';
   const status = error && typeof error === 'object' && typeof error.status === 'number' ? error.status : null;
+  const code = error && typeof error === 'object' && typeof error.code === 'string' ? error.code : '';
 
   if (name === 'QuotaExceededError' || /quota|storage is full|out of space/i.test(message)) return 'storage';
   // First-save Rank 1: a save aborted by the saver's timeout. The request
@@ -88,6 +98,9 @@ export function classifySaveFailure(error) {
   // ("the server had a problem, try again") are the least wrong reading.
   // It is neither claimed offline nor left as an unhelpful unknown.
   if (name === 'TimeoutError' || name === 'AbortError') return 'server';
+  // Slice 5.2: the server's `client-outdated` code is a 409, so it must
+  // be checked before the generic 409 → conflict rule below.
+  if (code === 'client-outdated' || /out of date/i.test(message)) return 'outdated';
   if (status === 401 || status === 403) return 'session';
   if (status === 409) return 'conflict';
   if (status === 429) return 'limit';

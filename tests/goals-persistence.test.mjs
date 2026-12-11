@@ -1,0 +1,276 @@
+// Slice 5.2 — Persistence: goal-data predicate, v1-PUT rule, dangling
+// repair (strip + rebase pre-check R-CONFLICT-1), import/export
+// round-trips, and the forward-version rule. Synthetic fixtures only;
+// no real person, product or site. Run by `npm test`.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateWorkspace } from '../src/schema.mjs';
+import { emptyWorkspace, goal, milestone, project, task } from '../src/domain.mjs';
+import {
+  applyGoalRepairs,
+  findDanglingGoalLinks,
+  hasGoalData,
+  isNewerVersionWorkspace,
+  repairRebasedGoalLinks,
+  shouldRejectClientOutdated,
+  stripDanglingGoalLinks,
+} from '../src/goals.mjs';
+import { workspaceToMarkdown } from '../src/export-markdown.mjs';
+
+const DAY = '2026-12-11T10:00:00.000Z';
+const g = (id, input = {}) => goal({ id, title: `Goal ${id}`, order: 1024, createdAt: DAY, updatedAt: DAY, ...input });
+const m = (id, goalId, input = {}) => milestone({ id, goalId, title: `Milestone ${id}`, order: 1024, createdAt: DAY, updatedAt: DAY, ...input });
+const ws = (input = {}) => ({ schemaVersion: 2, settings: { doneAgeDays: 30, remindersEnabled: false }, tasks: [], projects: [], goals: [], milestones: [], ...input });
+
+// --- hasGoalData / shouldRejectClientOutdated ------------------------------
+
+test('hasGoalData: empty v1 and empty v2 docs hold no goal data', () => {
+  assert.equal(hasGoalData(emptyWorkspace()), false);
+  assert.equal(hasGoalData(ws()), false);
+});
+
+test('hasGoalData: a goal, a milestone, or any non-default link counts', () => {
+  assert.equal(hasGoalData(ws({ goals: [g('g1')] })), true);
+  assert.equal(hasGoalData(ws({ goals: [g('g1')], milestones: [m('m1', 'g1')] })), true);
+  assert.equal(hasGoalData(ws({ tasks: [task({ id: 't1', title: 'T', goalId: 'g1' })] })), true);
+  assert.equal(hasGoalData(ws({ tasks: [task({ id: 't1', title: 'T', milestoneId: 'm1' })] })), true);
+  assert.equal(hasGoalData(ws({ tasks: [task({ id: 't1', title: 'T', goalOptOut: true })] })), true);
+  assert.equal(hasGoalData(ws({ projects: [project({ id: 'p1', name: 'P', goalId: 'g1' })] })), true);
+  assert.equal(hasGoalData(ws({ tasks: [task({ id: 't1', title: 'T', goalId: null, milestoneId: null, goalOptOut: false })] })), false);
+});
+
+test('shouldRejectClientOutdated: only a v1 PUT against stored goal data is refused', () => {
+  const v1 = { schemaVersion: 1 };
+  const v2 = { schemaVersion: 2 };
+  const withGoal = ws({ goals: [g('g1')] });
+  const withLink = ws({ tasks: [task({ id: 't1', title: 'T', goalId: 'g1' })] });
+  assert.equal(shouldRejectClientOutdated(v1, withGoal), true);
+  assert.equal(shouldRejectClientOutdated(v1, withLink), true);
+  assert.equal(shouldRejectClientOutdated(v1, ws()), false);
+  assert.equal(shouldRejectClientOutdated(v1, emptyWorkspace()), false);
+  assert.equal(shouldRejectClientOutdated(v2, withGoal), false);
+});
+
+// --- stripDanglingGoalLinks --------------------------------------------------
+
+test('stripDanglingGoalLinks: strips task/project links only, never a goal parent or milestone owner', () => {
+  const w = ws({
+    goals: [g('g1'), g('g2', { parentId: 'gone' })],
+    milestones: [m('m1', 'gone')],
+    projects: [project({ id: 'p1', name: 'P', goalId: 'gone' })],
+    tasks: [
+      task({ id: 't1', title: 'T1', goalId: 'gone', milestoneId: 'm1' }),
+      task({ id: 't2', title: 'T2', goalId: 'g1', milestoneId: 'gone' }),
+    ],
+  });
+  const before = JSON.stringify(w);
+  const { workspace: stripped, repaired } = stripDanglingGoalLinks(w);
+  assert.equal(JSON.stringify(w), before, 'input is never mutated');
+  assert.deepEqual(repaired.map((r) => r.kind).sort(), ['project-goal', 'task-goal', 'task-milestone']);
+  assert.equal(stripped.tasks.find((t) => t.id === 't1').goalId, null);
+  assert.equal(stripped.tasks.find((t) => t.id === 't1').milestoneId, null);
+  assert.equal(stripped.tasks.find((t) => t.id === 't2').goalId, 'g1');
+  assert.equal(stripped.tasks.find((t) => t.id === 't2').milestoneId, null);
+  assert.equal(stripped.projects[0].goalId, null);
+  // The unrepairable kinds are left exactly as they were.
+  assert.equal(stripped.goals.find((x) => x.id === 'g2').parentId, 'gone');
+  assert.equal(stripped.milestones[0].goalId, 'gone');
+  assert.equal(findDanglingGoalLinks(stripped).length, 2);
+});
+
+test('stripDanglingGoalLinks: a clean workspace is returned unchanged with no repairs', () => {
+  const w = ws({ goals: [g('g1')], milestones: [m('m1', 'g1')], tasks: [task({ id: 't1', title: 'T', goalId: 'g1', milestoneId: 'm1' })] });
+  const { workspace, repaired } = stripDanglingGoalLinks(w);
+  assert.deepEqual(repaired, []);
+  assert.equal(workspace, w);
+});
+
+// --- repairRebasedGoalLinks (R-CONFLICT-1) -----------------------------------
+
+test('repair: a task link to a goal deleted in another session is cleared, the task is kept', () => {
+  const fresh = ws();
+  const lastSynced = ws({ goals: [g('g1')], tasks: [task({ id: 't1', title: 'T', goalId: 'g1' })] });
+  const pending = structuredClone(lastSynced);
+  const { workspace, repairs } = repairRebasedGoalLinks(pending, fresh, lastSynced);
+  assert.equal(workspace.tasks[0].goalId, null);
+  assert.equal(workspace.tasks[0].title, 'T');
+  assert.equal(repairs.length, 2, 'goal drop + link clear are both named');
+  assert.ok(repairs.some((r) => r.kind === 'goal-dropped' && r.id === 'g1'));
+  assert.ok(repairs.some((r) => r.kind === 'task-goal' && r.id === 't1' && r.missingId === 'g1'));
+  assert.equal(JSON.stringify(pending), JSON.stringify(lastSynced), 'inputs are never mutated');
+});
+
+test('repair: a goal deleted elsewhere is dropped from the retry, never resurrected', () => {
+  const fresh = ws();
+  const lastSynced = ws({ goals: [g('g1')], milestones: [m('m1', 'g1')] });
+  const pending = structuredClone(lastSynced);
+  const { workspace, repairs } = repairRebasedGoalLinks(pending, fresh, lastSynced);
+  assert.deepEqual(workspace.goals, []);
+  assert.deepEqual(workspace.milestones, []);
+  assert.ok(repairs.some((r) => r.kind === 'goal-dropped' && r.id === 'g1'));
+  assert.ok(repairs.some((r) => r.kind === 'milestone-dropped' && r.id === 'm1'));
+});
+
+test('repair: a goal created locally is kept, with its links and milestones', () => {
+  const fresh = ws();
+  const lastSynced = ws();
+  const pending = ws({
+    goals: [g('g2')],
+    milestones: [m('m2', 'g2')],
+    tasks: [task({ id: 't1', title: 'T', goalId: 'g2', milestoneId: 'm2' })],
+  });
+  const { workspace, repairs } = repairRebasedGoalLinks(pending, fresh, lastSynced);
+  assert.deepEqual(repairs, []);
+  assert.equal(workspace.goals[0].id, 'g2');
+  assert.equal(workspace.tasks[0].goalId, 'g2');
+  assert.equal(workspace.tasks[0].milestoneId, 'm2');
+});
+
+test('repair: a local subgoal or milestone under a deleted goal is dropped, not re-parented', () => {
+  const fresh = ws();
+  const lastSynced = ws({ goals: [g('g1')] });
+  const pending = ws({
+    goals: [g('g1'), g('g2', { parentId: 'g1' })],
+    milestones: [m('m2', 'g1')],
+  });
+  const { workspace, repairs } = repairRebasedGoalLinks(pending, fresh, lastSynced);
+  assert.deepEqual(workspace.goals, []);
+  assert.deepEqual(workspace.milestones, []);
+  assert.ok(repairs.some((r) => r.kind === 'goal-dropped' && r.id === 'g1'));
+  assert.ok(repairs.some((r) => r.kind === 'subgoal-dropped' && r.id === 'g2'));
+  assert.ok(repairs.some((r) => r.kind === 'milestone-dropped' && r.id === 'm2'));
+});
+
+test('repair: a chain of local creates under a deleted goal drops the whole chain', () => {
+  const fresh = ws();
+  const lastSynced = ws({ goals: [g('g1')] });
+  const pending = ws({ goals: [g('g1'), g('g2', { parentId: 'g1' }), g('g3', { parentId: 'g2' })] });
+  const { workspace } = repairRebasedGoalLinks(pending, fresh, lastSynced);
+  assert.deepEqual(workspace.goals, []);
+});
+
+test('repair: a deleted milestone clears the task link but keeps the goal; a project link is cleared, the project kept', () => {
+  const fresh = ws({ goals: [g('g1')] });
+  const lastSynced = ws({
+    goals: [g('g1')],
+    milestones: [m('m1', 'g1')],
+    tasks: [task({ id: 't1', title: 'T', goalId: 'g1', milestoneId: 'm1' })],
+    projects: [project({ id: 'p1', name: 'P', goalId: 'g1' })],
+  });
+  const pending = structuredClone(lastSynced);
+  const { workspace, repairs } = repairRebasedGoalLinks(pending, fresh, lastSynced);
+  assert.equal(workspace.tasks[0].goalId, 'g1');
+  assert.equal(workspace.tasks[0].milestoneId, null);
+  assert.equal(workspace.projects[0].goalId, 'g1');
+  assert.equal(workspace.projects[0].name, 'P');
+  assert.ok(repairs.some((r) => r.kind === 'milestone-dropped' && r.id === 'm1'));
+  assert.ok(repairs.some((r) => r.kind === 'task-milestone' && r.id === 't1'));
+  // Now delete the goal itself in a second session: the project link clears.
+  const fresh2 = ws();
+  const { workspace: w2 } = repairRebasedGoalLinks(workspace, fresh2, workspace);
+  assert.equal(w2.projects[0].goalId, null);
+  assert.equal(w2.projects[0].name, 'P');
+});
+
+test('repair: no divergence means no repairs and an identical workspace', () => {
+  const w = ws({ goals: [g('g1')], tasks: [task({ id: 't1', title: 'T', goalId: 'g1' })] });
+  const { workspace, repairs } = repairRebasedGoalLinks(structuredClone(w), structuredClone(w), structuredClone(w));
+  assert.deepEqual(repairs, []);
+  assert.equal(JSON.stringify(workspace), JSON.stringify(w));
+});
+
+// --- applyGoalRepairs ----------------------------------------------------------
+
+test('applyGoalRepairs: applies a repair list to a newer state without touching new work', () => {
+  const repairs = [
+    { kind: 'goal-dropped', id: 'g1', field: 'id', missingId: 'g1', reason: 'deleted' },
+    { kind: 'task-goal', id: 't1', field: 'goalId', missingId: 'g1', reason: 'deleted' },
+  ];
+  const current = ws({
+    goals: [g('g1'), g('g9', { title: 'Created after the repair' })],
+    milestones: [m('m1', 'g1')],
+    tasks: [
+      task({ id: 't1', title: 'T1', goalId: 'g1' }),
+      task({ id: 't2', title: 'T2, edited after the repair', goalId: 'g9' }),
+    ],
+  });
+  const { workspace, applied } = applyGoalRepairs(current, repairs);
+  assert.equal(applied, true);
+  assert.deepEqual(workspace.goals.map((x) => x.id), ['g9']);
+  assert.deepEqual(workspace.milestones, []);
+  assert.equal(workspace.tasks[0].goalId, null);
+  assert.equal(workspace.tasks[1].goalId, 'g9');
+  assert.equal(workspace.tasks[1].title, 'T2, edited after the repair');
+  assert.equal(JSON.stringify(current).includes('"id":"g1"'), true, 'input is never mutated');
+});
+
+test('applyGoalRepairs: a repair that matches nothing applies nothing', () => {
+  const current = ws({ goals: [g('g9')] });
+  const { workspace, applied } = applyGoalRepairs(current, [
+    { kind: 'goal-dropped', id: 'g1', field: 'id', missingId: 'g1', reason: 'deleted' },
+  ]);
+  assert.equal(applied, false);
+  assert.equal(workspace, current);
+});
+
+// --- Import / export -----------------------------------------------------------
+
+test('import: a v1/v2 JSON round-trip validates whole; invalid goal data rejects the whole import', () => {
+  const w = ws({
+    goals: [g('g1', { successCriterion: 'Ship it', targetDate: '2027-01-31' })],
+    milestones: [m('m1', 'g1')],
+    tasks: [task({ id: 't1', title: 'T', goalId: 'g1', milestoneId: 'm1' })],
+  });
+  const roundTripped = validateWorkspace(JSON.parse(JSON.stringify(w)));
+  assert.equal(JSON.stringify(roundTripped), JSON.stringify(w));
+  const bad = JSON.parse(JSON.stringify(w));
+  bad.tasks[0].goalId = 'gone';
+  assert.throws(() => validateWorkspace(bad), (e) => e instanceof Error && e.message === 'Missing goal');
+  assert.equal(bad.tasks[0].goalId, 'gone', 'the rejected import leaves the input untouched');
+  const cyclic = JSON.parse(JSON.stringify(w));
+  cyclic.goals.push(g('g2', { parentId: 'g2' }));
+  assert.throws(() => validateWorkspace(cyclic), (e) => e instanceof Error && e.message === 'Invalid goal');
+});
+
+test('import: a backup from a newer version is recognised, v1/v2 are not', () => {
+  assert.equal(isNewerVersionWorkspace({ schemaVersion: 3 }), true);
+  assert.equal(isNewerVersionWorkspace({ schemaVersion: 99 }), true);
+  assert.equal(isNewerVersionWorkspace({ schemaVersion: 2 }), false);
+  assert.equal(isNewerVersionWorkspace({ schemaVersion: 1 }), false);
+  assert.equal(isNewerVersionWorkspace({}), false);
+  assert.equal(isNewerVersionWorkspace({ schemaVersion: '3' }), false);
+  assert.equal(isNewerVersionWorkspace(null), false);
+});
+
+test('export: Markdown gains a Goals section with counts, lifecycle and linked tasks — never a percentage', () => {
+  const w = ws({
+    goals: [
+      g('g1', { title: 'Learn Arabic', lifecycle: 'active', successCriterion: 'Hold a 10 minute conversation', targetDate: '2027-06-01' }),
+      g('g2', { parentId: 'g1', title: 'Finish the course', lifecycle: 'paused' }),
+      g('g3', { title: 'Old goal', lifecycle: 'dropped', archivedAt: DAY }),
+    ],
+    milestones: [m('m1', 'g1'), m('m2', 'g1', { achievedAt: DAY }), m('m3', 'g2')],
+    tasks: [task({ id: 't1', title: 'Study chapter 3', goalId: 'g1', milestoneId: 'm1' })],
+    projects: [project({ id: 'p1', name: 'Home' })],
+  });
+  const md = workspaceToMarkdown(w, '2026-12-11');
+  assert.ok(md.includes('## Goals'), md);
+  assert.ok(md.includes('Learn Arabic (active) — 1 of 2 milestones achieved'), md);
+  assert.ok(md.includes('Success: Hold a 10 minute conversation'), md);
+  assert.ok(md.includes('Target: 2027-06-01'), md);
+  assert.ok(md.includes('Linked task: Study chapter 3 (To do)'), md);
+  assert.ok(md.includes('Finish the course (paused) — 0 of 1 milestones achieved'), md);
+  assert.ok(md.includes('### Archived goals'), md);
+  assert.ok(md.includes('Old goal (dropped)'), md);
+  assert.ok(!/%/.test(md.split('## Goals')[1].split('## Archived')[0]), 'no percentage anywhere in the Goals section');
+  assert.ok(md.indexOf('## Goals') > md.indexOf('## Home'), 'Goals section comes after Projects');
+  assert.ok(md.indexOf('## Goals') < md.indexOf('## Personal'), 'Goals section comes before the task-only sections');
+  assert.ok(md.indexOf('## Goals') < md.indexOf('## Archived'), 'Goals section comes before the Archived tasks');
+  assert.ok(md.startsWith('# Axis workspace export\n\nExported 2026-12-11 · 1 active task · 1 project'), 'header counts line is unchanged');
+});
+
+test('export: a workspace with no goals has no Goals section (v1 export unchanged)', () => {
+  const md = workspaceToMarkdown(emptyWorkspace(), '2026-12-11');
+  assert.ok(!md.includes('## Goals'), md);
+  assert.ok(md.includes('# Axis workspace export'), md);
+});

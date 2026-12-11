@@ -6,7 +6,8 @@
 // same output, so it is unit-testable without rendering anything.
 //
 // A delta is `{upsertTasks, deleteTaskIds, upsertProjects,
-// deleteProjectIds, settings?}`. Entities are compared by canonical JSON
+// deleteProjectIds, upsertGoals, deleteGoalIds, upsertMilestones,
+// deleteMilestoneIds, settings?}`. Entities are compared by canonical JSON
 // (sorted keys), so key order can never fake a change. Settings ride as
 // one whole object when they changed. An empty delta means "send nothing".
 export function canonical(value) {
@@ -16,31 +17,35 @@ export function canonical(value) {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
 }
 
-// Diff `before` → `after`. Both are validated workspaces (schemaVersion 1).
+// Diff `before` → `after`. Both are validated workspaces (schemaVersion
+// 1 or 2; goal collections may be absent on a v1 doc). A task's goal link
+// fields are compared too, so a link change produces a delta — the server
+// never has to guess whether a missing link means "no goal" or "old client".
 export function diffWorkspaces(before, after) {
-  const upsertTasks = [];
-  const deleteTaskIds = [];
-  const upsertProjects = [];
-  const deleteProjectIds = [];
-  const beforeTasks = new Map(before.tasks.map((t) => [t.id, t]));
-  const afterTasks = new Map(after.tasks.map((t) => [t.id, t]));
-  for (const t of after.tasks) {
-    const prev = beforeTasks.get(t.id);
-    if (!prev || canonical(prev) !== canonical(t)) upsertTasks.push(t);
-  }
-  for (const t of before.tasks) {
-    if (!afterTasks.has(t.id)) deleteTaskIds.push(t.id);
-  }
-  const beforeProjects = new Map(before.projects.map((p) => [p.id, p]));
-  const afterProjects = new Map(after.projects.map((p) => [p.id, p]));
-  for (const p of after.projects) {
-    const prev = beforeProjects.get(p.id);
-    if (!prev || canonical(prev) !== canonical(p)) upsertProjects.push(p);
-  }
-  for (const p of before.projects) {
-    if (!afterProjects.has(p.id)) deleteProjectIds.push(p.id);
-  }
-  const changes = { upsertTasks, deleteTaskIds, upsertProjects, deleteProjectIds };
+  const diffList = (beforeList, afterList) => {
+    const upserts = [];
+    const deletes = [];
+    const beforeById = new Map(beforeList.map((e) => [e.id, e]));
+    const afterIds = new Set(afterList.map((e) => e.id));
+    for (const e of afterList) {
+      const prev = beforeById.get(e.id);
+      if (!prev || canonical(prev) !== canonical(e)) upserts.push(e);
+    }
+    for (const e of beforeList) {
+      if (!afterIds.has(e.id)) deletes.push(e.id);
+    }
+    return { upserts, deletes };
+  };
+  const tasks = diffList(before.tasks || [], after.tasks || []);
+  const projects = diffList(before.projects || [], after.projects || []);
+  const goals = diffList(before.goals || [], after.goals || []);
+  const milestones = diffList(before.milestones || [], after.milestones || []);
+  const changes = {
+    upsertTasks: tasks.upserts, deleteTaskIds: tasks.deletes,
+    upsertProjects: projects.upserts, deleteProjectIds: projects.deletes,
+    upsertGoals: goals.upserts, deleteGoalIds: goals.deletes,
+    upsertMilestones: milestones.upserts, deleteMilestoneIds: milestones.deletes,
+  };
   // Settings are one whole object: a settings change is never a
   // per-field patch. Null/undefined both mean "no settings" here.
   if (canonical(before.settings ?? null) !== canonical(after.settings ?? null)) changes.settings = after.settings ?? null;
@@ -49,10 +54,14 @@ export function diffWorkspaces(before, after) {
 
 export function isEmptyDelta(changes) {
   return (
-    changes.upsertTasks.length === 0 &&
-    changes.deleteTaskIds.length === 0 &&
-    changes.upsertProjects.length === 0 &&
-    changes.deleteProjectIds.length === 0 &&
+    (changes.upsertTasks || []).length === 0 &&
+    (changes.deleteTaskIds || []).length === 0 &&
+    (changes.upsertProjects || []).length === 0 &&
+    (changes.deleteProjectIds || []).length === 0 &&
+    (changes.upsertGoals || []).length === 0 &&
+    (changes.deleteGoalIds || []).length === 0 &&
+    (changes.upsertMilestones || []).length === 0 &&
+    (changes.deleteMilestoneIds || []).length === 0 &&
     !('settings' in changes)
   );
 }
@@ -61,6 +70,15 @@ export function isEmptyDelta(changes) {
 // transaction; the client uses it in tests (and in the 409-rebase check).
 // Upserts replace in place when the id exists, append otherwise; deletes
 // drop by id; settings replace whole when present. Never mutates input.
+//
+// Preserve-on-omit (contracts §9, ADR-G11): an upserted task or project
+// that OMITS a goal-link key keeps the stored value for that key — a v1
+// client sends upserts without those keys, and a whole-entity replace
+// would silently strip a goal link the server already holds. A key that
+// is present, even with an explicit `null`, replaces the stored value.
+// This rule exists ONLY for goal links, and only because v1 clients
+// cannot send them. Goal and milestone upserts are whole entities, so
+// they replace wholesale.
 export function applyDelta(workspace, changes) {
   const upsertById = (list, upserts) => {
     const byId = new Map(upserts.map((e) => [e.id, e]));
@@ -70,15 +88,36 @@ export function applyDelta(workspace, changes) {
     }
     return next;
   };
+  const upsertByIdPreserving = (list, upserts, keys) => {
+    const stored = new Map(list.map((e) => [e.id, e]));
+    const merged = (upserts || []).map((e) => {
+      const old = stored.get(e.id);
+      if (!old) return e;
+      const next = { ...e };
+      for (const k of keys) if (!(k in e)) next[k] = old[k];
+      return next;
+    });
+    return upsertById(list, merged);
+  };
   const removeById = (list, ids) => {
-    const gone = new Set(ids);
+    const gone = new Set(ids || []);
     return list.filter((e) => !gone.has(e.id));
   };
   const next = {
     ...workspace,
-    tasks: upsertById(removeById(workspace.tasks, changes.deleteTaskIds), changes.upsertTasks),
-    projects: upsertById(removeById(workspace.projects, changes.deleteProjectIds), changes.upsertProjects),
+    tasks: upsertByIdPreserving(removeById(workspace.tasks || [], changes.deleteTaskIds), changes.upsertTasks, ['goalId', 'milestoneId', 'goalOptOut']),
+    projects: upsertByIdPreserving(removeById(workspace.projects || [], changes.deleteProjectIds), changes.upsertProjects, ['goalId']),
   };
+  // A v1 workspace has no goal collections, and a delta that does not
+  // touch goals must not invent them — the round-trip must be
+  // shape-identical, not just value-identical. Goal keys appear only
+  // when the input had them or the delta carries goal data.
+  if ('goals' in workspace || (changes.upsertGoals || []).length > 0 || (changes.deleteGoalIds || []).length > 0) {
+    next.goals = upsertById(removeById(workspace.goals || [], changes.deleteGoalIds), changes.upsertGoals || []);
+  }
+  if ('milestones' in workspace || (changes.upsertMilestones || []).length > 0 || (changes.deleteMilestoneIds || []).length > 0) {
+    next.milestones = upsertById(removeById(workspace.milestones || [], changes.deleteMilestoneIds), changes.upsertMilestones || []);
+  }
   if ('settings' in changes) next.settings = changes.settings;
   return next;
 }
@@ -87,5 +126,10 @@ export function applyDelta(workspace, changes) {
 // instead of PATCH when this exceeds the entity count of the snapshot
 // itself — a full replace in delta clothing (D-41).
 export function deltaEntityCount(changes) {
-  return changes.upsertTasks.length + changes.deleteTaskIds.length + changes.upsertProjects.length + changes.deleteProjectIds.length;
+  return (
+    (changes.upsertTasks || []).length + (changes.deleteTaskIds || []).length +
+    (changes.upsertProjects || []).length + (changes.deleteProjectIds || []).length +
+    (changes.upsertGoals || []).length + (changes.deleteGoalIds || []).length +
+    (changes.upsertMilestones || []).length + (changes.deleteMilestoneIds || []).length
+  );
 }
