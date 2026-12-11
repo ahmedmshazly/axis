@@ -66,3 +66,11 @@ test('the app is wrapped in the boundary, so a crash has somewhere to land', () 
   // The wrap must be around the app, not beside it.
   assert.match(main, /<AppError>\s*<App \/>\s*<\/AppError>/);
 });
+
+test('the cloud render is wrapped in the boundary too, not only local mode', () => {
+  const cloud = readFileSync(new URL('../src/cloud.tsx', import.meta.url), 'utf8');
+  assert.match(cloud, /import \{ AppError \} from '\.\/components\/AppError\.js';/);
+  // The wrap must be around the App render in mountCloud, not beside it.
+  assert.match(cloud, /<AppError>\s*<App\s+key=\{user\.uid\}/);
+  assert.match(cloud, /\/>\s*<\/AppError>/);
+});

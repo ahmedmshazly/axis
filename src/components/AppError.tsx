@@ -1,7 +1,8 @@
 // The screen a person gets when a render throws (launch path, defect 2).
 //
 // What is proven: this screen's words and actions, by tests/app-error.test.mjs,
-// and that main.tsx wraps the app in it. What is NOT proven: that a real render
+// and that main.tsx wraps the app in it (local mode) and cloud.tsx wraps the
+// App render in it (cloud mode). What is NOT proven: that a real render
 // crash reaches it end to end. Four harness-side ways to make a real render
 // throw were tried and none reached a boundary (Array.map on the task list
 // throws in the loader, Intl.DateTimeFormat.format is never called on the
