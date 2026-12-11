@@ -351,6 +351,8 @@ for (const { name, theme, accent, bg } of [
     }));
     await gotoBoard(page);
     await expect(page.locator('.goal-chip')).toHaveCount(1);
+    // 44px touch target at phone widths (responsive.css ≤620px rule).
+    expect((await page.locator('.goal-chip').first().boundingBox())?.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `ascend/goals-programme/evidence/5-6/board-390-${name}.png` });
   });
