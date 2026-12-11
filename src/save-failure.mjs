@@ -45,7 +45,7 @@ const COPY = {
     title: 'Your change is still on this screen',
     body: 'Another tab or device saved first, so it did not reach the server. A copy is kept on this device: reload to see the latest, then put it back.',
     bodyNoCopy:
-      'Another tab or device saved first, so it did not reach the server, and this browser had no room to keep a copy. Copy what you changed, then reload and do it again.',
+      'Another tab or device saved first, so it did not reach the server, and this browser had no room to keep a copy. Note what you changed, then reload and do it again.',
     action: 'reload',
     actionLabel: 'Reload',
   },
