@@ -207,10 +207,16 @@
   .board-toolbar {
     gap:8px;
   }
+  /* Slice 5.6: three filter selects share one row (their labels ellipse
+     rather than wrapping, per the trigger rule in ui.css) so the goal
+     filter costs no extra vertical row — the D-126 first-card budget at
+     390px has no room for one (a third select in the 2-column grid
+     pushed the first card from 657 to 707px). The search keeps its
+     full-width row below. */
   .toolbar-left {
     width:100%;
     display:grid;
-    grid-template-columns:1fr 1fr;
+    grid-template-columns:1fr 1fr 1fr;
   }
   /* Slice 16 (§3.15): the search field spans the toolbar on mobile;
      the count is the one element the ≤620px hide rule above must not
