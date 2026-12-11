@@ -22,14 +22,16 @@ export const SAVE_FAILURE_KINDS = ['offline', 'session', 'limit', 'conflict', 's
 
 const COPY = {
   offline: {
-    title: 'You are offline',
-    body: 'Your change is still on this screen. It saves by itself as soon as the connection is back.',
+    title: 'Your change is still on this screen',
+    body: 'You are offline, so it has not reached the server. It saves by itself as soon as the connection is back.',
     action: 'retry',
     actionLabel: 'Try now',
   },
   session: {
-    title: 'Your sign-in has ended',
-    body: 'Your change is still on this screen, and a copy is kept on this device. Sign in again to keep it.',
+    title: 'Your change is still on this screen',
+    body: 'Your sign-in ended, so it did not reach the server. A copy is kept on this device, and signing in again offers it back.',
+    bodyNoCopy:
+      'Your sign-in ended, so it did not reach the server, and this browser had no room to keep a copy. Sign in again, then make the change once more.',
     action: 'signin',
     actionLabel: 'Sign in again',
   },
@@ -40,14 +42,16 @@ const COPY = {
     actionLabel: 'Try now',
   },
   conflict: {
-    title: 'This changed somewhere else',
-    body: 'Another tab or device saved first. Reload to see the latest, then make this change again.',
+    title: 'Your change is still on this screen',
+    body: 'Another tab or device saved first, so it did not reach the server. A copy is kept on this device: reload to see the latest, then put it back.',
+    bodyNoCopy:
+      'Another tab or device saved first, so it did not reach the server, and this browser had no room to keep a copy. Copy what you changed, then reload and do it again.',
     action: 'reload',
     actionLabel: 'Reload',
   },
   storage: {
-    title: 'This browser is full',
-    body: 'Axis could not write to this browser. Export your workspace first, then free some space.',
+    title: 'Your change could not be kept',
+    body: 'This browser has no room left for it. Export your workspace first, then make room and try again.',
     action: 'export',
     actionLabel: 'Export',
   },
@@ -64,7 +68,6 @@ const COPY = {
     actionLabel: 'Try again',
   },
 };
-
 function messageOf(error) {
   if (!error) return '';
   if (typeof error === 'string') return error;
@@ -95,7 +98,12 @@ export function classifySaveFailure(error) {
 export function describeSaveFailure(error) {
   const kind = classifySaveFailure(error);
   const copy = COPY[kind] ?? COPY.unknown;
-  return { kind, ...copy };
+  // A promise about a copy on this device is only kept if the write worked.
+  // The adapter records that on the error before it rejects, so the copy can
+  // stop claiming something that did not happen.
+  const noCopy = error !== null && typeof error === 'object' && error.draftSaved === false;
+  const { bodyNoCopy, ...rest } = copy;
+  return { kind, ...rest, body: noCopy && bodyNoCopy ? bodyNoCopy : copy.body };
 }
 
 

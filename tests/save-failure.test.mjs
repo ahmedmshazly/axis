@@ -76,8 +76,10 @@ test('describeSaveFailure: every kind says the work is still here and offers one
     assert.ok(failure.title.length > 3, `${failure.kind} has no title`);
     assert.ok(failure.body.length > 20, `${failure.kind} has no body`);
     assert.ok(failure.actionLabel.length > 1, `${failure.kind} has no action label`);
+    const words = `${failure.title} ${failure.body}`.toLowerCase();
+    assert.ok(words.includes('your change'), `${failure.kind} never mentions the work`);
     assert.ok(
-      /still on this screen|saved first|free some space|Reload to see/i.test(failure.body),
+      /still on this screen|could not be kept|no room left for it/.test(words),
       `${failure.kind} does not say what happened to the work: ${failure.body}`,
     );
     assert.ok(!/\u2014/.test(failure.title + failure.body), `${failure.kind} contains an em dash`);
@@ -87,6 +89,33 @@ test('describeSaveFailure: every kind says the work is still here and offers one
     );
   }
   assert.equal(seen.size, SAVE_FAILURE_KINDS.length);
+});
+
+test('the conflict banner offers the copy back instead of telling a person to lose it', () => {
+  const failure = describeSaveFailure(httpError('nope', 409));
+  assert.equal(failure.kind, 'conflict');
+  // The app keeps a device copy on a 409, so the words must not send someone
+  // to retype the change by hand while the copy sits there unmentioned.
+  assert.ok(/a copy is kept on this device/i.test(failure.body), failure.body);
+  assert.ok(/put it back/i.test(failure.body), failure.body);
+  assert.ok(!/make this change again/i.test(failure.body), failure.body);
+});
+
+test('describeSaveFailure: no promise of a copy when the copy could not be written', () => {
+  const failed = (status) => {
+    const e = httpError('nope', status);
+    e.draftSaved = false;
+    return e;
+  };
+  for (const status of [401, 409]) {
+    const failure = describeSaveFailure(failed(status));
+    assert.ok(failure.body.includes('no room to keep a copy'), `${failure.kind} still promises a copy: ${failure.body}`);
+    assert.ok(!/a copy is kept/i.test(failure.body), `${failure.kind} contradicts itself: ${failure.body}`);
+    assert.ok(/still on this screen/.test(failure.title), `${failure.kind} title must still reassure`);
+  }
+  const kept = httpError('nope', 401);
+  kept.draftSaved = true;
+  assert.ok(/a copy is kept on this device/i.test(describeSaveFailure(kept).body));
 });
 
 test('describeSaveFailure: each action maps to something the person can actually do', () => {

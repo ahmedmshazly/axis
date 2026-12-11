@@ -339,7 +339,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         }
         // Keep a copy on this device before telling the app: a reload, a
         // closed tab or a sign-in that ended must not throw the work away.
-        rememberDraft(sent);
+        // The result rides on the error, so the banner never promises a copy
+        // this browser could not write.
+        const draftSaved = rememberDraft(sent);
+        if (e !== null && typeof e === 'object') (e as { draftSaved?: boolean }).draftSaved = draftSaved;
         rejectAll(e);
       }
     };
