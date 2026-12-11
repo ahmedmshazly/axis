@@ -602,7 +602,7 @@ test('cloud: a session that ended keeps the work, says so, and offers the way ba
 
   const banner = page.locator('.error-banner');
   await expect(banner).toBeVisible({ timeout: 15000 });
-  await expect(banner).toContainText('Your sign-in has ended');
+  await expect(banner).toContainText('Your sign-in ended');
   await expect(banner).toContainText('still on this screen');
   await expect(banner).not.toContainText('\u2014');
   await expect(sw).toHaveAttribute('aria-checked', 'true');
