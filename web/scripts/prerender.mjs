@@ -58,9 +58,19 @@ if (!ssrEntry) throw new Error('prerender: the server build wrote no entry into 
 const { renderRoute } = await import(pathToFileURL(path.join(ssrDir, ssrEntry)).href);
 const ROOT = '<div id="root"></div>';
 if (!template.includes(ROOT)) throw new Error('prerender: the built template has no empty <div id="root">');
-// A page that renders fewer characters than this is a page that lost its text:
-// the Suspense fallback, an error boundary, or a route that failed to match.
-const MIN_TEXT = 200;
+// The guard measures the route's own content, never the whole document. The
+// shell contributes roughly 400 characters of chrome (skip link, header nav,
+// footer) whatever the page does, so a document-wide count passes a page that
+// rendered nothing at all. Everything a page owns lives inside <main>.
+const MAIN = /<main\b[\s\S]*?<\/main>/;
+const textOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+// A page that renders fewer characters than this inside <main> is a page that
+// lost its text: a component that returned null, the Suspense fallback, an
+// error boundary, or a route that failed to match. The floor is low on purpose:
+// the shortest real page (the 404, at 128 characters) has to clear it, and a
+// page that rendered nothing measures zero, so the gap is not close.
+const MIN_TEXT = 100;
+const counts = [];
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -104,9 +114,17 @@ const OWNED = [
 
 async function render(route) {
   const body = await renderRoute(route.path);
-  const text = body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const main = body.match(MAIN);
+  if (main === null) {
+    throw new Error(`prerender: ${route.path} rendered no <main> region at all`);
+  }
+  const text = textOf(main[0]);
+  counts.push([route.path, text.length]);
   if (text.length < MIN_TEXT) {
-    throw new Error(`prerender: ${route.path} rendered ${text.length} characters of text, expected at least ${MIN_TEXT}`);
+    throw new Error(`prerender: ${route.path} rendered ${text.length} characters inside <main>, expected at least ${MIN_TEXT}`);
+  }
+  if (!/<h[12][\s>]/.test(main[0])) {
+    throw new Error(`prerender: ${route.path} has no h1 or h2 inside <main>, so the page rendered nothing of its own`);
   }
   if (body.includes('Loading…')) {
     throw new Error(`prerender: ${route.path} still shows the Loading fallback, so a page chunk did not resolve`);
@@ -158,3 +176,5 @@ fs.writeFileSync(
 );
 
 console.log(`Prerendered ${written} routes, sitemap.xml (${INDEXABLE.length} URLs), robots.txt and 404.html into web/dist`);
+console.log('Characters inside <main>, thinnest first:');
+for (const [routePath, n] of counts.slice().sort((a, b) => a[1] - b[1])) console.log(`  ${String(n).padStart(5)}  ${routePath}`);
