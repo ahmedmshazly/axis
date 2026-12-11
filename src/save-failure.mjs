@@ -99,8 +99,10 @@ export function classifySaveFailure(error) {
   // It is neither claimed offline nor left as an unhelpful unknown.
   if (name === 'TimeoutError' || name === 'AbortError') return 'server';
   // Slice 5.2: the server's `client-outdated` code is a 409, so it must
-  // be checked before the generic 409 → conflict rule below.
-  if (code === 'client-outdated' || /out of date/i.test(message)) return 'outdated';
+  // be checked before the generic 409 → conflict rule below. The message
+  // fallback only applies to a 409 — a future server message containing
+  // "out of date" on any other status must not read as "reload".
+  if (code === 'client-outdated' || (status === 409 && /out of date/i.test(message))) return 'outdated';
   if (status === 401 || status === 403) return 'session';
   if (status === 409) return 'conflict';
   if (status === 429) return 'limit';
