@@ -122,7 +122,10 @@ export function budgetNotice(retryAfterSeconds) {
   const s = Math.max(1, Math.floor(retryAfterSeconds));
   if (s >= 3600) {
     const hours = Math.floor(s / 3600);
-    return `Daily save limit reached. Your changes are kept on this device and will sync after midnight (in about ${hours} hour${hours === 1 ? '' : 's'}).`;
+    // No "after midnight": the budget resets at UTC midnight, which is not
+    // midnight for most people who use this. The number comes from the
+    // server's own Retry-After, so it is the part that is true everywhere.
+    return `Daily save limit reached. Your changes are kept on this device and will sync in about ${hours} hour${hours === 1 ? '' : 's'}.`;
   }
   const minutes = Math.max(1, Math.ceil(s / 60));
   return `Daily save limit reached. Your changes are kept on this device and will sync in about ${minutes} minute${minutes === 1 ? '' : 's'}.`;

@@ -111,7 +111,9 @@ test('budgetNotice: plain language from the Retry-After seconds, never a time it
   const hours = budgetNotice(14 * 3600);
   assert.match(hours, /Daily save limit reached/);
   assert.match(hours, /kept on this device/);
-  assert.match(hours, /after midnight/);
+  // The reset is UTC midnight, which is a different wall clock for most
+  // people, so the copy must not name one. The duration is the server's.
+  assert.doesNotMatch(hours, /midnight/i);
   assert.match(hours, /about 14 hours/);
   assert.match(budgetNotice(3600), /about 1 hour[^s]/);
   assert.match(budgetNotice(1800), /in about 30 minutes/);

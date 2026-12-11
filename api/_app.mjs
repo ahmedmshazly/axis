@@ -241,7 +241,7 @@ export function createApp(env = process.env) {
     });
     if (result.error === 'conflict') return res.status(409).json({error: 'Workspace changed in another session. Export unsaved text if necessary and reload before retrying.'});
     if (result.error === 'plan-cap') return res.status(403).json({error: result.message, code: 'plan-cap'});
-    if (result.error === 'budget') return res.status(429).set('Retry-After', String(result.retryAfter)).json({error: 'Daily save limit reached. Your changes are kept on this device. Try again after midnight.'});
+    if (result.error === 'budget') return res.status(429).set('Retry-After', String(result.retryAfter)).json({error: 'Daily save limit reached. Your changes are kept on this device.'});
     res.json({revision: result.revision});
   });
 
@@ -289,7 +289,7 @@ export function createApp(env = process.env) {
     });
     if (result.error === 'conflict') return res.status(409).json({error: 'Workspace changed in another session. Export unsaved text if necessary and reload before retrying.'});
     if (result.error === 'plan-cap') return res.status(403).json({error: result.message, code: 'plan-cap'});
-    if (result.error === 'budget') return res.status(429).set('Retry-After', String(result.retryAfter)).json({error: 'Daily save limit reached. Your changes are kept on this device. Try again after midnight.'});
+    if (result.error === 'budget') return res.status(429).set('Retry-After', String(result.retryAfter)).json({error: 'Daily save limit reached. Your changes are kept on this device.'});
     if (result.error === 'invalid-relationships') return res.status(400).json({error: 'Invalid workspace relationships'});
     if (result.error === 'invalid-fields') return res.status(400).json({error: 'Invalid workspace fields'});
     if (result.error === 'too-large') return res.status(413).json({error: 'Starter workspace size limit reached; export and migrate before adding more data'});
