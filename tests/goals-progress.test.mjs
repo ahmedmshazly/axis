@@ -41,7 +41,7 @@ test('P-F02: 1 of 4 milestones achieved, 12 of 12 tasks done — separate lines,
   assert.equal(pr.labels.milestonesDirect, '1 of 4 milestones achieved');
   assert.equal(pr.labels.workDirect, '12 of 12 tasks done');
   assert.equal(pr.lifecycle, 'active');
-  assert.notEqual(pr.labels.status, 'All checkpoints achieved');
+  assert.notEqual(pr.labels.status, 'All 4 milestones achieved');
   noPercent(pr);
 });
 
@@ -55,7 +55,7 @@ test('P-F03: parent 1/2 direct, child 2/3 — combined 3 of 5, no double count',
   });
   const pr = progress(w, 'p');
   assert.equal(pr.labels.milestonesDirect, '1 of 2 milestones achieved');
-  assert.equal(pr.labels.milestonesCombined, '3 of 5 milestones achieved, including subgoals');
+  assert.equal(pr.labels.milestonesCombined, 'Including subgoals: 3 of 5 milestones achieved');
   assert.deepEqual(milestoneSummary(w, 'p', 'combined'), { achieved: 3, total: 5, hasMilestones: true });
   noPercent(pr);
 });
@@ -63,7 +63,7 @@ test('P-F03: parent 1/2 direct, child 2/3 — combined 3 of 5, no double count',
 test('P-F04: no milestones, no work, target date passed — neutral, no 0%', () => {
   const w = ws({ goals: [g('g1', { targetDate: '2026-12-01' })] });
   const pr = progress(w, 'g1');
-  assert.equal(pr.labels.status, 'No progress recorded; target date has passed');
+  assert.equal(pr.labels.status, 'No progress recorded');
   assert.equal(pr.targetCue, 'Target date has passed');
   assert.equal(pr.target.state, 'passed');
   noPercent(pr);
@@ -75,7 +75,7 @@ test('P-F05: all milestones achieved, goal still active — not auto-achieved', 
     milestones: [m('m1', 'g1', { achievedAt: STAMP }), m('m2', 'g1', { achievedAt: STAMP }), m('m3', 'g1', { achievedAt: STAMP })],
   });
   const pr = progress(w, 'g1');
-  assert.equal(pr.labels.status, 'All checkpoints achieved');
+  assert.equal(pr.labels.status, 'All 3 milestones achieved');
   assert.equal(pr.lifecycle, 'active');
   assert.equal(pr.labels.milestonesDirect, '3 of 3 milestones achieved');
 });
@@ -122,6 +122,27 @@ test('P-F09: paused goal — lifecycle explicit, counts unchanged', () => {
   assert.equal(pr.labels.milestonesDirect, '1 of 2 milestones achieved');
 });
 
+test('P-F09b (Slice 5.7, UX §4.3): a paused subgoal is excluded from the parent combined scope and named', () => {
+  const w = ws({
+    goals: [g('p'), sub('c', 'p', { lifecycle: 'paused' })],
+    milestones: [
+      m('m1', 'p', { achievedAt: STAMP }), m('m2', 'p', { achievedAt: STAMP }),
+      m('m3', 'c', { achievedAt: STAMP }), m('m4', 'c', { achievedAt: STAMP }), m('m5', 'c'),
+    ],
+  });
+  // The paused child's own detail still shows its history.
+  assert.equal(progress(w, 'c').labels.milestonesDirect, '2 of 3 milestones achieved');
+  const parent = progress(w, 'p');
+  assert.equal(parent.labels.milestonesDirect, '2 of 2 milestones achieved');
+  assert.equal(parent.labels.milestonesCombined, 'Including subgoals: 2 of 2 milestones achieved (1 paused subgoal not counted)');
+  assert.deepEqual(parent.combined.excluded.map((e) => e.reason), ['paused']);
+  // …and the combined next checkpoint never falls back to the paused
+  // child's open milestone either (the combined scope is one scope):
+  // the parent's own milestones are all achieved and the child's open
+  // one does not count, so there is no next checkpoint.
+  assert.equal(parent.nextCheckpoint, null);
+});
+
 test('P-F10: dropped goal keeps its own history; parent combined scope excludes it', () => {
   const w = ws({
     goals: [g('p'), sub('c', 'p', { lifecycle: 'dropped' })],
@@ -132,7 +153,7 @@ test('P-F10: dropped goal keeps its own history; parent combined scope excludes 
   });
   assert.equal(progress(w, 'c').labels.milestonesDirect, '2 of 3 milestones achieved');
   const parent = progress(w, 'p');
-  assert.equal(parent.labels.milestonesCombined, '1 of 2 milestones achieved, including subgoals (1 dropped subgoal not counted)');
+  assert.equal(parent.labels.milestonesCombined, 'Including subgoals: 1 of 2 milestones achieved (1 dropped subgoal not counted)');
   assert.deepEqual(parent.combined.excluded.map((e) => e.reason), ['dropped']);
 });
 
@@ -156,7 +177,7 @@ test('P-F12: archived subgoal excluded from combined scope and named', () => {
     ],
   });
   const pr = progress(w, 'p');
-  assert.equal(pr.labels.milestonesCombined, '1 of 2 milestones achieved, including subgoals (1 archived subgoal not counted)');
+  assert.equal(pr.labels.milestonesCombined, 'Including subgoals: 1 of 2 milestones achieved (1 archived subgoal not counted)');
   // The archived subgoal's own detail still shows its history.
   assert.equal(progress(w, 'c').labels.milestonesDirect, '2 of 2 milestones achieved');
 });
@@ -169,7 +190,7 @@ test('P-F13: dropped subgoal excluded from combined scope and named', () => {
       m('m3', 'c', { achievedAt: STAMP }), m('m4', 'c', { achievedAt: STAMP }), m('m5', 'c'),
     ],
   });
-  assert.equal(progress(w, 'p').labels.milestonesCombined, '1 of 2 milestones achieved, including subgoals (1 dropped subgoal not counted)');
+  assert.equal(progress(w, 'p').labels.milestonesCombined, 'Including subgoals: 1 of 2 milestones achieved (1 dropped subgoal not counted)');
 });
 
 test('P-F14: archived tasks excluded from work counts, numerator and denominator', () => {
@@ -193,7 +214,7 @@ test('P-F15: tasks of an archived project are excluded from work counts; links p
   });
   const pr = progress(w, 'g1');
   assert.equal(pr.labels.workDirect, null);
-  assert.equal(pr.labels.status, 'No progress recorded');
+  assert.equal(pr.labels.status, 'No milestones set');
   assert.equal(w.tasks[0].projectId, 'p1', 'links are preserved; only the count scope excludes them');
 });
 
@@ -291,13 +312,13 @@ test('combined label: a leaf goal never claims subgoals (review m3)', () => {
   const withChild = ws({ goals: [g('g1'), sub('g2', 'g1')], milestones: [m('m1', 'g1', { achievedAt: STAMP })] });
   const pr2 = progress(withChild, 'g1');
   assert.equal(pr2.hasSubgoals, true);
-  assert.equal(pr2.labels.milestonesCombined, '1 of 1 milestones achieved, including subgoals');
+  assert.equal(pr2.labels.milestonesCombined, 'Including subgoals: 1 of 1 milestones achieved');
 });
 
 test('P-F21: target date is today — "today", never "passed"', () => {
   const w = ws({ goals: [g('g1', { targetDate: '2026-12-11' })] });
   const pr = progress(w, 'g1');
-  assert.equal(pr.labels.status, 'No progress recorded');
+  assert.equal(pr.labels.status, 'No milestones set');
   assert.equal(pr.targetCue, 'Target date is today');
   assert.equal(pr.target.state, 'today');
 });

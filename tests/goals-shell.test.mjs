@@ -135,11 +135,15 @@ test('parentOptions: top-level non-archived goals only — a subgoal is never of
 test('goalCardLines: no milestones, no work — neutral outcome, no work line, no combined line', () => {
   const workspace = ws({ goals: [g('g1')] });
   const out = lines(workspace, 'g1');
-  assert.equal(out.outcome, 'No progress recorded');
+  assert.equal(out.outcome, 'No milestones set');
   assert.equal(out.combined, null);
   assert.equal(out.work, null);
   assert.equal(out.workCombined, null);
-  assert.equal(out.next, 'No milestones set');
+  assert.equal(out.next, null);
+  assert.equal(out.showAddMilestone, true);
+  assert.equal(out.showMarkAchieved, false);
+  assert.equal(out.stateLine, null);
+  assert.equal(out.trackValueText, null);
   assert.ok(!/%/.test(out.outcome), 'no percentage in the outcome line');
 });
 
@@ -151,7 +155,8 @@ test('goalCardLines: no milestones with work — "No milestones set" plus a sepa
   const out = lines(workspace, 'g1');
   assert.equal(out.outcome, 'No milestones set');
   assert.equal(out.work, '2 of 4 tasks done');
-  assert.equal(out.next, 'No milestones set');
+  assert.equal(out.next, null);
+  assert.equal(out.showAddMilestone, true);
 });
 
 test('goalCardLines: P-F03 parent 1/2 + child 2/3 — direct, combined, next from the direct scope', () => {
@@ -163,9 +168,10 @@ test('goalCardLines: P-F03 parent 1/2 + child 2/3 — direct, combined, next fro
     ],
   });
   const out = lines(workspace, 'p');
-  assert.equal(out.outcome, '1 of 2 milestones achieved');
-  assert.equal(out.combined, '3 of 5 milestones achieved, including subgoals');
+  assert.equal(out.outcome, 'Direct: 1 of 2 milestones achieved');
+  assert.equal(out.combined, 'Including subgoals: 3 of 5 milestones achieved');
   assert.equal(out.next, 'Next: Milestone m2');
+  assert.equal(out.trackValueText, '1 of 2 milestones achieved');
 });
 
 test('goalCardLines: P-F11 child with no milestones — combined line omitted as identical to direct', () => {
@@ -174,7 +180,7 @@ test('goalCardLines: P-F11 child with no milestones — combined line omitted as
     milestones: [m('m1', 'p', { achievedAt: STAMP }), m('m2', 'p')],
   });
   const out = lines(workspace, 'p');
-  assert.equal(out.outcome, '1 of 2 milestones achieved');
+  assert.equal(out.outcome, 'Direct: 1 of 2 milestones achieved');
   assert.equal(out.combined, null);
   assert.equal(out.next, 'Next: Milestone m2');
 });
@@ -188,8 +194,8 @@ test('goalCardLines: P-F12 archived child 2/2 — combined line shown with the e
     ],
   });
   const out = lines(workspace, 'p');
-  assert.equal(out.outcome, '1 of 2 milestones achieved');
-  assert.equal(out.combined, '1 of 2 milestones achieved, including subgoals (1 archived subgoal not counted)');
+  assert.equal(out.outcome, 'Direct: 1 of 2 milestones achieved');
+  assert.equal(out.combined, 'Including subgoals: 1 of 2 milestones achieved (1 archived subgoal not counted)');
 });
 
 test('goalCardLines: all milestones achieved, goal still active — no auto-achievement in the lines', () => {
@@ -198,8 +204,11 @@ test('goalCardLines: all milestones achieved, goal still active — no auto-achi
     milestones: [m('m1', 'g1', { achievedAt: STAMP }), m('m2', 'g1', { achievedAt: STAMP })],
   });
   const out = lines(workspace, 'g1');
-  assert.equal(out.outcome, 'All checkpoints achieved');
-  assert.equal(out.next, 'All milestones achieved');
+  assert.equal(out.outcome, 'All 2 milestones achieved');
+  assert.equal(out.next, null);
+  assert.equal(out.showMarkAchieved, true);
+  assert.equal(out.showAddMilestone, false);
+  assert.equal(out.trackValueText, '2 of 2 milestones achieved');
   assert.equal(workspace.goals[0].lifecycle, 'active');
 });
 
@@ -207,7 +216,8 @@ test('goalCardLines: achieved goal with no milestones — declared outcome shown
   const workspace = ws({ goals: [g('g1', { lifecycle: 'achieved', achievedAt: STAMP })] });
   const out = lines(workspace, 'g1');
   assert.equal(out.outcome, 'Achieved — no milestones were set');
-  assert.equal(out.next, 'No milestones set');
+  assert.equal(out.next, null);
+  assert.equal(out.showAddMilestone, true);
 });
 
 test('goalCardLines: work line stays separate from milestones and is never a percentage', () => {
@@ -226,7 +236,70 @@ test('goalCardLines: work line stays separate from milestones and is never a per
 test('goalCardLines: target date passed is a cue on the outcome, never progress', () => {
   const workspace = ws({ goals: [g('g1', { targetDate: '2026-12-01' })] });
   const out = lines(workspace, 'g1');
-  assert.equal(out.outcome, 'No progress recorded; target date has passed');
+  assert.equal(out.outcome, 'No progress recorded');
+});
+
+test('goalCardLines (5.7): paused / dropped cards carry the preservation line', () => {
+  const paused = lines(ws({ goals: [g('g1', { lifecycle: 'paused' })] }), 'g1');
+  assert.equal(paused.stateLine, 'Paused — milestones and linked work are kept as they are.');
+  assert.equal(paused.outcome, 'No milestones set');
+  assert.equal(paused.showAddMilestone, true);
+  const dropped = lines(ws({ goals: [g('g1', { lifecycle: 'dropped' })] }), 'g1');
+  assert.equal(dropped.stateLine, 'Dropped — kept for the record.');
+  assert.equal(dropped.showAddMilestone, false);
+  const active = lines(ws({ goals: [g('g1')] }), 'g1');
+  assert.equal(active.stateLine, null);
+});
+
+test('goalCardLines (5.7): next checkpoint from a subgoal is labelled "from <subgoal>"', () => {
+  const workspace = ws({
+    goals: [g('p'), sub('c', 'p')],
+    milestones: [
+      m('m1', 'p', { achievedAt: STAMP }), m('m2', 'p', { achievedAt: STAMP }),
+      m('m3', 'c', { achievedAt: STAMP }), m('m4', 'c'),
+    ],
+  });
+  const out = lines(workspace, 'p');
+  assert.equal(out.outcome, 'Direct: All 2 milestones achieved');
+  assert.equal(out.combined, 'Including subgoals: 3 of 4 milestones achieved');
+  assert.equal(out.next, 'Next: Milestone m4 (from Goal c)');
+});
+
+test('goalCardLines (5.7): "No progress recorded" gives way to "No milestones set" when subgoals hold progress', () => {
+  const workspace = ws({
+    goals: [g('p', { targetDate: '2026-12-01' }), sub('c', 'p')],
+    milestones: [m('m1', 'c', { achievedAt: STAMP }), m('m2', 'c')],
+  });
+  const out = lines(workspace, 'p');
+  assert.equal(out.outcome, 'Direct: No milestones set');
+  assert.equal(out.combined, 'Including subgoals: 1 of 2 milestones achieved');
+});
+
+test('goalCardLines (5.7): work lines carry the scope labels when the combined work differs', () => {
+  const workspace = ws({
+    goals: [g('p'), sub('c', 'p')],
+    milestones: [m('m1', 'p', { achievedAt: STAMP }), m('m2', 'p')],
+    tasks: [
+      t('t1', { goalId: 'p', status: 'done' }), t('t2', { goalId: 'p' }),
+      t('t3', { goalId: 'c', status: 'done' }), t('t4', { goalId: 'c' }),
+    ],
+  });
+  const out = lines(workspace, 'p');
+  assert.equal(out.work, 'Direct: 1 of 2 tasks done');
+  assert.equal(out.workCombined, 'Including subgoals: 2 of 4 tasks done');
+});
+
+test('goalCardLines (5.7): a paused subgoal is excluded from the combined line and named', () => {
+  const workspace = ws({
+    goals: [g('p'), sub('c', 'p', { lifecycle: 'paused' })],
+    milestones: [
+      m('m1', 'p', { achievedAt: STAMP }), m('m2', 'p'),
+      m('m3', 'c', { achievedAt: STAMP }), m('m4', 'c', { achievedAt: STAMP }), m('m5', 'c'),
+    ],
+  });
+  const out = lines(workspace, 'p');
+  assert.equal(out.outcome, 'Direct: 1 of 2 milestones achieved');
+  assert.equal(out.combined, 'Including subgoals: 1 of 2 milestones achieved (1 paused subgoal not counted)');
 });
 
 // --- Delete blocker summary --------------------------------------------------
