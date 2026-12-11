@@ -17,7 +17,7 @@
 // with inline unlink handling in the dialog (D-5.5-2). Linked work shown
 // here comes only from data already linked via 5.2 persistence.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   STATUSES,
   quadrant,
@@ -37,7 +37,7 @@ import { useAxis } from '../../state/axis.js';
 import { Button, DatePicker, Dialog, DropdownMenu, Field, Select, TextArea, TextInput } from '../../components/ui/index.js';
 import { archivedLabel, dateLabel, labelQ, pluralize, pretty } from '../../components/format.js';
 import type { Goal, Milestone, Project, Status, Task } from '../../schema.js';
-import { archiveGoal, deleteGoalSummary, restoreGoal, setGoalLifecycle } from './goals-shell.mjs';
+import { archiveGoal, deleteGoalSummary, goalCardLines, restoreGoal, setGoalLifecycle } from './goals-shell.mjs';
 import { GoalFormModal } from './GoalFormModal.js';
 import { DeleteGoalConfirm, GoalMenu } from './GoalsView.js';
 import { LinkWorkPicker } from './LinkWorkPicker.js';
@@ -357,7 +357,7 @@ function DeleteMilestoneConfirm({
 
 // --- Milestone list + inline add (one per goal, reused for subgoals) ------
 
-function MilestoneList({ goalId, compact }: { goalId: string; compact?: boolean }) {
+function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compact?: boolean; openSignal?: number }) {
   const { data, commit } = useAxis();
   const goal = (data.goals || []).find((g) => g.id === goalId);
   const milestones = useMemo(
@@ -367,6 +367,23 @@ function MilestoneList({ goalId, compact }: { goalId: string; compact?: boolean 
   const summary = useMemo(() => milestoneSummary(data, goalId, 'direct'), [data, goalId]);
   const [showAll, setShowAll] = useState(false);
   const [adding, setAdding] = useState(false);
+  // Slice 5.7 (§4.2 "Add a milestone" on the card / hero): the parent
+  // can ask this list to open its add form — from the card's navigation
+  // state, or from the hero's inline action. Each new signal value
+  // opens the form once; the form itself never survives a reload (§5.11).
+  const lastSignal = useRef(0);
+  useEffect(() => {
+    if (openSignal && openSignal !== lastSignal.current) {
+      lastSignal.current = openSignal;
+      setAdding(true);
+    }
+  }, [openSignal]);
+  useEffect(() => {
+    if (!adding) return;
+    window.setTimeout(() => {
+      (addFormRef.current?.querySelector('input') as HTMLElement | null)?.focus?.();
+    }, 0);
+  }, [adding]);
   const [title, setTitle] = useState('');
   const [definitionOfDone, setDefinitionOfDone] = useState('');
   const [targetDate, setTargetDate] = useState('');
@@ -632,9 +649,12 @@ function SubgoalCard({ subgoal }: { subgoal: Goal }) {
   // its Next line. Combined scope is meaningless one level down (a
   // subgoal has no subgoals).
   const subProgress = goalProgress(data, subgoal.id);
+  const subAllAchieved =
+    subProgress.direct.milestones.hasMilestones &&
+    subProgress.direct.milestones.achieved === subProgress.direct.milestones.total;
   const nextLine = subProgress.nextCheckpoint
     ? `Next: ${subProgress.nextCheckpoint.title}`
-    : subProgress.labels.status === 'All checkpoints achieved'
+    : subAllAchieved
       ? 'All milestones achieved'
       : null;
 
@@ -765,7 +785,7 @@ function AddSubgoalForm({ parent }: { parent: Goal }) {
 // the lists derive from the live workspace, so a deleted task/project
 // can never leave a dangling row here (UX §5.5).
 
-function GoalTaskRow({ task: t, projectName, source }: { task: Task; projectName?: string; source: 'direct' | 'inherited' }) {
+function GoalTaskRow({ task: t, projectName, source, otherGoalTitle }: { task: Task; projectName?: string; source: 'direct' | 'inherited'; otherGoalTitle?: string }) {
   const { data, move, openDetail, askDelete, commit } = useAxis();
   const q = quadrant(t);
   // Detachment (UX §5.5): the link is removed, the task is untouched.
@@ -801,6 +821,11 @@ function GoalTaskRow({ task: t, projectName, source }: { task: Task; projectName
         <button className="row-title" onClick={() => openDetail(t.id)} dir="auto">
           {t.title}
           {projectName ? <small>From project: {projectName}</small> : null}
+          {/* Slice 5.7 (§4.3): a task linked directly to this goal whose
+              project serves another goal counts under its direct goal
+              only — and the row says so, so the reader is never left
+              guessing why it is not under its project's goal. */}
+          {source === 'direct' && otherGoalTitle ? <small>Linked directly — project serves {otherGoalTitle}</small> : null}
         </button>
       </div>
       {q !== 'none' ? <span className={`priority-pill ${q}`}>{labelQ(q)}</span> : null}
@@ -851,8 +876,17 @@ function LinkedWork({ goal }: { goal: Goal }) {
       const ts = (data.tasks || []).filter((t) => t.projectId === projectId && !t.archivedAt);
       return { done: ts.filter((t) => t.status === 'done').length, total: ts.length };
     };
+    const projectById = new Map((data.projects || []).map((p) => [p.id, p]));
+    const goalById = new Map((data.goals || []).map((g) => [g.id, g]));
+    // §4.3: for a directly-linked task, name the other goal when its
+    // project serves one — the count stays under this (direct) goal.
+    const otherGoalTitle = (t: Task) => {
+      const project = t.projectId != null ? projectById.get(t.projectId) : undefined;
+      if (!project || project.goalId == null || project.goalId === goal.id) return undefined;
+      return goalById.get(project.goalId)?.title;
+    };
     return [
-      ...directTasks.map((t) => ({ key: `task-${t.id}`, node: <GoalTaskRow key={t.id} task={t} source="direct" /> })),
+      ...directTasks.map((t) => ({ key: `task-${t.id}`, node: <GoalTaskRow key={t.id} task={t} source="direct" otherGoalTitle={otherGoalTitle(t)} /> })),
       ...directProjects.map((p) => {
         const c = taskCount(p.id);
         return {
@@ -948,6 +982,7 @@ function LinkedWork({ goal }: { goal: Goal }) {
 
 export function GoalDetail() {
   const { id } = useParams();
+  const location = useLocation();
   const { data, commit, navigateTo } = useAxis();
   const [form, setForm] = useState(false);
   const [deleting, setDeleting] = useState<Goal | null>(null);
@@ -956,6 +991,14 @@ export function GoalDetail() {
 
   const goal = (data.goals || []).find((g) => g.id === id);
   const progress = useMemo(() => (goal ? goalProgress(data, goal.id) : null), [data, goal]);
+  // Slice 5.7 (§4.2): the card's "Add a milestone" navigates here with
+  // location state asking for the add form to open. The signal starts
+  // at 1 when that state is present so the form opens on mount; the
+  // hero's own "Add a milestone" bumps it. The state is gone on reload
+  // — the form never survives one (§5.11).
+  const [milestoneAddSignal, setMilestoneAddSignal] = useState(() =>
+    (location.state as { addMilestone?: boolean } | null)?.addMilestone === true ? 1 : 0,
+  );
   const subgoals = useMemo(
     () => (goal ? descendantGoals(data, goal.id).filter((g: Goal) => g.parentId === goal.id).sort((a: Goal, b: Goal) => a.order - b.order) : []),
     [data, goal],
@@ -977,8 +1020,25 @@ export function GoalDetail() {
   const target = targetState(goal);
   const targetPassed = target.state === 'passed' && (goal.lifecycle === 'active' || goal.lifecycle === 'paused');
   const direct = progress.direct.milestones;
-  const combined = progress.combined.milestones;
   const trackWidth = direct.total > 0 ? (direct.achieved / direct.total) * 100 : 0;
+  // Slice 5.7 (§4.1/§4.3): the hero meta row IS the progress summary —
+  // the same card lines as the overview, so card and detail can never
+  // disagree. The hero always scopes the direct line ("Direct: …",
+  // §5.2's meta-row form); the two whole-goal states
+  // ("Achieved — no milestones were set", "No progress recorded") stay
+  // bare. The work line is here too — §4.1's second line, which the
+  // hero previously lacked entirely.
+  const lines = useMemo(() => goalCardLines(data, goal.id, progress), [data, goal.id, progress]);
+  const heroOutcome =
+    lines.outcome.startsWith('Direct: ') ||
+    lines.outcome === 'Achieved — no milestones were set' ||
+    lines.outcome === 'No progress recorded'
+      ? lines.outcome
+      : `Direct: ${lines.outcome}`;
+  const openMilestoneForm = () => {
+    setMilestoneAddSignal((s) => s + 1);
+    document.getElementById('goal-milestones-heading')?.scrollIntoView();
+  };
 
   const patchGoal = (fn: (g: Goal) => Goal, message: string, undo = true) =>
     commit(
@@ -1120,10 +1180,20 @@ export function GoalDetail() {
                 </button>
               )}
               <span> · Created {archivedLabel(goal.createdAt)}</span>
-              <span> · Direct: {direct.achieved} of {direct.total}</span>
-              {progress.hasSubgoals ? (
-                <span> · Including subgoals: {combined.achieved} of {combined.total}</span>
+              <span> · {heroOutcome}</span>
+              {lines.showAddMilestone ? (
+                <Button className="text-button" onClick={openMilestoneForm}>
+                  Add a milestone
+                </Button>
               ) : null}
+              {lines.showMarkAchieved ? (
+                <Button className="text-button" onClick={() => onLifecycle(goal, 'achieved')}>
+                  Mark goal achieved
+                </Button>
+              ) : null}
+              {lines.combined ? <span> · {lines.combined}</span> : null}
+              {lines.work ? <span> · {lines.work}</span> : null}
+              {lines.workCombined ? <span> · {lines.workCombined}</span> : null}
             </div>
             {goal.lifecycle === 'paused' ? (
               <p className="muted goal-state-line">Paused — milestones and linked work are kept as they are.</p>
@@ -1143,6 +1213,10 @@ export function GoalDetail() {
         <div className="goal-section-head">
           <h2 id="goal-milestones-heading">MILESTONES</h2>
           <span className="goal-section-count">{milestoneCountText(direct.achieved, direct.total)}</span>
+          {/* Slice 5.7 (§4.3): the direct scope is labelled "This goal"
+              so the two scopes are visually separate from the SUBGOALS
+              section below. */}
+          <span className="goal-section-scope">This goal</span>
         </div>
         {direct.hasMilestones ? (
           <div
@@ -1156,7 +1230,7 @@ export function GoalDetail() {
             <div style={{ width: `${trackWidth}%` }} />
           </div>
         ) : null}
-        <MilestoneList goalId={goal.id} />
+        <MilestoneList goalId={goal.id} openSignal={milestoneAddSignal || undefined} />
       </section>
 
       <section className="goal-section" aria-labelledby="goal-subgoals-heading">
