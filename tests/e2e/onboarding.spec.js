@@ -230,8 +230,9 @@ async function signInVerified(page, store) {
   mockWorkspace(page, store);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 15000 });
+  // `load` + 30 s: see openAuthCard in auth.spec.js — cold-start budget, not a product assertion.
+  await page.goto(BASE, { waitUntil: 'load' });
+  await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 30000 });
   await page.getByLabel('Email', { exact: true }).fill('verify-me@example.test');
   await page.getByLabel('Password', { exact: true }).fill('testpass123');
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();

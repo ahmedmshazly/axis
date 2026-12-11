@@ -213,8 +213,17 @@ async function mockAuth(page, behaviour) {
 async function openAuthCard(page) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 15000 });
+  // `load`, not `domcontentloaded`: the heading window below must measure
+  // the app mounting, not the bundle downloading and parsing. `load` fires
+  // when the document loads, not when React mounts and Firebase auth state
+  // resolves, so the window is 30 s, not 15 s: under parallel load the cold
+  // start still exceeded 15 s (local 2-worker run: 2 failures, both this
+  // heading, even with `load`). This is a readiness budget for the first
+  // paint, not a product assertion — the product assertions keep the 5 s
+  // expect timeout, and the post-sign-in waits stay at 15 s (the app is
+  // already mounted by then).
+  await page.goto(BASE, { waitUntil: 'load' });
+  await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 30000 });
   return errors;
 }
 
@@ -621,8 +630,9 @@ test.describe('LIVE axis-preview auth e2e (pending project creation)', () => {
   test('live: sign-up reaches the verification card and resend delivers a second email', async ({ page }) => {
     const stamp = Date.now();
     const email = `slice15-live-${stamp}@example.test`;
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 15000 });
+    // `load` + 30 s: see openAuthCard — cold-start budget, not a product assertion.
+    await page.goto(BASE, { waitUntil: 'load' });
+    await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 30000 });
     await page.getByRole('button', { name: 'Create one', exact: true }).click();
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('live-test-pass-123');
@@ -636,8 +646,9 @@ test.describe('LIVE axis-preview auth e2e (pending project creation)', () => {
     // mailbox for this address, not by this test.
   });
   test('live: forgot-password sends a reset email for a real account', async ({ page }) => {
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 15000 });
+    // `load` + 30 s: see openAuthCard — cold-start budget, not a product assertion.
+    await page.goto(BASE, { waitUntil: 'load' });
+    await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 30000 });
     await page.getByRole('button', { name: 'Forgot password?', exact: true }).click();
     await page.getByLabel('Email', { exact: true }).fill(process.env.AXIS_PREVIEW_TEST_EMAIL || 'slice15-live@example.test');
     await page.getByRole('button', { name: 'Send reset email', exact: true }).click();

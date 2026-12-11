@@ -16,6 +16,17 @@ export default defineConfig({
   // A red test means a real defect: no retries to paper over a flake. If
   // something is genuinely flaky, the fix belongs in the test or the app.
   retries: 0,
+  // Workers are pinned in CI, not left to Playwright's default (50% of the
+  // runner's cores), because the suite's failures were load timeouts, not
+  // product defects: at 4 workers on a small VM the app suite failed 7
+  // tests with 15 s startup timeouts in the sign-in helpers, a different
+  // test each run, and the CI red on b8cbf17 was the same shape
+  // (auth.spec.js:442, startup timeout in openAuthCard). 2 is the CI
+  // default (50% of a 4-vCPU ubuntu-latest runner) made explicit, so a
+  // runner change cannot silently change the parallelism the suite was
+  // proved at. Never raise this to paper over a slow test: fix the test
+  // or the app.
+  workers: process.env.CI ? 2 : undefined,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],

@@ -30,14 +30,19 @@ ship. Playwright starts and stops both servers itself.
 
 ## What it costs
 
-Measured on this machine, 4-6 workers, including the builds:
+Measured on this machine, 4-6 workers, including the builds. Counts are
+executed tests from `npx playwright test --list` on this SHA, not `test(`
+occurrences (route loops generate cases, so grep undershoots):
 
 | Suite | Tests | Wall clock |
 | --- | --- | --- |
-| app | 148 (146 existing + 2 new) | ~3 min 30 s |
+| app | 155 | ~3 min 30 s |
 | site | 131 | ~1 min 20 s |
 | prerender | 26 | ~20 s |
-| `npm run test:e2e` together | 305 | ~5 min 10 s |
+| `npm run test:e2e` together | 312 | ~5 min 10 s |
+
+CI pins 2 workers (see `playwright.config.js`): the suite's failures were
+load timeouts, and 2 is the CI default made explicit.
 
 CI adds `npm ci` (~60 s cold, cached after) and the browser download.
 
@@ -47,14 +52,23 @@ CI adds `npm ci` (~60 s cold, cached after) and the browser download.
 `e2e-gate` job.
 
 - The test job checks out the pull request's **head** commit (not GitHub's merge
-  ref), so the SHA it records is the SHA under review.
-- After the suite it runs `npm run e2e:record-sha`, which writes the head commit
-  and the base commit the run was measured against to `e2e-tested-sha.txt`, and
-  uploads that as an artifact.
-- The gate job downloads the artifact and compares **both** against the pull
-  request: head to head, base to base.
+  ref), so the SHA it records is the SHA under review. On a push event there
+  is no pull request and it checks out the pushed commit.
+- After the suite it records the head commit and the base commit the run was
+  measured against to `e2e-tested-sha.txt`, and uploads that as an artifact.
+  The base comes from the PR event on pull_request, and from origin/main's tip
+  at record time on push.
+- The gate job downloads the artifact and compares **both** against the current
+  head and base: the PR's head/base on pull_request, the pushed commit and the
+  current origin/main tip on push. A main that moved since the run fails the
+  gate.
 - **No branch name is read anywhere.** The inputs are commit SHAs and nothing
   else.
+
+The gate runs on push as well as pull_request, so a SHA-push merge is gated
+exactly like a PR merge. The merger must still re-verify `git ls-remote
+origin main` equals the recorded base immediately before pushing, because
+main could move between the gate going green and the push.
 
 Two SHAs, because two things can move under a green run:
 
@@ -81,7 +95,7 @@ node scripts/e2e-gate.mjs --pr-sha 0000000000000000000000000000000000000000 --ba
 
 ## What is covered
 
-**App** (147): capture, inbox promote, pointer and keyboard drag, Move to…,
+**App** (155): capture, inbox promote, pointer and keyboard drag, Move to…,
 complete with undo, archive and restore, delete behind confirmation, board
 filters and their URLs, search and the command palette, the task drawer and its
 focus trap, checklist, recurrence and end dates, project pages and tabs,

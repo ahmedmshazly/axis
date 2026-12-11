@@ -24,11 +24,18 @@ jobs:
       # each against a local production build of its own deployable. A red test
       # fails the job: there is no continue-on-error anywhere in this workflow.
       - run: npm run test:e2e
-      # Record the commits the suite actually ran on. The gate below refuses the
-      # merge unless these are the pull request's head and base.
-      - run: npm run e2e:record-sha
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      # Record the commits the suite actually ran on. The gate below refuses
+      # the merge unless these are the head and base. On a push there is no
+      # PR payload, so the base is origin/main's tip at record time; the
+      # gate re-reads the current tip, so a moved main fails it.
+      - name: Record the tested SHA
+        run: |
+          BASE="${{ github.event.pull_request.base.sha }}"
+          if [ -z "$BASE" ]; then
+            git fetch origin main --depth=1
+            BASE="$(git rev-parse origin/main)"
+          fi
+          node scripts/e2e-gate.mjs --record --base-sha "$BASE"
       - uses: actions/upload-artifact@v4
         with:
           name: e2e-tested-sha
@@ -38,15 +45,21 @@ jobs:
   # The merge gate: the commits that were tested are the commits that merge.
   #
   # Never a branch name. A branch-name filter merges a commit pushed after the
-  # green run. This compares the pull request's head and base with the head and
-  # base the suite recorded, and fails when either differs, when the record is
-  # missing or incomplete, or when no artifact arrived (a red suite produces
-  # none, and this job needs the suite).
+  # green run. This compares the head and base with the head and base the
+  # suite recorded, and fails when either differs, when the record is missing
+  # or incomplete, or when no artifact arrived (a red suite produces none, and
+  # this job needs the suite).
   #
   # The base is compared too because the same head can merge cleanly into a new
   # base and produce a tree nobody ran: a moved base means re-run.
+  #
+  # It runs on push as well as pull_request: on a push the head is the pushed
+  # commit and the base is the current origin/main tip, so a SHA-push merge is
+  # gated exactly like a PR merge. The merger must still re-verify `git
+  # ls-remote origin main` equals the recorded base immediately before
+  # pushing, because main could move between this gate going green and the
+  # push.
   e2e-gate:
-    if: github.event_name == 'pull_request'
     needs: verify
     runs-on: ubuntu-latest
     steps:
@@ -57,10 +70,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: e2e-tested-sha
+      # The base the gate compares against: the PR's base on pull_request,
+      # the current origin/main tip on push.
+      - name: Resolve the current base
+        run: |
+          BASE="${{ github.event.pull_request.base.sha }}"
+          if [ -z "$BASE" ]; then
+            git fetch origin main --depth=1
+            BASE="$(git rev-parse origin/main)"
+          fi
+          echo "PR_BASE_SHA=$BASE" >> "$GITHUB_ENV"
       - run: node scripts/e2e-gate.mjs
         env:
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
   # Phase 4 fix (D-80): the website had no CI coverage — its typecheck
   # and build were only ever run in worktrees with root node_modules

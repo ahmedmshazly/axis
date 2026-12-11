@@ -23,11 +23,23 @@
 //   --base-sha / $PR_BASE_SHA / $GITHUB_EVENT_PATH (.pull_request.base.sha)
 //   --tested / $E2E_TESTED_FILE        the recorded file (default e2e-tested-sha.txt)
 //
+// Base SHA by event type:
+//   pull_request: the PR's base branch SHA, from the event payload.
+//   push:         origin/main's tip at record time (there is no PR payload;
+//                 the workflow resolves it with `git rev-parse origin/main`
+//                 after fetching main). The check re-reads the current main
+//                 tip, so a main that moved between the run and the merge
+//                 fails the gate and the branch must be rebased and re-run.
+//                 A SHA-push merger must also re-verify `git ls-remote
+//                 origin main` equals the recorded base immediately before
+//                 pushing, because main could move between the gate going
+//                 green and the push.
+//
 // Exit 0 only when every comparison passes. Every other outcome exits 1 with
 // the reason, because "the gate could not tell" must never read as "passed".
 //
 // Usage:
-//   node scripts/e2e-gate.mjs --record      # in the test job, after the suite
+//   node scripts/e2e-gate.mjs --record [--base-sha <sha>]  # in the test job, after the suite
 //   node scripts/e2e-gate.mjs               # in CI, from the pull_request event
 //   node scripts/e2e-gate.mjs --pr-sha <sha> --base-sha <sha> --tested <file>
 
@@ -64,8 +76,10 @@ if (args.includes('--record')) {
   const head = gitSha('HEAD');
   if (!fullSha(head)) die(`git returned something that is not a commit SHA: ${head}`);
   // The base the run was measured against. On a pull request the workflow
-  // checks out the head commit, so the base has to come from the event.
-  const base = fullSha(process.env.PR_BASE_SHA || '') || 'none';
+  // checks out the head commit, so the base has to come from the event (or
+  // from --base-sha). On a push there is no event payload, so the workflow
+  // passes origin/main's tip as --base-sha.
+  const base = fullSha(flag('--base-sha') || process.env.PR_BASE_SHA || '') || 'none';
   fs.writeFileSync(TESTED_FILE, `head ${head}\nbase ${base}\n`);
   console.log(`e2e-gate: recorded head ${head} base ${base} -> ${TESTED_FILE}`);
   process.exit(0);
@@ -131,7 +145,7 @@ if (head !== testedHead) {
 if (testedBase === 'none') {
   die(
     'the recorded run does not say which base commit it was measured against, so a moved base cannot be ruled out. ' +
-      'Re-run the suite with PR_BASE_SHA set (the workflow does this from the event).',
+      'Re-run the suite with the base set (the workflow does this from the event on pull_request, or from origin/main on push).',
   );
 }
 

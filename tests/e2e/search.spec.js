@@ -117,7 +117,12 @@ test('board search is debounced: count does not settle on every keystroke', asyn
   // Immediately after the burst the settled count is still the old one.
   await expect(count).toContainText('14 tasks');
   await page.waitForTimeout(300);
-  await expect(count).toContainText("4 results for 'timeline'");
+  // The settle itself gets the same 15 s window the sign-in headings get:
+  // what this test proves is that the count settles after the debounce,
+  // not how fast a loaded machine renders it. Under parallel load the
+  // debounced render can take seconds, and the 5 s default timed out on a
+  // 4-worker run even though the search itself was correct.
+  await expect(count).toContainText("4 results for 'timeline'", { timeout: 15000 });
 });
 
 test('board search no-results state + Clear search recovery', async ({ page }) => {

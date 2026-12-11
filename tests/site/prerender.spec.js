@@ -4,11 +4,8 @@
 // The site is a React SPA, so without prerendered body copy every route serves
 // the same empty shell to crawlers, link unfurlers and anyone with JS off. The
 // build writes a real head per route (title, description, canonical, og tags)
-// but the body is still client-rendered, so this test fails today.
-//
-// It fails on purpose, one route at a time, and it is the proof the fix
-// landed: when the prerender writes the page's own words into its HTML, these
-// go green without being edited. It runs in its own project
+// and the prerender writes the page's own words into its HTML, so these pass:
+// the fix landed on d95f564 and all 26 routes pass. It runs in its own project
 // (`npm run test:e2e:prerender`) so a red result here points at exactly one
 // thing and does not mask the rest of the suite.
 import { test, expect } from '@playwright/test';
