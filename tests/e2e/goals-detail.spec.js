@@ -327,7 +327,7 @@ test('subgoals: add inline, card shows Direct + Next, nested milestone, no depth
   await expect(page.getByRole('button', { name: '+ Add subgoal' })).toHaveCount(0);
 });
 
-test('subgoals: delete unlinks work, never deletes it (G07)', async ({ page }) => {
+test('subgoals: delete is blocked until its work is unlinked, then deletes; work survives (G07)', async ({ page }) => {
   await seed(page, workspace({
     goals: [
       goal(),
@@ -341,10 +341,16 @@ test('subgoals: delete unlinks work, never deletes it (G07)', async ({ page }) =
   const card = page.locator('#subgoal-g2');
   await card.getByRole('button', { name: 'Subgoal menu for Write the launch post' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await expect(page.getByRole('alertdialog', { name: 'Delete this subgoal?' })).toContainText(
-    'Its 1 milestone will be removed from this goal',
-  );
-  await expect(page.getByRole('alertdialog', { name: 'Delete this subgoal?' })).toContainText('1 task and 1 project will be unlinked');
+  // 5.5 (D-5.5-2): subgoal delete follows the contracts §6.1 blocking
+  // rule — the 5.4 confirm-and-unlink flow is superseded. The dialog is
+  // blocked while work is linked, with inline Unlink handling.
+  const dialog = page.getByRole('alertdialog', { name: 'Delete this subgoal?' });
+  await expect(dialog).toContainText('This subgoal still has linked work. Unlink it first');
+  await expect(page.getByRole('button', { name: 'Delete subgoal' })).toBeDisabled();
+  await dialog.locator('.goal-delete-blockers li', { hasText: 'Blog' }).getByRole('button', { name: 'Unlink' }).click();
+  await dialog.locator('.goal-delete-blockers li', { hasText: 'Subgoal task' }).getByRole('button', { name: 'Unlink' }).click();
+  await expect(dialog).toContainText('Its 1 milestone will be removed from this goal');
+  await expect(page.getByRole('button', { name: 'Delete subgoal' })).toBeEnabled();
   await page.getByRole('button', { name: 'Delete subgoal' }).click();
   await expect(page.locator('.toast')).toContainText('Subgoal deleted');
   const stored = await storedWorkspace(page);
@@ -354,7 +360,7 @@ test('subgoals: delete unlinks work, never deletes it (G07)', async ({ page }) =
   expect(stored.projects.find((p) => p.id === 'p1').goalId).toBeNull();
 });
 
-test('linked work: direct vs inherited lists, project row, disabled link button (G07)', async ({ page }) => {
+test('linked work: direct vs inherited lists, project row, link button opens the picker (G07)', async ({ page }) => {
   await seed(page, workspace({
     goals: [goal()],
     milestones: [milestone({ id: 'm1', title: 'Pick the stack', achievedAt: STAMP })],
@@ -374,18 +380,23 @@ test('linked work: direct vs inherited lists, project row, disabled link button 
   await expect(section.getByText('1 of 2 tasks')).toBeVisible();
   await expect(section.getByRole('heading', { name: 'From linked projects (2)' })).toBeVisible();
   await expect(section.getByText('From project: Portfolio site')).toHaveCount(2);
-  // Linking UI is 5.5: no picker exists yet, and none is faked.
-  await expect(section.getByRole('button', { name: 'Link a project or task' })).toHaveCount(0);
+  // 5.5: the link button is enabled and opens the picker (the 5.4
+  // disabled placeholder is superseded).
+  await expect(section.getByRole('button', { name: 'Link a project or task' })).toBeEnabled();
+  await section.getByRole('button', { name: 'Link a project or task' }).click();
+  await expect(page.getByRole('dialog', { name: 'Link work to Ship the portfolio site' })).toBeVisible();
 });
 
-test('linked work: empty state copy + helper, no fake picker', async ({ page }) => {
+test('linked work: empty state copy + helper, link button opens the picker', async ({ page }) => {
   await seed(page, workspace({ goals: [goal()] }));
   await openDetail(page);
   const section = linkedSection(page);
   await expect(section.getByText('Nothing linked yet.')).toBeVisible();
   await expect(section.getByText('Linking does not move or change the work — it only says what the work is for.')).toBeVisible();
   const linkButton = section.getByRole('button', { name: 'Link a project or task' });
-  await expect(linkButton).toBeDisabled();
+  await expect(linkButton).toBeEnabled();
+  await linkButton.click();
+  await expect(page.getByRole('dialog', { name: 'Link work to Ship the portfolio site' })).toBeVisible();
 });
 
 test('inline editing: title blur-saves, empty title errors and keeps the text', async ({ page }) => {

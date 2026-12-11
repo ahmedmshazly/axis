@@ -291,6 +291,31 @@ export function goalDeleteBlockers(workspace,goalId){
   }
   return {goalId,subgoals,projects,tasks:{direct,inherited},milestones,blocked:subgoals.length>0||projects.length>0||direct.length>0||inherited.length>0};
 }
+// Slice 5.5 (Goals, contracts §4/§5.3, UX §5.5 Direction B): the task
+// Goal field's patch, in one place. `choice` is {type:'goal',goalId} |
+// {type:'inherit'} | {type:'none'}. A direct link always clears the
+// milestone link (no milestone is chosen in the same action) and clears
+// the opt-out; 'inherit' clears the direct link and the opt-out so the
+// task follows its project's goal; 'none' is the explicit opt-out when
+// the task's project has a goal, and a plain unlink when it has none.
+// Lives in domain.mjs (not the lazy Goals chunk) because the task drawer
+// — entry bundle — needs it, and the lazy picker uses the same function
+// so the two surfaces can never disagree. Returns only the three link
+// fields; the caller stamps `updatedAt` via patchTask/commit as usual.
+export function taskGoalChoice(task,project,choice){
+  if(!task)throw new Error('taskGoalChoice requires a task');
+  if(choice?.type==='goal'){
+    if(!choice.goalId)throw new Error('taskGoalChoice requires a goalId');
+    return {goalId:choice.goalId,milestoneId:null,goalOptOut:false};
+  }
+  if(choice?.type==='inherit')return {goalId:null,milestoneId:null,goalOptOut:false};
+  if(choice?.type==='none'){
+    return project?.goalId!=null
+      ? {goalId:null,milestoneId:null,goalOptOut:true}
+      : {goalId:null,milestoneId:null,goalOptOut:false};
+  }
+  throw new Error('taskGoalChoice requires a choice');
+}
 /** @param {Task[]} tasks @param {string} [day] @returns {{overdue: Task[], today: Task[], tomorrow: Task[]}} */
 export function dueGroups(tasks,day=today()){const groups={overdue:[],today:[],tomorrow:[]};const [y,m,d]=day.split('-').map(Number);const next=new Date(Date.UTC(y,m-1,d+1)).toISOString().slice(0,10);for(const t of tasks){if(!activeTask(t)||t.status==='done'||!t.due)continue;const g=t.due<day?'overdue':t.due===day?'today':t.due===next?'tomorrow':null;if(g)groups[g].push(t);}for(const g of Object.values(groups))g.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.order-b.order);return groups;}
 /** @param {Workspace} workspace @param {Date | string} [now] @returns {Workspace} */
