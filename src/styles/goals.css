@@ -1,0 +1,87 @@
+/* Goals (Slice 5.3). Token variables only — no hex literals (check.mjs).
+   Cards reuse `.project-card` geometry; this file holds only what a goal
+   card adds: the one-line criterion, the next-checkpoint line, the
+   passed-target wording, the archived shelf, and the archived card's
+   muted text. Headings are Inter (the app font); the single accent is
+   the theme-dependent `--accent` token, never a hard-coded mint. */
+
+/* The top row holds the state pill + the menu. With no pill (an active
+   goal) the menu still sits at the right edge. */
+.goal-card .project-card-top {
+  justify-content: flex-end;
+}
+
+/* Success criterion: one line, muted, ellipsis — the card is a summary,
+   the full sentence lives on the detail page. */
+.goal-card .goal-criterion {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-line-clamp: unset;
+  min-height: 0;
+  margin-bottom: 16px;
+}
+
+/* Combined scope and work lines sit under the outcome line; the first
+   `.project-progress-label` already carries `margin-top: auto`, so the
+   group as a whole stays pinned to the card's foot. */
+.goal-card .goal-combined {
+  margin-top: 0;
+}
+
+/* Next checkpoint: the card's most useful line (UX spec §5.1a). */
+.goal-next {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 7px;
+  overflow-wrap: anywhere;
+}
+
+/* A passed target date is a fact in words, never colour alone. */
+.goal-target-passed {
+  color: var(--status-danger);
+}
+
+/* Archived shelf: a collapsed section below the grid, muted. */
+.goals-archived {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.goals-archived > summary {
+  cursor: pointer;
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 14px;
+}
+
+/* Archived cards read as shelved: muted text, no hover lift. */
+.goal-archived h2,
+.goal-archived .goal-criterion,
+.goal-archived .goal-next {
+  color: var(--muted);
+}
+
+.goal-archived:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* The overview eyebrow is the `09 / OUTCOMES` section marker (UX §0.2.4);
+   the page title below it carries the name. */
+.goals-page > .eyebrow {
+  margin-bottom: 6px;
+}
+
+/* Narrow widths: the card footer wraps instead of pushing the card wider,
+   and the goal grid is single-column by the auto-fill rule. */
+@media (max-width: 620px) {
+  .goals-page .project-card-footer {
+    flex-wrap: wrap;
+  }
+}

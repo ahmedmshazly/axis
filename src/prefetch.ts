@@ -14,6 +14,8 @@ const loaders: Record<string, () => Promise<unknown>> = {
   archive: () => import('./features/archive/ArchiveView.js'),
   account: () => import('./features/account/AccountView.js'),
   admin: () => import('./features/admin/AdminView.js'),
+  // Slice 5.3: the Goals chunk (overview + detail placeholder + form).
+  goals: () => import('./features/goals/GoalsView.js'),
 };
 
 const started = new Set<string>();

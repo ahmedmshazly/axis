@@ -37,6 +37,13 @@ const AccountView = lazy(() => import('./features/account/AccountView.js').then(
 // tab — so none of its code enters the board's first-paint bundle.
 const AdminView = lazy(() => import('./features/admin/AdminView.js').then((m) => ({ default: m.AdminView })));
 
+// Slice 5.3 (Goals, UX §3.1/D-UX1): the Goals overview and the detail
+// placeholder are one router-lazy chunk, like Inbox/Account/Admin, so no
+// Goals code enters the board's first-paint bundle. The detail page
+// itself is slice 5.4; this chunk carries its placeholder until then.
+const GoalsView = lazy(() => import('./features/goals/GoalsView.js').then((m) => ({ default: m.GoalsView })));
+const GoalDetailPlaceholder = lazy(() => import('./features/goals/GoalsView.js').then((m) => ({ default: m.GoalDetailPlaceholder })));
+
 // Slice 8 component harness (test bed for the hand-built five, not part of
 // the product, not linked from the nav). Lazy so its code — the DnD list
 // and sortable table — stays out of the entry bundle.
@@ -181,6 +188,22 @@ function Shell() {
             <Route path="/focus" element={<FocusView />} />
             <Route path="/projects" element={<ProjectsView />} />
             <Route path="/projects/:id" element={<ProjectPage />} />
+            <Route
+              path="/goals"
+              element={
+                <Suspense fallback={<RouteLoading label="Goals" />}>
+                  <GoalsView />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/goals/:id"
+              element={
+                <Suspense fallback={<RouteLoading label="Goal" />}>
+                  <GoalDetailPlaceholder />
+                </Suspense>
+              }
+            />
             <Route
               path="/archive"
               element={
