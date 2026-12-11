@@ -113,11 +113,24 @@ export function workspaceToMarkdown(ws, date = today()) {
     const topLevel = goals.filter((g) => g.parentId == null && !g.archivedAt).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     const archivedGoals = goals.filter((g) => g.archivedAt != null).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     lines.push('## Goals', '');
+    const rendered = new Set();
     for (const g of topLevel) {
+      rendered.add(g.id);
       lines.push(...goalLines(g, ''));
       for (const sub of goals.filter((x) => x.parentId === g.id && !x.archivedAt).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
+        rendered.add(sub.id);
         lines.push(...goalLines(sub, '  '));
       }
+    }
+    // A live subgoal whose parent is archived is still live — archiving
+    // a parent does not cascade (contracts §5.1) — and neither is a goal
+    // with a dangling parent. Both would otherwise vanish from the
+    // export with no warning. List whatever is left, flat, under its
+    // own heading instead of dropping it.
+    const others = goals.filter((g) => !g.archivedAt && !rendered.has(g.id)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    if (others.length) {
+      lines.push('### Other goals', '');
+      for (const g of others) lines.push(...goalLines(g, ''));
     }
     if (archivedGoals.length) {
       lines.push('### Archived goals', '');

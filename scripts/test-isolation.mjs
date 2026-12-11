@@ -3,7 +3,8 @@ import { getApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { spawn } from 'node:child_process';
-import { canonical } from '../src/cloud-diff.mjs';
+import { canonical, diffWorkspaces } from '../src/cloud-diff.mjs';
+import { repairRebasedGoalLinks } from '../src/goals.mjs';
 import { utcDay } from '../src/workspace-doc.mjs';
 // Slice 18 — multi-user isolation test: rules layer (direct Firestore
 // access) + API layer (the real server against the emulators). Requires
@@ -283,6 +284,36 @@ if (apiReady) {
   const rExp = await fetch(`${API}/api/v1/admin/users/user-b/export`, { headers: { Authorization: `Bearer ${tokenB}` } });
   const jExp = await rExp.json();
   check('api: admin export returns the workspace as stored, goals included', rExp.status === 200 && jExp.workspace.goals.length === 1 && jExp.workspace.goals[0].title === 'Learn Arabic' && jExp.revision === bAfterBad.revision);
+
+  // Emulator rebase (R-CONFLICT-1, M1): two sessions on user-b's doc.
+  // Session A holds a stale copy with the goal; session B unlinks the
+  // task and deletes the goal; session A's PATCH 409s; session A
+  // rebases with the real client helpers (repair + diff) and the retry
+  // lands without resurrecting the goal.
+  const tokenB2 = await signIn('user-b');
+  const aStale = await getB();
+  const bNow = await getB();
+  const unlinked = { ...bNow.workspace.tasks[0], goalId: null, milestoneId: null };
+  const rDel = await apiPatch(tokenB2, { baseRevision: bNow.revision, changes: { ...changesWithGoals(), upsertTasks: [unlinked], deleteGoalIds: ['g1'], deleteMilestoneIds: ['m1'] } }, ORIGIN, 'goal-key-del');
+  check('api: session B deletes the goal', rDel.status === 200);
+  const editedByA = { ...aStale.workspace.tasks[1], title: "B's second task, edited by session A" };
+  const rStale = await apiPatch(tokenB, { baseRevision: aStale.revision, changes: { ...changesWithGoals(), upsertTasks: [editedByA] } }, ORIGIN, 'goal-key-stale');
+  check('api: session A stale PATCH is 409', rStale.status === 409);
+  const fresh = await getB();
+  const repaired = repairRebasedGoalLinks(aStale.workspace, fresh.workspace, aStale.workspace);
+  check('api: rebase repair drops the deleted goal and clears the link', repaired.repairs.some((r) => r.kind === 'goal-dropped' && r.id === 'g1') && repaired.workspace.tasks[0].goalId === null);
+  const rebased = diffWorkspaces(fresh.workspace, repaired.workspace);
+  const rRetry = await apiPatch(tokenB, { baseRevision: fresh.revision, changes: rebased }, ORIGIN, 'goal-key-retry');
+  check('api: rebased retry lands', rRetry.status === 200);
+  const afterRebase = await getB();
+  check('api: the goal stays deleted after the rebase', afterRebase.workspace.goals.length === 0 && afterRebase.workspace.tasks[1].title === "B's second task, edited by session A" && afterRebase.workspace.tasks[0].goalId === null);
+  // A retry against a revision that moved again is 409 again (the
+  // server half of the failed-retry path in B1).
+  const fresh2 = await getB();
+  const rB2 = await apiPatch(tokenB2, { baseRevision: fresh2.revision, changes: { ...changesWithGoals(), upsertTasks: [{ ...fresh2.workspace.tasks[1], title: "B's second task, edited by session B" }] } }, ORIGIN, 'goal-key-b2');
+  check('api: session B second commit lands', rB2.status === 200);
+  const rStale2 = await apiPatch(tokenB, { baseRevision: fresh2.revision, changes: { ...changesWithGoals(), upsertTasks: [{ ...fresh2.workspace.tasks[1], title: 'stale again' }] } }, ORIGIN, 'goal-key-stale2');
+  check('api: a retry against a moved revision is 409 again', rStale2.status === 409);
 }
 server.kill();
 await new Promise((r) => server.on('exit', r));

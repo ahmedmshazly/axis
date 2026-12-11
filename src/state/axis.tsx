@@ -26,7 +26,7 @@ import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWor
 // the save path (commit and load), so the pure goals module is imported
 // here. Only the pure functions enter the entry chunk — the Goals UI
 // (routes, views, forms, 5.3) stays lazy.
-import { applyGoalRepairs, findDanglingGoalLinks, isNewerVersionWorkspace, stripDanglingGoalLinks } from '../goals.mjs';
+import { applyGoalRepairs, findDanglingGoalLinks, isDanglingOnlyFailure, isNewerVersionWorkspace, stripDanglingGoalLinks } from '../goals.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
 import type { Accent, AccountApi, AdminApi, GoalRepairEntry, Plan, PlanUsage, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
@@ -72,18 +72,15 @@ function readLocal(): { data: Workspace; corrupt: { key: string; raw: string | n
   } catch {
     // Slice 5.2 (§6.5): a workspace whose JSON parses and whose ONLY
     // validation problem is dangling goal links is loaded, not shown the
-    // corrupt-data screen — the repair banner handles it. The check is
-    // exact: stripping the dangling task/project links must make the
-    // workspace validate. Any other problem keeps the corrupt path.
+    // corrupt-data screen — the repair banner handles it. That covers
+    // the unrepairable kinds too (a goal's parent, a milestone's owner):
+    // "Repair all" strips what it can and the banner stays for the
+    // rest. Any other problem keeps the corrupt path.
     if (s) {
       try {
         const parsed = JSON.parse(s);
         const dangling = findDanglingGoalLinks(parsed);
-        const repairable =
-          dangling.length > 0 &&
-          dangling.every((d) => d.kind === 'task-goal' || d.kind === 'task-milestone' || d.kind === 'project-goal');
-        if (repairable) {
-          validateWorkspace(stripDanglingGoalLinks(parsed).workspace);
+        if (dangling.length > 0 && isDanglingOnlyFailure(parsed)) {
           return { data: parsed, corrupt: null, dangling };
         }
       } catch {
@@ -456,14 +453,30 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   // would resurrect the deleted goal — and hand the repaired state to
   // the adapter so its pending copy and the on-device draft match.
   const applySaveRepairs = useCallback(
-    (result: { revision: number; repairs?: GoalRepairEntry[] }) => {
+    (result: { revision?: number; repairs?: GoalRepairEntry[] }) => {
       if (!remote || !result.repairs?.length) return;
       const { workspace: repaired, applied } = applyGoalRepairs(dataRef.current, result.repairs);
       if (!applied) return;
       dataRef.current = repaired;
       setData(repaired);
-      setGoalRepair(null);
-      remote.save(repaired, result.revision).catch(() => {});
+      // The banner is recomputed from what is left, never cleared
+      // blindly: a repair can leave unrepairable dangling links (a
+      // goal's parent, a milestone's owner), and the banner is the only
+      // thing that explains that state.
+      const remaining = findDanglingGoalLinks(repaired);
+      setGoalRepair(remaining.length > 0 ? { count: remaining.length, links: remaining, dismissed: false } : null);
+      // Chain the follow-up save's result back through the same repair
+      // path: it can itself rebase-repair (another goal deleted in the
+      // meantime), and discarding its repairs would resurrect that goal
+      // on the next user edit.
+      remote
+        .save(repaired, result.revision ?? revisionRef.current)
+        .then((r) => applySaveRepairs(r))
+        .catch((err: unknown) => {
+          if (err && typeof err === 'object' && Array.isArray((err as { repairs?: unknown }).repairs)) {
+            applySaveRepairs(err as { repairs?: GoalRepairEntry[] });
+          }
+        });
     },
     [remote],
   );
@@ -485,32 +498,41 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       // entity — so those still refuse the edit (G-04).
       let candidate = next;
       let repairNote: string | null = null;
+      let validationError: string | null = null;
       try {
         validateWorkspace(candidate);
-        if (!remote) localStorage.setItem(storageKey, JSON.stringify(candidate));
       } catch (e) {
-        const errorMessage = e instanceof Error ? e.message : String(e);
-        if (errorMessage === 'Missing goal' || errorMessage === 'Missing milestone' || errorMessage === 'Invalid goal link') {
+        validationError = e instanceof Error ? e.message : String(e);
+        if (validationError === 'Missing goal' || validationError === 'Missing milestone' || validationError === 'Invalid goal link') {
           const { workspace: stripped, repaired } = stripDanglingGoalLinks(candidate);
           if (repaired.length > 0) {
             try {
               validateWorkspace(stripped);
-              if (!remote) localStorage.setItem(storageKey, JSON.stringify(stripped));
               candidate = stripped;
               const n = repaired.length;
               repairNote = `Removed ${n} broken goal link${n === 1 ? '' : 's'}. The goal no longer exists.`;
+              validationError = null;
             } catch {
-              // Still invalid after stripping (or the local copy could
-              // not be kept): fall through to the refusal.
+              // Still invalid after stripping: the refusal below stands.
             }
           }
         }
-        if (candidate === next) {
-          // A change Axis refused before sending it is not a failed save:
-          // nothing went to the server and retrying the same thing would be
-          // refused again. The plain message names what was wrong, and the
-          // edit stays where it was made so it can be fixed.
-          setError(errorMessage);
+      }
+      if (validationError) {
+        // A change Axis refused before sending it is not a failed save:
+        // nothing went to the server and retrying the same thing would be
+        // refused again. The plain message names what was wrong, and the
+        // edit stays where it was made so it can be fixed.
+        setError(validationError);
+        return false;
+      }
+      if (!remote) {
+        // A storage failure here is reported as a storage failure, not
+        // as the validation message — the two are different problems.
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(candidate));
+        } catch (e) {
+          setError(e instanceof Error ? e.message : String(e));
           return false;
         }
       }
@@ -556,6 +578,13 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             setSaving(false);
             setError(e instanceof Error ? e.message : String(e));
             setSaveFailure(describeSaveFailure(e));
+            // Slice 5.2 (B1): a failed retry can still carry repairs —
+            // the adapter attaches them to the error. Apply them here
+            // too, or the retry (which overwrites the adapter's pending
+            // with this unrepaired state) resurrects the deleted goal.
+            if (e && typeof e === 'object' && Array.isArray((e as { repairs?: unknown }).repairs)) {
+              applySaveRepairs(e as { repairs?: GoalRepairEntry[] });
+            }
           });
       } else if (toastMessage) {
         notify(toastMessage, undo ? makeUndo : null);
@@ -1107,6 +1136,12 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         savingRef.current = false;
         setSaving(false);
         setSaveFailure(describeSaveFailure(e));
+        // Slice 5.2 (B1): same as commit's catch — a failed retry can
+        // carry repairs on the error, and they must be applied or the
+        // next save resurrects the deleted goal.
+        if (e && typeof e === 'object' && Array.isArray((e as { repairs?: unknown }).repairs)) {
+          applySaveRepairs(e as { repairs?: GoalRepairEntry[] });
+        }
       });
   }, [remote, notify, applySaveRepairs]);
 
@@ -1138,7 +1173,11 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const repairGoalLinks = useCallback(() => {
     const { workspace: stripped, repaired } = stripDanglingGoalLinks(dataRef.current);
     if (repaired.length === 0) {
-      setGoalRepair(null);
+      // Nothing strippable — but do not clear the banner blindly: the
+      // remaining links may be unrepairable kinds (a goal's parent, a
+      // milestone's owner) that the banner still needs to explain.
+      const remaining = findDanglingGoalLinks(dataRef.current);
+      setGoalRepair(remaining.length > 0 ? { count: remaining.length, links: remaining, dismissed: false } : null);
       return;
     }
     const n = repaired.length;

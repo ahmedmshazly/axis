@@ -13,7 +13,8 @@
 //   "{a} of {b} tasks done" — work completion, always a separate line.
 //   "All checkpoints achieved" — every milestone achieved, goal still active.
 //   "Achieved — no milestones were set" — goal achieved with 0 milestones.
-import { today as cairoToday } from './domain.mjs';
+import { today as cairoToday, validateWorkspace } from './domain.mjs';
+import { GoalSchema, MilestoneSchema } from './schema.mjs';
 
 const asArray = (v) => (Array.isArray(v) ? v : []);
 
@@ -461,9 +462,66 @@ export function findDanglingGoalLinks(workspace) {
 // Whether a parsed import backup was made by a newer version of Axis
 // than this one understands. Such a backup is refused with its own
 // words in `importData` — importing it would silently drop fields this
-// version does not know.
+// version does not know. A numeric string counts too: the backup is
+// still refused, and the newer-version message is friendlier than a
+// generic format error.
 export function isNewerVersionWorkspace(parsed) {
-  return parsed != null && typeof parsed === 'object' && typeof parsed.schemaVersion === 'number' && parsed.schemaVersion > 2;
+  if (parsed == null || typeof parsed !== 'object') return false;
+  const v = typeof parsed.schemaVersion === 'string' ? Number(parsed.schemaVersion) : parsed.schemaVersion;
+  return typeof v === 'number' && Number.isFinite(v) && v > 2;
+}
+
+// Remove every dangling goal reference, to a fixpoint: strip dangling
+// task/project links, drop goals with dangling parents and milestones
+// with dangling owners, then repeat — a task linked to a dropped goal
+// becomes dangling and is stripped on the next round. Used only to
+// TEST whether a workspace's only problem is dangling links (below);
+// the workspace it returns is never loaded or saved as-is.
+export function stripAllDanglingGoalReferences(workspace) {
+  let current = workspace;
+  for (;;) {
+    const dangling = findDanglingGoalLinks(current);
+    if (dangling.length === 0) return current;
+    const { workspace: stripped } = stripDanglingGoalLinks(current);
+    const badGoalIds = new Set(dangling.filter((d) => d.kind === 'goal-parent').map((d) => d.id));
+    const badMilestoneIds = new Set(dangling.filter((d) => d.kind === 'milestone-owner').map((d) => d.id));
+    if (badGoalIds.size === 0 && badMilestoneIds.size === 0) return stripped;
+    const index = createIndex(stripped);
+    current = {
+      ...stripped,
+      goals: index.goals.filter((g) => !badGoalIds.has(g.id)),
+      milestones: index.milestones.filter((m) => !badMilestoneIds.has(m.id) && !badGoalIds.has(m.goalId)),
+    };
+  }
+}
+
+// True when a workspace's ONLY validation problem is dangling goal
+// links, of any kind (contracts §6.5): removing every dangling
+// reference makes it validate. A workspace with a dangling link AND
+// another defect (a bad title, a cycle) returns false. A defect hidden
+// inside a dropped goal or milestone is NOT masked: each dropped entity
+// must pass its own schema, so a bad title on a goal with a dangling
+// parent still returns false.
+export function isDanglingOnlyFailure(workspace) {
+  const dangling = findDanglingGoalLinks(workspace);
+  if (dangling.length === 0) return false;
+  const index = createIndex(workspace);
+  for (const d of dangling) {
+    if (d.kind === 'goal-parent') {
+      const goal = index.goalsById.get(d.id);
+      if (goal && !GoalSchema.safeParse(goal).success) return false;
+    }
+    if (d.kind === 'milestone-owner') {
+      const ms = index.milestonesById.get(d.id);
+      if (ms && !MilestoneSchema.safeParse(ms).success) return false;
+    }
+  }
+  try {
+    validateWorkspace(stripAllDanglingGoalReferences(workspace));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Whether a stored workspace holds any goal data at all: any goal, any
@@ -569,16 +627,25 @@ export function repairRebasedGoalLinks(pending, fresh, lastSynced) {
         keptGoalIds.add(id); undecided.delete(id); changed = true;
       } else if (droppedGoalIds.has(g.parentId) || (!f.goalsById.has(g.parentId) && !undecided.has(g.parentId))) {
         droppedGoalIds.add(id); undecided.delete(id); changed = true;
-        repairs.push({ kind: 'subgoal-dropped', id, field: 'parentId', missingId: g.parentId, reason: 'its parent goal was deleted in another session' });
+        repairs.push({
+          kind: 'subgoal-dropped',
+          id,
+          field: 'parentId',
+          missingId: g.parentId,
+          reason: droppedGoalIds.has(g.parentId)
+            ? 'its parent goal was deleted in another session'
+            : 'its parent goal does not exist',
+        });
       }
     }
   }
   // Anything still undecided has a parent that is neither kept nor
-  // dropped — that can only happen with a cycle or a parent absent from
-  // every doc; drop it rather than keep a dangling parent.
+  // dropped — that can only happen with a cycle (a chain of local
+  // creates ending in one), so the reason says so instead of blaming
+  // another session. Drop it rather than keep a dangling parent.
   for (const [id, g] of undecided) {
     droppedGoalIds.add(id);
-    repairs.push({ kind: 'subgoal-dropped', id, field: 'parentId', missingId: g.parentId, reason: 'its parent goal was deleted in another session' });
+    repairs.push({ kind: 'subgoal-dropped', id, field: 'parentId', missingId: g.parentId, reason: 'its parent goal is part of a cycle' });
   }
   // Milestones that survive: their owner goal survives, AND they are
   // either present in fresh or a local create (not in lastSynced). A
@@ -638,31 +705,65 @@ export function applyGoalRepairs(workspace, repairs) {
       applied = true;
     }
   }
+  // Cascade: a dropped goal's subgoals are orphaned — dropping the goal
+  // without them leaves a dangling parent, and every later commit is
+  // then refused (the strip cannot fix a parent link). Expand to a
+  // fixpoint, the same rule as `repairRebasedGoalLinks`.
+  let expanded = true;
+  while (expanded) {
+    expanded = false;
+    for (const goal of index.goals) {
+      if (!droppedGoalIds.has(goal.id) && goal.parentId != null && droppedGoalIds.has(goal.parentId)) {
+        droppedGoalIds.add(goal.id);
+        expanded = true;
+      }
+    }
+  }
+  // Milestones dropped by name, plus every milestone owned by a dropped
+  // goal (directly or by cascade).
+  const droppedMilestoneIds = new Set();
+  for (const r of repairs || []) {
+    if (r.kind === 'milestone-dropped' && index.milestonesById.has(r.id)) {
+      droppedMilestoneIds.add(r.id);
+      applied = true;
+    }
+  }
+  for (const m of index.milestones) {
+    if (droppedGoalIds.has(m.goalId)) droppedMilestoneIds.add(m.id);
+  }
   const goals = index.goals.filter((g) => !droppedGoalIds.has(g.id));
-  const milestones = index.milestones.filter((m) => {
-    if (droppedGoalIds.has(m.goalId)) { applied = true; return false; }
-    if (repairs.some((r) => r.kind === 'milestone-dropped' && r.id === m.id)) { applied = true; return false; }
-    return true;
-  });
+  const milestones = index.milestones.filter((m) => !droppedMilestoneIds.has(m.id));
+  // Links to a dropped goal or milestone are cleared — whether the drop
+  // was named in a repair entry or arrived by cascade. A link named in
+  // an entry is cleared even when its target is already gone from the
+  // workspace (a dangling link the repair describes).
   const tasks = index.tasks.map((t) => {
     let next = t;
-    for (const r of repairs || []) {
-      if (r.kind === 'task-goal' && r.id === t.id && t.goalId != null && t.goalId === r.missingId) {
-        next = { ...next, goalId: null, milestoneId: null };
-        applied = true;
-      } else if (r.kind === 'task-milestone' && r.id === t.id && t.milestoneId != null && t.milestoneId === r.missingId) {
-        next = { ...next, milestoneId: null };
-        applied = true;
-      }
+    if (
+      t.goalId != null &&
+      (droppedGoalIds.has(t.goalId) ||
+        repairs.some((r) => r.kind === 'task-goal' && r.id === t.id && r.missingId === t.goalId))
+    ) {
+      next = { ...next, goalId: null, milestoneId: null };
+      applied = true;
+    } else if (
+      t.milestoneId != null &&
+      (droppedMilestoneIds.has(t.milestoneId) ||
+        repairs.some((r) => r.kind === 'task-milestone' && r.id === t.id && r.missingId === t.milestoneId))
+    ) {
+      next = { ...next, milestoneId: null };
+      applied = true;
     }
     return next;
   });
   const projects = index.projects.map((pr) => {
-    for (const r of repairs || []) {
-      if (r.kind === 'project-goal' && r.id === pr.id && pr.goalId != null && pr.goalId === r.missingId) {
-        applied = true;
-        return { ...pr, goalId: null };
-      }
+    if (
+      pr.goalId != null &&
+      (droppedGoalIds.has(pr.goalId) ||
+        repairs.some((r) => r.kind === 'project-goal' && r.id === pr.id && r.missingId === pr.goalId))
+    ) {
+      applied = true;
+      return { ...pr, goalId: null };
     }
     return pr;
   });

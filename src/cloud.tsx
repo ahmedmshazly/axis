@@ -347,8 +347,16 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         syncedWorkspace = repaired.workspace;
         pending = repaired.workspace;
         repairs = repaired.repairs;
-        const n = repaired.repairs.length;
-        repairNotice = `Removed ${n} broken goal link${n === 1 ? '' : 's'}. The goal was deleted in another session.`;
+        // The toast counts links, not removals: deleting one goal with
+        // one linked task removes two things but breaks one link.
+        const linkCount = repaired.repairs.filter(
+          (r) => r.kind === 'task-goal' || r.kind === 'task-milestone' || r.kind === 'project-goal',
+        ).length;
+        const droppedCount = repaired.repairs.length - linkCount;
+        repairNotice =
+          linkCount > 0
+            ? `Removed ${linkCount} broken goal link${linkCount === 1 ? '' : 's'}. The goal was deleted in another session.`
+            : `Removed ${droppedCount} goal${droppedCount === 1 ? '' : 's'} deleted in another session.`;
       }
       lastSynced = fresh.json.workspace;
       lastRevision = fresh.json.revision;
@@ -359,8 +367,17 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // latest pending state, not the stale batch.
       const rebased = diffWorkspaces(lastSynced, pending);
       if (isEmptyDelta(rebased)) return { revision: lastRevision, repairNotice, repairs, syncedWorkspace };
-      const result = await sendBatch(rebased, lastRevision, pending, true);
-      return { revision: result.revision, repairNotice: repairNotice ?? result.repairNotice, repairs: repairs ?? result.repairs, syncedWorkspace: syncedWorkspace ?? result.syncedWorkspace };
+      try {
+        const result = await sendBatch(rebased, lastRevision, pending, true);
+        return { revision: result.revision, repairNotice: repairNotice ?? result.repairNotice, repairs: repairs ?? result.repairs, syncedWorkspace: syncedWorkspace ?? result.syncedWorkspace };
+      } catch (e) {
+        // The retry failed AFTER the repair (second 409, 429, 500):
+        // the repairs must still reach the provider, or its next save
+        // resurrects the deleted goal. They ride on the error, and the
+        // provider applies them on failure as well as on success.
+        if (repairs && e !== null && typeof e === 'object') (e as { repairs?: GoalRepairEntry[] }).repairs = repairs;
+        throw e;
+      }
     };
 
     const flush = async () => {
@@ -402,10 +419,13 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           // 429: keep the batch queued, tell the user in plain language
           // (the toast copy is built from the `Retry-After` seconds),
           // and flush at the reset time. Resolving (not rejecting) is
-          // deliberate: the edit is safe locally and will sync.
+          // deliberate: the edit is safe locally and will sync. The
+          // repairs ride along too: a rebase repair that preceded the
+          // budget hit must still reach the provider, or the next save
+          // resurrects the deleted goal.
           budgetBlockedUntil = Date.now() + e.retryAfterSeconds * 1000;
           scheduleFlush(e.retryAfterSeconds * 1000);
-          resolveAll({ revision: lastRevision, notice: { message: budgetNotice(e.retryAfterSeconds) } });
+          resolveAll({ revision: lastRevision, notice: { message: budgetNotice(e.retryAfterSeconds) }, repairs: (e as { repairs?: GoalRepairEntry[] }).repairs });
           return;
         }
         // Keep a copy on this device before telling the app: a reload, a

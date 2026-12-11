@@ -44,6 +44,9 @@ test('classifySaveFailure: client-outdated is its own kind, not a conflict', () 
   assert.equal(failure.action, 'reload');
   assert.ok(/reload/i.test(failure.body), failure.body);
   assert.ok(/nothing was lost/i.test(failure.body), failure.body);
+  // The message fallback only applies to a 409: the same words on a
+  // 500 are a server failure, not an outdated client.
+  assert.equal(classifySaveFailure(httpError('Data is out of date on the server.', 500)), 'server');
 });
 
 test('classifySaveFailure: a dropped connection reads as offline', () => {

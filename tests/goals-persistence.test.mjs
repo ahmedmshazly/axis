@@ -10,6 +10,7 @@ import {
   applyGoalRepairs,
   findDanglingGoalLinks,
   hasGoalData,
+  isDanglingOnlyFailure,
   isNewerVersionWorkspace,
   repairRebasedGoalLinks,
   shouldRejectClientOutdated,
@@ -76,6 +77,31 @@ test('stripDanglingGoalLinks: strips task/project links only, never a goal paren
   assert.equal(stripped.goals.find((x) => x.id === 'g2').parentId, 'gone');
   assert.equal(stripped.milestones[0].goalId, 'gone');
   assert.equal(findDanglingGoalLinks(stripped).length, 2);
+});
+
+test('isDanglingOnlyFailure: any dangling-only workspace qualifies, including unrepairable kinds', () => {
+  assert.equal(isDanglingOnlyFailure(ws({ goals: [g('g2', { parentId: 'gone' })] })), true);
+  assert.equal(isDanglingOnlyFailure(ws({ milestones: [m('m1', 'gone')] })), true);
+  assert.equal(isDanglingOnlyFailure(ws({ tasks: [task({ id: 't1', title: 'T', goalId: 'gone' })] })), true);
+  // A task linked to a goal whose parent dangles: the only problem is
+  // still dangling links — the goal is dropped by the check, the link
+  // stripped on the next round.
+  assert.equal(
+    isDanglingOnlyFailure(ws({ goals: [g('g1', { parentId: 'gone' })], tasks: [task({ id: 't1', title: 'T', goalId: 'g1' })] })),
+    true,
+  );
+});
+
+test('isDanglingOnlyFailure: a dangling link plus another defect does not qualify', () => {
+  // A bad title on the goal with the dangling parent is a real defect,
+  // not a dangling link — it must not be masked by dropping the goal.
+  const badTitle = ws({ goals: [g('g2', { parentId: 'gone', title: '   ' })] });
+  assert.equal(isDanglingOnlyFailure(badTitle), false);
+  // A cycle has no dangling link at all, so it is not a dangling failure.
+  const cyclic = ws({ goals: [g('a', { parentId: 'b' }), g('b', { parentId: 'a' })] });
+  assert.equal(isDanglingOnlyFailure(cyclic), false);
+  assert.equal(isDanglingOnlyFailure(ws()), false);
+  assert.equal(isDanglingOnlyFailure(ws({ goals: [g('g1')] })), false);
 });
 
 test('stripDanglingGoalLinks: a clean workspace is returned unchanged with no repairs', () => {
@@ -204,6 +230,34 @@ test('applyGoalRepairs: applies a repair list to a newer state without touching 
   assert.equal(JSON.stringify(current).includes('"id":"g1"'), true, 'input is never mutated');
 });
 
+test('applyGoalRepairs: dropping a goal cascades to its subgoals, so no dangling parent is left', () => {
+  const current = ws({
+    goals: [g('g1'), g('g2', { parentId: 'g1' }), g('g3', { parentId: 'g2' }), g('g9')],
+    milestones: [m('m2', 'g2')],
+    tasks: [task({ id: 't1', title: 'T', goalId: 'g3' })],
+  });
+  const { workspace, applied } = applyGoalRepairs(current, [
+    { kind: 'goal-dropped', id: 'g1', field: 'id', missingId: 'g1', reason: 'deleted' },
+  ]);
+  assert.equal(applied, true);
+  assert.deepEqual(workspace.goals.map((x) => x.id), ['g9']);
+  assert.deepEqual(workspace.milestones, []);
+  assert.equal(workspace.tasks[0].goalId, null);
+  assert.deepEqual(findDanglingGoalLinks(workspace), []);
+});
+
+test('repair: a cycle and a never-existent parent are named for what they are, not blamed on another session', () => {
+  const fresh = ws();
+  const lastSynced = ws();
+  const cyclic = ws({ goals: [g('a', { parentId: 'b' }), g('b', { parentId: 'a' })] });
+  const { repairs: cycleRepairs } = repairRebasedGoalLinks(cyclic, fresh, lastSynced);
+  assert.ok(cycleRepairs.length === 2 && cycleRepairs.every((r) => r.reason === 'its parent goal is part of a cycle'));
+  const ghost = ws({ goals: [g('x', { parentId: 'ghost' })] });
+  const { workspace, repairs } = repairRebasedGoalLinks(ghost, fresh, lastSynced);
+  assert.deepEqual(workspace.goals, []);
+  assert.equal(repairs[0].reason, 'its parent goal does not exist');
+});
+
 test('applyGoalRepairs: a repair that matches nothing applies nothing', () => {
   const current = ws({ goals: [g('g9')] });
   const { workspace, applied } = applyGoalRepairs(current, [
@@ -238,7 +292,8 @@ test('import: a backup from a newer version is recognised, v1/v2 are not', () =>
   assert.equal(isNewerVersionWorkspace({ schemaVersion: 2 }), false);
   assert.equal(isNewerVersionWorkspace({ schemaVersion: 1 }), false);
   assert.equal(isNewerVersionWorkspace({}), false);
-  assert.equal(isNewerVersionWorkspace({ schemaVersion: '3' }), false);
+  assert.equal(isNewerVersionWorkspace({ schemaVersion: '3' }), true);
+  assert.equal(isNewerVersionWorkspace({ schemaVersion: 'abc' }), false);
   assert.equal(isNewerVersionWorkspace(null), false);
 });
 
@@ -267,6 +322,23 @@ test('export: Markdown gains a Goals section with counts, lifecycle and linked t
   assert.ok(md.indexOf('## Goals') < md.indexOf('## Personal'), 'Goals section comes before the task-only sections');
   assert.ok(md.indexOf('## Goals') < md.indexOf('## Archived'), 'Goals section comes before the Archived tasks');
   assert.ok(md.startsWith('# Axis workspace export\n\nExported 2026-12-11 · 1 active task · 1 project'), 'header counts line is unchanged');
+});
+
+test('export: a live subgoal of an archived parent and a dangling-parent goal are not dropped', () => {
+  const w = ws({
+    goals: [
+      g('gp', { title: 'Parent', archivedAt: DAY }),
+      g('gc', { parentId: 'gp', title: 'Child Subgoal' }),
+      g('gd', { parentId: 'ghost', title: 'Orphan Goal' }),
+    ],
+    milestones: [m('mc', 'gc'), m('md', 'gd')],
+  });
+  const md = workspaceToMarkdown(w, '2026-12-11');
+  assert.ok(md.includes('## Goals'), md);
+  assert.ok(md.includes('### Other goals'), md);
+  assert.ok(md.includes('Child Subgoal (active) — 0 of 1 milestones achieved'), md);
+  assert.ok(md.includes('Orphan Goal (active) — 0 of 1 milestones achieved'), md);
+  assert.ok(md.includes('Parent (active)'), md);
 });
 
 test('export: a workspace with no goals has no Goals section (v1 export unchanged)', () => {
