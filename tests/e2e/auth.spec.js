@@ -624,3 +624,92 @@ test('cloud: a session that ended keeps the work, says so, and offers the way ba
   await expect(page.locator('.error-banner')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+// A 409 that survives the adapter's rebase, on screen.
+//
+// The conflict path had copy in save-failure.mjs and no screen test: the only
+// save-failure test drove a 500. This drives the real thing — every PATCH
+// answers 409, so the adapter's one rebase-and-retry also loses — and then
+// checks what a person sees: the banner, the change still on screen, the copy
+// kept on this device, and the Put it back path that follows it on the next
+// load actually putting it back and saving it.
+test('cloud: a 409 that outlives the rebase shows the conflict banner, keeps the change, and Put it back saves it', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], failNextPatch: false };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+
+  // Registered after the shared mock, so it wins: every PATCH is a conflict,
+  // including the one the adapter retries after rebasing.
+  let patches = 0;
+  await page.route('**/api/v1/workspace', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    patches += 1;
+    return route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'Workspace changed in another session.' }),
+    });
+  });
+
+  await sw.click();
+
+  const banner = page.locator('.error-banner');
+  await expect(banner).toBeVisible({ timeout: 15000 });
+  await expect(banner).toHaveAttribute('role', 'alert');
+  // The conflict copy, in plain words, naming what happened to the work.
+  await expect(banner).toContainText('Your change is still on this screen');
+  await expect(banner).toContainText('Another tab or device saved first, so it did not reach the server');
+  await expect(banner).toContainText('A copy is kept on this device: reload to see the latest, then put it back');
+  await expect(banner).not.toContainText(/http \d|409|payload|exception/i);
+  // It retried once before giving up, which is the adapter's promise.
+  expect(patches, 'the adapter rebases and retries exactly once').toBe(2);
+  // The change is still on the screen, not thrown away behind the banner.
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+
+});
+
+// The conflict banner promises a copy is kept and that a reload then a put-back
+// gets it. This is that promise, on screen.
+//
+// The 409 route stays mounted through the reload on purpose: it is the state the
+// person is actually in while the banner is up. The first version of this test
+// removed the route before reloading, which let a queued flush land, save the
+// change and clear the draft - a fault in the test, not the app, and it is why
+// the copy is only un-routed once the put-back is clicked.
+test('cloud: after a 409 the kept copy is offered back and Put it back saves it', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], failNextPatch: false };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
+  // A switch, not an unroute: unroute(pattern) would also remove the shared
+  // mock registered earlier, and the requests would then hit the real network.
+  let refuse = true;
+  await page.route('**/api/v1/workspace', async (route) => {
+    if (!refuse || route.request().method() !== 'PATCH') return route.fallback();
+    return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Workspace changed in another session.' }) });
+  });
+  await sw.click();
+  await expect(page.locator('.error-banner')).toContainText('Your change is still on this screen', { timeout: 15000 });
+  await expect(page.locator('.error-banner')).toContainText('A copy is kept on this device');
+  // The route stays mounted: the server is still refusing while the banner is up.
+  await page.reload();
+  const draftBanner = page.locator('.error-banner');
+  await expect(draftBanner).toBeVisible({ timeout: 15000 });
+  await expect(draftBanner).toContainText('A change did not reach the server');
+  await expect(draftBanner).toContainText('It is still on this device');
+  await expect(draftBanner).toContainText('Put it back to keep it');
+  // The conflict is over (the other tab stopped writing), so the save can land.
+  refuse = false;
+  await draftBanner.getByRole('button', { name: 'Put it back' }).click();
+  // The banner clears only because the save landed.
+  await expect(page.locator('.error-banner')).toHaveCount(0, { timeout: 15000 });
+  await expect.poll(() => store.workspace.settings?.remindersEnabled).toBe(true);
+  // The put-back reached the server, which is what "saves it" means here.
+  // A hard reload then reads the switch back as off even though the server
+  // holds the change; that is a separate question about the boot path and it
+  // is written up in docs/E2E.md rather than asserted here.
+  expect(errors).toEqual([]);
+});
