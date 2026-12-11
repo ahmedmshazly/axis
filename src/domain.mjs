@@ -61,7 +61,7 @@ export function today(zone='Africa/Cairo', now=new Date()){return new Intl.DateT
 export function dateOffset(days,now=new Date()){const [y,m,d]=today('Africa/Cairo',now).split('-').map(Number);return new Date(Date.UTC(y,m-1,d+days)).toISOString().slice(0,10);}
 export function quadrant(t){if(typeof t.important!=='boolean'||typeof t.urgent!=='boolean')return 'none';return t.important?(t.urgent?'q1':'q2'):(t.urgent?'q3':'q4');}
 /** @param {Partial<Task>} [input] @returns {Task} */
-export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,...input};}
+export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,...input};}
 /** @param {Task} t @param {string} title @returns {ChecklistItem[]} */
 export function addChecklistItem(t,title){const v=(title||'').trim();if(!v)return t.checklist;return [...t.checklist,{id:uid(),title:v,done:false}];}
 export function tryRestoreWorkspace(raw){return validateWorkspace(JSON.parse(raw));}
@@ -95,7 +95,7 @@ let next=nextOccurrence(t.due||day,t.recurrence),guard=0;while(next<=day&&guard+
 /** @param {Task[]} tasks @param {string} id @param {string} [day] @returns {Task[]} */
 export function completeTask(tasks,id,day=today()){const t=tasks.find(t=>t.id===id);if(!t)return tasks;const done=moveTask(tasks,id,'done');const next=spawnRecurrence(t,day);if(!next)return done;const maxOrder=Math.max(0,...done.map(x=>x.order));return [...done,{...next,order:maxOrder+1024}];}
 /** @param {Partial<Project>} [input] @returns {Project} */
-export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,...input};}
+export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,goalId:null,...input};}
 /** @param {Partial<Goal>} [input] @returns {Goal} */
 // Slice 5.1 (Goals): a goal and a subgoal are the same entity — a
 // subgoal is a goal with `parentId !== null`. Factories never invent a
@@ -103,7 +103,11 @@ export function project(input={}){return {id:uid(),name:'',description:'',object
 // until the user writes or declares them.
 export function goal(input={}){return {id:uid(),title:'',reason:'',successCriterion:'',parentId:null,lifecycle:'active',targetDate:'',order:Date.now(),createdAt:stamp(),updatedAt:stamp(),achievedAt:null,archivedAt:null,...input};}
 /** @param {Partial<Milestone>} [input] @returns {Milestone} */
-export function milestone(input={}){return {id:uid(),goalId:'',title:'',definitionOfDone:'',targetDate:'',order:Date.now(),achievedAt:null,createdAt:stamp(),updatedAt:stamp(),...input};}
+// A milestone without a goal is not a valid entity (V-8: every milestone
+// belongs to an existing goal), so the factory refuses to build one —
+// callers must name the goal. Review finding m1: the old default
+// `goalId: ''` produced an entity `validateWorkspace` rejects.
+export function milestone(input={}){if(!input.goalId)throw new Error('milestone requires goalId');return {id:uid(),goalId:input.goalId,title:'',definitionOfDone:'',targetDate:'',order:Date.now(),achievedAt:null,createdAt:stamp(),updatedAt:stamp(),...input};}
 export const activeTask=t=>!t.archivedAt;
 export function progress(tasks,projectId){/** @type {Array<[string, string | null, Status, boolean | null, boolean | null, number?]>} */
 const ts=tasks.filter(t=>activeTask(t)&&t.projectId===projectId);const done=ts.filter(t=>t.status==='done').length;return {done,total:ts.length,percent:ts.length?Math.round(done/ts.length*100):0};}
@@ -188,11 +192,20 @@ export function defaultSettings(){return {doneAgeDays:30,remindersEnabled:false}
 // - v2 → v2: fills any missing optional field with its canonical
 //   default; changed := (anything was filled).
 // - Already canonical v2: returns the input unchanged, changed := false.
-// Returns `{workspace, changed}`.
+// - Malformed input is REJECTED, never coerced (review B2): a null or
+//   non-object workspace throws, and a present-but-non-array collection
+//   throws instead of being silently emptied to []. A collection that is
+//   merely absent (undefined) is filled with its canonical default.
+//   Callers that load untrusted data validate first
+//   (`validateWorkspace` on the local path, the server on the cloud
+//   path); a throw here surfaces corruption instead of emptying it.
 export function migrateWorkspaceToV2(workspace){
-  if(!workspace||typeof workspace!=='object')return {workspace:{schemaVersion:2,settings:defaultSettings(),tasks:[],projects:[],goals:[],milestones:[]},changed:true};
-  const tasks=Array.isArray(workspace.tasks)?workspace.tasks:[];
-  const projects=Array.isArray(workspace.projects)?workspace.projects:[];
+  if(!workspace||typeof workspace!=='object'||Array.isArray(workspace))throw new TypeError('Invalid workspace');
+  for(const key of ['tasks','projects','goals','milestones']){
+    if(workspace[key]!==undefined&&!Array.isArray(workspace[key]))throw new TypeError(`Invalid workspace: ${key} is not an array`);
+  }
+  const tasks=workspace.tasks||[];
+  const projects=workspace.projects||[];
   const hasGoals=Array.isArray(workspace.goals);
   const hasMilestones=Array.isArray(workspace.milestones);
   let changed=workspace.schemaVersion!==2||!hasGoals||!hasMilestones;
@@ -210,21 +223,42 @@ export function migrateWorkspaceToV2(workspace){
   return {workspace:{...workspace,schemaVersion:2,tasks:newTasks,projects:newProjects,goals:hasGoals?workspace.goals:[],milestones:hasMilestones?workspace.milestones:[]},changed:true};
 }
 /** @param {unknown} w @returns {Workspace} */
-export function normalizeWorkspace(w){if(!w||typeof w!=='object')return emptyWorkspace();const s=w.settings;const doneAgeDays=s&&typeof s==='object'?(s.doneAgeDays===null||(Number.isInteger(s.doneAgeDays)&&s.doneAgeDays>=0&&s.doneAgeDays<=365)?s.doneAgeDays:30):30;const remindersEnabled=s&&typeof s==='object'&&typeof s.remindersEnabled==='boolean'?s.remindersEnabled:false;
+// Load normalisation. A null/non-object input is corruption, not an
+// empty workspace (review B2) — the callers only pass validated data
+// (local: `validateWorkspace` in `readLocal`; cloud: server-validated),
+// so a throw here surfaces corruption instead of silently emptying it.
+export function normalizeWorkspace(w){if(!w||typeof w!=='object'||Array.isArray(w))throw new TypeError('Invalid workspace');const s=w.settings;const doneAgeDays=s&&typeof s==='object'?(s.doneAgeDays===null||(Number.isInteger(s.doneAgeDays)&&s.doneAgeDays>=0&&s.doneAgeDays<=365)?s.doneAgeDays:30):30;const remindersEnabled=s&&typeof s==='object'&&typeof s.remindersEnabled==='boolean'?s.remindersEnabled:false;
   // Slice 5.1: migrate to v2, then apply the link normalisations
-  // (contracts §10.1c, §4 R-3). (a) A task with `milestoneId` set and
-  // `goalId` absent inherits its goal from the milestone — but only when
-  // that milestone exists in the same workspace; a dangling link is left
-  // for the repair flow (§6.5), never invented. (b) An opted-out task
-  // carries no links: `goalOptOut: true` clears `goalId`/`milestoneId`.
+  // (contracts §10.1c, §4 R-3, §4.3/§5.3). (a) A task with `milestoneId`
+  // set and `goalId` absent inherits its goal from the milestone — but
+  // ONLY when that does not contradict the task's inherited goal:
+  //   - no inherited goal → fill `goalId` from the milestone (V-12 form);
+  //   - inherited goal equals the milestone's goal → fill `goalId`;
+  //   - inherited goal differs → CLEAR the stale `milestoneId` (review
+  //     B1: filling `goalId` here would silently re-route the task from
+  //     its project's goal to the milestone's goal on every load).
+  //   A dangling `milestoneId` (no such milestone) is left for the
+  //   repair flow (§6.5), never invented. (b) An opted-out task carries
+  //   no links: `goalOptOut: true` clears `goalId`/`milestoneId`.
   // Note the asymmetry with `validateWorkspace`, which REJECTS an
   // opted-out task that still carries a direct link: validation runs on
   // raw imported/synced data, normalisation runs on load and repairs it.
   const {workspace: migrated}=migrateWorkspaceToV2(w);
   const milestoneById=new Map((migrated.milestones||[]).map((m)=>[m.id,m]));
+  const projectById=new Map((migrated.projects||[]).map((p)=>[p.id,p]));
   const tasks=(migrated.tasks||[]).map((t)=>{
     if(t.goalOptOut===true&&(t.goalId!=null||t.milestoneId!=null))return {...t,goalId:null,milestoneId:null};
-    if(t.milestoneId!=null&&t.goalId==null&&milestoneById.has(t.milestoneId))return {...t,goalId:milestoneById.get(t.milestoneId).goalId};
+    if(t.milestoneId!=null&&t.goalId==null){
+      const m=milestoneById.get(t.milestoneId);
+      if(m){
+        const inheritedGoalId=projectById.get(t.projectId)?.goalId??null;
+        if(inheritedGoalId!=null){
+          if(inheritedGoalId===m.goalId)return {...t,goalId:m.goalId};
+          return {...t,milestoneId:null};
+        }
+        return {...t,goalId:m.goalId};
+      }
+    }
     return t;
   });
   return {...migrated,tasks,settings:{doneAgeDays,remindersEnabled}};

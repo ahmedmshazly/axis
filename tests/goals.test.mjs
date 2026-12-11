@@ -3,7 +3,7 @@
 // Synthetic fixtures only; no real person, product or site.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateWorkspace } from '../src/schema.mjs';
+import { validateWorkspace, checkGoalParentCycles } from '../src/schema.mjs';
 import {
   emptyWorkspace, fixtureWorkspace, goal, milestone, normalizeWorkspace,
   migrateWorkspaceToV2, goalDeleteBlockers, project, task,
@@ -43,10 +43,31 @@ test('V-2/V-3: unknown goal keys, empty title, bad lifecycle and bad target date
   throwsWith(() => validateWorkspace(ws({ goals: [g('g1')], milestones: [m('m1', 'g1', { extra: true })] })), 'Invalid milestone');
 });
 
-test('V-4: duplicate ids are rejected', () => {
+test('V-4: duplicate goal/milestone ids and goal/milestone collisions are rejected, named after the offender', () => {
   throwsWith(() => validateWorkspace(ws({ goals: [g('g1'), g('g1')] })), 'Invalid goal');
   throwsWith(() => validateWorkspace(ws({ goals: [g('g1')], milestones: [m('m1', 'g1'), m('m1', 'g1')] })), 'Invalid milestone');
-  assert.throws(() => validateWorkspace(ws({ goals: [g('t1')], tasks: [task({ id: 't1', title: 'T' })] })));
+  // Goal id colliding with a task id is the goal's fault, not the task's.
+  throwsWith(() => validateWorkspace(ws({ goals: [g('t1')], tasks: [task({ id: 't1', title: 'T' })] })), 'Invalid goal');
+  // Milestone id colliding with a task id is the milestone's fault.
+  throwsWith(
+    () => validateWorkspace(ws({ goals: [g('g1')], milestones: [m('t1', 'g1')], tasks: [task({ id: 't1', title: 'T' })] })),
+    'Invalid milestone',
+  );
+  // Goal id colliding with a milestone id is the milestone's fault.
+  throwsWith(() => validateWorkspace(ws({ goals: [g('x')], milestones: [m('x', 'g1')] })), 'Invalid milestone');
+  // Task/task and project/project duplicates are NOT V-4: the v1
+  // validator had no uniqueness check, and a v1 workspace must validate
+  // unchanged (AC-5.1-1, review M4).
+  assert.ok(validateWorkspace(ws({ tasks: [task({ id: 't1', title: 'A' }), task({ id: 't1', title: 'B' })] })));
+  assert.ok(validateWorkspace(ws({ projects: [project({ id: 'p', name: 'A' }), project({ id: 'p', name: 'B' })] })));
+});
+
+test('V-7: the ancestor-cycle walk itself is tested directly (review m5)', () => {
+  assert.throws(() => checkGoalParentCycles([{ id: 'a', parentId: 'b' }, { id: 'b', parentId: 'a' }]), /Invalid goal/);
+  assert.throws(() => checkGoalParentCycles([{ id: 'a', parentId: 'a' }]), /Invalid goal/);
+  // A dangling parent is not a cycle — the caller reports 'Missing goal'.
+  assert.doesNotThrow(() => checkGoalParentCycles([{ id: 'a', parentId: 'missing' }]));
+  assert.doesNotThrow(() => checkGoalParentCycles([{ id: 'a', parentId: null }, { id: 'b', parentId: 'a' }]));
 });
 
 test('V-5/V-6/V-7: dangling parent, self-parenting, depth-2 and cycles are rejected', () => {
@@ -147,10 +168,14 @@ test('resolution: milestone link is subordinate to the effective goal', () => {
   const r1 = resolveTaskGoal(task({ title: 'T', goalId: 'g1', milestoneId: 'm1' }), projects, goals, milestones);
   assert.equal(r1.goal.id, 'g1');
   assert.equal(r1.milestone.id, 'm1');
-  // Milestone-only link resolves through the milestone.
+  // Milestone-only link resolves to NO goal: the milestone does not
+  // invent an effective goal (review M1, contracts §4.1). It is a
+  // normalisation input — after `normalizeWorkspace` fills `goalId`
+  // the task resolves direct (see the normalisation test below).
   const r2 = resolveTaskGoal(task({ title: 'T', milestoneId: 'm2' }), projects, goals, milestones);
-  assert.equal(r2.goal.id, 'g2');
-  assert.equal(r2.source, 'direct');
+  assert.equal(r2.goal, null);
+  assert.equal(r2.source, 'none');
+  assert.equal(r2.milestone, null);
   // Inherited milestone link: milestone belongs to the inherited goal.
   const r3 = resolveTaskGoal(task({ title: 'T', projectId: 'p', milestoneId: 'm1' }), projects, goals, milestones);
   assert.equal(r3.goal.id, 'g1');
@@ -160,6 +185,34 @@ test('resolution: milestone link is subordinate to the effective goal', () => {
   const r4 = resolveTaskGoal(task({ title: 'T', goalId: 'g1', milestoneId: 'm2' }), projects, goals, milestones);
   assert.equal(r4.goal.id, 'g1');
   assert.equal(r4.milestone, null);
+});
+
+test('resolution: dangling direct goal resolves to none, not "direct" with no goal (review m4)', () => {
+  const goals = [g('g1')];
+  const r = resolveTaskGoal(task({ title: 'T', goalId: 'gone' }), [], goals);
+  assert.equal(r.goal, null);
+  assert.equal(r.source, 'none');
+  assert.equal(r.milestone, null);
+  // A 3-arg call resolves goal/source correctly; the milestone needs
+  // the 4th argument (review M2) — it is null, never a wrong milestone.
+  const r3 = resolveTaskGoal(task({ title: 'T', goalId: 'g1', milestoneId: 'm1' }), [], goals);
+  assert.equal(r3.goal.id, 'g1');
+  assert.equal(r3.milestone, null);
+  // resolveProjectGoal with one argument returns null for an unlinked project.
+  assert.equal(resolveProjectGoal(project({ id: 'p', name: 'P' })), null);
+});
+
+test('factories: milestone() requires a goal; task()/project() carry canonical link defaults (review m1/m2)', () => {
+  assert.throws(() => milestone({ title: 'No goal' }), /milestone requires goalId/);
+  assert.throws(() => milestone({ goalId: '' }), /milestone requires goalId/);
+  assert.ok(validateWorkspace(ws({ goals: [g('g1')], milestones: [milestone({ goalId: 'g1', title: 'M' })] })));
+  const t = task({ title: 'T' });
+  assert.equal(t.goalId, null);
+  assert.equal(t.milestoneId, null);
+  assert.equal(t.goalOptOut, false);
+  assert.equal(project({ name: 'P' }).goalId, null);
+  // Factories produce entities the validator accepts.
+  assert.ok(validateWorkspace(ws({ goals: [g('g1')], tasks: [t], projects: [project({ name: 'P' })] })));
 });
 
 // --- Migration / normalisation ----------------------------------------------
@@ -179,6 +232,26 @@ test('migration: v1 workspace migrates to v2 with canonical defaults and nothing
   assert.equal(workspaceContentHash(v1), workspaceContentHash(v2));
   // A title change still changes the hash.
   assert.notEqual(workspaceContentHash(v1), workspaceContentHash({ ...v2, tasks: [{ ...v2.tasks[0], title: 'Changed' }, ...v2.tasks.slice(1)] }));
+  // A goal title change and a deleted milestone also change the hash —
+  // the hash covers goal collections, not just tasks (review M3).
+  const withGoals = ws({ goals: [g('g1'), g('g2')], milestones: [m('m1', 'g1'), m('m2', 'g2')] });
+  assert.notEqual(workspaceContentHash(withGoals), workspaceContentHash({ ...withGoals, goals: [g('g1', { title: 'Renamed' }), g('g2')] }));
+  assert.notEqual(workspaceContentHash(withGoals), workspaceContentHash({ ...withGoals, milestones: [m('m1', 'g1')] }));
+});
+
+test('migration: malformed input is rejected, never coerced or invented (review B2)', () => {
+  assert.throws(() => migrateWorkspaceToV2(null), /Invalid workspace/);
+  assert.throws(() => migrateWorkspaceToV2('nope'), /Invalid workspace/);
+  assert.throws(() => migrateWorkspaceToV2({ schemaVersion: 1, tasks: 'not-an-array', projects: [] }), /tasks is not an array/);
+  assert.throws(() => migrateWorkspaceToV2({ schemaVersion: 1, tasks: [], projects: [], goals: 'x' }), /goals is not an array/);
+  assert.throws(() => migrateWorkspaceToV2({ schemaVersion: 1, tasks: [], projects: [], milestones: {} }), /milestones is not an array/);
+  // Absent collections are still filled with canonical defaults.
+  const { workspace: filled } = migrateWorkspaceToV2({ schemaVersion: 1, tasks: [], projects: [] });
+  assert.deepEqual(filled.goals, []);
+  assert.deepEqual(filled.milestones, []);
+  // Normalisation surfaces the same corruption instead of emptying it.
+  assert.throws(() => normalizeWorkspace(null), /Invalid workspace/);
+  assert.throws(() => normalizeWorkspace({ schemaVersion: 1, tasks: 'not-an-array', projects: [] }), /tasks is not an array/);
 });
 
 test('migration: idempotent — second run reports changed: false and returns the identical object', () => {
@@ -212,6 +285,28 @@ test('normalisation: fills defaults, fills goal from milestone, clears links on 
   assert.equal(out.tasks[2].goalId, null);
   // Settings defaults still apply.
   assert.equal(normalizeWorkspace({ schemaVersion: 1, projects: [], tasks: [] }).settings.doneAgeDays, 30);
+});
+
+test('normalisation B1: a milestone link never re-routes a task away from its project goal (review B1)', () => {
+  const base = ws({
+    goals: [g('g1'), g('h')],
+    milestones: [m('m1', 'g1')],
+    projects: [project({ id: 'p-h', name: 'H', goalId: 'h' }), project({ id: 'p-g1', name: 'G', goalId: 'g1' })],
+  });
+  // Project goal h, milestone of g1: the stale milestone is CLEARED,
+  // the task keeps inheriting h — it is never re-routed to g1.
+  const stale = normalizeWorkspace({ ...base, tasks: [task({ title: 'S', projectId: 'p-h', milestoneId: 'm1' })] });
+  assert.equal(stale.tasks[0].milestoneId, null);
+  assert.equal(stale.tasks[0].goalId, null);
+  assert.equal(resolveTaskGoal(stale.tasks[0], stale.projects, stale.goals, stale.milestones).goal.id, 'h');
+  assert.equal(resolveTaskGoal(stale.tasks[0], stale.projects, stale.goals, stale.milestones).source, 'inherited');
+  // Project goal agrees with the milestone's goal: goalId is filled.
+  const agreeing = normalizeWorkspace({ ...base, tasks: [task({ title: 'A', projectId: 'p-g1', milestoneId: 'm1' })] });
+  assert.equal(agreeing.tasks[0].goalId, 'g1');
+  assert.equal(agreeing.tasks[0].milestoneId, 'm1');
+  // No project goal at all: the V-12 form still fills goalId.
+  const bare = normalizeWorkspace({ ...base, tasks: [task({ title: 'B', milestoneId: 'm1' })] });
+  assert.equal(bare.tasks[0].goalId, 'g1');
 });
 
 test('migration fixtures: empty, archived and max-ish v1 workspaces migrate cleanly', () => {

@@ -25,18 +25,24 @@ import { utcDay } from './workspace-doc.mjs';
 // migration unchanged apart from that field; it proves nothing about the
 // source, which is the pre-migration backup.
 //
-// Slice 5.1 (Goals): the hash is goals-aware — it also ignores the
-// v1 → v2 migration's intended changes: `schemaVersion` (1 → 2), the
-// `goals`/`milestones` collections, and the goal-link defaults on tasks
-// (`goalId`/`milestoneId`/`goalOptOut`) and projects (`goalId`). Those
-// intended changes are asserted separately (every migrated task/project
-// carries the link fields; `goals`/`milestones` are `[]` on a v1
-// migration). Anything else — a renamed task, a changed title, a lost
-// project — still changes the hash.
+// Slice 5.1 (Goals): the hash is goals-aware — it ignores the v1 → v2
+// migration's intended changes: `schemaVersion` (1 → 2) and the
+// goal-link defaults on tasks (`goalId`/`milestoneId`/`goalOptOut`) and
+// projects (`goalId`). The `goals`/`milestones` collections themselves
+// ARE hashed (absent counts as `[]`, so a v1 doc still matches its
+// migration): dropping them wholesale made the v2 round-trip proof
+// vacuous for goal data — a goal title change or a deleted milestone
+// left the hash identical (review M3). The intended changes are
+// asserted separately (every migrated task/project carries the link
+// fields; `goals`/`milestones` are `[]` on a v1 migration). Anything
+// else — a renamed task, a changed goal title, a lost project — still
+// changes the hash.
 export function workspaceContentHash(workspace) {
-  const { schemaVersion: _schemaVersion, goals: _goals, milestones: _milestones, ...rest } = workspace;
+  const { schemaVersion: _schemaVersion, ...rest } = workspace;
   const stripped = {
     ...rest,
+    goals: workspace.goals || [],
+    milestones: workspace.milestones || [],
     tasks: (workspace.tasks || []).map((t) => {
       const { goalId: _goalId, milestoneId: _milestoneId, goalOptOut: _goalOptOut, ...taskRest } = t;
       return taskRest;

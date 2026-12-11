@@ -51,11 +51,23 @@ function lookupGoal(goals, id) {
 // --- Resolution (contracts §4) -------------------------------------------
 
 // The task's effective goal: direct link wins, otherwise the project's
-// goal is inherited live, otherwise none. An explicit opt-out wins over
-// everything. The milestone is returned only when it belongs to the
-// effective goal — a stale link is never displayed as if it belonged to
-// another goal. A task with `milestoneId` set and `goalId` null resolves
-// through the milestone (the V-12 normalisation form).
+// goal is inherited live, otherwise none (contracts §4.1). An explicit
+// opt-out wins over everything. The milestone is returned only when it
+// belongs to the effective goal — a stale link is never displayed as if
+// it belonged to another goal. A task with ONLY a `milestoneId` (no
+// direct link, no inherited goal) has effective goal NONE: the milestone
+// does not invent a goal (review M1 — the old bare-milestone fallback
+// returned the milestone's goal as 'direct'). That form is a
+// normalisation input, not a resolution input: `normalizeWorkspace`
+// fills `goalId` from the milestone on load, after which resolution
+// sees a direct link. Resolution is defined independently of
+// normalisation, so it must not depend on the fill having happened.
+//
+// Signature (review M2 — contracts §8.2 amended 2026-12-11): the
+// milestone collection is a real fourth argument, because the milestone
+// cannot be derived from (task, projects, goals) alone. A 3-arg call
+// still resolves the goal and source correctly; the milestone is null
+// unless the milestones are supplied.
 export function resolveTaskGoal(task, projects, goals, milestones = []) {
   const optedOut = task.goalOptOut === true;
   // `milestones` may be an array or a Map (the index passes its Map so
@@ -65,27 +77,28 @@ export function resolveTaskGoal(task, projects, goals, milestones = []) {
   if (optedOut) return { goal: null, source: 'none', optedOut: true, milestone: null };
   if (task.goalId != null) {
     const goal = lookupGoal(goals, task.goalId);
-    return { goal, source: 'direct', optedOut: false, milestone: milestone && goal && milestone.goalId === goal.id ? milestone : null };
+    // A dangling direct link resolves to no goal — and the source says
+    // so (review m4: the old code returned source 'direct' with a null
+    // goal, a contradiction).
+    if (!goal) return { goal: null, source: 'none', optedOut: false, milestone: null };
+    return { goal, source: 'direct', optedOut: false, milestone: milestone && milestone.goalId === goal.id ? milestone : null };
   }
-  // Inherited goal first: when the task's project has a goal, that goal
-  // is the effective goal — a milestone of another goal is stale, never
-  // a reason to re-route the task (§4.3). Only when there is no
-  // inherited goal does a bare milestone link resolve through the
-  // milestone (the V-12 normalisation form).
+  // Inherited goal: when the task's project has a goal, that goal is the
+  // effective goal — a milestone of another goal is stale, never a
+  // reason to re-route the task (§4.3).
   const project = asArray(projects).find((p) => p.id === task.projectId) || null;
   const inheritedGoal = project && project.goalId != null ? lookupGoal(goals, project.goalId) : null;
   if (inheritedGoal) {
     return { goal: inheritedGoal, source: 'inherited', optedOut: false, milestone: milestone && milestone.goalId === inheritedGoal.id ? milestone : null };
   }
-  if (milestone) {
-    const goal = lookupGoal(goals, milestone.goalId);
-    return { goal, source: 'direct', optedOut: false, milestone: goal ? milestone : null };
-  }
   return { goal: null, source: 'none', optedOut: false, milestone: null };
 }
 
-// A project's effective goal is its own link, or none. Projects do not inherit.
-export function resolveProjectGoal(project, goals) {
+// A project's effective goal is its own link, or none. Projects do not
+// inherit. Signature (review M2 — contracts §8.2 amended 2026-12-11):
+// the goals collection is the second argument; a 1-arg call returns
+// null unless the project carries no link.
+export function resolveProjectGoal(project, goals = []) {
   if (!project || project.goalId == null) return null;
   return lookupGoal(goals, project.goalId);
 }
@@ -188,7 +201,9 @@ export function activeWorkTasks(workspace, goalId, scope = 'direct') {
 
 function milestoneSummaryIdx(index, goalId, scope = 'direct') {
   const milestones = scope === 'combined' ? combinedMilestonesIdx(index, goalId) : directMilestonesIdx(index, goalId);
-  const achieved = milestones.filter((m) => m.achievedAt !== null).length;
+  // `!= null`: a milestone missing `achievedAt` entirely (undefined)
+  // must not count as achieved (review m4).
+  const achieved = milestones.filter((m) => m.achievedAt != null).length;
   return { achieved, total: milestones.length, hasMilestones: milestones.length > 0 };
 }
 
@@ -261,10 +276,10 @@ function pickNext(list) {
 }
 
 function nextCheckpointIdx(index, goalId, scope = 'direct') {
-  const direct = directMilestonesIdx(index, goalId).filter((m) => m.achievedAt === null);
+  const direct = directMilestonesIdx(index, goalId).filter((m) => m.achievedAt == null);
   const directNext = pickNext(direct);
   if (directNext || scope !== 'combined') return directNext;
-  const combined = combinedMilestonesIdx(index, goalId).filter((m) => m.achievedAt === null);
+  const combined = combinedMilestonesIdx(index, goalId).filter((m) => m.achievedAt == null);
   return pickNext(combined);
 }
 
@@ -341,8 +356,16 @@ function goalProgressIdx(index, workByGoal, goalId, day) {
     );
     return ` (${parts.join('; ')})`;
   })();
+  // The combined line claims subgoals only when the goal actually has
+  // subgoals — included or excluded (review m3, contracts §8.3: with
+  // no subgoals the two scopes are identical and only one line is
+  // shown). `hasSubgoals` is exposed so the UI can omit the combined
+  // line for leaf goals.
+  const hasSubgoals = included.length + excluded.length > 0;
   const milestonesCombinedText = combined.milestones.hasMilestones
-    ? `${combined.milestones.achieved} of ${combined.milestones.total} milestones achieved, including subgoals${excludedText}`
+    ? hasSubgoals
+      ? `${combined.milestones.achieved} of ${combined.milestones.total} milestones achieved, including subgoals${excludedText}`
+      : milestoneSummaryText(combined.milestones)
     : 'No milestones set';
   // Status text: the neutral states first, then the achieved states.
   // A goal with neither milestones nor work is "No progress recorded" —
@@ -366,6 +389,7 @@ function goalProgressIdx(index, workByGoal, goalId, day) {
     goal,
     lifecycle: goal?.lifecycle || null,
     archived: goal ? goal.archivedAt !== null : false,
+    hasSubgoals,
     direct,
     combined: { ...combined, excluded: excluded.map((e) => ({ goal: e.goal, reason: e.reason })) },
     nextCheckpoint: next,

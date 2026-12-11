@@ -250,6 +250,50 @@ test('P-F20: milestone achieved after its target date', () => {
   assert.equal(progress(w, 'g1').labels.milestonesDirect, '1 of 1 milestones achieved');
 });
 
+test('P-F20b: the achieved date is the Africa/Cairo calendar date, not the UTC date (review m5)', () => {
+  // 23:30Z on the 11th is 01:30 Cairo on the 12th: achieved AFTER the
+  // 11th target. A `toISOString().slice(0,10)` implementation would
+  // read the UTC date (11th) and report on time (null) instead.
+  const late = ws({
+    goals: [g('g1')],
+    milestones: [m('m1', 'g1', { targetDate: '2026-12-11', achievedAt: '2026-12-11T23:30:00.000Z' })],
+  });
+  assert.equal(milestoneTargetCue(late.milestones[0], DAY), 'Achieved after target date');
+  // 23:30Z on the 10th is 01:30 Cairo on the 11th: achieved AFTER the
+  // 10th target. The UTC-date implementation would read the 10th and
+  // report on time (null) instead.
+  const late2 = ws({
+    goals: [g('g1')],
+    milestones: [m('m1', 'g1', { targetDate: '2026-12-10', achievedAt: '2026-12-10T23:30:00.000Z' })],
+  });
+  assert.equal(milestoneTargetCue(late2.milestones[0], DAY), 'Achieved after target date');
+  // 22:00Z on the 11th is 00:00 Cairo on the 12th — the same boundary
+  // from the other side.
+  const late3 = ws({
+    goals: [g('g1')],
+    milestones: [m('m1', 'g1', { targetDate: '2026-12-11', achievedAt: '2026-12-11T22:00:00.000Z' })],
+  });
+  assert.equal(milestoneTargetCue(late3.milestones[0], DAY), 'Achieved after target date');
+  // 01:30Z on the 11th is 03:30 Cairo on the 11th: on target, no cue.
+  const onTime = ws({
+    goals: [g('g1')],
+    milestones: [m('m1', 'g1', { targetDate: '2026-12-11', achievedAt: '2026-12-11T01:30:00.000Z' })],
+  });
+  assert.equal(milestoneTargetCue(onTime.milestones[0], DAY), null);
+});
+
+test('combined label: a leaf goal never claims subgoals (review m3)', () => {
+  const leaf = ws({ goals: [g('g1')], milestones: [m('m1', 'g1', { achievedAt: STAMP })] });
+  const pr = progress(leaf, 'g1');
+  assert.equal(pr.hasSubgoals, false);
+  assert.equal(pr.labels.milestonesCombined, '1 of 1 milestones achieved');
+  assert.equal(pr.labels.milestonesCombined.includes('subgoal'), false);
+  const withChild = ws({ goals: [g('g1'), sub('g2', 'g1')], milestones: [m('m1', 'g1', { achievedAt: STAMP })] });
+  const pr2 = progress(withChild, 'g1');
+  assert.equal(pr2.hasSubgoals, true);
+  assert.equal(pr2.labels.milestonesCombined, '1 of 1 milestones achieved, including subgoals');
+});
+
 test('P-F21: target date is today — "today", never "passed"', () => {
   const w = ws({ goals: [g('g1', { targetDate: '2026-12-11' })] });
   const pr = progress(w, 'g1');
@@ -358,6 +402,10 @@ test('performance: representative and large workspaces compute all summaries in 
   assert.equal(all.size, 100);
   assert.deepEqual(all.get('g0'), goalProgress(representative, 'g0', DAY), 'bulk and single-goal progress agree');
   assert.ok(representativeMs < 5, `representative all-summaries took ${representativeMs.toFixed(2)} ms (best of 15), budget 5 ms`);
+  // The single-goal path rebuilds the index and re-scans the tasks, so
+  // it is timed on its own (review m5) — same 5 ms budget.
+  const singleMs = timeMin(() => goalProgress(representative, 'g0', DAY));
+  assert.ok(singleMs < 5, `representative single-goal took ${singleMs.toFixed(2)} ms (best of 15), budget 5 ms`);
   const large = build(500, 100, 500);
   const largeMs = timeMin(() => allGoalProgress(large, DAY));
   assert.equal(allGoalProgress(large, DAY).size, 100);

@@ -155,6 +155,26 @@ function validationMessage(issues) {
   return 'Invalid workspace format';
 }
 
+// Walk every goal's ancestor chain with a visited set; throws
+// 'Invalid goal' on a repeated ancestor (a cycle of any length).
+// Exported so the walk itself is unit-testable (review m5): through
+// `validateWorkspace` a cycle always trips the V-7 depth check first,
+// so this is defence in depth for hand-crafted payloads.
+export function checkGoalParentCycles(goals) {
+  const goalById = new Map((goals || []).map((g) => [g.id, g]));
+  for (const g of goals || []) {
+    const visited = new Set([g.id]);
+    let ancestorId = g.parentId;
+    while (ancestorId !== null) {
+      if (visited.has(ancestorId)) throw new Error('Invalid goal');
+      visited.add(ancestorId);
+      const ancestor = goalById.get(ancestorId);
+      if (!ancestor) break; // dangling parent: 'Missing goal' is thrown by the caller
+      ancestorId = ancestor.parentId;
+    }
+  }
+}
+
 // Validate a parsed workspace value against the shared schema, including
 // the cross-reference rules (a task's project/section must exist) that Zod
 // cannot express. Returns the input unchanged on success (the old
@@ -172,33 +192,38 @@ export function validateWorkspace(value) {
   const w = value;
   const goals = w.goals || [];
   const milestones = w.milestones || [];
-  // V-4: id uniqueness across every entity type. Ids are randomUUIDs, so
-  // this is a cheap defensive check, not a user-facing flow.
-  const seenIds = new Set();
-  for (const entity of [...goals, ...milestones, ...w.tasks, ...w.projects]) {
-    if (seenIds.has(entity.id)) {
-      throw new Error(goals.includes(entity) ? 'Invalid goal' : milestones.includes(entity) ? 'Invalid milestone' : w.tasks.includes(entity) ? 'Invalid task' : 'Invalid project');
-    }
-    seenIds.add(entity.id);
+  // V-4 (contracts §3.1, review M4): id uniqueness is scoped to what
+  // the contract states — goal ids unique among goals, milestone ids
+  // unique among milestones, and no goal/milestone id colliding with
+  // any other entity's id. The offending goal/milestone is named, never
+  // the bystander: a goal id equal to a task id is 'Invalid goal'.
+  // Task/task and project/project duplicates are NOT checked here: the
+  // v1 validator had no uniqueness check at all, and AC-5.1-1 requires
+  // a v1 workspace to validate unchanged.
+  const v4TaskIds = new Set(w.tasks.map((t) => t.id));
+  const v4ProjectIds = new Set(w.projects.map((p) => p.id));
+  const goalIds = new Set();
+  for (const g of goals) {
+    if (goalIds.has(g.id) || v4TaskIds.has(g.id) || v4ProjectIds.has(g.id)) throw new Error('Invalid goal');
+    goalIds.add(g.id);
+  }
+  const milestoneIds = new Set();
+  for (const m of milestones) {
+    if (milestoneIds.has(m.id) || v4TaskIds.has(m.id) || v4ProjectIds.has(m.id) || goalIds.has(m.id)) throw new Error('Invalid milestone');
+    milestoneIds.add(m.id);
   }
   // V-5/V-6/V-7: goal parent chain — parent exists, no self-parenting,
   // one level only (a parent must itself be top-level), and no cycle of
-  // any length (walk ancestors with a visited set; defence in depth).
+  // any length (the ancestor walk in `checkGoalParentCycles`, defence
+  // in depth and directly unit-tested — a cycle cannot reach it through
+  // this function because the depth check fires first).
   const goalById = new Map(goals.map((g) => [g.id, g]));
   for (const g of goals) {
     if (g.parentId === g.id) throw new Error('Invalid goal');
     if (g.parentId !== null && !goalById.has(g.parentId)) throw new Error('Missing goal');
     if (g.parentId !== null && goalById.get(g.parentId).parentId !== null) throw new Error('Invalid goal');
-    const visited = new Set([g.id]);
-    let ancestorId = g.parentId;
-    while (ancestorId !== null) {
-      if (visited.has(ancestorId)) throw new Error('Invalid goal');
-      visited.add(ancestorId);
-      const ancestor = goalById.get(ancestorId);
-      if (!ancestor) break; // dangling parent already threw 'Missing goal' above
-      ancestorId = ancestor.parentId;
-    }
   }
+  checkGoalParentCycles(goals);
   // V-8: every milestone belongs to an existing goal.
   const milestoneById = new Map(milestones.map((m) => [m.id, m]));
   for (const m of milestones) {
@@ -215,8 +240,11 @@ export function validateWorkspace(value) {
       const m = milestoneById.get(t.milestoneId);
       // V-12: the milestone's goal must agree with the task's direct goal,
       // and an opted-out task may not carry a milestone link. A task with
-      // milestoneId set and goalId null is NOT rejected here — it is
-      // normalised by filling goalId from the milestone (§10.1).
+      // milestoneId set and goalId null is NOT rejected here — it is a
+      // normalisation input: `normalizeWorkspace` fills goalId from the
+      // milestone when there is no conflicting inherited goal, and
+      // CLEARS the stale milestoneId when the project's goal differs
+      // (§4.3/§5.3 — never silently re-route, review B1).
       if (t.goalId != null && t.goalId !== m.goalId) throw new Error('Invalid goal link');
       if (t.goalOptOut === true) throw new Error('Invalid goal link');
     }
