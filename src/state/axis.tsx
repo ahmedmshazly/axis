@@ -22,9 +22,14 @@ export type SaveFailure = {
 };
 import { useNavigate } from 'react-router-dom';
 import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace, canCreateTask, canCreateProject, activeTaskCount, activeProjectCount, planCaps } from '../domain.mjs';
+// Slice 5.2 (§6.5): the provider needs the goal-link repair helpers on
+// the save path (commit and load), so the pure goals module is imported
+// here. Only the pure functions enter the entry chunk — the Goals UI
+// (routes, views, forms, 5.3) stays lazy.
+import { applyGoalRepairs, findDanglingGoalLinks, isNewerVersionWorkspace, stripDanglingGoalLinks } from '../goals.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
-import type { Accent, AccountApi, AdminApi, Plan, PlanUsage, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
+import type { Accent, AccountApi, AdminApi, GoalRepairEntry, Plan, PlanUsage, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
 import { captureNow } from '../../web/src/motion/index.js';
 import { labelQ, statusLabel } from '../components/format.js';
 
@@ -46,7 +51,7 @@ function markFirstRunSeen() {
   }
 }
 
-function readLocal(): { data: Workspace; corrupt: { key: string; raw: string | null } | null } {
+function readLocal(): { data: Workspace; corrupt: { key: string; raw: string | null } | null; dangling?: Array<{ kind: string; id: string; field: string; missingId: string }> } {
   let s: string | null = null;
   try {
     s = localStorage.getItem(storageKey);
@@ -65,6 +70,26 @@ function readLocal(): { data: Workspace; corrupt: { key: string; raw: string | n
     }
     return { data: s ? validateWorkspace(JSON.parse(s)) : fixtureWorkspace(), corrupt: null };
   } catch {
+    // Slice 5.2 (§6.5): a workspace whose JSON parses and whose ONLY
+    // validation problem is dangling goal links is loaded, not shown the
+    // corrupt-data screen — the repair banner handles it. The check is
+    // exact: stripping the dangling task/project links must make the
+    // workspace validate. Any other problem keeps the corrupt path.
+    if (s) {
+      try {
+        const parsed = JSON.parse(s);
+        const dangling = findDanglingGoalLinks(parsed);
+        const repairable =
+          dangling.length > 0 &&
+          dangling.every((d) => d.kind === 'task-goal' || d.kind === 'task-milestone' || d.kind === 'project-goal');
+        if (repairable) {
+          validateWorkspace(stripDanglingGoalLinks(parsed).workspace);
+          return { data: parsed, corrupt: null, dangling };
+        }
+      } catch {
+        // Not a dangling-links-only failure: fall through to corrupt.
+      }
+    }
     let key: string | null = null;
     if (s) {
       const k = corruptPrefix + Date.now();
@@ -190,6 +215,12 @@ export interface AxisContextValue {
   // says it is still here, and offers the one action that helps.
   saveFailure: SaveFailure | null;
   retrySave: () => void;
+  // Slice 5.2 (§6.5): dangling goal links found on load, with the banner
+  // actions to repair them (strip the broken links and save) or dismiss
+  // for this session. Null when there is nothing to repair.
+  goalRepair: { count: number; links: Array<{ kind: string; id: string; field: string; missingId: string }>; dismissed: boolean } | null;
+  repairGoalLinks: () => void;
+  dismissGoalRepair: () => void;
   // Puts back the copy of a change that never reached the server, kept on
   // this device by the save adapter (the banner's action after a reload).
   restoreDraft: () => void;
@@ -315,6 +346,14 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(null);
+  // Slice 5.2 (§6.5): dangling goal links found on load (from the local
+  // read's dangling-only path, or from the initial workspace in cloud
+  // mode). The banner names the count; repairing strips the broken links
+  // and saves, dismissing hides it for this session.
+  const [goalRepair, setGoalRepair] = useState<{ count: number; links: Array<{ kind: string; id: string; field: string; missingId: string }>; dismissed: boolean } | null>(() => {
+    const links = findDanglingGoalLinks(normalizeWorkspace(stored.data));
+    return links.length > 0 ? { count: links.length, links, dismissed: false } : null;
+  });
   const [detail, setDetail] = useState<string | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
   // Slice 17 (F-04/G-13): first-run panel state. Read after `stored`
@@ -411,6 +450,24 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     timerRef.current = window.setTimeout(() => setToast(null), remaining);
   }, []);
 
+  // Slice 5.2 (R-CONFLICT-1): when a save lands after a rebase repair,
+  // the result carries the repairs the server applied. Apply the same
+  // removals to the provider's live state — otherwise the next save
+  // would resurrect the deleted goal — and hand the repaired state to
+  // the adapter so its pending copy and the on-device draft match.
+  const applySaveRepairs = useCallback(
+    (result: { revision: number; repairs?: GoalRepairEntry[] }) => {
+      if (!remote || !result.repairs?.length) return;
+      const { workspace: repaired, applied } = applyGoalRepairs(dataRef.current, result.repairs);
+      if (!applied) return;
+      dataRef.current = repaired;
+      setData(repaired);
+      setGoalRepair(null);
+      remote.save(repaired, result.revision).catch(() => {});
+    },
+    [remote],
+  );
+
   const commit = useCallback(
     (updater: Workspace | ((w: Workspace) => Workspace), message: string | null = '', undo = false): boolean => {
       // Slice 18 (D-48): the Slice 10/17 save hold is retired — an edit
@@ -421,23 +478,50 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       // is what the Slice 17 acceptance allows.)
       const before = dataRef.current;
       const next = typeof updater === 'function' ? updater(before) : updater;
+      // Slice 5.2 (§6.5): repair-then-commit. When validation fails ONLY
+      // because of dangling task/project goal links, strip those links
+      // and retry once. Goal-parent and milestone-owner links are never
+      // stripped here — that would silently reparent or orphan an
+      // entity — so those still refuse the edit (G-04).
+      let candidate = next;
+      let repairNote: string | null = null;
       try {
-        validateWorkspace(next);
-        if (!remote) localStorage.setItem(storageKey, JSON.stringify(next));
+        validateWorkspace(candidate);
+        if (!remote) localStorage.setItem(storageKey, JSON.stringify(candidate));
       } catch (e) {
-        // A change Axis refused before sending it is not a failed save:
-        // nothing went to the server and retrying the same thing would be
-        // refused again. The plain message names what was wrong, and the
-        // edit stays where it was made so it can be fixed.
-        setError(e instanceof Error ? e.message : String(e));
-        return false;
+        const errorMessage = e instanceof Error ? e.message : String(e);
+        if (errorMessage === 'Missing goal' || errorMessage === 'Missing milestone' || errorMessage === 'Invalid goal link') {
+          const { workspace: stripped, repaired } = stripDanglingGoalLinks(candidate);
+          if (repaired.length > 0) {
+            try {
+              validateWorkspace(stripped);
+              if (!remote) localStorage.setItem(storageKey, JSON.stringify(stripped));
+              candidate = stripped;
+              const n = repaired.length;
+              repairNote = `Removed ${n} broken goal link${n === 1 ? '' : 's'}. The goal no longer exists.`;
+            } catch {
+              // Still invalid after stripping (or the local copy could
+              // not be kept): fall through to the refusal.
+            }
+          }
+        }
+        if (candidate === next) {
+          // A change Axis refused before sending it is not a failed save:
+          // nothing went to the server and retrying the same thing would be
+          // refused again. The plain message names what was wrong, and the
+          // edit stays where it was made so it can be fixed.
+          setError(errorMessage);
+          return false;
+        }
       }
-      dataRef.current = next;
-      setData(next);
+      dataRef.current = candidate;
+      setData(candidate);
       setError(null);
       setToast(null);
+      if (findDanglingGoalLinks(candidate).length === 0) setGoalRepair(null);
+      const toastMessage = repairNote ? (message ? `${repairNote} ${message}` : repairNote) : message;
       const makeUndo = () => {
-        if (dataRef.current === next) {
+        if (dataRef.current === candidate) {
           // Measured before the snapshot is restored, so the card that comes
           // back travels from where it is instead of appearing there.
           captureNow();
@@ -449,17 +533,18 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         savingRef.current = true;
         setSaving(true);
         remote
-          .save(next, revisionRef.current)
+          .save(candidate, revisionRef.current)
           .then((result) => {
             revisionRef.current = result.revision;
             savingRef.current = false;
             setSaving(false);
             setSaveFailure(null);
+            applySaveRepairs(result);
             // Slice 18 (D-48): a 429 notice replaces the edit toast — the
             // save is deferred, not done, and the notice says so in plain
             // language (with the retry time from `Retry-After`).
             if (result.notice) notify(result.notice.message);
-            else if (message) notify(message, undo ? makeUndo : null);
+            else if (toastMessage) notify(toastMessage, undo ? makeUndo : null);
           })
           .catch((e: unknown) => {
             // Slice 18 (D-48): a failed cloud save NEVER reverts the local
@@ -472,12 +557,12 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             setError(e instanceof Error ? e.message : String(e));
             setSaveFailure(describeSaveFailure(e));
           });
-      } else if (message) {
-        notify(message, undo ? makeUndo : null);
+      } else if (toastMessage) {
+        notify(toastMessage, undo ? makeUndo : null);
       }
       return true;
     },
-    [remote, notify],
+    [remote, notify, applySaveRepairs],
   );
 
   const patchTask = useCallback(
@@ -875,7 +960,15 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       if (!f) return;
       f.text()
         .then((s) => {
-          const parsedData = validateWorkspace(JSON.parse(s));
+          const parsed = JSON.parse(s);
+          // Slice 5.2: a backup from a newer version of Axis is refused
+          // with its own words, not a generic format error — importing
+          // it would silently drop fields this version does not know.
+          if (isNewerVersionWorkspace(parsed)) {
+            notify('This backup was made by a newer version of Axis');
+            return;
+          }
+          const parsedData = validateWorkspace(parsed);
           openModal({ type: 'replace', data: parsedData, label: 'Replace workspace with this backup?' });
         })
         .catch((err: unknown) => notify(err instanceof Error ? err.message : String(err)));
@@ -1006,6 +1099,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         setSaving(false);
         setSaveFailure(null);
         setError(null);
+        applySaveRepairs(result);
         if (result.notice) notify(result.notice.message);
         else notify('Saved');
       })
@@ -1014,7 +1108,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         setSaving(false);
         setSaveFailure(describeSaveFailure(e));
       });
-  }, [remote, notify]);
+  }, [remote, notify, applySaveRepairs]);
 
   // The banner's copy of a change that never reached the server lives on this
   // device. Putting it back re-applies it and saves it through the same path
@@ -1035,6 +1129,27 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const dismissSaveFailure = useCallback(() => {
     if (saveFailureRef.current?.action === 'restore') clearDraft();
     setSaveFailure(null);
+  }, []);
+
+  // Slice 5.2 (§6.5): the repair banner's actions. Repair all strips the
+  // broken task/project goal links and saves the result; links that
+  // cannot be stripped (a goal's parent, a milestone's owner) stay, the
+  // commit refuses, and the banner stays with the remaining count.
+  const repairGoalLinks = useCallback(() => {
+    const { workspace: stripped, repaired } = stripDanglingGoalLinks(dataRef.current);
+    if (repaired.length === 0) {
+      setGoalRepair(null);
+      return;
+    }
+    const n = repaired.length;
+    if (commit(stripped, `Removed ${n} broken goal link${n === 1 ? '' : 's'}`)) {
+      const remaining = findDanglingGoalLinks(stripped);
+      setGoalRepair(remaining.length > 0 ? { count: remaining.length, links: remaining, dismissed: false } : null);
+    }
+  }, [commit]);
+
+  const dismissGoalRepair = useCallback(() => {
+    setGoalRepair((g) => (g ? { ...g, dismissed: true } : null));
   }, []);
 
   // Keep the latest banner in a ref so the background-save handler below can
@@ -1138,6 +1253,9 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     dismissError: () => setError(null),
     saveFailure,
     retrySave,
+    goalRepair,
+    repairGoalLinks,
+    dismissGoalRepair,
     restoreDraft,
     dismissSaveFailure,
     dismissToast: () => setToast(null),

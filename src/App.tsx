@@ -60,6 +60,9 @@ function Shell() {
     restoreDraft,
     dismissSaveFailure,
     exportData,
+    goalRepair,
+    repairGoalLinks,
+    dismissGoalRepair,
   } = useAxis();
   // The toast is fixed over the bottom of the window, and the footer is the one
   // piece of chrome that lives there. A fixed offset was a guess that held at
@@ -142,6 +145,23 @@ function Shell() {
             <Button className="text-button" onClick={dismissError}>
               Dismiss
             </Button>
+          </div>
+        ) : null}
+        {goalRepair && !goalRepair.dismissed ? (
+          <div className="repair-banner" role="status" data-repair={goalRepair.count}>
+            <span className="error-banner-text">
+              <strong>{goalRepair.count} broken goal link{goalRepair.count === 1 ? '' : 's'}.</strong> Some tasks
+              or projects point at a goal that no longer exists. Repairing removes the broken links; the tasks
+              and projects stay.
+            </span>
+            <span className="error-banner-actions">
+              <Button className="text-button" onClick={repairGoalLinks}>
+                Repair all
+              </Button>
+              <Button className="text-button" onClick={dismissGoalRepair}>
+                Dismiss
+              </Button>
+            </span>
           </div>
         ) : null}
         {corrupt ? (

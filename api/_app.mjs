@@ -4,17 +4,21 @@ import {initializeApp, applicationDefault, cert, getApps} from 'firebase-admin/a
 import {getAuth} from 'firebase-admin/auth';
 import {getFirestore} from 'firebase-admin/firestore';
 import {z} from 'zod';
-import {emptyWorkspace, validateWorkspace, safeUrl} from '../src/domain.mjs';
+import {emptyWorkspace, migrateWorkspaceToV2, validateWorkspace, safeUrl} from '../src/domain.mjs';
 // Shared schema (Slice 7): the field shapes come from `src/schema.mjs` —
 // the same definitions the client validator and the typed props use. This
 // file layers only the API transport limits on top of them (identifier
 // shape, text/array maxima, ISO-datetime stamps, complete settings), via
 // `.extend()` + `.strict()`. It must not re-declare a field shape.
-import {ChecklistItemSchema, ProjectSchema, RecurrenceSchema, ResourceSchema, TaskSchema, WorkspaceSchema} from '../src/schema.mjs';
+import {ChecklistItemSchema, GoalSchema, MilestoneSchema, ProjectSchema, RecurrenceSchema, ResourceSchema, TaskSchema, WorkspaceSchema} from '../src/schema.mjs';
 // Slice 18 (D-39/D-40/D-41): the v2 document envelope + write budget +
 // delta application live in pure modules shared with the unit tests, so
 // the budget math cannot drift between the API and its tests.
 import {applyDelta} from '../src/cloud-diff.mjs';
+// Slice 5.2: the server's v1-PUT rule and goal-data predicate are the
+// same pure functions the unit tests exercise — the API never re-decides
+// them inline.
+import {shouldRejectClientOutdated} from '../src/goals.mjs';
 import {chargeWrite, findIdempotencyKey, markFirstRunSeenForContent, normalizeDoc, recordIdempotencyKey, utcDay} from '../src/workspace-doc.mjs';
 // Phase 5 (D-84/D-85): entitlements — plan resolution, trial windows,
 // usage summaries, and the caps (re-exported from `src/domain.mjs`).
@@ -171,21 +175,34 @@ export function createApp(env = process.env) {
   const link = ResourceSchema.extend({id, title: short, url: z.string().max(2048).refine(v => !!safeUrl(v))}).strict();
   const section = z.object({id, name: short}).strict();
   const check = ChecklistItemSchema.extend({id, title: short}).strict();
-  const project = ProjectSchema.extend({id, name: short, description: text, objective: text, notes: text, target: date, sections: z.array(section).max(100), links: z.array(link).max(100), createdAt: time, updatedAt: time, archivedAt: time.nullable().optional()}).strict();
+  const project = ProjectSchema.extend({id, name: short, description: text, objective: text, notes: text, target: date, sections: z.array(section).max(100), links: z.array(link).max(100), createdAt: time, updatedAt: time, archivedAt: time.nullable().optional(), goalId: id.nullable().optional()}).strict();
   const recurrence = RecurrenceSchema;
-  const task = TaskSchema.extend({id, title: short, description: text, projectId: id.nullable(), sectionId: id.nullable(), due: date, scheduled: date, checklist: z.array(check).max(100), links: z.array(link).max(100), waitingReason: text, recurrence: recurrence.nullable().optional(), createdAt: time, updatedAt: time, completedAt: time.nullable(), archivedAt: time.nullable()}).strict();
-  const workspace = WorkspaceSchema.extend({settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional()}).strict().optional(), tasks: z.array(task).max(500), projects: z.array(project).max(100)}).strict();
+  const task = TaskSchema.extend({id, title: short, description: text, projectId: id.nullable(), sectionId: id.nullable(), due: date, scheduled: date, checklist: z.array(check).max(100), links: z.array(link).max(100), waitingReason: text, recurrence: recurrence.nullable().optional(), createdAt: time, updatedAt: time, completedAt: time.nullable(), archivedAt: time.nullable(), goalId: id.nullable().optional(), milestoneId: id.nullable().optional(), goalOptOut: z.boolean().optional()}).strict();
+  // Slice 5.2: goal and milestone transport — the same limits as the
+  // contract (§9.2): goals ≤100, milestones ≤500 per workspace; titles
+  // ≤500, text ≤20,000; ids match the id pattern; dates are YYYY-MM-DD
+  // or ''; timestamps are ISO instants or null.
+  const goal = GoalSchema.extend({id, title: short, reason: text, successCriterion: text, parentId: id.nullable(), targetDate: date, createdAt: time, updatedAt: time, achievedAt: time.nullable(), archivedAt: time.nullable()}).strict();
+  const milestone = MilestoneSchema.extend({id, goalId: id, title: short, definitionOfDone: text, targetDate: date, createdAt: time, updatedAt: time, achievedAt: time.nullable()}).strict();
+  const workspace = WorkspaceSchema.extend({settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional()}).strict().optional(), tasks: z.array(task).max(500), projects: z.array(project).max(100), goals: z.array(goal).max(100).optional(), milestones: z.array(milestone).max(500).optional()}).strict();
   const payload = z.object({workspace, revision: z.number().int().nonnegative()}).strict();
   // Slice 18 (D-41): the delta body. All four entity lists are required
   // (the adapter always sends all four, empty when nothing changed);
   // `settings` is present only when the settings changed, as one whole
   // object. `idempotencyKey` in the body is a fallback — the
-  // `Idempotency-Key` header is the primary carrier.
+  // `Idempotency-Key` header is the primary carrier. Slice 5.2: the
+  // four goal lists are optional (a v1 client sends only the original
+  // four) and default to empty — an absent goal list never means "delete
+  // all goals".
   const changes = z.object({
     upsertTasks: z.array(task).max(500),
     deleteTaskIds: z.array(id).max(500),
     upsertProjects: z.array(project).max(100),
     deleteProjectIds: z.array(id).max(100),
+    upsertGoals: z.array(goal).max(100).optional().default([]),
+    deleteGoalIds: z.array(id).max(100).optional().default([]),
+    upsertMilestones: z.array(milestone).max(500).optional().default([]),
+    deleteMilestoneIds: z.array(id).max(500).optional().default([]),
     settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional()}).strict().optional(),
   }).strict();
   const patchPayload = z.object({baseRevision: z.number().int().nonnegative(), changes, idempotencyKey: z.string().max(128).optional()}).strict();
@@ -224,21 +241,32 @@ export function createApp(env = process.env) {
     if (req.get('origin') && !origins.includes(req.get('origin'))) return res.status(403).json({error: 'Origin not allowed'});
     const parsed = payload.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({error: 'Invalid workspace fields'});
-    try { validateWorkspace(parsed.data.workspace); } catch { return res.status(400).json({error: 'Invalid workspace relationships'}); }
-    if (Buffer.byteLength(JSON.stringify(parsed.data.workspace)) > 650000) return res.status(413).json({error: 'Starter workspace size limit reached; export and migrate before adding more data'});
+    // Slice 5.2: the incoming workspace is canonicalised (lazy v1→v2)
+    // before validation, so a v1 PUT is validated as the v2 doc it
+    // becomes — and the stored doc is written in canonical form.
+    let incoming;
+    try { incoming = migrateWorkspaceToV2(parsed.data.workspace).workspace; } catch { return res.status(400).json({error: 'Invalid workspace fields'}); }
+    try { validateWorkspace(incoming); } catch { return res.status(400).json({error: 'Invalid workspace relationships'}); }
+    if (Buffer.byteLength(JSON.stringify(incoming)) > 650000) return res.status(413).json({error: 'Starter workspace size limit reached; export and migrate before adding more data'});
     const result = await transact(req, (tx, ref, current, existed) => {
+      // Slice 5.2 (contracts §9.2.2): a v1 PUT against a stored doc
+      // that holds any goal data is refused with `client-outdated` —
+      // never a silent strip. Checked before the revision and the
+      // budget, so the refusal costs nothing and says exactly why.
+      if (shouldRejectClientOutdated(parsed.data.workspace, current.workspace)) return {error: 'client-outdated'};
       if (current.revision !== parsed.data.revision) return {error: 'conflict'};
       // Phase 5 (D-85): plan caps are checked against the STORED doc
       // before the write is charged — a refused write costs no budget.
-      const violation = planCapViolation(current.workspace, parsed.data.workspace, resolvePlan(current.meta));
+      const violation = planCapViolation(current.workspace, incoming, resolvePlan(current.meta));
       if (violation) return {error: 'plan-cap', message: violation};
       const charged = chargeWrite(current.usage);
       if (!charged.allowed) return {error: 'budget', retryAfter: charged.retryAfter};
       const revision = current.revision + 1;
-      tx.set(ref, {workspace: parsed.data.workspace, revision, usage: charged.usage, meta: markFirstRunSeenForContent(current.meta, parsed.data.workspace), docVersion: 2, recentKeys: current.recentKeys});
+      tx.set(ref, {workspace: incoming, revision, usage: charged.usage, meta: markFirstRunSeenForContent(current.meta, incoming), docVersion: 2, recentKeys: current.recentKeys});
       if (!existed) tx.set(db.collection(AUDIT_COLLECTION).doc(), auditEntry({action: 'account.created', actorUid: req.uid, targetUid: req.uid, detail: 'Account workspace created.'}));
       return {revision};
     });
+    if (result.error === 'client-outdated') return res.status(409).json({error: 'This version of Axis is out of date. Reload to update, then try again — nothing was lost.', code: 'client-outdated'});
     if (result.error === 'conflict') return res.status(409).json({error: 'Workspace changed in another session. Export unsaved text if necessary and reload before retrying.'});
     if (result.error === 'plan-cap') return res.status(403).json({error: result.message, code: 'plan-cap'});
     if (result.error === 'budget') return res.status(429).set('Retry-After', String(result.retryAfter)).json({error: 'Daily save limit reached. Your changes are kept on this device.'});
@@ -251,7 +279,7 @@ export function createApp(env = process.env) {
     if (!parsed.success) return res.status(400).json({error: 'Invalid workspace changes'});
     const key = req.get('idempotency-key') || parsed.data.idempotencyKey || null;
     const c = parsed.data.changes;
-    if (!c.upsertTasks.length && !c.deleteTaskIds.length && !c.upsertProjects.length && !c.deleteProjectIds.length && !('settings' in c)) {
+    if (!c.upsertTasks.length && !c.deleteTaskIds.length && !c.upsertProjects.length && !c.deleteProjectIds.length && !c.upsertGoals.length && !c.deleteGoalIds.length && !c.upsertMilestones.length && !c.deleteMilestoneIds.length && !('settings' in c)) {
       return res.status(400).json({error: 'No changes supplied'});
     }
     const result = await transact(req, (tx, ref, current, existed) => {
@@ -266,21 +294,27 @@ export function createApp(env = process.env) {
       if (current.revision !== parsed.data.baseRevision) return {error: 'conflict'};
       // Phase 5 (D-85): the cap check runs on the MERGED result vs the
       // stored doc — a delta that only edits, completes, archives or
-      // deletes is always allowed, even over the cap.
+      // deletes is always allowed, even over the cap. Slice 5.2: the
+      // merged doc is canonicalised (lazy v1→v2) before validation, so
+      // a v1-shaped upsert that omits goal-link keys keeps the stored
+      // links (preserve-on-omit in `applyDelta`) and the stored doc is
+      // written in canonical form.
       const merged = applyDelta(current.workspace, c);
-      const violation = planCapViolation(current.workspace, merged, resolvePlan(current.meta));
+      let canonicalMerged;
+      try { canonicalMerged = migrateWorkspaceToV2(merged).workspace; } catch { return {error: 'invalid-fields'}; }
+      const violation = planCapViolation(current.workspace, canonicalMerged, resolvePlan(current.meta));
       if (violation) return {error: 'plan-cap', message: violation};
       const charged = chargeWrite(current.usage);
       if (!charged.allowed) return {error: 'budget', retryAfter: charged.retryAfter};
-      try { validateWorkspace(merged); } catch { return {error: 'invalid-relationships'}; }
-      if (merged.tasks.length > 500 || merged.projects.length > 100) return {error: 'invalid-fields'};
-      if (Buffer.byteLength(JSON.stringify(merged)) > 650000) return {error: 'too-large'};
+      try { validateWorkspace(canonicalMerged); } catch { return {error: 'invalid-relationships'}; }
+      if (canonicalMerged.tasks.length > 500 || canonicalMerged.projects.length > 100 || (canonicalMerged.goals || []).length > 100 || (canonicalMerged.milestones || []).length > 500) return {error: 'invalid-fields'};
+      if (Buffer.byteLength(JSON.stringify(canonicalMerged)) > 650000) return {error: 'too-large'};
       const revision = current.revision + 1;
       tx.set(ref, {
-        workspace: merged,
+        workspace: canonicalMerged,
         revision,
         usage: charged.usage,
-        meta: markFirstRunSeenForContent(current.meta, merged),
+        meta: markFirstRunSeenForContent(current.meta, canonicalMerged),
         docVersion: 2,
         recentKeys: recordIdempotencyKey(current.recentKeys, key, revision),
       });

@@ -205,11 +205,26 @@ export interface WorkspaceAdapter {
   // is queued for the reset time — with a `notice` carrying the
   // plain-language toast copy). It rejects only on an unrecoverable
   // failure (e.g. a 409 after one rebase); the provider keeps the local
-  // state in that case, never reverts it.
-  save(workspace: Workspace, revision: number): Promise<{ revision: number; notice?: { message: string } }>;
+  // state in that case, never reverts it. Slice 5.2: a save that landed
+  // after a rebase repair also carries `repairs` — the goal removals
+  // and link clearances the server applied — so the provider can apply
+  // the same removals to its own state instead of resurrecting them on
+  // the next save.
+  save(workspace: Workspace, revision: number): Promise<{ revision: number; notice?: { message: string }; repairs?: GoalRepairEntry[] }>;
   // Optional: called after any save lands, including one the adapter sent by
   // itself (a connection that came back, a tab that came back). The provider
   // uses it to clear a banner that said the change did not save. Returns an
   // unsubscribe function.
   onSynced?(cb: () => void): () => void;
+}
+
+// One entry of a goal-link repair (Slice 5.2, contracts §5.4/§6.5): the
+// entity, the field, and the id of the goal or milestone that no longer
+// exists. `kind` names what was removed or cleared.
+export interface GoalRepairEntry {
+  kind: 'goal-dropped' | 'subgoal-dropped' | 'milestone-dropped' | 'task-goal' | 'task-milestone' | 'project-goal';
+  id: string;
+  field: string;
+  missingId?: string;
+  reason: string;
 }

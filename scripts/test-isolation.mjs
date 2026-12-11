@@ -37,6 +37,11 @@ const project = (id, name, status = 'active', archivedAt = null) => ({
 });
 const ws = (tasks, projects = []) => ({ schemaVersion: 1, settings: { doneAgeDays: 30, remindersEnabled: false }, projects, tasks });
 const emptyChanges = () => ({ upsertTasks: [], deleteTaskIds: [], upsertProjects: [], deleteProjectIds: [] });
+// Slice 5.2: goal fixtures for the persistence tests below. `ws2` is a
+// v2 workspace; `changesWithGoals` is a delta with all eight lists.
+const goal = (id, input = {}) => ({ id, title: `Goal ${id}`, reason: '', successCriterion: '', parentId: null, lifecycle: 'active', targetDate: '', order: 1024, createdAt: '2026-12-09T09:00:00Z', updatedAt: '2026-12-09T09:00:00Z', achievedAt: null, archivedAt: null, ...input });
+const milestone = (id, goalId, input = {}) => ({ id, goalId, title: `Milestone ${id}`, definitionOfDone: '', targetDate: '', order: 1024, achievedAt: null, createdAt: '2026-12-09T09:00:00Z', updatedAt: '2026-12-09T09:00:00Z', ...input });
+const changesWithGoals = () => ({ ...emptyChanges(), upsertGoals: [], deleteGoalIds: [], upsertMilestones: [], deleteMilestoneIds: [] });
 
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
   console.error('Set FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST (start firestore+auth emulators first).');
@@ -103,7 +108,9 @@ check('rules: nobody cannot touch a path outside private/', (await restGet('othe
 check('rules: nobody cannot touch users/<uid>/other (not under private/)', (await restGet('users/user-a/other/doc', tokenA)).status === 403);
 
 // --- API layer: the real server, no owner env var (D-42) ---
-const apiEnv = { ...process.env, PORT: '18080', AXIS_ORIGIN: ORIGIN, GOOGLE_CLOUD_PROJECT: PROJECT };
+// Slice 5.2: user-b is also an admin in this emulator run only, so the
+// admin export route can be exercised against user-b's own doc.
+const apiEnv = { ...process.env, PORT: '18080', AXIS_ORIGIN: ORIGIN, GOOGLE_CLOUD_PROJECT: PROJECT, AXIS_ADMIN_UIDS: 'user-b' };
 delete apiEnv.AXIS_OWNER_UID;
 const server = spawn('node', ['api/server.mjs'], { env: apiEnv, stdio: ['ignore', 'pipe', 'pipe'] });
 const apiReady = await new Promise((resolve) => {
@@ -216,6 +223,66 @@ if (apiReady) {
   check('api: reads still work over budget', (await apiGet(tokenC, ORIGIN)).status === 200);
   const rCput = await apiPut(tokenC, { workspace: ws([task('c1', "C's task")]), revision: 2 }, ORIGIN);
   check('api: PUT is also budget-enforced (429)', rCput.status === 429);
+
+  // Slice 5.2 — Goals persistence: delta round-trip, preserve-on-omit,
+  // v1-PUT 409 client-outdated, rejection with stored doc unchanged,
+  // admin export. All against the emulator, all with synthetic data.
+  const getB = async () => (await (await apiGet(tokenB, ORIGIN)).json());
+  const getA = async () => (await (await apiGet(tokenA, ORIGIN)).json());
+  const stripGoalKeys = (t) => { const { goalId, milestoneId, goalOptOut, ...rest } = t; return rest; };
+
+  // PATCH goal delta round-trips: goal + milestone + task link land.
+  let b = await getB();
+  const g1 = goal('g1', { title: 'Learn Arabic' });
+  const m1 = milestone('m1', 'g1', { title: 'Finish chapter 1' });
+  const linked = { ...b.workspace.tasks[0], goalId: 'g1', milestoneId: 'm1' };
+  const rG1 = await apiPatch(tokenB, { baseRevision: b.revision, changes: { ...changesWithGoals(), upsertGoals: [g1], upsertMilestones: [m1], upsertTasks: [linked] } }, ORIGIN, 'goal-key-1');
+  check('api: PATCH goal delta succeeds', rG1.status === 200 && (await rG1.json()).revision === b.revision + 1);
+  b = await getB();
+  check('api: PATCH goal delta round-trips (goal, milestone, link)', b.workspace.goals.length === 1 && b.workspace.goals[0].title === 'Learn Arabic' && b.workspace.milestones.length === 1 && b.workspace.tasks[0].goalId === 'g1' && b.workspace.tasks[0].milestoneId === 'm1');
+
+  // Preserve-on-omit (ADR-G11): a v1-shaped task upsert keeps the link.
+  const v1shape = stripGoalKeys(b.workspace.tasks[0]);
+  v1shape.title = "B's task, renamed again";
+  const rG2 = await apiPatch(tokenB, { baseRevision: b.revision, changes: { ...changesWithGoals(), upsertTasks: [v1shape] } }, ORIGIN, 'goal-key-2');
+  check('api: PATCH v1-shaped upsert succeeds', rG2.status === 200);
+  b = await getB();
+  check('api: PATCH v1-shaped upsert preserved the stored goal link', b.workspace.tasks[0].title === "B's task, renamed again" && b.workspace.tasks[0].goalId === 'g1' && b.workspace.tasks[0].milestoneId === 'm1');
+
+  // v1 PUT against stored goal data is 409 client-outdated; nothing changes.
+  const v1putBody = { workspace: ws(b.workspace.tasks.map(stripGoalKeys), b.workspace.projects), revision: b.revision };
+  const rV1 = await apiPut(tokenB, v1putBody, ORIGIN);
+  const jV1 = await rV1.json();
+  check('api: v1 PUT against stored goal data is 409 client-outdated', rV1.status === 409 && jV1.code === 'client-outdated');
+  const bAfter409 = await getB();
+  check('api: the refused v1 PUT changed nothing', bAfter409.revision === b.revision && bAfter409.workspace.goals.length === 1);
+
+  // v1 PUT with no stored goal data succeeds and canonicalises to v2.
+  let a = await getA();
+  const rAput = await apiPut(tokenA, { workspace: ws(a.workspace.tasks.map(stripGoalKeys), a.workspace.projects), revision: a.revision }, ORIGIN);
+  check('api: v1 PUT with no stored goal data succeeds', rAput.status === 200);
+  a = await getA();
+  check('api: the v1 PUT canonicalised the doc to v2 with empty goal collections', a.workspace.schemaVersion === 2 && Array.isArray(a.workspace.goals) && a.workspace.goals.length === 0 && Array.isArray(a.workspace.milestones) && a.workspace.milestones.length === 0);
+
+  // Rejections: cyclic, dangling, mismatched milestone, over-cap,
+  // oversized — each 400, stored doc unchanged.
+  const revBeforeBad = (await getB()).revision;
+  check('api: PATCH cyclic goal is 400', (await apiPatch(tokenB, { baseRevision: revBeforeBad, changes: { ...changesWithGoals(), upsertGoals: [goal('g9', { parentId: 'g9' })] } }, ORIGIN)).status === 400);
+  const badDangling = { ...changesWithGoals(), upsertTasks: [{ ...b.workspace.tasks[1], goalId: 'no-such-goal' }] };
+  check('api: PATCH dangling task link is 400', (await apiPatch(tokenB, { baseRevision: revBeforeBad, changes: badDangling }, ORIGIN)).status === 400);
+  const badMismatch = { ...changesWithGoals(), upsertGoals: [goal('g2')], upsertMilestones: [milestone('m9', 'g2')], upsertTasks: [{ ...b.workspace.tasks[1], goalId: 'g1', milestoneId: 'm9' }] };
+  check('api: PATCH milestone under a different goal is 400', (await apiPatch(tokenB, { baseRevision: revBeforeBad, changes: badMismatch }, ORIGIN)).status === 400);
+  const badOverCap = { ...changesWithGoals(), upsertGoals: Array.from({ length: 101 }, (_, i) => goal(`gx${i}`)) };
+  check('api: PATCH 101 goals in one delta is 400', (await apiPatch(tokenB, { baseRevision: revBeforeBad, changes: badOverCap }, ORIGIN)).status === 400);
+  const badLong = { ...changesWithGoals(), upsertGoals: [goal('g10', { title: 'x'.repeat(501) })] };
+  check('api: PATCH goal title over 500 chars is 400', (await apiPatch(tokenB, { baseRevision: revBeforeBad, changes: badLong }, ORIGIN)).status === 400);
+  const bAfterBad = await getB();
+  check('api: the refused PATCHes changed nothing', bAfterBad.revision === revBeforeBad && bAfterBad.workspace.goals.length === 1 && bAfterBad.workspace.tasks[1].goalId !== 'no-such-goal');
+
+  // Admin export returns the workspace as stored, goals included.
+  const rExp = await fetch(`${API}/api/v1/admin/users/user-b/export`, { headers: { Authorization: `Bearer ${tokenB}` } });
+  const jExp = await rExp.json();
+  check('api: admin export returns the workspace as stored, goals included', rExp.status === 200 && jExp.workspace.goals.length === 1 && jExp.workspace.goals[0].title === 'Learn Arabic' && jExp.revision === bAfterBad.revision);
 }
 server.kill();
 await new Promise((r) => server.on('exit', r));

@@ -455,3 +455,217 @@ export function findDanglingGoalLinks(workspace) {
   }
   return out;
 }
+
+// --- Persistence helpers (Phase 5 Slice 5.2) ------------------------------
+
+// Whether a parsed import backup was made by a newer version of Axis
+// than this one understands. Such a backup is refused with its own
+// words in `importData` — importing it would silently drop fields this
+// version does not know.
+export function isNewerVersionWorkspace(parsed) {
+  return parsed != null && typeof parsed === 'object' && typeof parsed.schemaVersion === 'number' && parsed.schemaVersion > 2;
+}
+
+// Whether a stored workspace holds any goal data at all: any goal, any
+// milestone, or any non-default goal link. Used by the server's v1-PUT
+// rule (contracts §9.2.2): a v1 PUT must be refused when the stored doc
+// holds goal data, so an old client can never silently strip it. A v2
+// doc whose collections are empty and whose links are all default
+// carries no goal data and accepts a v1 PUT.
+export function hasGoalData(workspace) {
+  const index = createIndex(workspace);
+  if (index.goals.length > 0 || index.milestones.length > 0) return true;
+  for (const t of index.tasks) {
+    if (t.goalId != null || t.milestoneId != null || t.goalOptOut === true) return true;
+  }
+  for (const p of index.projects) {
+    if (p.goalId != null) return true;
+  }
+  return false;
+}
+
+// The v1-PUT decision, pure so the API and the unit tests share it
+// exactly. `incoming` is the PUT workspace (schemaVersion 1 or 2);
+// `stored` is the workspace already on the server. Returns true when
+// the PUT must be refused with 409 `client-outdated`.
+export function shouldRejectClientOutdated(incoming, stored) {
+  if (incoming?.schemaVersion !== 1) return false;
+  return hasGoalData(stored);
+}
+
+// Strip ONLY dangling task/project goal links: a task's direct goal or
+// milestone link whose target is absent, and a project's goal link whose
+// target is absent. Goal-parent and milestone-owner dangling links are
+// NOT stripped here — clearing them would silently reparent a goal or
+// orphan a milestone, so those still fail validation (repair-then-commit
+// must not touch them). Returns `{ workspace, repaired }` where
+// `repaired` is the list of `findDanglingGoalLinks` entries that were
+// stripped; the input is never mutated.
+export function stripDanglingGoalLinks(workspace) {
+  const index = createIndex(workspace);
+  const dangling = findDanglingGoalLinks(workspace);
+  const strippable = dangling.filter((d) => d.kind === 'task-goal' || d.kind === 'task-milestone' || d.kind === 'project-goal');
+  if (strippable.length === 0) return { workspace, repaired: [] };
+  const stripTaskIds = new Set(strippable.filter((d) => d.kind === 'task-goal').map((d) => d.id));
+  const stripMilestoneIds = new Set(strippable.filter((d) => d.kind === 'task-milestone').map((d) => d.id));
+  const stripProjectIds = new Set(strippable.filter((d) => d.kind === 'project-goal').map((d) => d.id));
+  const tasks = index.tasks.map((t) => {
+    let next = t;
+    if (stripTaskIds.has(t.id) && t.goalId != null) next = { ...next, goalId: null, milestoneId: null };
+    else if (stripMilestoneIds.has(t.id) && t.milestoneId != null) next = { ...next, milestoneId: null };
+    return next;
+  });
+  const projects = index.projects.map((p) => (stripProjectIds.has(p.id) && p.goalId != null ? { ...p, goalId: null } : p));
+  return { workspace: { ...workspace, tasks, projects }, repaired: strippable };
+}
+
+// Rebase pre-check R-CONFLICT-1 (contracts §5.4): repair the pending
+// workspace against the fresh server doc before a 409 retry is computed.
+// `lastSynced` is the workspace the adapter last synced (so a goal that
+// exists in `pending` but not in `lastSynced` is a local create, and a
+// goal in `lastSynced` but not in `fresh` was deleted by another session).
+// Rules, in order:
+//  - A goal/subgoal or milestone present in `lastSynced` but absent in
+//    `fresh` is dropped from the retry — never resurrected. A local
+//    create (not in `lastSynced`) is kept, unless its parent/owner goal
+//    was deleted elsewhere, in which case it is dropped, not re-created
+//    under a different parent.
+//  - A task/project link whose target is absent in the fresh doc (after
+//    kept local creates are counted as present) is cleared; the task and
+//    the project are kept.
+// Returns `{ workspace, repairs }`; `repairs` is a named list
+// `{ kind, id, field, missingId, reason }`. Nothing is mutated.
+/**
+ * @typedef {{ kind: 'goal-dropped' | 'subgoal-dropped' | 'milestone-dropped' | 'task-goal' | 'task-milestone' | 'project-goal', id: string, field: string, missingId: string, reason: string }} GoalRepairEntry
+ * @returns {{ workspace: any, repairs: GoalRepairEntry[] }}
+ */
+export function repairRebasedGoalLinks(pending, fresh, lastSynced) {
+  const p = createIndex(pending);
+  const f = createIndex(fresh);
+  const s = createIndex(lastSynced);
+  const repairs = [];
+  // Goals that survive the rebase: present in fresh, or a local create
+  // (in pending, not in lastSynced) whose parent, when it has one, also
+  // survives. A goal in lastSynced but absent in fresh was deleted
+  // elsewhere and is dropped. The pass repeats to a fixpoint so a chain
+  // of local creates under a deleted goal drops the whole chain — a
+  // child is never kept when its parent was dropped.
+  const keptGoalIds = new Set();
+  const droppedGoalIds = new Set();
+  const undecided = new Map(p.goals.map((g) => [g.id, g]));
+  for (const g of p.goals) {
+    if (f.goalsById.has(g.id)) { keptGoalIds.add(g.id); undecided.delete(g.id); }
+    else if (s.goalsById.has(g.id)) {
+      droppedGoalIds.add(g.id);
+      undecided.delete(g.id);
+      repairs.push({ kind: 'goal-dropped', id: g.id, field: 'id', missingId: g.id, reason: 'the goal was deleted in another session' });
+    }
+  }
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [id, g] of undecided) {
+      if (g.parentId == null || keptGoalIds.has(g.parentId)) {
+        keptGoalIds.add(id); undecided.delete(id); changed = true;
+      } else if (droppedGoalIds.has(g.parentId) || (!f.goalsById.has(g.parentId) && !undecided.has(g.parentId))) {
+        droppedGoalIds.add(id); undecided.delete(id); changed = true;
+        repairs.push({ kind: 'subgoal-dropped', id, field: 'parentId', missingId: g.parentId, reason: 'its parent goal was deleted in another session' });
+      }
+    }
+  }
+  // Anything still undecided has a parent that is neither kept nor
+  // dropped — that can only happen with a cycle or a parent absent from
+  // every doc; drop it rather than keep a dangling parent.
+  for (const [id, g] of undecided) {
+    droppedGoalIds.add(id);
+    repairs.push({ kind: 'subgoal-dropped', id, field: 'parentId', missingId: g.parentId, reason: 'its parent goal was deleted in another session' });
+  }
+  // Milestones that survive: their owner goal survives, AND they are
+  // either present in fresh or a local create (not in lastSynced). A
+  // milestone in lastSynced but absent in fresh was deleted elsewhere —
+  // keeping it just because its goal survived would resurrect it.
+  const keptMilestoneIds = new Set();
+  for (const m of p.milestones) {
+    if (keptGoalIds.has(m.goalId) && (f.milestonesById.has(m.id) || !s.milestonesById.has(m.id))) { keptMilestoneIds.add(m.id); continue; }
+    repairs.push({
+      kind: 'milestone-dropped',
+      id: m.id,
+      field: 'goalId',
+      missingId: m.goalId,
+      reason: keptGoalIds.has(m.goalId)
+        ? 'the milestone was deleted in another session'
+        : 'its goal was deleted in another session',
+    });
+  }
+  const goals = p.goals.filter((g) => keptGoalIds.has(g.id));
+  const milestones = p.milestones.filter((m) => keptMilestoneIds.has(m.id));
+  const tasks = p.tasks.map((t) => {
+    let next = t;
+    if (t.goalId != null && !keptGoalIds.has(t.goalId)) {
+      next = { ...next, goalId: null, milestoneId: null };
+      repairs.push({ kind: 'task-goal', id: t.id, field: 'goalId', missingId: t.goalId, reason: 'the goal was deleted in another session' });
+    } else if (t.milestoneId != null && !keptMilestoneIds.has(t.milestoneId)) {
+      next = { ...next, milestoneId: null };
+      repairs.push({ kind: 'task-milestone', id: t.id, field: 'milestoneId', missingId: t.milestoneId, reason: 'the milestone was deleted in another session' });
+    }
+    return next;
+  });
+  const projects = p.projects.map((pr) => {
+    if (pr.goalId != null && !keptGoalIds.has(pr.goalId)) {
+      repairs.push({ kind: 'project-goal', id: pr.id, field: 'goalId', missingId: pr.goalId, reason: 'the goal was deleted in another session' });
+      return { ...pr, goalId: null };
+    }
+    return pr;
+  });
+  return { workspace: { ...pending, goals, milestones, tasks, projects }, repairs };
+}
+
+// Apply a repair list (from `repairRebasedGoalLinks`) to a workspace
+// that was NOT the one repaired — the provider's live state, which may
+// hold edits made after the repair. Each entry is applied only when
+// its target is still exactly as the repair describes it (the goal is
+// still present, the link still points at the deleted id), so a goal
+// or link created after the repair is never touched. Returns
+// `{ workspace, applied }`; `applied` is true when at least one entry
+// changed something. Never mutates the input.
+export function applyGoalRepairs(workspace, repairs) {
+  const index = createIndex(workspace);
+  let applied = false;
+  const droppedGoalIds = new Set();
+  for (const r of repairs || []) {
+    if ((r.kind === 'goal-dropped' || r.kind === 'subgoal-dropped') && index.goalsById.has(r.id)) {
+      droppedGoalIds.add(r.id);
+      applied = true;
+    }
+  }
+  const goals = index.goals.filter((g) => !droppedGoalIds.has(g.id));
+  const milestones = index.milestones.filter((m) => {
+    if (droppedGoalIds.has(m.goalId)) { applied = true; return false; }
+    if (repairs.some((r) => r.kind === 'milestone-dropped' && r.id === m.id)) { applied = true; return false; }
+    return true;
+  });
+  const tasks = index.tasks.map((t) => {
+    let next = t;
+    for (const r of repairs || []) {
+      if (r.kind === 'task-goal' && r.id === t.id && t.goalId != null && t.goalId === r.missingId) {
+        next = { ...next, goalId: null, milestoneId: null };
+        applied = true;
+      } else if (r.kind === 'task-milestone' && r.id === t.id && t.milestoneId != null && t.milestoneId === r.missingId) {
+        next = { ...next, milestoneId: null };
+        applied = true;
+      }
+    }
+    return next;
+  });
+  const projects = index.projects.map((pr) => {
+    for (const r of repairs || []) {
+      if (r.kind === 'project-goal' && r.id === pr.id && pr.goalId != null && pr.goalId === r.missingId) {
+        applied = true;
+        return { ...pr, goalId: null };
+      }
+    }
+    return pr;
+  });
+  if (!applied) return { workspace, applied: false };
+  return { workspace: { ...workspace, goals, milestones, tasks, projects }, applied: true };
+}
