@@ -769,3 +769,41 @@ test('cloud: a change still in the debounce window survives the tab closing', as
   expect(onServer || (draft ? draft.includes('"remindersEnabled":true') : false)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// Launch path 3: the first screen of the day on a bad connection. It used to
+// print the adapter's own string and offer one button, Sign out.
+test('cloud: a workspace that will not load says the work is safe and offers Try again', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], failNextPatch: null, failGets: 1 };
+  await mockAuth(page, 'signin-verified');
+  await page.route('**/api/v1/workspace', async (route) => {
+    if (route.request().method() !== 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ revision: 4 }) });
+    if (store.failGets > 0) {
+      store.failGets -= 1;
+      return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Cloud request failed' }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ workspace: store.workspace, revision: store.revision, firstRunSeen: true }) });
+  });
+  const errors = await openAuthCard(page);
+  await page.getByLabel('Email', { exact: true }).fill('verify-me@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('testpass123');
+  await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
+
+  const card = page.locator('.auth-card');
+  await expect(card.getByRole('heading', { name: 'Axis could not reach your workspace' })).toBeVisible({ timeout: 15000 });
+  // What a person is told, and what they are not told.
+  await expect(card).toContainText('Nothing is lost');
+  await expect(card).toContainText('saved on the server');
+  await expect(card).not.toContainText('Cloud request failed');
+  await expect(card).not.toContainText(/failed to fetch/i);
+  await expect(card).not.toContainText('\u2014');
+  // Two ways forward, and the destructive one is not the only one.
+  const buttons = card.locator('button');
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.nth(0)).toHaveText('Try again');
+  await expect(buttons.nth(1)).toHaveText('Sign out');
+
+  // Try again asks the server once more and the app opens.
+  await buttons.nth(0).click();
+  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 20000 });
+  expect(errors).toEqual([]);
+});

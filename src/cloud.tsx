@@ -989,11 +989,28 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         ));
         return;
       }
-      card('Workspace unavailable', (e as Error).message, (
-        <button className="button primary" type="button" onClick={() => signOut(auth)}>
-          Sign out
-        </button>
-      ));
+      // The first screen of the day on a bad connection. It used to print the
+      // adapter's own string ("Cloud request failed", or the browser's "Failed
+      // to fetch") under a heading about the workspace, with one button that
+      // signs the person out. Their work is on the server, nothing said so,
+      // and there was no way to try again. Try again reloads, which boots the
+      // app and asks the server once more; Sign out stays, as the second
+      // choice, and says what it does to the work (nothing).
+      card(
+        'Axis could not reach your workspace',
+        'Nothing is lost. Your work is saved on the server, and this screen opens as soon as the connection is back.',
+        <>
+          <p className="muted">Trying again asks the server once more. Signing out leaves your work where it is.</p>
+          <div className="button-row">
+            <button className="button primary" type="button" onClick={() => window.location.reload()}>
+              Try again
+            </button>
+            <button className="button" type="button" onClick={() => signOut(auth)}>
+              Sign out
+            </button>
+          </div>
+        </>,
+      );
     }
   });
 }
