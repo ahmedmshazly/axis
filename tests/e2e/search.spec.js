@@ -113,16 +113,31 @@ test('board search is debounced: count does not settle on every keystroke', asyn
   const count = page.locator('.count-label');
   await expect(count).toContainText('14 tasks');
   // 8 chars at 10 ms apart: the whole burst is inside the 150 ms window.
+  // The window is wall-clock, and under parallel load the gaps between
+  // pressSequentially keystrokes can exceed 150 ms, so the debounce fires
+  // mid-burst and the "still old" read sees the settled count (that is the
+  // 2-in-4 failure this test had: the read already showed
+  // "4 results for 'timeline'"). So the clock is faked: paused, the timer
+  // cannot fire no matter how slow the machine is; fastForward then proves
+  // the settle. Note install() alone does NOT pause time (probed on
+  // Playwright 1.65.2: a timer created after install still fired on real
+  // time) — pauseAt is what freezes it. And pauseAt rejects a date in the
+  // past, while the fake clock keeps advancing in real time after install,
+  // so a bare new Date() can already be stale by the time the command lands
+  // (that is the "Cannot fast-forward to the past" failure this test had).
+  // Jump 5 s ahead instead: no test timer is pending at this point (the
+  // board is mounted, nothing typed yet), so nothing fires on the jump.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 5000));
   await search.pressSequentially('timeline', { delay: 10 });
   // Immediately after the burst the settled count is still the old one.
-  await expect(count).toContainText('14 tasks');
-  await page.waitForTimeout(300);
+  expect(await count.textContent()).toContain('14 tasks');
+  await page.clock.fastForward(200);
   // The settle itself gets the same 15 s window the sign-in headings get:
   // what this test proves is that the count settles after the debounce,
-  // not how fast a loaded machine renders it. Under parallel load the
-  // debounced render can take seconds, and the 5 s default timed out on a
-  // 4-worker run even though the search itself was correct.
+  // not how fast a loaded machine renders it.
   await expect(count).toContainText("4 results for 'timeline'", { timeout: 15000 });
+  await page.clock.resume();
 });
 
 test('board search no-results state + Clear search recovery', async ({ page }) => {

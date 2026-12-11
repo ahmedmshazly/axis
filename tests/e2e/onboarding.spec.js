@@ -6,7 +6,8 @@
 //   preview can own that port and Playwright's `reuseExistingServer`
 //   would then silently test the WRONG dist — that is what the first run
 //   of this file hit). `beforeAll` builds BOTH bundles into their own
-//   outDirs (`dist-onboard` local, `dist-cloud-onboard` cloud) and serves
+//   outDirs (`dist-onboard-<worker>` local, `dist-cloud-onboard-<worker>`
+//   cloud, one per Playwright worker — see auth.spec.js) and serves
 //   each on an OS-assigned localhost port. The default webServer may still
 //   start for other spec files; this file ignores it.
 // - The CLOUD tests run the mocked cloud-mode bundle (fake Firebase
@@ -82,16 +83,20 @@ function serve(dist) {
 test.beforeAll(async () => {
   // Local bundle (own outDir — never the shared `dist/` the :4173
   // webServer serves, so a rebuild here cannot disturb other suites).
-  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-onboard'], {
+  // Worker-specific: see auth.spec.js — beforeAll runs once per worker
+  // under fullyParallel, so two workers building the same outDir race.
+  const localDir = `dist-onboard-${process.env.TEST_WORKER_INDEX ?? '0'}`;
+  const cloudDir = `dist-cloud-onboard-${process.env.TEST_WORKER_INDEX ?? '0'}`;
+  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', localDir], {
     env: { ...process.env },
     stdio: 'pipe',
   });
-  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-cloud-onboard'], {
+  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', cloudDir], {
     env: { ...process.env, ...FAKE_CONFIG },
     stdio: 'pipe',
   });
-  localServer = serve(path.resolve('dist-onboard'));
-  cloudServer = serve(path.resolve('dist-cloud-onboard'));
+  localServer = serve(path.resolve(localDir));
+  cloudServer = serve(path.resolve(cloudDir));
   await Promise.all([
     new Promise((r) => localServer.once('listening', r)),
     new Promise((r) => cloudServer.once('listening', r)),

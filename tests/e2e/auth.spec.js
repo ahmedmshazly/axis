@@ -92,11 +92,20 @@ test.beforeAll(async () => {
   for (const [k, v] of Object.entries(env)) {
     if (!v) throw new Error(`auth e2e: missing env ${k} (live run needs the real axis-preview config)`);
   }
-  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-cloud'], {
+  // Worker-specific outDir: with fullyParallel: true this file's tests
+  // split across workers and beforeAll runs once PER WORKER, so two workers
+  // building the same outDir race — vite empties the dir, then rewrites it,
+  // and a test loading the bundle mid-rewrite gets a 404 or a truncated
+  // file and a blank page (no error anywhere; the mount heading simply never
+  // appears). That is the CI red on b8cbf17 / 54857f3 / 2ff3686: always the
+  // first heading wait in openAuthCard, a different victim per environment.
+  // Each worker builds and serves its own copy.
+  const outDir = `dist-cloud-${process.env.TEST_WORKER_INDEX ?? '0'}`;
+  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', outDir], {
     env: { ...process.env, ...env },
     stdio: 'pipe',
   });
-  const dist = path.resolve('dist-cloud');
+  const dist = path.resolve(outDir);
   server = http
     .createServer(async (req, res) => {
       try {

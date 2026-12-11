@@ -62,11 +62,14 @@ function serve(dist) {
 test.beforeAll(async () => {
   // Cloud bundle (own outDir — never the shared `dist/` the :4173
   // webServer serves, so a rebuild here cannot disturb other suites).
-  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-admin-cloud'], {
+  // Worker-specific: see auth.spec.js — beforeAll runs once per worker
+  // under fullyParallel, so two workers building the same outDir race.
+  const outDir = `dist-admin-cloud-${process.env.TEST_WORKER_INDEX ?? '0'}`;
+  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', outDir], {
     env: { ...process.env, ...FAKE_CONFIG },
     stdio: 'pipe',
   });
-  cloudServer = serve(path.resolve('dist-admin-cloud'));
+  cloudServer = serve(path.resolve(outDir));
   await new Promise((r) => cloudServer.once('listening', r));
   BASE = `http://127.0.0.1:${cloudServer.address().port}/`;
 });

@@ -77,11 +77,15 @@ function fakeIdToken(email, emailVerified) {
 }
 
 test.beforeAll(async () => {
-  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-cloud-billing'], {
+  // Worker-specific outDir: see auth.spec.js — with fullyParallel: true
+  // beforeAll runs once per worker, so two workers building the same outDir
+  // race and a test loading the bundle mid-rewrite gets a blank page.
+  const outDir = `dist-cloud-billing-${process.env.TEST_WORKER_INDEX ?? '0'}`;
+  execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', outDir], {
     env: { ...process.env, ...FAKE_CONFIG },
     stdio: 'pipe',
   });
-  const dist = path.resolve('dist-cloud-billing');
+  const dist = path.resolve(outDir);
   server = http
     .createServer(async (req, res) => {
       try {
