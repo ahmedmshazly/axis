@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWorkspace } from '../src/schema.mjs';
+import { diffWorkspaces, isEmptyDelta } from '../src/cloud-diff.mjs';
 import { emptyWorkspace, goal, milestone, project, task } from '../src/domain.mjs';
 import {
   applyGoalRepairs,
@@ -219,6 +220,32 @@ test('repair: no divergence means no repairs and an identical workspace', () => 
   const { workspace, repairs } = repairRebasedGoalLinks(structuredClone(w), structuredClone(w), structuredClone(w));
   assert.deepEqual(repairs, []);
   assert.equal(JSON.stringify(workspace), JSON.stringify(w));
+});
+
+test('repair: the rebased retry carries the pending edit — repairing the bare stale snapshot drops it', () => {
+  // CI 48836497016: the emulator rebase test repaired `aStale.workspace`
+  // itself, so the rebased diff was empty and the retry PATCH 400d ("No
+  // changes supplied"). The adapter (`src/cloud.tsx` rebaseAndRetry)
+  // repairs `pending` — the live state WITH the user's edits — and diffs
+  // fresh → pending. This pins that shape with the pure helpers.
+  const lastSynced = ws({
+    goals: [g('g1')],
+    milestones: [m('m1', 'g1')],
+    tasks: [task({ id: 't1', title: 'T1', goalId: 'g1', milestoneId: 'm1' }), task({ id: 't2', title: 'T2' })],
+  });
+  const fresh = ws({ tasks: [task({ id: 't1', title: 'T1' }), task({ id: 't2', title: 'T2' })] });
+  const pending = { ...lastSynced, tasks: [lastSynced.tasks[0], { ...lastSynced.tasks[1], title: 'T2, edited' }] };
+  // The bare-snapshot shape loses the edit entirely.
+  const bare = diffWorkspaces(fresh, repairRebasedGoalLinks(lastSynced, fresh, lastSynced).workspace);
+  assert.equal(isEmptyDelta(bare), true);
+  // The pending shape carries the edit and never resurrects the goal.
+  const { workspace: repaired, repairs } = repairRebasedGoalLinks(pending, fresh, lastSynced);
+  const rebased = diffWorkspaces(fresh, repaired);
+  assert.equal(isEmptyDelta(rebased), false);
+  assert.deepEqual(rebased.upsertTasks.map((t) => t.title), ['T2, edited']);
+  assert.deepEqual(rebased.upsertGoals, []);
+  assert.ok(repairs.some((r) => r.kind === 'goal-dropped' && r.id === 'g1'));
+  assert.equal(repaired.tasks[0].goalId, null);
 });
 
 // --- applyGoalRepairs ----------------------------------------------------------

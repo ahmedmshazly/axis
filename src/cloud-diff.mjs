@@ -94,7 +94,16 @@ export function applyDelta(workspace, changes) {
       const old = stored.get(e.id);
       if (!old) return e;
       const next = { ...e };
-      for (const k of keys) if (!(k in e)) next[k] = old[k];
+      // Only a stored value that actually exists is preserved. A stored
+      // entity that never had the key (a v1 task/project) has nothing to
+      // preserve: copying `undefined` would manufacture an explicit-
+      // undefined key, which `migrateWorkspaceToV2`'s presence check
+      // would mistake for a real value and Firestore cannot encode —
+      // that combination turned a v1 PATCH into a 500 (CI 48836497016:
+      // user-c's 200/200 write never landed, so the 429 checks behind
+      // it all fell too). The key stays absent here and canonicalisation
+      // fills the default.
+      for (const k of keys) if (!(k in e) && old[k] !== undefined) next[k] = old[k];
       return next;
     });
     return upsertById(list, merged);

@@ -210,12 +210,19 @@ export function migrateWorkspaceToV2(workspace){
   const hasMilestones=Array.isArray(workspace.milestones);
   let changed=workspace.schemaVersion!==2||!hasGoals||!hasMilestones;
   const newTasks=tasks.map((t)=>{
-    if('goalId' in t&&'milestoneId' in t&&'goalOptOut' in t)return t;
+    // An `undefined`-valued key counts as absent, not present: presence
+    // (`'goalId' in t`) cannot distinguish a real value from an explicit
+    // `undefined`, and passing `undefined` through would hand Firestore
+    // a value it cannot encode (the 500 behind CI 48836497016's budget
+    // failures — `applyDelta` used to manufacture such keys from stored
+    // v1 tasks). A key that is undefined is filled with the canonical
+    // default, exactly like a key that is missing.
+    if(t.goalId!==undefined&&t.milestoneId!==undefined&&t.goalOptOut!==undefined)return t;
     changed=true;
-    return {...t,...('goalId' in t?{}:{goalId:null}),...('milestoneId' in t?{}:{milestoneId:null}),...('goalOptOut' in t?{}:{goalOptOut:false})};
+    return {...t,...(t.goalId!==undefined?{}:{goalId:null}),...(t.milestoneId!==undefined?{}:{milestoneId:null}),...(t.goalOptOut!==undefined?{}:{goalOptOut:false})};
   });
   const newProjects=projects.map((p)=>{
-    if('goalId' in p)return p;
+    if(p.goalId!==undefined)return p;
     changed=true;
     return {...p,goalId:null};
   });
