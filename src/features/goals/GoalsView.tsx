@@ -9,7 +9,7 @@
 // `goalProgress` (contracts §8): no percentage, no ring, no "on track"
 // inference anywhere on these screens.
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { allGoalProgress, targetState } from '../../goals-progress.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Button, Dialog, DropdownMenu } from '../../components/ui/index.js';
@@ -33,7 +33,7 @@ type GoalProgress = {
 
 type GoalCardLines = ReturnType<typeof goalCardLines>;
 
-function GoalMenu({ goal, onEdit, onLifecycle, onArchive, onDelete }: {
+export function GoalMenu({ goal, onEdit, onLifecycle, onArchive, onDelete }: {
   goal: Goal;
   onEdit: (goal: Goal) => void;
   onLifecycle: (goal: Goal, next: 'active' | 'paused' | 'achieved' | 'dropped') => void;
@@ -143,9 +143,13 @@ function GoalCard({ goal, progress, lines, subgoals, onEdit, onLifecycle, onArch
 // blocks it — inline unlink/reassign handling is the linking slice (5.5);
 // until then, archiving is the way to shelve it. The shared Dialog owns
 // the focus trap, Esc, outside-dismiss and focus restore.
-function DeleteGoalConfirm({ goal, onClose }: {
+//
+// Slice 5.4: `onDeleted` fires after a confirmed delete so the detail
+// page can navigate back to the overview (the goal no longer exists).
+export function DeleteGoalConfirm({ goal, onClose, onDeleted }: {
   goal: Goal;
   onClose: () => void;
+  onDeleted?: () => void;
 }) {
   const { data, commit } = useAxis();
   const summary = deleteGoalSummary(data, goal.id);
@@ -170,6 +174,7 @@ function DeleteGoalConfirm({ goal, onClose }: {
       }), 'Goal deleted', false)
     ) {
       onClose();
+      onDeleted?.();
     }
   };
   const doArchiveInstead = () => {
@@ -338,35 +343,6 @@ export function GoalsView() {
       ) : null}
       {form ? <GoalFormModal mode={form.mode} goal={form.goal ?? null} onClose={() => setForm(null)} /> : null}
       {deleting ? <DeleteGoalConfirm goal={deleting} onClose={() => setDeleting(null)} /> : null}
-    </div>
-  );
-}
-
-// Detail placeholder (5.4 builds the real page). Known goal: back link +
-// title + one honest line. Unknown id: "Goal not found", never a redirect
-// that hides the error, never the board (UX spec §3.1).
-export function GoalDetailPlaceholder() {
-  const { id } = useParams();
-  const { data, navigateTo } = useAxis();
-  const goal = (data.goals || []).find((g) => g.id === id);
-  if (!goal) {
-    return (
-      <div className="page narrow">
-        <h1>Goal not found</h1>
-        <p className="subtitle">That goal does not exist in this workspace.</p>
-        <Button className="text-button back-link" icon="back" onClick={() => navigateTo('/goals')}>
-          All goals
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="page narrow">
-      <Button className="text-button back-link" icon="back" onClick={() => navigateTo('/goals')}>
-        All goals
-      </Button>
-      <h1>{goal.title}</h1>
-      <p className="subtitle">Goal detail — milestones, subgoals and linked work — arrives with the next slice.</p>
     </div>
   );
 }

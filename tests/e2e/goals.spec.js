@@ -155,7 +155,7 @@ test('overview counts: direct + combined + work + next, no percentages (AC-5.3-1
   await expect(page.getByText('Write the launch post', { exact: true })).toHaveCount(0);
 });
 
-test('create title-only with Enter lands on the detail placeholder (AC-5.3-4, AC-5.3-5)', async ({ page }) => {
+test('create title-only with Enter lands on the detail page (AC-5.3-4, AC-5.3-5)', async ({ page }) => {
   await seed(page, workspace());
   await openGoals(page);
   await page.getByRole('button', { name: 'New goal', exact: true }).first().click();
@@ -164,7 +164,9 @@ test('create title-only with Enter lands on the detail placeholder (AC-5.3-4, AC
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/goals\/[^/]+$/);
   await expect(page.getByRole('heading', { name: 'Learn to sail' })).toBeVisible();
-  await expect(page.getByText('arrives with the next slice')).toBeVisible();
+  // Slice 5.4 replaced the placeholder with the real detail page.
+  await expect(page.getByRole('heading', { name: 'MILESTONES' })).toBeVisible();
+  await expect(page.getByText('No milestones yet. Add the first checkpoint — something you can check off when it is true.')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Learn to sail' })).toBeVisible();
   await page.getByRole('button', { name: 'All goals' }).click();
@@ -351,7 +353,7 @@ test('goals consume no cap: create at 200/200 tasks (AC-5.3-10)', async ({ page 
   await expect(page.getByRole('heading', { name: 'A goal at the task cap' })).toBeVisible();
 });
 
-test('detail placeholder: unknown id is "Goal not found", never a redirect (AC-5.3-5)', async ({ page }) => {
+test('detail: unknown id is "Goal not found", never a redirect (AC-5.3-5)', async ({ page }) => {
   await seed(page, workspace({ goals: [goal()] }));
   await page.goto('/goals/no-such-goal');
   await expect(page.getByRole('heading', { name: 'Goal not found' })).toBeVisible();
