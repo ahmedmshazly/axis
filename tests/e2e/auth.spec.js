@@ -221,7 +221,10 @@ async function openAuthCard(page) {
   // heading, even with `load`). This is a readiness budget for the first
   // paint, not a product assertion — the product assertions keep the 5 s
   // expect timeout, and the post-sign-in waits stay at 15 s (the app is
-  // already mounted by then).
+  // already mounted by then). The 30 s window only works because the
+  // per-test timeout is 60 s (see playwright.config.js): with the 30 s
+  // default the test died before this wait could succeed (CI run
+  // 48769961064, coalescing test).
   await page.goto(BASE, { waitUntil: 'load' });
   await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 30000 });
   return errors;

@@ -16,6 +16,15 @@ export default defineConfig({
   // A red test means a real defect: no retries to paper over a flake. If
   // something is genuinely flaky, the fix belongs in the test or the app.
   retries: 0,
+  // Per-test timeout, 60 s. The default 30 s is shorter than a cold start
+  // under parallel load: the sign-in helpers wait up to 30 s for the first
+  // heading AFTER `goto` returns, and on CI (run 48769961064) the
+  // coalescing test died on the 30 s test timeout before that wait could
+  // succeed — the heading would have had to appear within ~25 s of test
+  // start. 60 s gives `goto` + the 30 s heading budget room; a genuinely
+  // stuck mount still fails at the heading wait, not at 60 s. The product
+  // assertions keep the 5 s expect timeout.
+  timeout: 60_000,
   // Workers are pinned in CI, not left to Playwright's default (50% of the
   // runner's cores), because the suite's failures were load timeouts, not
   // product defects: at 4 workers on a small VM the app suite failed 7
