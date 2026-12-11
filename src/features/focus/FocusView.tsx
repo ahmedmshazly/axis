@@ -8,8 +8,9 @@
 // panel underneath, which said the same thing twice; that panel now carries
 // only what the top three do not already show, and disappears when nothing
 // is left.
-import { dueGroups, focus } from '../../domain.mjs';
+import { dueGroups, effectiveGoalForTask, focus, goalDisplayName, nextOpenMilestone } from '../../domain.mjs';
 import type { Task } from '../../schema.js';
+import { Link } from 'react-router-dom';
 import { useAxis } from '../../state/axis.js';
 import { Button } from '../../components/ui/index.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
@@ -48,6 +49,15 @@ export function FocusView() {
       <div className="focus-list">
         {items.map(({ task: t, reason }, i) => {
           const project = t.projectId ? data.projects.find((p) => p.id === t.projectId) : null;
+          // Slice 5.6 (UX §5.7): ONE line per Focus item — the goal it
+          // serves and its next open milestone. The goal name is a real
+          // link to /goals/:id; the milestone title is plain text (it has
+          // no page). No goal → the line is omitted entirely. Goal with
+          // no open milestones → "Serves: <goal name>". The ranking above
+          // (`focus()`) is unchanged: goals add no score and never
+          // reorder Focus, and the reason still comes from the task alone.
+          const resolved = effectiveGoalForTask(t, data.projects, data.goals || []);
+          const next = resolved.goal ? nextOpenMilestone(data.milestones || [], resolved.goal.id) : null;
           return (
           <div key={t.id} className="focus-detail">
             <span className="focus-number" aria-hidden="true">{`0${i + 1}`}</span>
@@ -55,6 +65,12 @@ export function FocusView() {
               <p className="eyebrow accent">{reasonLabel(t, reason, project?.name)}</p>
               <h2>{t.title}</h2>
               {t.description ? <p className="focus-note">{t.description}</p> : null}
+              {resolved.goal ? (
+                <p className="focus-serves">
+                  Serves: <Link to={`/goals/${resolved.goal.id}`}>{goalDisplayName(resolved.goal, data.goals || [])}</Link>
+                  {next ? ` — ${next.title}` : ''}
+                </p>
+              ) : null}
               {project ? <p className="focus-project">{project.name}</p> : null}
             </div>
             <Button className="button focus-open" icon="arrow" ariaLabel={`Open task: ${t.title}`} onClick={() => openDetail(t.id)}>

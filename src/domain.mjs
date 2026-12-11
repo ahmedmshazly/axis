@@ -316,6 +316,57 @@ export function taskGoalChoice(task,project,choice){
   }
   throw new Error('taskGoalChoice requires a choice');
 }
+
+// Slice 5.6 — Board chip / Focus Serves line (UX §5.6/§5.7). These live
+// here, in the entry bundle, for the same reason as `taskGoalChoice`:
+// the board and Focus are entry surfaces and must NOT import the lazy
+// Goals chunk (`goals-progress.mjs`). The derivations mirror contracts
+// §4.1 and the drawer's inline derivation; the lazy `resolveTaskGoal`
+// is the same rule with the milestone attached, so the two agree on
+// goal + source. No percentages, no scores, no progress — resolution
+// and one next-checkpoint lookup only.
+/** @param {Task} task @param {Project[]} projects @param {Goal[]} goals @returns {{goal: Goal|null, source: 'direct'|'inherited'|'none', optedOut: boolean}} */
+export function effectiveGoalForTask(task, projects, goals) {
+  if (!task) return { goal: null, source: 'none', optedOut: false };
+  const byId = new Map((goals || []).map((g) => [g.id, g]));
+  if (task.goalOptOut === true) return { goal: null, source: 'none', optedOut: true };
+  if (task.goalId != null) {
+    const goal = byId.get(task.goalId) || null;
+    return goal ? { goal, source: 'direct', optedOut: false } : { goal: null, source: 'none', optedOut: false };
+  }
+  const p = (projects || []).find((x) => x.id === task.projectId) || null;
+  const inherited = p?.goalId != null ? byId.get(p.goalId) || null : null;
+  return inherited ? { goal: inherited, source: 'inherited', optedOut: false } : { goal: null, source: 'none', optedOut: false };
+}
+
+// Display name for a chip / Serves line: a subgoal reads
+// "<Parent> — <Subgoal>" as one truncated string (UX §5.6); a dangling
+// parent falls back to the subgoal's own title, never a crash.
+/** @param {Goal|null} goal @param {Goal[]} goals @returns {string} */
+export function goalDisplayName(goal, goals) {
+  if (!goal) return '';
+  if (goal.parentId == null) return goal.title;
+  const parent = (goals || []).find((g) => g.id === goal.parentId) || null;
+  return parent ? `${parent.title} — ${goal.title}` : goal.title;
+}
+
+// Next open milestone of one goal (direct scope only): earliest
+// unachieved by target date asc (empty dates last), then `order` asc —
+// the same ordering as `nextCheckpoint` in goals-progress.mjs, without
+// importing the lazy chunk. Null when none is open.
+/** @param {Milestone[]} milestones @param {string} goalId @returns {Milestone|null} */
+export function nextOpenMilestone(milestones, goalId) {
+  const open = (milestones || []).filter((m) => m.goalId === goalId && m.achievedAt == null);
+  if (!open.length) return null;
+  return [...open].sort((a, b) => {
+    const da = a.targetDate || '';
+    const db = b.targetDate || '';
+    if (da === '' && db !== '') return 1;
+    if (db === '' && da !== '') return -1;
+    if (da !== db) return da < db ? -1 : 1;
+    return a.order - b.order;
+  })[0];
+}
 /** @param {Task[]} tasks @param {string} [day] @returns {{overdue: Task[], today: Task[], tomorrow: Task[]}} */
 export function dueGroups(tasks,day=today()){const groups={overdue:[],today:[],tomorrow:[]};const [y,m,d]=day.split('-').map(Number);const next=new Date(Date.UTC(y,m-1,d+1)).toISOString().slice(0,10);for(const t of tasks){if(!activeTask(t)||t.status==='done'||!t.due)continue;const g=t.due<day?'overdue':t.due===day?'today':t.due===next?'tomorrow':null;if(g)groups[g].push(t);}for(const g of Object.values(groups))g.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.order-b.order);return groups;}
 /** @param {Workspace} workspace @param {Date | string} [now] @returns {Workspace} */

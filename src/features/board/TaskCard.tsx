@@ -40,9 +40,18 @@ export interface TaskCardProps {
   /** Settled board-search query — the matching title span is wrapped in
    * `<mark>` (§3.15). Empty/undefined means no highlight. */
   highlight?: string;
+  /** Slice 5.6 (UX §5.6): the task's effective goal, resolved by the
+   * board (entry-safe derivation). Null means no chip at all — cards
+   * without a goal show nothing, never a "No goal" chip. */
+  goalId?: string | null;
+  /** Display name for the chip — "<Parent> — <Subgoal>" for a subgoal
+   * link, truncated with ellipsis + full name in `title`. */
+  goalLabel?: string | null;
+  /** Chip click: filter the board to this goal (never a reassignment). */
+  onGoalFilter?: (goalId: string) => void;
 }
 
-function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, move, setQuadrant, openDetail, askDelete, highlight }: TaskCardProps) {
+function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, move, setQuadrant, openDetail, askDelete, highlight, goalId, goalLabel, onGoalFilter }: TaskCardProps) {
   const q = quadrant(t);
   const done = t.checklist.filter((x) => x.done).length;
   return (
@@ -90,6 +99,19 @@ function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, 
             {labelQ(q)}
           </span>
         ) : null}
+        {/* Slice 5.6 (UX §5.6): quiet text chip after the priority pill,
+            before the date meta — 11px, --muted, no background pill, no
+            colour dot, goal icon + truncated name. A <button>, not a link:
+            clicking filters the board to this goal. Its accessible name
+            must contain the visible text (WCAG 2.5.3, same rule as the
+            priority tiles). No "via project" marker — the drawer names
+            the source. No chip at all when the task has no goal. */}
+        {goalLabel && goalId ? (
+          <button type="button" className="goal-chip" title={goalLabel} aria-label={`Show only tasks for ${goalLabel}`} onClick={() => onGoalFilter?.(goalId)}>
+            <Icon name="goal" size={13} />
+            <span className="goal-chip-text">{goalLabel}</span>
+          </button>
+        ) : null}
         {t.due ? (
           <span className={`date-meta ${t.due < today() && t.status !== 'done' ? 'overdue' : ''}`}>
             <Icon name="calendar" size={13} />
@@ -136,6 +158,8 @@ function taskCardEqual(prev: TaskCardProps, next: TaskCardProps): boolean {
     prev.dragging === next.dragging &&
     prev.dropTarget === next.dropTarget &&
     prev.highlight === next.highlight &&
+    prev.goalId === next.goalId &&
+    prev.goalLabel === next.goalLabel &&
     prev.drag?.active === next.drag?.active &&
     prev.drag?.dropTarget === next.drag?.dropTarget
   );
