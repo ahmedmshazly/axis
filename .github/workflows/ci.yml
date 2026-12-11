@@ -4,10 +4,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      # Check out the pull request's head commit, not GitHub's merge ref, so
-      # the SHA the suite records is the SHA under review and the gate can
-      # compare like with like. On a push event there is no pull request and
-      # the default ref is the pushed commit.
+      # Check out the pull request's head commit, not GitHub's merge ref, so the
+      # SHA the suite records is the SHA under review and the gate compares like
+      # with like. On a push event there is no pull request and this is the
+      # pushed commit.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -21,11 +21,11 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       # The app suite, the site suite and the no-JavaScript prerender check,
-      # against a local production build of each. A red test fails the job:
-      # there is no continue-on-error anywhere in this workflow.
+      # each against a local production build of its own deployable. A red test
+      # fails the job: there is no continue-on-error anywhere in this workflow.
       - run: npm run test:e2e
-      # Record the commit the suite actually ran on. The gate below refuses to
-      # merge unless this is the pull request's head commit.
+      # Record the commits the suite actually ran on. The gate below refuses the
+      # merge unless these are the pull request's head and base.
       - run: npm run e2e:record-sha
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -35,13 +35,16 @@ jobs:
           path: e2e-tested-sha.txt
           if-no-files-found: error
 
-  # The merge gate: the SHA that was tested is the SHA that merges.
+  # The merge gate: the commits that were tested are the commits that merge.
   #
   # Never a branch name. A branch-name filter merges a commit pushed after the
-  # green run; this compares the pull request's head commit with the commit the
-  # suite recorded, and fails when they differ, when either is missing, or when
-  # the artifact did not arrive. Because it is its own job with `needs`, a
-  # failing suite (no artifact) fails the gate too.
+  # green run. This compares the pull request's head and base with the head and
+  # base the suite recorded, and fails when either differs, when the record is
+  # missing or incomplete, or when no artifact arrived (a red suite produces
+  # none, and this job needs the suite).
+  #
+  # The base is compared too because the same head can merge cleanly into a new
+  # base and produce a tree nobody ran: a moved base means re-run.
   e2e-gate:
     if: github.event_name == 'pull_request'
     needs: verify
@@ -59,6 +62,35 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
 
+  # Phase 4 fix (D-80): the website had no CI coverage — its typecheck
+  # and build were only ever run in worktrees with root node_modules
+  # present, which masked the unresolvable cross-app imports (zod /
+  # @radix-ui resolved via the repo root, not web/node_modules). This job
+  # installs exactly what the Vercel procedure installs (one `npm ci` at
+  # the workspace root, workspaces hoist the website's deps) and proves
+  # web/ typechecks and builds from that install alone.
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      # The site's e2e suite in `verify` runs a build, and a build does not
+      # typecheck: vite strips types. These three lines are the only thing that
+      # proves web/ has no TypeScript error, so they stay in the gated path.
+      - run: npm run check --workspace=axis-website
+      - run: npm run typecheck --workspace=axis-website
+      - run: npm run build --workspace=axis-website
+
+  # Slice 18 (D-45, V-08): prove the API boots and `verifyIdToken` works
+  # on the deployed Node version (22, per `engines` + `.nvmrc`). The
+  # isolation suite mints real ID tokens through the Auth emulator and
+  # has the real API server verify them — the same code path the jose/ESM
+  # incident broke. Runs against the firestore+auth emulators only (no
+  # live project, no credentials); `emulators:exec` starts the emulators,
+  # runs the suites, and shuts them down.
   api-emulator:
     runs-on: ubuntu-latest
     steps:
