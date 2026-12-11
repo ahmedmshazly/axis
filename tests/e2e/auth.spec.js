@@ -253,8 +253,9 @@ function mockWorkspace(page, store) {
       // A test can make the next save fail the way a broken server does, so
       // the banner a person actually sees can be exercised.
       if (store.failNextPatch) {
-        store.failNextPatch = false;
-        return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Server error' }) });
+        const f = store.failNextPatch;
+        store.failNextPatch = null;
+        return route.fulfill({ status: f.status, contentType: 'application/json', headers: f.headers || {}, body: JSON.stringify({ error: f.error || 'Server error' }) });
       }
       if (body.baseRevision !== store.revision) {
         return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Workspace changed in another session.' }) });
@@ -535,7 +536,7 @@ test('cloud: a save that fails shows the banner, keeps the change, and Try again
   const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
   await expect(sw).toHaveAttribute('aria-checked', 'false');
 
-  store.failNextPatch = true;
+  store.failNextPatch = { status: 500 };
   await sw.click();
 
   const banner = page.locator('.error-banner');
@@ -557,5 +558,69 @@ test('cloud: a save that fails shows the banner, keeps the change, and Try again
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Browser notifications while the app is open' })).toHaveAttribute('aria-checked', 'true');
+  expect(errors).toEqual([]);
+});
+
+// The daily save limit and a session that ended are the two states where the
+// app must keep the work and say what happens next. Both had unit tests for
+// their words and none for the screen.
+test('cloud: the daily save limit keeps the change and syncs it when the limit clears', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], failNextPatch: null };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
+
+  // Two seconds, so the test can watch the queued change go out afterwards
+  // instead of waiting for midnight.
+  store.failNextPatch = { status: 429, headers: { 'Retry-After': '2' } };
+  await sw.click();
+
+  const notice = page.getByRole('status').first();
+  await expect(notice).toContainText('Daily save limit reached', { timeout: 15000 });
+  await expect(notice).toContainText('kept on this device');
+  await expect(page.locator('.error-banner')).toHaveCount(0);
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  expect(store.patchBodies.length).toBe(1);
+
+  // The promise in the notice is kept: the queued change is sent once the
+  // limit clears, without the person doing anything.
+  await expect.poll(() => store.patchBodies.length, { timeout: 15000 }).toBe(2);
+  await expect.poll(() => store.workspace.settings?.remindersEnabled).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('cloud: a session that ended keeps the work, says so, and offers the way back', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], failNextPatch: null };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
+
+  store.failNextPatch = { status: 401, error: 'Unauthorized' };
+  await sw.click();
+
+  const banner = page.locator('.error-banner');
+  await expect(banner).toBeVisible({ timeout: 15000 });
+  await expect(banner).toContainText('Your sign-in has ended');
+  await expect(banner).toContainText('still on this screen');
+  await expect(banner).not.toContainText('\u2014');
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  const draft = await page.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  expect(draft).toBeTruthy();
+  expect(draft).toContain('remindersEnabled');
+
+  // The banner's one action is the way back. The app reloads at the root; the
+  // mocked session signs straight back in, so what proves the promise is the
+  // copy on the device: the change comes back and can be put back in one
+  // action, and it saves.
+  await banner.getByRole('button', { name: 'Sign in again' }).click();
+  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 20000 });
+  const draftBanner = page.locator('.error-banner');
+  await expect(draftBanner).toContainText('A change did not reach the server', { timeout: 15000 });
+  await expect(draftBanner).toContainText('still on this device');
+  await draftBanner.getByRole('button', { name: 'Put it back' }).click();
+  await expect.poll(() => store.workspace.settings?.remindersEnabled, { timeout: 15000 }).toBe(true);
+  await expect(page.locator('.error-banner')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
