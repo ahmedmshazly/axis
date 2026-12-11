@@ -1359,3 +1359,44 @@ html[data-theme="dark"] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Touch targets. The app holds 44px for anything a thumb is meant to hit, and
+   the site was below its own product's standard on a phone: the menu button
+   was 36px tall, the drawer and footer rows 38px, the theme toggle 18px. Every
+   control a finger aims at clears 44px at phone width. Inline links inside a
+   sentence are left alone on purpose: those are words you read, not a target
+   you aim at, and padding them would break the line they sit in. */
+@media (max-width: 720px) {
+  .masthead-mark,
+  .masthead-start,
+  .ed-menu,
+  .ed-theme,
+  .ed-text-link,
+  .ed-drawer a,
+  .ed-footer-mark,
+  .ed-footer-col a,
+  .ed-footer-base a,
+  .ed-footer-base button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .masthead-mark,
+  .masthead-start,
+  .ed-menu,
+  .ed-theme,
+  .ed-text-link,
+  .ed-footer-mark,
+  .ed-footer-col a,
+  .ed-footer-base a,
+  .ed-footer-base button {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ed-menu,
+  .ed-theme {
+    justify-content: center;
+    min-width: 44px;
+  }
+}
