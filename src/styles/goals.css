@@ -85,3 +85,347 @@
     flex-wrap: wrap;
   }
 }
+
+
+/* --- Goal detail (Slice 5.4, UX §5.2/§5.4) ------------------------------ */
+/* Hero reuses `.project-hero` geometry; goals have no colour, so the 2px
+   top edge falls back to the accent token (the `.project-hero` rule).
+   The h1 wraps — no truncation on detail — and long unbroken strings
+   wrap anywhere (§7 overflow rule). */
+
+.goal-detail .goal-hero {
+  margin-top: 12px;
+}
+
+.goal-detail .eyebrow .state-pill {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.goal-title {
+  overflow-wrap: anywhere;
+}
+
+/* Inline-edit display buttons read as plain text until hovered; the
+   focus outline is the app `:focus-visible` rule, never removed. */
+.goal-inline-text,
+.goal-inline-empty {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+
+.goal-inline-text:hover,
+.goal-inline-empty:hover {
+  color: var(--accent);
+}
+
+.goal-title-text {
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  display: block;
+  width: 100%;
+}
+
+.goal-criterion-text,
+.goal-reason-text {
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 4px 0 12px;
+}
+
+.goal-criterion-empty {
+  display: block;
+  font-size: 14px;
+  margin: 4px 0 12px;
+}
+
+.goal-criterion-add {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.goal-inline-wrap {
+  display: block;
+}
+
+.goal-inline-wrap input,
+.goal-inline-wrap textarea {
+  width: 100%;
+}
+
+.goal-inline-hint {
+  display: block;
+  font-size: 11px;
+  color: var(--faint);
+  margin-top: 4px;
+}
+
+/* Hero meta row: 12px muted, tabular numerals, middot separators; the
+   target segment is a button (inline edit), the rest is plain text. */
+.goal-meta {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.goal-meta-target {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+
+.goal-meta-target:hover {
+  color: var(--accent);
+}
+
+.goal-target-passed {
+  color: var(--status-danger);
+}
+
+.goal-target-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.goal-state-line {
+  margin-top: 8px;
+}
+
+/* Sections: h2 is the eyebrow (11px mono uppercase), the count sits
+   beside it in muted 12px tabular numerals. */
+.goal-section {
+  margin-top: 28px;
+}
+
+.goal-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+
+.goal-section-head h2 {
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 0;
+}
+
+.goal-section-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-milestone-track {
+  margin-top: 12px;
+}
+
+.goal-empty-copy {
+  margin: 12px 0;
+}
+
+/* Milestone rows reuse `.task-row` geometry; the main column stacks
+   title / definition of done / dates. Achieved rows stay in manual
+   order — the list is never re-sorted on achieve (§9). */
+.goal-milestone-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.goal-milestone-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.goal-milestone-title {
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.goal-milestone-dod {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.goal-milestone-meta {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-cue-passed {
+  color: var(--status-danger);
+}
+
+.goal-cue {
+  color: var(--muted);
+}
+
+/* The inline add/edit form sits below the last row (§9 scroll stability:
+   it never pushes the list down under the cursor). */
+.goal-inline-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.goal-inline-form-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.goal-milestone-editing {
+  align-items: flex-start;
+}
+
+.goal-milestone-editing .goal-inline-form {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+/* Subgoal cards: one border, compact; milestones nested one indent
+   level (16px, --space-4) — not a second card inside a card. */
+.goal-subgoal {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 12px;
+  background: var(--surface);
+}
+
+.goal-subgoal-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.goal-subgoal-head h3 {
+  margin: 0;
+  font-size: 15px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+
+.goal-subgoal-head h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.goal-subgoal-head h3 a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.goal-subgoal-head .menu-wrap {
+  margin-left: auto;
+}
+
+.goal-subgoal-lines {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.goal-subgoal-milestones {
+  margin-left: 16px;
+  margin-top: 8px;
+}
+
+/* Linked work: two labelled lists, not tabs. Project rows link to the
+   project with a done/total task count. */
+.goal-linked-lists h3 {
+  font-size: 13px;
+  margin: 16px 0 4px;
+}
+
+.goal-linked-lists ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.goal-work-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.goal-linked-helper {
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+/* About: a quiet line, 12px muted. */
+.goal-about h2 {
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 0 0 6px;
+}
+
+.goal-about p {
+  font-size: 12px;
+  margin: 0;
+}
+
+/* Narrow widths (§7.1): hero padding 22px → 16px; milestone rows put
+   the complete-button + title on the first line and ↑/↓ + ⋯ on the
+   second; inline forms stack (DatePicker full width via the grid). */
+@media (max-width: 620px) {
+  .goal-detail .goal-hero {
+    padding: 16px;
+  }
+
+  .goal-milestone-main {
+    flex: 1 1 calc(100% - 34px);
+  }
+
+  .goal-milestone-row .icon-button,
+  .goal-milestone-row .menu-wrap {
+    order: 1;
+  }
+
+  .goal-subgoal-milestones {
+    margin-left: 12px;
+  }
+}
