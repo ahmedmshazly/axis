@@ -345,13 +345,23 @@ async function signInVerified(page, store) {
 
 test('auth: type 12 characters into the email field — all 12 present (§3.38)', async ({ page }) => {
   const errors = await openAuthCard(page);
+  // Ready means editable and focused, not merely painted. The old version
+  // clicked and typed at the page, so a click that landed before React had
+  // wired the field, or a re-render between keystrokes, silently ate
+  // characters. Typing into the element itself removes the focus race, and
+  // the readiness checks remove the mount race.
   const email = page.getByLabel('Email', { exact: true });
+  await expect(email).toBeEditable();
   await email.click();
-  await page.keyboard.type('testuser1234');
+  await expect(email).toBeFocused();
+  await email.pressSequentially('testuser1234');
+  // Asserted straight after the last keystroke, with no timer in between.
   await expect(email).toHaveValue('testuser1234');
   const password = page.getByLabel('Password', { exact: true });
+  await expect(password).toBeEditable();
   await password.click();
-  await page.keyboard.type('eight888');
+  await expect(password).toBeFocused();
+  await password.pressSequentially('eight888');
   await expect(password).toHaveValue('eight888');
   expect(errors).toEqual([]);
 });
