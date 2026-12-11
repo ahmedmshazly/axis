@@ -9,7 +9,7 @@ export function ContactPage() {
   return (
     <EdPage
       title="Contact"
-      description="Write to Ahmed about Axis, a bug, a question, or what the app got wrong in your day."
+      description="Write to Ahmed at ahmed@ahmdmshazly.me about Axis, a bug, a question, or what the app got wrong in your day."
       eyebrow="Contact"
       heading="One address, one reader."
       lede="There is no support desk and no ticket number. A message reaches Ahmed, and no one else."

@@ -29,7 +29,7 @@ for (const file of files) {
 }
 // Routes that are not content pages: the motion bench is a development
 // surface, so it is noindex and stays out of the sitemap.
-rows.push({ path: '/motion', title: 'Motion bench', description: 'Every animation state in the motion language of this site, side by side.', noindex: true, file: 'motion' });
+rows.push({ path: '/motion', title: 'Motion', description: 'The Axis motion language, on its own bench: every primitive and every state side by side, with the rules it follows and the frame times it measured.', noindex: true, file: 'motion' });
 
 rows.sort((a, b) => (a.path === '/' ? -1 : b.path === '/' ? 1 : a.path.localeCompare(b.path)));
 

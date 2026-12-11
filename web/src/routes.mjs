@@ -18,7 +18,7 @@ export const ROUTES = [
   { path: "/features/recurrence", title: "Recurrence", description: "Recurring tasks spawn their next instance when you complete one, daily, weekly or monthly, with an interval and an end date." },
   { path: "/features/search", title: "Search", description: "Ctrl or Cmd K opens one field that reaches every task, checklist item, link, project and section in your workspace." },
   { path: "/how-it-works", title: "How Axis works", description: "A web app you open in a tab. Capture, sort, focus. Here is the whole thing, honestly, including what it needs from you and what it will not do." },
-  { path: "/motion", title: "Motion bench", description: "Every animation state in the motion language of this site, side by side.", noindex: true },
+  { path: "/motion", title: "Motion", description: "The Axis motion language, on its own bench: every primitive and every state side by side, with the rules it follows and the frame times it measured.", noindex: true },
   { path: "/pricing", title: "Pricing", description: "Axis is free to use. Pro is $6 a month or $48 a year with a 14 day trial, and adds higher limits." },
   { path: "/privacy", title: "Privacy", description: "What Axis stores, where it is stored, who can reach it, and how to take it out or delete it. No analytics, no ads, nothing sold." },
   { path: "/security", title: "Security", description: "How Axis protects your workspace: sign-in, a rules file that lets an account read only its own data, server-side writes, and what is not claimed." },
