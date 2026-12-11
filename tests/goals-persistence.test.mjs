@@ -104,6 +104,22 @@ test('isDanglingOnlyFailure: a dangling link plus another defect does not qualif
   assert.equal(isDanglingOnlyFailure(ws({ goals: [g('g1')] })), false);
 });
 
+test('isDanglingOnlyFailure: a defect inside a cascade-dropped entity is not masked', () => {
+  // A milestone owned by a goal with a dangling parent: the clean-up
+  // drops the milestone by cascade, but its blank title is a real
+  // defect — the workspace must not load with the banner.
+  const badMilestone = ws({ goals: [g('g1', { parentId: 'gone' })], milestones: [m('m1', 'g1', { title: '   ' })] });
+  assert.equal(isDanglingOnlyFailure(badMilestone), false);
+  // A subgoal of a dropped goal with a blank title: same hole.
+  const badSubgoal = ws({ goals: [g('g1', { parentId: 'gone' }), g('g2', { parentId: 'g1', title: '   ' })] });
+  assert.equal(isDanglingOnlyFailure(badSubgoal), false);
+  // And the clean versions still qualify.
+  const cleanMilestone = ws({ goals: [g('g1', { parentId: 'gone' })], milestones: [m('m1', 'g1')] });
+  assert.equal(isDanglingOnlyFailure(cleanMilestone), true);
+  const cleanSubgoal = ws({ goals: [g('g1', { parentId: 'gone' }), g('g2', { parentId: 'g1' })] });
+  assert.equal(isDanglingOnlyFailure(cleanSubgoal), true);
+});
+
 test('stripDanglingGoalLinks: a clean workspace is returned unchanged with no repairs', () => {
   const w = ws({ goals: [g('g1')], milestones: [m('m1', 'g1')], tasks: [task({ id: 't1', title: 'T', goalId: 'g1', milestoneId: 'm1' })] });
   const { workspace, repaired } = stripDanglingGoalLinks(w);
@@ -256,6 +272,34 @@ test('repair: a cycle and a never-existent parent are named for what they are, n
   const { workspace, repairs } = repairRebasedGoalLinks(ghost, fresh, lastSynced);
   assert.deepEqual(workspace.goals, []);
   assert.equal(repairs[0].reason, 'its parent goal does not exist');
+});
+
+test('repair: a chain of local creates under a ghost parent blames no other session', () => {
+  const fresh = ws();
+  const lastSynced = ws();
+  const chain = ws({
+    goals: [g('b', { parentId: 'ghost' }), g('a', { parentId: 'b' })],
+    tasks: [task({ id: 't1', title: 'T', goalId: 'a' })],
+    milestones: [m('m1', 'a')],
+  });
+  const { workspace, repairs } = repairRebasedGoalLinks(chain, fresh, lastSynced);
+  assert.deepEqual(workspace.goals, []);
+  assert.deepEqual(workspace.milestones, []);
+  assert.equal(workspace.tasks[0].goalId, null);
+  const byId = new Map(repairs.map((r) => [r.id, r]));
+  assert.equal(byId.get('b').reason, 'its parent goal does not exist');
+  assert.equal(byId.get('a').reason, 'its parent goal does not exist');
+  assert.equal(byId.get('m1').reason, 'its goal does not exist');
+  assert.equal(byId.get('t1').reason, 'the goal does not exist');
+  // And the positive control still holds: a goal deleted elsewhere is
+  // named as deleted elsewhere, with the same chain shape.
+  const synced = ws({ goals: [g('g1'), g('g2', { parentId: 'g1' })] });
+  const pending = ws({ goals: [g('g1'), g('g2', { parentId: 'g1' }), g('g3', { parentId: 'g2' })] });
+  const { repairs: delRepairs } = repairRebasedGoalLinks(pending, ws(), synced);
+  const delById = new Map(delRepairs.map((r) => [r.id, r]));
+  assert.equal(delById.get('g1').reason, 'the goal was deleted in another session');
+  assert.equal(delById.get('g2').reason, 'the goal was deleted in another session');
+  assert.equal(delById.get('g3').reason, 'its parent goal was deleted in another session');
 });
 
 test('applyGoalRepairs: a repair that matches nothing applies nothing', () => {
