@@ -11,10 +11,11 @@
 // timestamp (ADR-G8); the goal lifecycle changes only by explicit user
 // action through the menu/modal (reused 5.3 logic, never duplicated).
 //
-// Linking UI is 5.5: the [Link work] / [Link a project or task] controls
-// render disabled with a title naming the next slice — never a fake
-// picker (D-5.4-2). Linked work shown here comes only from data already
-// linked via 5.2 persistence.
+// Linking UI is 5.5 (UX §5.5): [Link work] opens the picker, linked
+// rows carry a ⋯ menu with "Remove link" (toast + Undo), and subgoal
+// delete follows the contracts rule — blocked while linked work exists,
+// with inline unlink handling in the dialog (D-5.5-2). Linked work shown
+// here comes only from data already linked via 5.2 persistence.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -34,12 +35,13 @@ import {
 } from '../../goals-progress.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Button, DatePicker, Dialog, DropdownMenu, Field, Select, TextArea, TextInput } from '../../components/ui/index.js';
-import { TaskMenu } from '../../components/Menus.js';
 import { archivedLabel, dateLabel, labelQ, pluralize, pretty } from '../../components/format.js';
 import type { Goal, Milestone, Project, Status, Task } from '../../schema.js';
-import { archiveGoal, restoreGoal, setGoalLifecycle } from './goals-shell.mjs';
+import { archiveGoal, deleteGoalSummary, restoreGoal, setGoalLifecycle } from './goals-shell.mjs';
 import { GoalFormModal } from './GoalFormModal.js';
 import { DeleteGoalConfirm, GoalMenu } from './GoalsView.js';
+import { LinkWorkPicker } from './LinkWorkPicker.js';
+import { unlinkProjectWorkspace, unlinkTaskWorkspace } from './goals-linking.mjs';
 import {
   LINKED_WORK_WINDOW,
   achieveMilestone,
@@ -516,36 +518,95 @@ function MilestoneList({ goalId, compact }: { goalId: string; compact?: boolean 
   );
 }
 
-// --- Subgoal delete confirmation (§5.9) -----------------------------------
-// A subgoal's linked work is unlinked, not deleted — the confirmation
-// names the live counts. This is the §5.9 consequence for subgoals (the
-// 5.3 goal-delete blocking rule does not apply here; D-5.4-3).
+// --- Subgoal delete confirmation (§5.9 + contracts §6.1) ----------------
+// Reconciled in 5.5 (D-5.5-2, supersedes D-5.4-3): a subgoal delete
+// follows the SAME blocking rule as a goal delete — blocked while it has
+// linked work, with the handling inline in this dialog. The 5.4 version
+// confirmed-and-unlinked in one click; the contracts rule is
+// block-until-handled for both, because unlinking is a decision about
+// the work, not a side effect of the delete. Its milestones still go
+// with it after confirmation (they have no independent existence), and
+// the delete itself keeps Undo ("Subgoal deleted" restores subgoal +
+// milestones + links). Deleting never deletes a task or a project.
 
 function DeleteSubgoalConfirm({ subgoal, onClose }: { subgoal: Goal; onClose: () => void }) {
   const { data, commit } = useAxis();
+  const summary = deleteGoalSummary(data, subgoal.id);
   const preview = deleteSubgoalWorkspace(data, subgoal.id);
+  const blockedTasks = summary ? [...summary.tasks.direct, ...summary.tasks.inherited] : [];
+  const blockedProjects = summary ? summary.projects : [];
+  const blocked = blockedTasks.length > 0 || blockedProjects.length > 0;
   const doDelete = () => {
     if (commit(() => preview.workspace, 'Subgoal deleted', true)) {
       onClose();
     }
   };
-  const workParts: string[] = [];
-  if (preview.unlinkedTasks) workParts.push(`${preview.unlinkedTasks} ${pluralize(preview.unlinkedTasks, 'task')}`);
-  if (preview.unlinkedProjects) workParts.push(`${preview.unlinkedProjects} ${pluralize(preview.unlinkedProjects, 'project')}`);
+  const unlinkTask = (t: Task) => {
+    commit(() => unlinkTaskWorkspace(data, t.id).workspace, 'Link removed', true);
+  };
+  // An inherited task has no direct link to clear: unlinking it alone is
+  // the explicit opt-out (contracts §6, ADR-G3) — same rule as the
+  // detail page's inherited rows and the goal delete dialog.
+  const unlinkInheritedTask = (t: Task) => {
+    commit(
+      (w) => ({
+        ...w,
+        tasks: w.tasks.map((x) => (x.id === t.id ? { ...x, goalId: null, milestoneId: null, goalOptOut: true, updatedAt: stamp() } : x)),
+      }),
+      'Link removed',
+      true,
+    );
+  };
+  const unlinkProject = (p: Project) => {
+    commit(() => unlinkProjectWorkspace(data, p.id).workspace, 'Link removed', true);
+  };
   return (
     <Dialog title="Delete this subgoal?" alert initialFocus="cancel" describedBy="delete-subgoal-desc" onClose={onClose}>
       <div id="delete-subgoal-desc">
-        <p className="muted">
-          {`Its ${preview.milestones} ${pluralize(preview.milestones, 'milestone')} will be removed from this goal's counts. `}
-          {workParts.length ? `${workParts.join(' and ')} will be unlinked from the subgoal — they stay on your board, with no goal. ` : ''}
-          Tasks and projects are never deleted by this.
-        </p>
+        {blocked ? (
+          <>
+            <p className="muted">
+              This subgoal still has linked work. Unlink it first — deleting a subgoal never deletes a task or a project.
+            </p>
+            <ul className="goal-delete-blockers">
+              {blockedProjects.map((p: Project) => (
+                <li key={`project-${p.id}`}>
+                  <span dir="auto">{p.name} (project)</span>
+                  <Button className="text-button" onClick={() => unlinkProject(p)}>
+                    Unlink
+                  </Button>
+                </li>
+              ))}
+              {(summary?.tasks.direct || []).map((t) => (
+                <li key={`task-${t.id}`}>
+                  <span dir="auto">{t.title}</span>
+                  <Button className="text-button" onClick={() => unlinkTask(t)}>
+                    Unlink
+                  </Button>
+                </li>
+              ))}
+              {(summary?.tasks.inherited || []).map((t) => (
+                <li key={`task-inherited-${t.id}`}>
+                  <span dir="auto">{t.title} (from project)</span>
+                  <Button className="text-button" onClick={() => unlinkInheritedTask(t)}>
+                    Unlink
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="muted">
+            {`Its ${preview.milestones} ${pluralize(preview.milestones, 'milestone')} will be removed from this goal's counts. `}
+            Linked work will be unlinked from the subgoal, not deleted. Tasks and projects are never deleted by this.
+          </p>
+        )}
       </div>
       <div className="modal-footer">
         <Button className="button cancel-btn" onClick={onClose}>
           Cancel
         </Button>
-        <button type="button" className="button danger" onClick={doDelete}>
+        <button type="button" className="button danger" disabled={blocked} onClick={doDelete}>
           Delete subgoal
         </button>
       </div>
@@ -557,7 +618,8 @@ function DeleteSubgoalConfirm({ subgoal, onClose }: { subgoal: Goal; onClose: ()
 // Compact: title link scrolls to / focuses its own block on this page
 // (a subgoal has no separate route in v1), direct progress + Next line,
 // its milestones nested one indent level (16 px), scoped [+ Add
-// milestone] (inside MilestoneList) and [Link work] (disabled until 5.5).
+// milestone] (inside MilestoneList) and [Link work] (5.5: opens the
+// picker scoped to this subgoal — the modal title says which).
 // No "Add subgoal" exists inside a subgoal block — one level only, in
 // UI and in validation (V-5/V-6/V-7). No reparenting/promotion UI in v1.
 
@@ -565,6 +627,7 @@ function SubgoalCard({ subgoal }: { subgoal: Goal }) {
   const { data } = useAxis();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [linking, setLinking] = useState(false);
   // Direct scope only: the card shows this subgoal's own milestones, and
   // its Next line. Combined scope is meaningless one level down (a
   // subgoal has no subgoals).
@@ -605,14 +668,10 @@ function SubgoalCard({ subgoal }: { subgoal: Goal }) {
       <div className="goal-subgoal-milestones">
         <MilestoneList goalId={subgoal.id} compact />
       </div>
-      <Button
-        className="text-button"
-        disabled
-        title="Linking work arrives with the next slice"
-        onClick={() => undefined}
-      >
+      <Button className="text-button" onClick={() => setLinking(true)} disabled={subgoal.archivedAt != null} title={subgoal.archivedAt != null ? 'An archived goal cannot gain links' : undefined}>
         Link work
       </Button>
+      {linking ? <LinkWorkPicker mode="work" targetGoalId={subgoal.id} onClose={() => setLinking(false)} /> : null}
       {editing ? <GoalFormModal mode="edit" goal={subgoal} onClose={() => setEditing(false)} /> : null}
       {deleting ? <DeleteSubgoalConfirm subgoal={subgoal} onClose={() => setDeleting(false)} /> : null}
     </article>
@@ -695,17 +754,41 @@ function AddSubgoalForm({ parent }: { parent: Goal }) {
   );
 }
 
-// --- Linked work (§5.2) ----------------------------------------------------
+// --- Linked work (§5.2 + §5.5) ---------------------------------------------
 // Two labelled lists, not tabs: rows already linked via 5.2 persistence.
-// No linking UI yet — that is 5.5. Task rows reuse the ProjectPage
-// TaskRow geometry (complete toggle, title button, priority pill, status
-// select, date meta, ⋯ menu) through a goal-local row (D-5.4-9: TaskRow
-// stays local to ProjectPage; no shared-code move in this slice).
-// Project rows link to the project with a done/total task count.
+// [Link a project or task] opens the 5.5 picker (Direction A). Task rows
+// reuse the ProjectPage TaskRow geometry (complete toggle, title button,
+// priority pill, status select, date meta, ⋯ menu) through a goal-local
+// row (D-5.4-9: TaskRow stays local to ProjectPage; no shared-code move
+// in this slice). Project rows link to the project with a done/total task
+// count. A row is rendered only for a task/project that still exists —
+// the lists derive from the live workspace, so a deleted task/project
+// can never leave a dangling row here (UX §5.5).
 
-function GoalTaskRow({ task: t, projectName }: { task: Task; projectName?: string }) {
-  const { move, openDetail, askDelete } = useAxis();
+function GoalTaskRow({ task: t, projectName, source }: { task: Task; projectName?: string; source: 'direct' | 'inherited' }) {
+  const { data, move, openDetail, askDelete, commit } = useAxis();
   const q = quadrant(t);
+  // Detachment (UX §5.5): the link is removed, the task is untouched.
+  // A directly-linked task loses its direct link (and then inherits its
+  // project's goal, if any — R-2); an inherited row's link IS the
+  // project's, so removing it for this task alone is the explicit
+  // opt-out (goalOptOut), not a project unlink — that would move every
+  // other task of the project too. Either way the toast says
+  // "Link removed" and Undo restores it.
+  const removeLink = () => {
+    if (source === 'direct') {
+      commit(() => unlinkTaskWorkspace(data, t.id).workspace, 'Link removed', true);
+    } else {
+      commit(
+        (w) => ({
+          ...w,
+          tasks: w.tasks.map((x) => (x.id === t.id ? { ...x, goalId: null, milestoneId: null, goalOptOut: true, updatedAt: stamp() } : x)),
+        }),
+        'Link removed',
+        true,
+      );
+    }
+  };
   return (
     <li className="task-row goal-work-row">
       <div className="task-main">
@@ -723,15 +806,23 @@ function GoalTaskRow({ task: t, projectName }: { task: Task; projectName?: strin
       {q !== 'none' ? <span className={`priority-pill ${q}`}>{labelQ(q)}</span> : null}
       <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />
       {t.due ? <span className="date-meta">{dateLabel(t.due)}</span> : null}
-      <TaskMenu task={t} onOpen={openDetail} onDelete={askDelete} />
+      <DropdownMenu
+        triggerLabel={`More actions for ${t.title}`}
+        items={[
+          { label: 'Open', action: () => openDetail(t.id) },
+          { label: 'Remove link', action: removeLink },
+          { label: 'Delete', danger: true, action: () => askDelete('task', t.id) },
+        ]}
+      />
     </li>
   );
 }
 
 function LinkedWork({ goal }: { goal: Goal }) {
-  const { data } = useAxis();
+  const { data, commit, navigateTo } = useAxis();
   const [showAllDirect, setShowAllDirect] = useState(false);
   const [showAllInherited, setShowAllInherited] = useState(false);
+  const [linking, setLinking] = useState(false);
 
   const { directTasks, inheritedTasks, directProjects }: {
     directTasks: Task[];
@@ -761,7 +852,7 @@ function LinkedWork({ goal }: { goal: Goal }) {
       return { done: ts.filter((t) => t.status === 'done').length, total: ts.length };
     };
     return [
-      ...directTasks.map((t) => ({ key: `task-${t.id}`, node: <GoalTaskRow key={t.id} task={t} /> })),
+      ...directTasks.map((t) => ({ key: `task-${t.id}`, node: <GoalTaskRow key={t.id} task={t} source="direct" /> })),
       ...directProjects.map((p) => {
         const c = taskCount(p.id);
         return {
@@ -772,12 +863,24 @@ function LinkedWork({ goal }: { goal: Goal }) {
                 {p.name}
               </Link>
               <span className="goal-work-count">{`${c.done} of ${c.total} tasks`}</span>
+              <DropdownMenu
+                triggerLabel={`More actions for ${p.name}`}
+                items={[
+                  { label: 'Open project', action: () => navigateTo(`/projects/${p.id}`) },
+                  {
+                    label: 'Remove link',
+                    action: () => {
+                      commit(() => unlinkProjectWorkspace(data, p.id).workspace, 'Link removed', true);
+                    },
+                  },
+                ]}
+              />
             </li>
           ),
         };
       }),
     ];
-  }, [directTasks, directProjects, data.tasks]);
+  }, [directTasks, directProjects, data.tasks, data, commit]);
   const directWindow = windowedList(directRows, showAllDirect, LINKED_WORK_WINDOW);
   const inheritedWindow = windowedList(inheritedTasks, showAllInherited, LINKED_WORK_WINDOW);
 
@@ -785,15 +888,29 @@ function LinkedWork({ goal }: { goal: Goal }) {
     return (
       <div className="goal-linked-empty">
         <p className="muted">Nothing linked yet.</p>
-        <Button className="text-button" disabled title="Linking work arrives with the next slice" onClick={() => undefined}>
+        <Button
+          className="text-button"
+          onClick={() => setLinking(true)}
+          disabled={goal.archivedAt != null}
+          title={goal.archivedAt != null ? 'An archived goal cannot gain links' : undefined}
+        >
           Link a project or task
         </Button>
         <p className="muted goal-linked-helper">Linking does not move or change the work — it only says what the work is for.</p>
+        {linking ? <LinkWorkPicker mode="work" targetGoalId={goal.id} onClose={() => setLinking(false)} /> : null}
       </div>
     );
   }
   return (
     <div className="goal-linked-lists">
+      <Button
+        className="text-button"
+        onClick={() => setLinking(true)}
+        disabled={goal.archivedAt != null}
+        title={goal.archivedAt != null ? 'An archived goal cannot gain links' : undefined}
+      >
+        Link a project or task
+      </Button>
       <h3>Linked directly ({directRows.length})</h3>
       {directRows.length === 0 ? (
         <p className="muted">No work linked directly.</p>
@@ -813,7 +930,7 @@ function LinkedWork({ goal }: { goal: Goal }) {
       ) : (
         <ul>
           {inheritedWindow.visible.map(({ task, projectName }) => (
-            <GoalTaskRow key={task.id} task={task} projectName={projectName} />
+            <GoalTaskRow key={task.id} task={task} projectName={projectName} source="inherited" />
           ))}
         </ul>
       )}
@@ -822,6 +939,7 @@ function LinkedWork({ goal }: { goal: Goal }) {
           Show all ({inheritedWindow.total})
         </Button>
       ) : null}
+      {linking ? <LinkWorkPicker mode="work" targetGoalId={goal.id} onClose={() => setLinking(false)} /> : null}
     </div>
   );
 }

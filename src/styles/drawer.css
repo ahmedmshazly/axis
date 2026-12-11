@@ -68,6 +68,17 @@
   gap:0 10px;
 }
 
+/* Slice 5.5 — the Goal field's effective-outcome line (UX §5.5): 12 px
+   muted, always states the outcome ("Serves: <goal>" / "Serves: <goal>
+   (from project <name>)" / "No goal — this task stands alone."). It
+   spans the 2-column field grid. */
+.drawer-goal-serves {
+  grid-column:1 / -1;
+  font-size:12px;
+  color:var(--muted);
+  margin:2px 0 10px;
+}
+
 .drawer-priority {
   display:flex;
   align-items:center;
