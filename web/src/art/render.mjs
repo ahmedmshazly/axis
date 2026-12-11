@@ -57,12 +57,21 @@ const MOTIF_FOR = {
   '/security': 'shards',
 };
 
-const wrote = [];
+const checkOnly = args.includes('--check');
+const allowFigureOverwrite = args.includes('--overwrite-figures');
+
+// The twelve committed figures in web/public/art/figures are the art lane's
+// final pass, applied to the files themselves after he checked them at 390
+// (four lanes not five, no strikethrough at phone size, the local card re-set).
+// The drawing modules here are a step behind that pass, so regenerating them
+// would replace finished drawings with older ones, and nothing downstream
+// would notice. A figure is therefore never written when the file on disk
+// differs from what the module would produce: the run leaves it alone, names
+// it, and exits non-zero. --overwrite-figures is the only way through.
+const FIGURES = 'figures/';
+const plan = [];
 const write = (rel, contents) => {
-  const full = path.join(out, rel);
-  fs.mkdirSync(path.dirname(full), { recursive: true });
-  fs.writeFileSync(full, contents);
-  wrote.push(rel);
+  plan.push({ rel, contents });
 };
 const wrap = ({ width, height, body }) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">${body}</svg>`;
@@ -244,13 +253,9 @@ write('hero-plate-phone.svg', wrap(heroSvg({
   entry: 'top',
 })));
 
-// The figures committed in web/public/art/figures are the art lane's final
-// pass, applied to the files themselves after he checked them at 390 (four
-// lanes not five, no strikethrough at phone size, the local card re-set). His
-// modules here are a step behind that pass, so this loop is kept for the day
-// the modules catch up: running it now writes the older drawings over the
-// final ones. Re-apply the final pass, or restore the folder from the kit,
-// after any run that regenerates figures.
+// Planned, not written: see the figure guard at the end of this file. A figure
+// whose committed file differs from the module's output is skipped unless
+// --overwrite-figures is passed.
 for (const name of DIAGRAM_NAMES) write(`figures/${name}.svg`, diagram(name, { palette: 'light' }));
 for (const name of SECTION_MARKS) write(`sections/${name}.svg`, sectionMark(name, { size: 24, colour: STATIC.light.ink }));
 for (const plate of plates) write(`covers/${plate.slug}.svg`, coverSvg(plate, { palette: 'light' }));
@@ -264,10 +269,55 @@ if (cards.length === 0) {
 }
 for (const card of cards) write(`og/${card.file}.svg`, ogSvg(card, { palette: 'light' }));
 
-fs.writeFileSync(path.join(out, 'manifest.json'), `${JSON.stringify(manifest(cards), null, 2)}\n`);
-wrote.push('manifest.json');
+write('manifest.json', `${JSON.stringify(manifest(cards), null, 2)}\n`);
+
+// Every output is planned first, then compared with what is on disk. Nothing
+// is written until the whole plan is known, so a run either completes or
+// leaves the folder exactly as it found it.
+const changed = [];
+const kept = [];
+for (const item of plan) {
+  const full = path.join(out, item.rel);
+  const exists = fs.existsSync(full);
+  const differs = !exists || fs.readFileSync(full, 'utf8') !== item.contents;
+  if (!differs) continue;
+  if (item.rel.startsWith(FIGURES) && exists && !allowFigureOverwrite) {
+    kept.push(item.rel);
+    continue;
+  }
+  changed.push(item);
+}
+
+const where = path.relative(repo, out) || out;
+
+if (checkOnly) {
+  if (changed.length > 0) {
+    console.error(`art: ${changed.length} file(s) in ${where} are stale against the modules:`);
+    for (const item of changed) console.error(`  ${item.rel}`);
+    console.error('art: run node web/src/art/render.mjs to write them.');
+    process.exit(1);
+  }
+  console.log(`art: up to date, ${plan.length} files checked in ${where}`);
+  if (kept.length > 0) {
+    console.log(`art: ${kept.length} figure(s) left alone on purpose, the committed files are the final pass: ${kept.join(', ')}`);
+  }
+  process.exit(0);
+}
+
+for (const item of changed) {
+  const full = path.join(out, item.rel);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, item.contents);
+}
 
 if (wantPng) rasterise(cards);
 
-console.log(`art: wrote ${wrote.length} files to ${path.relative(repo, out) || out}`);
+console.log(`art: wrote ${changed.length} of ${plan.length} files to ${where}, ${plan.length - changed.length - kept.length} already current`);
 if (!wantPng) console.log('art: pass --png to rasterise the icons and social cards');
+
+if (kept.length > 0) {
+  console.error(`art: left ${kept.length} figure(s) alone because the committed file is the final pass and the module is behind:`);
+  for (const rel of kept) console.error(`  ${rel}`);
+  console.error('art: pass --overwrite-figures to replace them with the module output. Nothing else was skipped.');
+  process.exitCode = 1;
+}
