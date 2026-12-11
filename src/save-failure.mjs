@@ -83,6 +83,11 @@ export function classifySaveFailure(error) {
   const status = error && typeof error === 'object' && typeof error.status === 'number' ? error.status : null;
 
   if (name === 'QuotaExceededError' || /quota|storage is full|out of space/i.test(message)) return 'storage';
+  // First-save Rank 1: a save aborted by the saver's timeout. The request
+  // was sent (or attempted) and no answer came back; the server-side words
+  // ("the server had a problem, try again") are the least wrong reading.
+  // It is neither claimed offline nor left as an unhelpful unknown.
+  if (name === 'TimeoutError' || name === 'AbortError') return 'server';
   if (status === 401 || status === 403) return 'session';
   if (status === 409) return 'conflict';
   if (status === 429) return 'limit';

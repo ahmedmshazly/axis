@@ -250,6 +250,20 @@ function mockWorkspace(page, store) {
     if (method === 'PATCH') {
       const body = route.request().postDataJSON?.() || {};
       store.patchBodies.push(body);
+      // A test can hold the next save open forever, the way a hung server
+      // does: the request is captured but never answered, so from the app's
+      // point of view the PATCH never settles. The handler never returns.
+      if (store.holdNextPatch) {
+        store.holdNextPatch = false;
+        await new Promise(() => {});
+        return;
+      }
+      // A test can fail every save until it clears the flag (e.g. to force
+      // a pagehide keepalive to fail, so the test proves the draft path
+      // rather than the keepalive, which is a bonus, never the guarantee).
+      if (store.failPatches) {
+        return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Server error' }) });
+      }
       // A test can make the next save fail the way a broken server does, so
       // the banner a person actually sees can be exercised.
       if (store.failNextPatch) {
@@ -484,6 +498,115 @@ test('cloud: two fast drawer edits both persist in one coalesced PATCH (mocked w
   await page.getByRole('button', { name: 'Mocked garden task, revised', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await expect(page.getByLabel('Description')).toHaveValue('A second edit made while the first save is still in flight.');
+  expect(errors).toEqual([]);
+});
+
+// First-save Rank 1: a PATCH that never answers must fail loudly instead of
+// holding the saver open forever. The first PATCH is held open by the mock;
+// a second edit is made while it hangs; after the 2 s debounce + the 15 s
+// request timeout the banner must appear, the change must be kept on this
+// device, and Try again must save both edits. On unfixed code the banner
+// never appears, no second PATCH is ever sent, and the saving indicator
+// never clears.
+test('cloud: a hung PATCH times out, shows the save banner, and Try again saves both edits (mocked workspace API)', async ({ page }) => {
+  test.setTimeout(90000);
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], holdNextPatch: true };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
+  await page.locator('.drawer').waitFor();
+  const title = page.getByLabel('Task title');
+  await title.fill('Mocked garden task, revised after a hang');
+  await page.getByLabel('Description').click();
+  const desc = page.getByLabel('Description');
+  await desc.fill('A second edit made while the first save is hung.');
+  await page.getByLabel('Task title').click();
+  // The first PATCH is in flight and held open: exactly one PATCH, and no
+  // second one while it hangs.
+  await expect.poll(() => store.patchBodies.length).toBe(1, { timeout: 10000 });
+  const banner = page.locator('.error-banner');
+  await expect(banner).toBeVisible({ timeout: 30000 });
+  await expect(banner).toContainText('That did not save');
+  await expect(banner).toContainText('Your change is still on this screen');
+  await expect(banner).not.toContainText(/timed out|abort/i);
+  await expect(page.getByTestId('workspace-footer')).not.toContainText('Saving to cloud');
+  const draft = await page.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  expect(draft).toBeTruthy();
+  expect(draft).toContain('Mocked garden task, revised after a hang');
+  expect(store.patchBodies.length).toBe(1);
+  // The drawer is still open over the page: close it first, the way a
+  // person would, so the banner's action is reachable.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.drawer')).toBeHidden({ timeout: 10000 });
+  // Try again re-sends it (the held request stays held; the retry is a new
+  // PATCH) and the banner clears only because the save landed.
+  await banner.getByRole('button', { name: 'Try again' }).click();
+  await expect(banner).toBeHidden({ timeout: 15000 });
+  await expect.poll(() => store.patchBodies.length, { timeout: 15000 }).toBe(2);
+  expect(store.workspace.tasks[0].title).toBe('Mocked garden task, revised after a hang');
+  expect(store.workspace.tasks[0].description).toBe('A second edit made while the first save is hung.');
+  expect(errors).toEqual([]);
+});
+
+// First-save Rank 2: a change still inside the 2 s debounce window when the
+// tab closes must be kept on this device and offered back on the next load.
+// The draft is read synchronously after the close, with no polling, so a
+// later flush cannot masquerade as the close path. The keepalive send is a
+// bonus, never the proof: this test asserts the draft + Put it back path.
+test('cloud: a change still in the debounce window survives the tab closing and Put it back restores it (mocked workspace API)', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], failPatches: false };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await sw.click();
+  // Fail every save from here: the pagehide keepalive (this dispatch and
+  // the real one on reload) must fail, so the test proves the draft path.
+  // A keepalive that lands would save the change itself and there would
+  // rightly be no banner — that is the bonus working, not the guarantee.
+  store.failPatches = true;
+  // Immediately, before the 2 s debounce fires: the tab closes.
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  const draft = await page.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  expect(draft).toBeTruthy();
+  expect(draft).toContain('remindersEnabled');
+  // The next load offers the kept copy back, and putting it back saves it.
+  await page.reload();
+  const draftBanner = page.locator('.error-banner');
+  await expect(draftBanner).toContainText('A change did not reach the server', { timeout: 15000 });
+  await expect(draftBanner).toContainText('still on this device');
+  store.failPatches = false;
+  await draftBanner.getByRole('button', { name: 'Put it back' }).click();
+  await expect.poll(() => store.workspace.settings?.remindersEnabled, { timeout: 15000 }).toBe(true);
+  await expect(page.locator('.error-banner')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('switch', { name: 'Browser notifications while the app is open' })).toHaveAttribute('aria-checked', 'true');
+  expect(errors).toEqual([]);
+});
+
+// First-save Rank 2, hidden-tab variant: hiding the tab inside the debounce
+// window must keep the change on this device, and coming back must flush it
+// without a new edit. `document.hidden` is read-only, so the test stubs it;
+// the stub is a simulation limit, recorded here, not a real browser hide.
+test('cloud: hiding the tab in the debounce window keeps the change, and coming back flushes it (mocked workspace API)', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
+  await sw.click();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const draft = await page.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  expect(draft).toBeTruthy();
+  expect(draft).toContain('remindersEnabled');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => store.workspace.settings?.remindersEnabled, { timeout: 15000 }).toBe(true);
   expect(errors).toEqual([]);
 });
 

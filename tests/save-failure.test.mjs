@@ -48,6 +48,24 @@ test('classifySaveFailure: a lost session is recognised without a status', () =>
   assert.equal(classifySaveFailure(new Error('Your session has ended. Sign in again.')), 'session');
 });
 
+test('classifySaveFailure: a timed-out save reads as a server problem, not silence', () => {
+  // Rank 1 (first-save): a PATCH that never answers is aborted by the
+  // saver's timeout. The banner must name it as a save that did not land,
+  // with the change still here and a retry — never silence, never a raw
+  // abort message.
+  const timeout = new Error('The operation timed out.');
+  timeout.name = 'TimeoutError';
+  assert.equal(classifySaveFailure(timeout), 'server');
+  const aborted = new Error('The operation was aborted.');
+  aborted.name = 'AbortError';
+  assert.equal(classifySaveFailure(aborted), 'server');
+  const failure = describeSaveFailure(timeout);
+  assert.equal(failure.title, 'That did not save');
+  assert.equal(failure.action, 'retry');
+  assert.ok(/still on this screen/i.test(failure.body), failure.body);
+  assert.ok(!/timed out|abort/i.test(failure.title + failure.body), 'banner must not leak the abort wording');
+});
+
 test('classifySaveFailure: an unrecognised error falls back to unknown, never to silence', () => {
   assert.equal(classifySaveFailure(new Error('something odd')), 'unknown');
   assert.equal(classifySaveFailure(undefined), 'unknown');

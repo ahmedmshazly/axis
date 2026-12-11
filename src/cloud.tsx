@@ -155,16 +155,44 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   // cloud adapter can branch on 409/429 instead of throwing a bare
   // message. `request` below is the throwing wrapper the sign-in flow
   // keeps using for the initial GET.
+  //
+  // First-save Rank 1: every request here shares one 15 s deadline, token
+  // fetch and network alike, so a call that never answers fails loudly
+  // instead of holding the saver open forever (an in-flight batch with no
+  // timeout swallows every later save with no banner). 15 s matches the
+  // Polar client precedent (src/polar.mjs) and is far above normal latency.
+  // A timeout rejects with a `TimeoutError`, which classifySaveFailure
+  // maps to the server kind, so the banner is deliberate, not a fallback.
+  // The last ID token is cached so the pagehide keepalive below can send
+  // an authenticated request; without it the keepalive would only 401.
+  const SAVE_REQUEST_TIMEOUT_MS = 15000;
+  let lastIdToken: string | null = null;
+
   const requestRaw = async (user: User, method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>) => {
+    const signal = AbortSignal.timeout(SAVE_REQUEST_TIMEOUT_MS);
+    const timedOut = new Promise<never>((_, reject) => {
+      signal.addEventListener(
+        'abort',
+        () => {
+          const error = new Error('Cloud request timed out') as Error & { name: string };
+          error.name = 'TimeoutError';
+          reject(error);
+        },
+        { once: true },
+      );
+    });
+    const token = await Promise.race([user.getIdToken(), timedOut]);
+    lastIdToken = token;
     const response = await fetch(path, {
       method,
       headers: {
-        Authorization: `Bearer ${await user.getIdToken()}`,
+        Authorization: `Bearer ${token}`,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...extraHeaders,
       },
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
+      signal,
     });
     let json: any = null;
     try {
@@ -317,8 +345,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         lastRevision = result.revision;
         inFlight = false;
         // The server has it now, so the copy kept on this device is no
-        // longer the only place the change exists.
-        clearDraft();
+        // longer the only place the change exists — but only if nothing
+        // newer is still waiting. An eager draft written by a later save
+        // must survive a success that does not include it.
+        if (isEmptyDelta(diffWorkspaces(lastSynced, pending))) clearDraft();
         resolveAll({ revision: result.revision });
         syncedListeners.forEach((fn) => fn());
         markFirstRunSeen();
@@ -340,8 +370,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         // Keep a copy on this device before telling the app: a reload, a
         // closed tab or a sign-in that ended must not throw the work away.
         // The result rides on the error, so the banner never promises a copy
-        // this browser could not write.
-        const draftSaved = rememberDraft(sent);
+        // this browser could not write. The copy is the newest unsaved
+        // state, not just the failed batch: edits that arrived while the
+        // batch was in flight are unsaved too.
+        const draftSaved = rememberDraft(pending);
         if (e !== null && typeof e === 'object') (e as { draftSaved?: boolean }).draftSaved = draftSaved;
         rejectAll(e);
       }
@@ -358,7 +390,50 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     };
     window.addEventListener('online', kick);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) kick();
+      // Hidden, not just gone: a frozen or discarded tab never fires
+      // pagehide, so the copy is written here too, synchronously.
+      // Coming back flushes what is queued.
+      if (document.hidden) {
+        if (!isEmptyDelta(diffWorkspaces(lastSynced, pending))) rememberDraft(pending);
+      } else {
+        kick();
+      }
+    });
+    // First-save Rank 2: the last two seconds of typing must not die with
+    // the tab. The flush is debounced, and a hidden tab only kicks when it
+    // comes BACK, so closing a tab inside that window used to drop the
+    // change with no message at all. The device copy is written
+    // synchronously first (localStorage cannot be interrupted); the
+    // keepalive send after it is a bonus, never the guarantee — the draft
+    // plus the banner on the next load are. The keepalive carries the last
+    // ID token this session used; without a cached token no send is
+    // attempted, because an unauthenticated PATCH would only 401. Do not
+    // present the keepalive as proof of anything: delivery is not
+    // guaranteed by the platform.
+    const onPageHide = () => {
+      const delta = diffWorkspaces(lastSynced, pending);
+      if (isEmptyDelta(delta)) return;
+      rememberDraft(pending);
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      if (lastIdToken === null) return;
+      const body = JSON.stringify({ baseRevision: lastRevision, changes: delta });
+      void fetch('/api/v1/workspace', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${lastIdToken}`, 'Idempotency-Key': crypto.randomUUID() },
+        body,
+        keepalive: true,
+      }).catch(() => {
+        // The device copy above is the guarantee; this send is the bonus.
+      });
+    };
+    window.addEventListener('pagehide', onPageHide);
+    // A tab restored from the back/forward cache never reloads, so the
+    // mount-time draft check does not run: re-flush what is still queued.
+    window.addEventListener('pageshow', (event) => {
+      if ((event as PageTransitionEvent).persisted) kick();
     });
 
     return {
@@ -367,6 +442,14 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // (a debounced batch's base is whatever the server last acked).
       save: (ws: Workspace, _rev: number) => {
         pending = ws;
+        // First-save Rank 2: the change exists on this device from the
+        // moment it lands, not only after a failed flush. Closing or
+        // hiding the tab inside the 2 s window can no longer drop it
+        // silently; a successful flush clears the copy, and the mount-time
+        // banner offers it back if the save never landed. localStorage
+        // writes are synchronous, so this cannot be interrupted by the
+        // tab closing.
+        rememberDraft(ws);
         const promise = new Promise<{ revision: number; notice?: { message: string } }>((resolve, reject) => {
           deferreds.push({ resolve, reject });
         });
