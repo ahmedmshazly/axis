@@ -499,25 +499,24 @@ export function stripAllDanglingGoalReferences(workspace) {
 // links, of any kind (contracts §6.5): removing every dangling
 // reference makes it validate. A workspace with a dangling link AND
 // another defect (a bad title, a cycle) returns false. A defect hidden
-// inside a dropped goal or milestone is NOT masked: each dropped entity
-// must pass its own schema, so a bad title on a goal with a dangling
-// parent still returns false.
+// inside a dropped goal or milestone is NOT masked: EVERY entity the
+// clean-up drops — including ones dropped only by cascade, such as a
+// milestone owned by a goal with a dangling parent, or a subgoal of a
+// dropped goal — must pass its own schema, so a bad title on one of
+// them still returns false.
 export function isDanglingOnlyFailure(workspace) {
-  const dangling = findDanglingGoalLinks(workspace);
-  if (dangling.length === 0) return false;
+  if (findDanglingGoalLinks(workspace).length === 0) return false;
+  const cleaned = stripAllDanglingGoalReferences(workspace);
   const index = createIndex(workspace);
-  for (const d of dangling) {
-    if (d.kind === 'goal-parent') {
-      const goal = index.goalsById.get(d.id);
-      if (goal && !GoalSchema.safeParse(goal).success) return false;
-    }
-    if (d.kind === 'milestone-owner') {
-      const ms = index.milestonesById.get(d.id);
-      if (ms && !MilestoneSchema.safeParse(ms).success) return false;
-    }
+  const cleanedIndex = createIndex(cleaned);
+  for (const g of index.goals) {
+    if (!cleanedIndex.goalsById.has(g.id) && !GoalSchema.safeParse(g).success) return false;
+  }
+  for (const m of index.milestones) {
+    if (!cleanedIndex.milestonesById.has(m.id) && !MilestoneSchema.safeParse(m).success) return false;
   }
   try {
-    validateWorkspace(stripAllDanglingGoalReferences(workspace));
+    validateWorkspace(cleaned);
     return true;
   } catch {
     return false;
@@ -602,6 +601,14 @@ export function repairRebasedGoalLinks(pending, fresh, lastSynced) {
   const f = createIndex(fresh);
   const s = createIndex(lastSynced);
   const repairs = [];
+  // The ONLY goals that can truthfully be said to have been "deleted in
+  // another session": present in lastSynced, absent in fresh. A local
+  // create that was dropped because its parent was dropped never
+  // existed in another session, so its reason must say so — the reason
+  // keys off these sets, never off `droppedGoalIds`, which mixes both
+  // causes (re-review defect #2).
+  const deletedElsewhereGoalIds = new Set(s.goals.filter((g) => !f.goalsById.has(g.id)).map((g) => g.id));
+  const deletedElsewhereMilestoneIds = new Set(s.milestones.filter((m) => !f.milestonesById.has(m.id)).map((m) => m.id));
   // Goals that survive the rebase: present in fresh, or a local create
   // (in pending, not in lastSynced) whose parent, when it has one, also
   // survives. A goal in lastSynced but absent in fresh was deleted
@@ -632,7 +639,7 @@ export function repairRebasedGoalLinks(pending, fresh, lastSynced) {
           id,
           field: 'parentId',
           missingId: g.parentId,
-          reason: droppedGoalIds.has(g.parentId)
+          reason: deletedElsewhereGoalIds.has(g.parentId)
             ? 'its parent goal was deleted in another session'
             : 'its parent goal does not exist',
         });
@@ -661,7 +668,9 @@ export function repairRebasedGoalLinks(pending, fresh, lastSynced) {
       missingId: m.goalId,
       reason: keptGoalIds.has(m.goalId)
         ? 'the milestone was deleted in another session'
-        : 'its goal was deleted in another session',
+        : deletedElsewhereGoalIds.has(m.goalId)
+          ? 'its goal was deleted in another session'
+          : 'its goal does not exist',
     });
   }
   const goals = p.goals.filter((g) => keptGoalIds.has(g.id));
@@ -670,16 +679,24 @@ export function repairRebasedGoalLinks(pending, fresh, lastSynced) {
     let next = t;
     if (t.goalId != null && !keptGoalIds.has(t.goalId)) {
       next = { ...next, goalId: null, milestoneId: null };
-      repairs.push({ kind: 'task-goal', id: t.id, field: 'goalId', missingId: t.goalId, reason: 'the goal was deleted in another session' });
+      repairs.push({ kind: 'task-goal', id: t.id, field: 'goalId', missingId: t.goalId, reason: deletedElsewhereGoalIds.has(t.goalId) ? 'the goal was deleted in another session' : 'the goal does not exist' });
     } else if (t.milestoneId != null && !keptMilestoneIds.has(t.milestoneId)) {
       next = { ...next, milestoneId: null };
-      repairs.push({ kind: 'task-milestone', id: t.id, field: 'milestoneId', missingId: t.milestoneId, reason: 'the milestone was deleted in another session' });
+      const owner = p.milestonesById.get(t.milestoneId);
+      const reason = deletedElsewhereMilestoneIds.has(t.milestoneId)
+        ? 'the milestone was deleted in another session'
+        : owner && !keptGoalIds.has(owner.goalId)
+          ? deletedElsewhereGoalIds.has(owner.goalId)
+            ? 'its goal was deleted in another session'
+            : 'its goal does not exist'
+          : 'the milestone does not exist';
+      repairs.push({ kind: 'task-milestone', id: t.id, field: 'milestoneId', missingId: t.milestoneId, reason });
     }
     return next;
   });
   const projects = p.projects.map((pr) => {
     if (pr.goalId != null && !keptGoalIds.has(pr.goalId)) {
-      repairs.push({ kind: 'project-goal', id: pr.id, field: 'goalId', missingId: pr.goalId, reason: 'the goal was deleted in another session' });
+      repairs.push({ kind: 'project-goal', id: pr.id, field: 'goalId', missingId: pr.goalId, reason: deletedElsewhereGoalIds.has(pr.goalId) ? 'the goal was deleted in another session' : 'the goal does not exist' });
       return { ...pr, goalId: null };
     }
     return pr;
