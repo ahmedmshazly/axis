@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.js';
+import { AppError } from './components/AppError.js';
 import './styles.css';
 // The motion language (docs/MOTION.md). One import, after the app's own
 // stylesheet, so its reduced-motion rules win over the per-component ones.
@@ -22,7 +23,11 @@ if (import.meta.env.VITE_AXIS_MODE === 'cloud') {
       root.render(<p role="alert">Cloud mode couldn&apos;t start. Check your connection and try again.</p>),
     );
 } else {
-  root.render(<App />);
+  root.render(
+    <AppError>
+      <App />
+    </AppError>,
+  );
 }
 // PWA: installable offline shell. Production only, and a failed
 // registration must never break the app.

@@ -179,3 +179,38 @@
   .route-loading-sub { width: 220px; }
   .route-loading-panel { min-height: 240px; }
 }
+
+/* The screen a person gets when a render throws. Same shell, no motion, and
+   nothing on it deletes anything. */
+.app-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.app-error-card {
+  max-width: 560px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 28px;
+}
+
+.app-error-card h1 {
+  margin: 0 0 12px;
+  font-size: 24px;
+}
+
+.app-error-card p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.app-error-card .button-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
