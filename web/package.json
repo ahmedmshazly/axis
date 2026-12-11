@@ -22,8 +22,8 @@
   "name": "axis-website",
   "private": true,
   "scripts": {
-    "build": "node scripts/gen-routes.mjs && node scripts/check-seo.mjs && node scripts/media.mjs && vite build && node scripts/prerender.mjs",
-    "check": "node scripts/check.mjs",
+    "build": "node scripts/gen-routes.mjs && node src/art/render.mjs --check && node scripts/check-seo.mjs && node scripts/media.mjs && vite build && node scripts/prerender.mjs",
+    "check": "node scripts/check.mjs && node src/art/render.mjs --check",
     "dev": "node scripts/media.mjs && vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
