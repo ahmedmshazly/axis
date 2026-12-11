@@ -2,6 +2,8 @@ import {StatusSchema,ProjectStatusSchema,AccentSchema,isValidCalendarDate,safeUr
 export {isValidCalendarDate,safeUrl,validateWorkspace};
 /** @typedef {import('./schema.js').Task} Task */
 /** @typedef {import('./schema.js').Project} Project */
+/** @typedef {import('./schema.js').Goal} Goal */
+/** @typedef {import('./schema.js').Milestone} Milestone */
 /** @typedef {import('./schema.js').Workspace} Workspace */
 /** @typedef {import('./schema.js').Recurrence} Recurrence */
 /** @typedef {import('./schema.js').ChecklistItem} ChecklistItem */
@@ -94,6 +96,14 @@ let next=nextOccurrence(t.due||day,t.recurrence),guard=0;while(next<=day&&guard+
 export function completeTask(tasks,id,day=today()){const t=tasks.find(t=>t.id===id);if(!t)return tasks;const done=moveTask(tasks,id,'done');const next=spawnRecurrence(t,day);if(!next)return done;const maxOrder=Math.max(0,...done.map(x=>x.order));return [...done,{...next,order:maxOrder+1024}];}
 /** @param {Partial<Project>} [input] @returns {Project} */
 export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,...input};}
+/** @param {Partial<Goal>} [input] @returns {Goal} */
+// Slice 5.1 (Goals): a goal and a subgoal are the same entity — a
+// subgoal is a goal with `parentId !== null`. Factories never invent a
+// success criterion, a target date or an achievement; those stay empty
+// until the user writes or declares them.
+export function goal(input={}){return {id:uid(),title:'',reason:'',successCriterion:'',parentId:null,lifecycle:'active',targetDate:'',order:Date.now(),createdAt:stamp(),updatedAt:stamp(),achievedAt:null,archivedAt:null,...input};}
+/** @param {Partial<Milestone>} [input] @returns {Milestone} */
+export function milestone(input={}){return {id:uid(),goalId:'',title:'',definitionOfDone:'',targetDate:'',order:Date.now(),achievedAt:null,createdAt:stamp(),updatedAt:stamp(),...input};}
 export const activeTask=t=>!t.archivedAt;
 export function progress(tasks,projectId){/** @type {Array<[string, string | null, Status, boolean | null, boolean | null, number?]>} */
 const ts=tasks.filter(t=>activeTask(t)&&t.projectId===projectId);const done=ts.filter(t=>t.status==='done').length;return {done,total:ts.length,percent:ts.length?Math.round(done/ts.length*100):0};}
@@ -170,8 +180,76 @@ export function moveSection(projects,projectId,sectionId,direction){return proje
 export function removeSection(workspace,projectId,sectionId){const p=workspace.projects.find(p=>p.id===projectId);if(!p||!p.sections.some(s=>s.id===sectionId))return workspace;return {...workspace,projects:workspace.projects.map(x=>x.id===projectId?{...x,sections:x.sections.filter(s=>s.id!==sectionId)}:x),tasks:workspace.tasks.map(t=>t.projectId===projectId&&t.sectionId===sectionId?{...t,sectionId:null}:t)};}
 /** @returns {Settings} */
 export function defaultSettings(){return {doneAgeDays:30,remindersEnabled:false};}
+// Slice 5.1 (Goals, contracts §10.1): lazy v1 → v2 migration. Pure,
+// never mutates its input, never invents a goal, a link or a date.
+// - v1 → v2: schemaVersion := 2; goals := []; milestones := []; every
+//   task gains {goalId: null, milestoneId: null, goalOptOut: false} for
+//   keys it lacks; every project gains {goalId: null} if lacking.
+// - v2 → v2: fills any missing optional field with its canonical
+//   default; changed := (anything was filled).
+// - Already canonical v2: returns the input unchanged, changed := false.
+// Returns `{workspace, changed}`.
+export function migrateWorkspaceToV2(workspace){
+  if(!workspace||typeof workspace!=='object')return {workspace:{schemaVersion:2,settings:defaultSettings(),tasks:[],projects:[],goals:[],milestones:[]},changed:true};
+  const tasks=Array.isArray(workspace.tasks)?workspace.tasks:[];
+  const projects=Array.isArray(workspace.projects)?workspace.projects:[];
+  const hasGoals=Array.isArray(workspace.goals);
+  const hasMilestones=Array.isArray(workspace.milestones);
+  let changed=workspace.schemaVersion!==2||!hasGoals||!hasMilestones;
+  const newTasks=tasks.map((t)=>{
+    if('goalId' in t&&'milestoneId' in t&&'goalOptOut' in t)return t;
+    changed=true;
+    return {...t,...('goalId' in t?{}:{goalId:null}),...('milestoneId' in t?{}:{milestoneId:null}),...('goalOptOut' in t?{}:{goalOptOut:false})};
+  });
+  const newProjects=projects.map((p)=>{
+    if('goalId' in p)return p;
+    changed=true;
+    return {...p,goalId:null};
+  });
+  if(!changed)return {workspace,changed:false};
+  return {workspace:{...workspace,schemaVersion:2,tasks:newTasks,projects:newProjects,goals:hasGoals?workspace.goals:[],milestones:hasMilestones?workspace.milestones:[]},changed:true};
+}
 /** @param {unknown} w @returns {Workspace} */
-export function normalizeWorkspace(w){if(!w||typeof w!=='object')return emptyWorkspace();const s=w.settings;const doneAgeDays=s&&typeof s==='object'?(s.doneAgeDays===null||(Number.isInteger(s.doneAgeDays)&&s.doneAgeDays>=0&&s.doneAgeDays<=365)?s.doneAgeDays:30):30;const remindersEnabled=s&&typeof s==='object'&&typeof s.remindersEnabled==='boolean'?s.remindersEnabled:false;return {...w,settings:{doneAgeDays,remindersEnabled}};}
+export function normalizeWorkspace(w){if(!w||typeof w!=='object')return emptyWorkspace();const s=w.settings;const doneAgeDays=s&&typeof s==='object'?(s.doneAgeDays===null||(Number.isInteger(s.doneAgeDays)&&s.doneAgeDays>=0&&s.doneAgeDays<=365)?s.doneAgeDays:30):30;const remindersEnabled=s&&typeof s==='object'&&typeof s.remindersEnabled==='boolean'?s.remindersEnabled:false;
+  // Slice 5.1: migrate to v2, then apply the link normalisations
+  // (contracts §10.1c, §4 R-3). (a) A task with `milestoneId` set and
+  // `goalId` absent inherits its goal from the milestone — but only when
+  // that milestone exists in the same workspace; a dangling link is left
+  // for the repair flow (§6.5), never invented. (b) An opted-out task
+  // carries no links: `goalOptOut: true` clears `goalId`/`milestoneId`.
+  // Note the asymmetry with `validateWorkspace`, which REJECTS an
+  // opted-out task that still carries a direct link: validation runs on
+  // raw imported/synced data, normalisation runs on load and repairs it.
+  const {workspace: migrated}=migrateWorkspaceToV2(w);
+  const milestoneById=new Map((migrated.milestones||[]).map((m)=>[m.id,m]));
+  const tasks=(migrated.tasks||[]).map((t)=>{
+    if(t.goalOptOut===true&&(t.goalId!=null||t.milestoneId!=null))return {...t,goalId:null,milestoneId:null};
+    if(t.milestoneId!=null&&t.goalId==null&&milestoneById.has(t.milestoneId))return {...t,goalId:milestoneById.get(t.milestoneId).goalId};
+    return t;
+  });
+  return {...migrated,tasks,settings:{doneAgeDays,remindersEnabled}};
+}
+// Slice 5.1 (Goals, contracts §6.1): the delete-goal blocker predicate.
+// Pure — it lists what blocks deleting a goal; it deletes nothing.
+// Returns null when the goal does not exist. Direct and inherited task
+// links are counted separately and labelled, because the handling differs:
+// a directly-linked task must be unlinked/reassigned, an inherited task
+// is unlinked by unlinking/reassigning its project.
+export function goalDeleteBlockers(workspace,goalId){
+  const goals=workspace.goals||[];
+  if(!goals.some((g)=>g.id===goalId))return null;
+  const milestones=(workspace.milestones||[]).filter((m)=>m.goalId===goalId);
+  const subgoals=goals.filter((g)=>g.parentId===goalId);
+  const projects=(workspace.projects||[]).filter((p)=>p.goalId===goalId);
+  const projectById=new Map((workspace.projects||[]).map((p)=>[p.id,p]));
+  const direct=[];
+  const inherited=[];
+  for(const t of workspace.tasks||[]){
+    if(t.goalId===goalId)direct.push(t);
+    else if(t.goalId==null&&t.goalOptOut!==true&&t.projectId!=null&&projectById.get(t.projectId)?.goalId===goalId)inherited.push(t);
+  }
+  return {goalId,subgoals,projects,tasks:{direct,inherited},milestones,blocked:subgoals.length>0||projects.length>0||direct.length>0||inherited.length>0};
+}
 /** @param {Task[]} tasks @param {string} [day] @returns {{overdue: Task[], today: Task[], tomorrow: Task[]}} */
 export function dueGroups(tasks,day=today()){const groups={overdue:[],today:[],tomorrow:[]};const [y,m,d]=day.split('-').map(Number);const next=new Date(Date.UTC(y,m-1,d+1)).toISOString().slice(0,10);for(const t of tasks){if(!activeTask(t)||t.status==='done'||!t.due)continue;const g=t.due<day?'overdue':t.due===day?'today':t.due===next?'tomorrow':null;if(g)groups[g].push(t);}for(const g of Object.values(groups))g.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.order-b.order);return groups;}
 /** @param {Workspace} workspace @param {Date | string} [now] @returns {Workspace} */

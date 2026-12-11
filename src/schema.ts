@@ -9,6 +9,9 @@ import type { z } from 'zod';
 import {
   AccentSchema,
   ChecklistItemSchema,
+  GoalLifecycleSchema,
+  GoalSchema,
+  MilestoneSchema,
   ProjectSchema,
   ProjectStatusSchema,
   RecurrenceSchema,
@@ -24,6 +27,9 @@ import {
 export {
   AccentSchema,
   ChecklistItemSchema,
+  GoalLifecycleSchema,
+  GoalSchema,
+  MilestoneSchema,
   ProjectSchema,
   ProjectStatusSchema,
   RecurrenceSchema,
@@ -46,6 +52,9 @@ export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
 export type Recurrence = z.infer<typeof RecurrenceSchema>;
 export type Task = z.infer<typeof TaskSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
+export type GoalLifecycle = z.infer<typeof GoalLifecycleSchema>;
+export type Goal = z.infer<typeof GoalSchema>;
+export type Milestone = z.infer<typeof MilestoneSchema>;
 export type Settings = z.infer<typeof SettingsSchema>;
 export type Workspace = z.infer<typeof WorkspaceSchema>;
 export type WorkspacePayload = z.infer<typeof WorkspacePayloadSchema>;

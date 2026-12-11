@@ -70,6 +70,26 @@ export const SectionSchema = z.object({ id, name: short }).strict();
 export const ChecklistItemSchema = z.object({ id, title: short, done: z.boolean() }).strict();
 export const RecurrenceSchema = z.object({ freq: z.enum(['daily', 'weekly', 'monthly']), interval: z.number().int().min(1).max(365), endsOn: date.optional() }).strict();
 
+export const GoalLifecycleSchema = z.enum(['active', 'paused', 'achieved', 'dropped']);
+
+// Phase 5 Slice 5.1 (Goals): a goal and a subgoal are the same entity —
+// a subgoal is a goal with `parentId !== null`. One level of subgoals
+// only (ADR-G6, V-7); lifecycle and archive are orthogonal (ADR-G7);
+// milestone achievement is a timestamp, not a boolean (ADR-G8).
+export const GoalSchema = z.object({
+  id, title: short, reason: text, successCriterion: text,
+  parentId: id.nullable(), lifecycle: GoalLifecycleSchema,
+  targetDate: date, order: z.number().finite(),
+  createdAt: z.string(), updatedAt: z.string(),
+  achievedAt: z.string().nullable(), archivedAt: z.string().nullable(),
+}).strict();
+
+export const MilestoneSchema = z.object({
+  id, goalId: id, title: short, definitionOfDone: text, targetDate: date,
+  order: z.number().finite(), achievedAt: z.string().nullable(),
+  createdAt: z.string(), updatedAt: z.string(),
+}).strict();
+
 export const TaskSchema = z.object({
   id, title: short, description: text, projectId: id.nullable(), sectionId: id.nullable(),
   status: StatusSchema, important: z.boolean().nullable(), urgent: z.boolean().nullable(),
@@ -77,6 +97,11 @@ export const TaskSchema = z.object({
   waitingReason: text, inbox: z.boolean(), pinned: z.boolean(),
   recurrence: RecurrenceSchema.nullable().optional(), order: z.number().finite(),
   createdAt: z.string(), updatedAt: z.string(), completedAt: z.string().nullable(), archivedAt: z.string().nullable(),
+  // Goals (Slice 5.1, ADR-G2/G3/G4): one primary outcome link, explicit
+  // opt-out, subordinate milestone link. Optional so v1 payloads still
+  // parse; `normalizeWorkspace` fills the canonical defaults.
+  goalId: id.nullable().optional(), milestoneId: id.nullable().optional(),
+  goalOptOut: z.boolean().optional(),
 }).strict();
 
 export const ProjectSchema = z.object({
@@ -89,6 +114,8 @@ export const ProjectSchema = z.object({
   // existed has no recorded date and keeps displaying "Not recorded" —
   // inventing one from `updatedAt` is forbidden.
   archivedAt: z.string().nullable().optional(),
+  // Goals (Slice 5.1, ADR-G2): the project's single outcome link.
+  goalId: id.nullable().optional(),
 }).strict();
 
 export const SettingsSchema = z.object({
@@ -97,10 +124,15 @@ export const SettingsSchema = z.object({
 }).strict();
 
 export const WorkspaceSchema = z.object({
-  schemaVersion: z.literal(1),
+  // Slice 5.1 (ADR-G1): schema version 2. v1 = no goal fields; v2 = goal
+  // fields present. `goals`/`milestones` are optional so a v1 payload
+  // still parses; `normalizeWorkspace` canonicalises to v2.
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   settings: SettingsSchema.nullable().optional(),
   tasks: z.array(TaskSchema),
   projects: z.array(ProjectSchema),
+  goals: z.array(GoalSchema).optional(),
+  milestones: z.array(MilestoneSchema).optional(),
 }).strict();
 
 export const WorkspacePayloadSchema = z.object({
@@ -116,6 +148,8 @@ function validationMessage(issues) {
   if (!issue) return 'Invalid workspace format';
   const [head, , ...rest] = issue.path;
   if (head === 'settings') return 'Invalid settings';
+  if (head === 'goals') return 'Invalid goal';
+  if (head === 'milestones') return 'Invalid milestone';
   if (head === 'projects') return rest[0] === 'sections' ? 'Invalid section' : 'Invalid project';
   if (head === 'tasks') return rest[0] === 'recurrence' ? 'Invalid recurrence' : 'Invalid task';
   return 'Invalid workspace format';
@@ -126,10 +160,73 @@ function validationMessage(issues) {
 // cannot express. Returns the input unchanged on success (the old
 // validator returned its input; callers rely on object identity for the
 // undo path), throws Error with the legacy message on failure.
+//
+// Goals cross-reference rules (Phase 4 contracts §3, V-1–V-15), checked
+// in the deterministic order §3.1: Zod shape, id uniqueness (V-4), goal
+// parent chain (V-5/V-6/V-7), milestone ownership (V-8), task/project
+// goal links (V-9/V-10/V-11/V-12), lifecycle/timestamp coherence (V-15),
+// then the pre-existing task project/section checks.
 export function validateWorkspace(value) {
   const result = WorkspaceSchema.safeParse(value);
   if (!result.success) throw new Error(validationMessage(result.error.issues));
   const w = value;
+  const goals = w.goals || [];
+  const milestones = w.milestones || [];
+  // V-4: id uniqueness across every entity type. Ids are randomUUIDs, so
+  // this is a cheap defensive check, not a user-facing flow.
+  const seenIds = new Set();
+  for (const entity of [...goals, ...milestones, ...w.tasks, ...w.projects]) {
+    if (seenIds.has(entity.id)) {
+      throw new Error(goals.includes(entity) ? 'Invalid goal' : milestones.includes(entity) ? 'Invalid milestone' : w.tasks.includes(entity) ? 'Invalid task' : 'Invalid project');
+    }
+    seenIds.add(entity.id);
+  }
+  // V-5/V-6/V-7: goal parent chain — parent exists, no self-parenting,
+  // one level only (a parent must itself be top-level), and no cycle of
+  // any length (walk ancestors with a visited set; defence in depth).
+  const goalById = new Map(goals.map((g) => [g.id, g]));
+  for (const g of goals) {
+    if (g.parentId === g.id) throw new Error('Invalid goal');
+    if (g.parentId !== null && !goalById.has(g.parentId)) throw new Error('Missing goal');
+    if (g.parentId !== null && goalById.get(g.parentId).parentId !== null) throw new Error('Invalid goal');
+    const visited = new Set([g.id]);
+    let ancestorId = g.parentId;
+    while (ancestorId !== null) {
+      if (visited.has(ancestorId)) throw new Error('Invalid goal');
+      visited.add(ancestorId);
+      const ancestor = goalById.get(ancestorId);
+      if (!ancestor) break; // dangling parent already threw 'Missing goal' above
+      ancestorId = ancestor.parentId;
+    }
+  }
+  // V-8: every milestone belongs to an existing goal.
+  const milestoneById = new Map(milestones.map((m) => [m.id, m]));
+  for (const m of milestones) {
+    if (!goalById.has(m.goalId)) throw new Error('Missing goal');
+  }
+  // V-9/V-11/V-12: task and project goal links.
+  for (const p of w.projects) {
+    if (p.goalId != null && !goalById.has(p.goalId)) throw new Error('Missing goal');
+  }
+  for (const t of w.tasks) {
+    if (t.goalId != null && !goalById.has(t.goalId)) throw new Error('Missing goal');
+    if (t.milestoneId != null && !milestoneById.has(t.milestoneId)) throw new Error('Missing milestone');
+    if (t.milestoneId != null) {
+      const m = milestoneById.get(t.milestoneId);
+      // V-12: the milestone's goal must agree with the task's direct goal,
+      // and an opted-out task may not carry a milestone link. A task with
+      // milestoneId set and goalId null is NOT rejected here — it is
+      // normalised by filling goalId from the milestone (§10.1).
+      if (t.goalId != null && t.goalId !== m.goalId) throw new Error('Invalid goal link');
+      if (t.goalOptOut === true) throw new Error('Invalid goal link');
+    }
+    // R-3: an opted-out task may not also carry a direct goal link.
+    if (t.goalOptOut === true && t.goalId != null) throw new Error('Invalid goal link');
+  }
+  // V-15: achievedAt is present exactly when the lifecycle is 'achieved'.
+  for (const g of goals) {
+    if ((g.achievedAt !== null) !== (g.lifecycle === 'achieved')) throw new Error('Invalid goal');
+  }
   const projectIds = new Set(w.projects.map((p) => p.id));
   const sectionsByProject = new Map(w.projects.map((p) => [p.id, new Set(p.sections.map((s) => s.id))]));
   for (const t of w.tasks) {

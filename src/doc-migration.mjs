@@ -24,12 +24,26 @@ import { utcDay } from './workspace-doc.mjs';
 // already had a value). A hash proves the workspace survived the
 // migration unchanged apart from that field; it proves nothing about the
 // source, which is the pre-migration backup.
+//
+// Slice 5.1 (Goals): the hash is goals-aware — it also ignores the
+// v1 → v2 migration's intended changes: `schemaVersion` (1 → 2), the
+// `goals`/`milestones` collections, and the goal-link defaults on tasks
+// (`goalId`/`milestoneId`/`goalOptOut`) and projects (`goalId`). Those
+// intended changes are asserted separately (every migrated task/project
+// carries the link fields; `goals`/`milestones` are `[]` on a v1
+// migration). Anything else — a renamed task, a changed title, a lost
+// project — still changes the hash.
 export function workspaceContentHash(workspace) {
+  const { schemaVersion: _schemaVersion, goals: _goals, milestones: _milestones, ...rest } = workspace;
   const stripped = {
-    ...workspace,
+    ...rest,
+    tasks: (workspace.tasks || []).map((t) => {
+      const { goalId: _goalId, milestoneId: _milestoneId, goalOptOut: _goalOptOut, ...taskRest } = t;
+      return taskRest;
+    }),
     projects: (workspace.projects || []).map((p) => {
-      const { archivedAt: _archivedAt, ...rest } = p;
-      return rest;
+      const { archivedAt: _archivedAt, goalId: _goalId, ...projectRest } = p;
+      return projectRest;
     }),
   };
   return createHash('sha256').update(canonical(stripped)).digest('hex');
