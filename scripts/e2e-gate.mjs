@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+// The merge gate: the commits that were tested are the commits that merge.
+//
+// Why a script and not a branch filter: a branch name says nothing about which
+// commit was on the branch when the tests ran. Someone pushes a second commit
+// while the run is green, and a branch-name gate merges it untested. So the
+// test job records what it built, and this gate refuses unless the pull request
+// still points at exactly that.
+//
+// Two SHAs are compared, and both matter:
+//
+//   head - the commit under review. If it moved, the tests describe a tree that
+//          is no longer the one merging.
+//   base - the commit it would merge into. If it moved, the tested tree is not
+//          the merged tree: the same head SHA can merge cleanly into a new base
+//          and produce a result nobody ran. The suite runs on the head commit,
+//          so a base move is only safe after a re-run.
+//
+// No branch name is read anywhere. The inputs are commit SHAs and nothing else.
+//
+// Inputs, in order of precedence:
+//   --pr-sha / $PR_HEAD_SHA / $GITHUB_EVENT_PATH (.pull_request.head.sha)
+//   --base-sha / $PR_BASE_SHA / $GITHUB_EVENT_PATH (.pull_request.base.sha)
+//   --tested / $E2E_TESTED_FILE        the recorded file (default e2e-tested-sha.txt)
+//
+// Exit 0 only when every comparison passes. Every other outcome exits 1 with
+// the reason, because "the gate could not tell" must never read as "passed".
+//
+// Usage:
+//   node scripts/e2e-gate.mjs --record      # in the test job, after the suite
+//   node scripts/e2e-gate.mjs               # in CI, from the pull_request event
+//   node scripts/e2e-gate.mjs --pr-sha <sha> --base-sha <sha> --tested <file>
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const args = process.argv.slice(2);
+const flag = (name) => {
+  const i = args.indexOf(name);
+  return i === -1 ? undefined : args[i + 1];
+};
+
+const TESTED_FILE = flag('--tested') || process.env.E2E_TESTED_FILE || 'e2e-tested-sha.txt';
+
+const die = (message) => {
+  console.error(`e2e-gate: FAIL - ${message}`);
+  process.exit(1);
+};
+
+const fullSha = (value) =>
+  typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value.trim()) ? value.trim().toLowerCase() : null;
+
+const gitSha = (rev) => {
+  try {
+    return execFileSync('git', ['rev-parse', rev], { encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
+};
+
+// --- record: what the test job actually built ------------------------------
+if (args.includes('--record')) {
+  const head = gitSha('HEAD');
+  if (!fullSha(head)) die(`git returned something that is not a commit SHA: ${head}`);
+  // The base the run was measured against. On a pull request the workflow
+  // checks out the head commit, so the base has to come from the event.
+  const base = fullSha(process.env.PR_BASE_SHA || '') || 'none';
+  fs.writeFileSync(TESTED_FILE, `head ${head}\nbase ${base}\n`);
+  console.log(`e2e-gate: recorded head ${head} base ${base} -> ${TESTED_FILE}`);
+  process.exit(0);
+}
+
+// --- the pull request's current commits ------------------------------------
+let prHead = flag('--pr-sha') || process.env.PR_HEAD_SHA;
+let prBase = flag('--base-sha') || process.env.PR_BASE_SHA;
+
+if ((!prHead || !prBase) && process.env.GITHUB_EVENT_PATH && fs.existsSync(process.env.GITHUB_EVENT_PATH)) {
+  try {
+    const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+    prHead = prHead || event?.pull_request?.head?.sha;
+    prBase = prBase || event?.pull_request?.base?.sha;
+    if (event?.pull_request?.head?.repo?.fork) {
+      console.log('e2e-gate: this pull request comes from a fork; the SHA comparison below is the whole test.');
+    }
+  } catch (error) {
+    die(`could not read the event payload: ${error.message}`);
+  }
+}
+
+if (!prHead) die('no pull request head SHA (pass --pr-sha, or set PR_HEAD_SHA, or run in a pull_request event)');
+if (!prBase) die('no pull request base SHA (pass --base-sha, or set PR_BASE_SHA, or run in a pull_request event)');
+
+if (!fs.existsSync(TESTED_FILE)) {
+  die(
+    `no recorded run at ${path.resolve(TESTED_FILE)} - the test job must run ` +
+      '`node scripts/e2e-gate.mjs --record` after the suite and upload the file',
+  );
+}
+
+const recorded = Object.fromEntries(
+  fs
+    .readFileSync(TESTED_FILE, 'utf8')
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .filter((parts) => parts.length === 2)
+    .map(([key, value]) => [key, value]),
+);
+
+const testedHead = fullSha(recorded.head);
+const testedBase = recorded.base === 'none' ? 'none' : fullSha(recorded.base);
+const head = fullSha(prHead);
+const base = fullSha(prBase);
+
+if (!testedHead) die(`${TESTED_FILE} does not hold a full head SHA: "${recorded.head ?? ''}"`);
+if (!head) die(`the pull request head SHA is not a full commit SHA: "${prHead}"`);
+if (!base) die(`the pull request base SHA is not a full commit SHA: "${prBase}"`);
+
+console.log(`e2e-gate: pull request head ${head}`);
+console.log(`e2e-gate: tested commit      ${testedHead}`);
+console.log(`e2e-gate: pull request base ${base}`);
+console.log(`e2e-gate: tested base       ${testedBase}`);
+
+if (head !== testedHead) {
+  die(
+    `the tests ran on ${testedHead} but this pull request now points at ${head}. ` +
+      'A commit landed after the run, so the result does not describe what would merge. Re-run the suite on the current head.',
+  );
+}
+
+if (testedBase === 'none') {
+  die(
+    'the recorded run does not say which base commit it was measured against, so a moved base cannot be ruled out. ' +
+      'Re-run the suite with PR_BASE_SHA set (the workflow does this from the event).',
+  );
+}
+
+if (base !== testedBase) {
+  die(
+    `the tests ran against base ${testedBase} but this pull request now targets ${base}. ` +
+      'The same head can merge differently into a new base, so the merged tree was never tested. Re-run the suite.',
+  );
+}
+
+console.log('e2e-gate: PASS - the tested head and base are the pull request head and base');
