@@ -30,6 +30,11 @@ const PATHS: Record<string, string> = {
   repeat: 'M17 2l4 4-4 4M21 6H8a4 4 0 0 0-4 4v1M7 22l-4-4 4-4M3 18h13a4 4 0 0 0 4-4v-1',
   back: 'M19 12H5m6-6-6 6 6 6',
   filter: 'M3 6h18M6 12h12M9 18h6',
+  // Slice 5.3 (Goals, UX §2.5): the `goal` icon is a flag on a pole —
+  // a destination / mark. Focus already uses `target` (concentric
+  // circles); two nav items must not share a glyph. Same stroke language
+  // (1.65, round caps/joins), no fill.
+  goal: 'M6 21V3 M6 4h12l-3 4 3 4H6',
   more: 'M5 12h.1M12 12h.1M19 12h.1',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',
 };

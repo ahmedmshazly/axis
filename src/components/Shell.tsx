@@ -65,6 +65,9 @@ export function Sidebar() {
         <NavItem to="/inbox" icon="inbox" label="Inbox" count={inboxCount} />
         <NavItem to="/projects" icon="folder" label="Projects" />
         <NavItem to="/focus" icon="target" label="Focus" />
+        {/* Slice 5.3 (Goals, UX §3.1): one NavItem after Focus, no second
+            nav tree, no count badge, no Goals sub-list. */}
+        <NavItem to="/goals" icon="goal" label="Goals" />
       </div>
       <div className="nav-group projects-nav">
         <div className="section-line">
@@ -108,8 +111,8 @@ export function Topbar() {
   // D-127: one document.title per route, so a tab, a history entry and a
   // screen reader can tell the screens apart.
   useEffect(() => {
-    document.title = routeTitle(pathname, data.projects);
-  }, [pathname, data.projects]);
+    document.title = routeTitle(pathname, data.projects, data.goals);
+  }, [pathname, data.projects, data.goals]);
   const projectMatch = pathname.match(/^\/projects\/([^/]+)$/);
   const projectId = projectMatch ? projectMatch[1] : null;
   const project = projectId ? data.projects.find((p) => p.id === projectId) : undefined;
