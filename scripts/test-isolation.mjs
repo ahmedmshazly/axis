@@ -300,7 +300,15 @@ if (apiReady) {
   const rStale = await apiPatch(tokenB, { baseRevision: aStale.revision, changes: { ...changesWithGoals(), upsertTasks: [editedByA] } }, ORIGIN, 'goal-key-stale');
   check('api: session A stale PATCH is 409', rStale.status === 409);
   const fresh = await getB();
-  const repaired = repairRebasedGoalLinks(aStale.workspace, fresh.workspace, aStale.workspace);
+  // The pending workspace is session A's live state WITH its edit, not
+  // the bare stale snapshot: `rebaseAndRetry` in `src/cloud.tsx` repairs
+  // `pending` (which holds the user's edits) and diffs fresh → pending.
+  // Repairing the bare `aStale.workspace` drops the edit from the diff,
+  // so the retry PATCH is empty and the server rightly 400s it ("No
+  // changes supplied") — that is what the test did before this fix, and
+  // why the retry never landed.
+  const pendingA = { ...aStale.workspace, tasks: aStale.workspace.tasks.map((t) => (t.id === editedByA.id ? editedByA : t)) };
+  const repaired = repairRebasedGoalLinks(pendingA, fresh.workspace, aStale.workspace);
   check('api: rebase repair drops the deleted goal and clears the link', repaired.repairs.some((r) => r.kind === 'goal-dropped' && r.id === 'g1') && repaired.workspace.tasks[0].goalId === null);
   const rebased = diffWorkspaces(fresh.workspace, repaired.workspace);
   const rRetry = await apiPatch(tokenB, { baseRevision: fresh.revision, changes: rebased }, ORIGIN, 'goal-key-retry');

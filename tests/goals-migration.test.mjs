@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWorkspace } from '../src/schema.mjs';
+import { applyDelta } from '../src/cloud-diff.mjs';
 import {
   emptyWorkspace, fixtureWorkspace, goal, milestone, normalizeWorkspace,
   migrateWorkspaceToV2, project, task,
@@ -48,6 +49,58 @@ test('G01: empty v1 workspace migrates; a v2 workspace round-trips unchanged', (
   const withGoals = ws({ goals: [g('g1')], milestones: [m('m1', 'g1')] });
   const { changed: c2 } = migrateWorkspaceToV2(withGoals);
   assert.equal(c2, false);
+});
+
+test('G01: migrateWorkspaceToV2 treats an undefined-valued goal-link key as absent', () => {
+  // Defence in depth for CI 48836497016: a key present with value
+  // `undefined` used to pass the presence check and reach Firestore,
+  // which cannot encode it. It is now filled with the canonical
+  // default, exactly like a missing key.
+  const v1 = ws({
+    schemaVersion: 1,
+    tasks: [{ ...task({ id: 't1', title: 'T' }), goalId: undefined, milestoneId: undefined, goalOptOut: undefined }],
+    projects: [{ ...project({ id: 'p1', name: 'P' }), goalId: undefined }],
+  });
+  const { workspace: migrated, changed } = migrateWorkspaceToV2(v1);
+  assert.equal(changed, true);
+  assert.equal(migrated.tasks[0].goalId, null);
+  assert.equal(migrated.tasks[0].milestoneId, null);
+  assert.equal(migrated.tasks[0].goalOptOut, false);
+  assert.equal(migrated.projects[0].goalId, null);
+  assert.ok(validateWorkspace(migrated));
+});
+
+test('G01: a v1 PATCH pipeline (applyDelta then migrate) yields a valid doc with no undefined anywhere', () => {
+  // The exact user-c shape from CI 48836497016: a stored v1 task, a
+  // v1-shaped upsert, then the server's canonicalise-then-validate
+  // path. Before the fix the merged doc carried explicit `undefined`
+  // goal links past validation and into the Firestore write (500), so
+  // the 200/200 write never landed and the 429 checks behind it fell.
+  const stripTask = (t) => { const { goalId, milestoneId, goalOptOut, ...rest } = t; return rest; };
+  const stored = {
+    schemaVersion: 1,
+    settings: { doneAgeDays: 30, remindersEnabled: false },
+    tasks: [stripTask(task({ id: 'c1', title: "C's task" }))],
+    projects: [],
+  };
+  const merged = applyDelta(stored, {
+    upsertTasks: [{ ...stripTask(stored.tasks[0]), title: "C's task, edited" }],
+    deleteTaskIds: [],
+    upsertProjects: [],
+    deleteProjectIds: [],
+    upsertGoals: [],
+    deleteGoalIds: [],
+    upsertMilestones: [],
+    deleteMilestoneIds: [],
+  });
+  const { workspace: canonicalMerged } = migrateWorkspaceToV2(merged);
+  assert.equal(canonicalMerged.tasks[0].title, "C's task, edited");
+  assert.equal(canonicalMerged.tasks[0].goalId, null);
+  assert.equal(canonicalMerged.tasks[0].milestoneId, null);
+  assert.equal(canonicalMerged.tasks[0].goalOptOut, false);
+  const hasUndefined = (v) => v === undefined || (v !== null && typeof v === 'object' && Object.values(v).some(hasUndefined));
+  assert.equal(hasUndefined(canonicalMerged), false, 'no undefined value may reach the Firestore write');
+  assert.ok(validateWorkspace(canonicalMerged));
 });
 
 test('G16: valid v2 workspace with goals validates and normalises unchanged', () => {

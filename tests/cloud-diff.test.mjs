@@ -219,6 +219,36 @@ test('applyDelta: preserve-on-omit — an explicit null clears the link; a new e
   assert.equal(added.goalOptOut, false);
 });
 
+test('applyDelta: preserve-on-omit from a stored v1 task invents no undefined keys', () => {
+  // CI 48836497016: user-c's stored task was v1 (no goal-link keys), so
+  // copying `old[k]` manufactured goalId/milestoneId/goalOptOut keys
+  // with value `undefined` — which canonicalisation then mistook for
+  // real values and Firestore could not encode (500 on the 200/200
+  // write, and the 429 checks behind it all fell too). A stored entity
+  // that never had the key has nothing to preserve; the key stays
+  // absent and canonicalisation fills the default.
+  const stripTask = (t) => { const { goalId, milestoneId, goalOptOut, ...rest } = t; return rest; };
+  const stripProject = (p) => { const { goalId, ...rest } = p; return rest; };
+  const v2 = baseV2();
+  const stored = { ...v2, tasks: [stripTask(v2.tasks[0]), v2.tasks[1]], projects: [stripProject(v2.projects[0])] };
+  assert.ok(!('goalId' in stored.tasks[0]) && !('milestoneId' in stored.tasks[0]) && !('goalOptOut' in stored.tasks[0]));
+  assert.ok(!('goalId' in stored.projects[0]));
+  const applied = applyDelta(stored, {
+    upsertTasks: [{ ...stripTask(stored.tasks[0]), title: 'Water the seedlings twice' }],
+    deleteTaskIds: [],
+    upsertProjects: [{ ...stripProject(stored.projects[0]), name: 'Garden Renovation' }],
+    deleteProjectIds: [],
+    upsertGoals: [],
+    deleteGoalIds: [],
+    upsertMilestones: [],
+    deleteMilestoneIds: [],
+  });
+  assert.equal(applied.tasks[0].title, 'Water the seedlings twice');
+  assert.ok(!('goalId' in applied.tasks[0]) && !('milestoneId' in applied.tasks[0]) && !('goalOptOut' in applied.tasks[0]));
+  assert.ok(!('goalId' in applied.projects[0]));
+  assert.equal(applied.projects[0].name, 'Garden Renovation');
+});
+
 test('applyDelta: a v1 delta (no goal lists at all) leaves a v2 workspace untouched', () => {
   const before = baseV2();
   const applied = applyDelta(before, {
