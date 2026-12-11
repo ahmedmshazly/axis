@@ -43,9 +43,13 @@ function ScrollToTop() {
   return null;
 }
 
-export default function App() {
+// The route tree without a router around it, so the same tree renders in the
+// browser (App adds BrowserRouter) and at build time (src/ssr-entry.tsx adds
+// StaticRouter, scripts/prerender.mjs writes the result into each page). One
+// tree, so the two cannot drift.
+export function AppRoutes() {
   return (
-    <BrowserRouter>
+    <>
       <ScrollToTop />
       <Suspense fallback={<p role="status">Loading…</p>}>
         <Routes>
@@ -81,6 +85,14 @@ export default function App() {
           </Route>
         </Routes>
       </Suspense>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   );
 }

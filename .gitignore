@@ -29,3 +29,6 @@ dist-cloud-billing/
 
 # Local screenshot helper (not part of the project).
 /.capture.mjs
+
+# Server bundle built by web/scripts/prerender.mjs, never committed.
+web/.ssr/

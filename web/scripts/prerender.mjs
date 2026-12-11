@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'vite';
 import { ROUTES } from '../src/routes.mjs';
 import { resolveSiteUrl } from './site-url.mjs';
 
@@ -39,6 +40,27 @@ const CARD = (routePath) => {
 // build runs from web/ locally and from the repository root on Vercel.
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+
+// Body text. The head tags above were never the whole problem: the page body
+// was an empty <div id="root">, so a crawler that does not run JavaScript saw
+// a title and nothing else. Build a server bundle of the same route tree
+// (src/ssr-entry.tsx) and render each route into that div.
+const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ssrDir = path.join(webDir, '.ssr');
+await build({
+  root: webDir,
+  configFile: path.join(webDir, 'vite.config.ts'),
+  logLevel: 'warn',
+  build: { ssr: 'src/ssr-entry.tsx', outDir: '.ssr', emptyOutDir: true, minify: false, sourcemap: false },
+});
+const ssrEntry = fs.readdirSync(ssrDir).find((f) => f.endsWith('.js') || f.endsWith('.mjs'));
+if (!ssrEntry) throw new Error('prerender: the server build wrote no entry into web/.ssr');
+const { renderRoute } = await import(pathToFileURL(path.join(ssrDir, ssrEntry)).href);
+const ROOT = '<div id="root"></div>';
+if (!template.includes(ROOT)) throw new Error('prerender: the built template has no empty <div id="root">');
+// A page that renders fewer characters than this is a page that lost its text:
+// the Suspense fallback, an error boundary, or a route that failed to match.
+const MIN_TEXT = 200;
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -80,8 +102,16 @@ const OWNED = [
   /<meta name="robots"[^>]*>/g,
 ];
 
-function render(route) {
-  let html = template;
+async function render(route) {
+  const body = await renderRoute(route.path);
+  const text = body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (text.length < MIN_TEXT) {
+    throw new Error(`prerender: ${route.path} rendered ${text.length} characters of text, expected at least ${MIN_TEXT}`);
+  }
+  if (body.includes('Loading…')) {
+    throw new Error(`prerender: ${route.path} still shows the Loading fallback, so a page chunk did not resolve`);
+  }
+  let html = template.replace(ROOT, `<div id="root">${body}</div>`);
   for (const re of OWNED) html = html.replace(re, '');
   html = html.replace('</head>', `${headFor(route)}\n</head>`);
   // A duplicate og:image or title is worse than a missing one: unfurlers take
@@ -95,7 +125,7 @@ function render(route) {
 
 let written = 0;
 for (const route of ROUTES) {
-  const html = render(route);
+  const html = await render(route);
   if (route.path === '/') {
     fs.writeFileSync(path.join(dist, 'index.html'), html);
   } else {
@@ -110,7 +140,7 @@ for (const route of ROUTES) {
 // rewrite exists any more, so a wrong URL answers 404 instead of 200.
 fs.writeFileSync(
   path.join(dist, '404.html'),
-  render({ title: 'Page not found', description: 'There is no page at this address on the Axis website.', path: '/404', noindex: true }),
+  await render({ title: 'Page not found', description: 'There is no page at this address on the Axis website.', path: '/404', noindex: true }),
 );
 
 const today = new Date().toISOString().slice(0, 10);
