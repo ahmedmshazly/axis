@@ -9,6 +9,18 @@ React UI (src/app.mjs) -- pure domain (src/domain.mjs)
 ```
 The React component factory accepts a React runtime; a no-install demonstration can reuse it, and modern Vite uses React 18. Production local demo mode fails closed. CSS custom properties + native components keep dependencies small. Native HTML drag/drop is desktop-first; keyboard/touch status selection is available. The bundled preview React 16 is a constrained offline artifact, not production dependency. Source is executable JavaScript plus TypeScript contract definitions, not full strict TypeScript implementation.
 
+## Cross-app dependency: the app imports the site's motion layer
+
+`src/main.tsx` imports `web/src/motion/motion.css`, and `tsconfig.json` includes
+`web/src/motion/**/*`. The app therefore depends on files inside the website's
+source tree: `web/src/motion/` is load-bearing for the app build, and moving or
+renaming that directory breaks the app before it breaks the site.
+
+The dependency runs one way only. The app builds from the repo root, which
+contains `web/`. The site builds from root directory `web`, which never needs
+the app's source. CI builds both, so a move fails loudly in CI rather than in a
+deploy.
+
 ## ADR-001: persistence adapter
 V0 chooses a bounded, single document `users/{uid}/private/workspace` with `{workspace, revision}`. Express GET reads it, PUT validates payload and transactionally increments revision only when expected revision matches. A 650KB JSON limit, 500 tasks and 100 projects guard size; actual Firestore size accounting still must be checked. Full snapshot writes are simple but inefficient and do not scale. Concurrent clients get 409 instead of silently overwriting. Client currently serializes writes by rejecting edits while a save is pending; this is a prototype compromise and must become a robust queued mutation system. No realtime multi-device listeners or offline cloud sync yet. No local demo data in cloud accounts by default.
 

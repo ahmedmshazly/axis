@@ -10,6 +10,10 @@ needs editing to make it work.
 
 ## 1. Once, in the app entry
 
+`web/src/motion/` is load-bearing for the app build: see the cross-app
+dependency note in `docs/ARCHITECTURE.md` before moving or renaming it.
+
+
 ```tsx
 // src/main.tsx, with the other stylesheet imports
 import '../web/src/motion/motion.css';
