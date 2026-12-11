@@ -250,6 +250,12 @@ function mockWorkspace(page, store) {
     if (method === 'PATCH') {
       const body = route.request().postDataJSON?.() || {};
       store.patchBodies.push(body);
+      // A test can make the next save fail the way a broken server does, so
+      // the banner a person actually sees can be exercised.
+      if (store.failNextPatch) {
+        store.failNextPatch = false;
+        return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Server error' }) });
+      }
       if (body.baseRevision !== store.revision) {
         return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Workspace changed in another session.' }) });
       }
@@ -513,4 +519,43 @@ test.describe('LIVE axis-preview auth e2e (pending project creation)', () => {
     await page.getByRole('button', { name: 'Send reset email', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Check your email.' })).toBeVisible({ timeout: 30000 });
   });
+});
+
+// The save-failure banner had unit tests for its words and none for the
+// screen. This drives the state a person is actually in when a save fails:
+// the change is still on screen, the banner says what happened in plain
+// words, Try again re-sends it, and the banner goes away when it lands.
+test('cloud: a save that fails shows the banner, keeps the change, and Try again saves it', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], failNextPatch: false };
+  const errors = await signInVerified(page, store);
+  // Client-side navigation, the way a person gets there: a full reload would
+  // re-run the session bootstrap and is not what this state is about.
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+
+  store.failNextPatch = true;
+  await sw.click();
+
+  const banner = page.locator('.error-banner');
+  await expect(banner).toBeVisible({ timeout: 15000 });
+  await expect(banner).toHaveAttribute('role', 'alert');
+  // Plain words, and the promise that is true: the change is still here.
+  await expect(banner).toContainText('That did not save');
+  await expect(banner).toContainText('Your change is still on this screen');
+  await expect(banner).not.toContainText('\u2014');
+  await expect(banner).not.toContainText(/http \d|500|payload|sync|persist|exception/i);
+  // The change is not thrown away while the banner is up.
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+
+  // Try again sends it. The banner clears only because the save landed.
+  await banner.getByRole('button', { name: 'Try again' }).click();
+  await expect(banner).toBeHidden({ timeout: 15000 });
+  await expect.poll(() => store.workspace.settings?.remindersEnabled).toBe(true);
+  // And it survives a reload, so the banner was telling the truth.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Browser notifications while the app is open' })).toHaveAttribute('aria-checked', 'true');
+  expect(errors).toEqual([]);
 });

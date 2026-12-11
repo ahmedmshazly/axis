@@ -147,18 +147,38 @@ test('touch targets at 390px are all >= 44px (G-05)', async ({ page }) => {
     const bad = [];
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    // Hidden and collapsed are different failures. Hidden means someone
+    // decided this control is not on screen: display:none, visibility:hidden,
+    // the hidden attribute, aria-hidden, or a closed <details>. Collapsed
+    // means it is supposed to be there and has no size, which is a control a
+    // person cannot tap. The old version skipped both with one `0x0` check,
+    // so a control that had collapsed passed as if it were hidden on purpose.
+    const hiddenOnPurpose = (el) => {
+      for (let n = el; n; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return true;
+        if (n.hasAttribute('hidden') || n.getAttribute('aria-hidden') === 'true') return true;
+        if (n.tagName === 'DETAILS' && !n.open) return true;
+      }
+      return false;
+    };
     const els = document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [tabindex]');
     for (const el of els) {
-      const cs = getComputedStyle(el);
-      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-      if (el.closest('[aria-hidden="true"]')) continue;
+      if (hiddenOnPurpose(el)) continue;
       const r = el.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) continue;
+      const name = `${el.tagName}.${String(el.className).split(' ')[0]} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40)}"`;
+      if (r.width === 0 || r.height === 0) {
+        // Off-canvas by design at this width (the sidebar sits at x < 0) is
+        // still a real control with a real size, so it is not this case.
+        if (r.right < 0 || r.left > vw) continue;
+        bad.push(`collapsed: ${name} ${Math.round(r.width)}x${Math.round(r.height)}`);
+        continue;
+      }
       // Only elements the user can actually see and tap: intersecting
       // the viewport (the off-canvas sidebar lives at x < 0 here).
       if (r.right < 0 || r.left > vw || r.bottom < 0 || r.top > vh) continue;
       if (r.width < 44 - 0.5 || r.height < 44 - 0.5) {
-        bad.push(`${el.tagName}.${String(el.className).split(' ')[0]} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+        bad.push(`${name} ${Math.round(r.width)}x${Math.round(r.height)}`);
       }
     }
     return bad;

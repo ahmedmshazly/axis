@@ -145,6 +145,11 @@ test('Density Compact does not reduce font sizes or touch targets (§1.4)', asyn
       btnHeight: btn.getBoundingClientRect().height,
     };
   });
+  // A measurement of two zero heights is equal too, so the equality alone
+  // would pass on a button that had collapsed or gone missing. The floor is
+  // what makes the comparison mean "same size", not "same absence".
+  expect(before.btnHeight).toBeGreaterThanOrEqual(32);
+  expect(after.btnHeight).toBeGreaterThanOrEqual(32);
   expect(after.font).toBe(before.font);
   expect(after.btnHeight).toBe(before.btnHeight);
   expect(parseFloat(after.cardPad)).toBeLessThan(parseFloat(before.cardPad));
