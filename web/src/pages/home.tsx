@@ -16,6 +16,7 @@ import { Seo } from '../Seo.js';
 import { APP_URL } from '../brand.js';
 import { Reveal, Stagger } from '../motion/index.js';
 import { markSrc } from './section-mark.js';
+import { routeHead } from '../route-head.js';
 
 const FACTS: Array<{ term: string; line: string }> = [
   { term: 'Free plan', line: '5 projects and 200 active tasks, with the whole loop included.' },
@@ -80,13 +81,16 @@ const LIMITS: Array<{ what: string; line: string }> = [
   { what: 'Columns', line: 'Five, fixed. A board that lets you design columns is a board you spend the morning designing.' },
 ];
 
+const HEAD = routeHead('/');
+
 export function HomePage() {
   return (
     <div className="ed">
-      <Seo
-        title="Axis: a task board for one person"
-        description="Capture in seconds, sort by what is important rather than what is loudest, then work on one thing. Axis is a personal task board that runs in your browser."
-      />
+      {/* The head tags come from the route table, which is generated from
+          web/src/content/home.md and is what the build writes into the
+          prerendered file. The page does not keep a second copy: the last one
+          drifted and the tab said something the crawler did not. */}
+      <Seo title={HEAD.title} description={HEAD.description} />
 
       <section className="ed-hero">
         <div className="ed-wrap">
