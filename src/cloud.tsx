@@ -435,6 +435,31 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     window.addEventListener('pageshow', (event) => {
       if ((event as PageTransitionEvent).persisted) kick();
     });
+    // The last two seconds of typing must not die with the tab. The flush is
+    // debounced, and a hidden tab only kicks when it comes BACK, so closing a
+    // laptop lid or a tab inside that window used to drop the change with no
+    // message at all. On pagehide the device copy is written synchronously
+    // first (localStorage cannot be interrupted), then one send is fired with
+    // keepalive so the request outlives the page.
+    const onPageHide = () => {
+      const delta = diffWorkspaces(lastSynced, pending);
+      if (isEmptyDelta(delta)) return;
+      rememberDraft(pending);
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      const body = JSON.stringify({ baseRevision: lastRevision, changes: delta });
+      void fetch('/api/v1/workspace', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+        body,
+        keepalive: true,
+      }).catch(() => {
+        // The device copy above is the guarantee; this send is the bonus.
+      });
+    };
+    window.addEventListener('pagehide', onPageHide);
 
     return {
       // The `rev` argument is the provider's revision at commit time; the

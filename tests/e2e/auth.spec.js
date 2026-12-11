@@ -747,3 +747,25 @@ test('cloud: a session that ended keeps the work, says so, and offers the way ba
   await expect(page.locator('.error-banner')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// Launch path 1: the last two seconds of typing must not die with the tab.
+// The save is debounced, and the tab only kicked a flush when it came BACK, so
+// closing the lid inside the window dropped the change with no message.
+test('cloud: a change still in the debounce window survives the tab closing', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], failNextPatch: null };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+
+  await sw.click();
+  // Straight away, before the debounce can fire: this is the window a closed
+  // lid lands in.
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  const draft = await page.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  const onServer = store.workspace.settings?.remindersEnabled === true;
+  // Read synchronously after the event: a poll here would pass on the
+  // ordinary two-second flush and prove nothing about closing the tab.
+  expect(onServer || (draft ? draft.includes('"remindersEnabled":true') : false)).toBe(true);
+  expect(errors).toEqual([]);
+});
