@@ -6,21 +6,21 @@ import { routeTitle } from '../src/titles.mjs';
 const projects = [{ id: 'p1', name: 'Garden Renovation' }];
 
 test('each route has its own title', () => {
-  assert.equal(routeTitle('/board', projects), 'Board: Axis');
-  assert.equal(routeTitle('/inbox', projects), 'Inbox: Axis');
-  assert.equal(routeTitle('/focus', projects), 'Focus: Axis');
-  assert.equal(routeTitle('/projects', projects), 'Projects: Axis');
-  assert.equal(routeTitle('/archive', projects), 'Archive: Axis');
-  assert.equal(routeTitle('/settings', projects), 'Settings: Axis');
-  assert.equal(routeTitle('/account', projects), 'Account: Axis');
-  assert.equal(routeTitle('/admin', projects), 'Admin: Axis');
-  assert.equal(routeTitle('/ui', projects), 'UI harness: Axis');
+  assert.equal(routeTitle('/board', projects), 'Board · axis.');
+  assert.equal(routeTitle('/inbox', projects), 'Inbox · axis.');
+  assert.equal(routeTitle('/focus', projects), 'Focus · axis.');
+  assert.equal(routeTitle('/projects', projects), 'Projects · axis.');
+  assert.equal(routeTitle('/archive', projects), 'Archive · axis.');
+  assert.equal(routeTitle('/settings', projects), 'Settings · axis.');
+  assert.equal(routeTitle('/account', projects), 'Account · axis.');
+  assert.equal(routeTitle('/admin', projects), 'Admin · axis.');
+  assert.equal(routeTitle('/ui', projects), 'UI harness · axis.');
 });
 
 test('the project route names the project, with a safe fallback', () => {
-  assert.equal(routeTitle('/projects/p1', projects), 'Garden Renovation: Axis');
-  assert.equal(routeTitle('/projects/missing', projects), 'Project: Axis');
-  assert.equal(routeTitle('/projects/p1', undefined), 'Project: Axis');
+  assert.equal(routeTitle('/projects/p1', projects), 'Garden Renovation · axis.');
+  assert.equal(routeTitle('/projects/missing', projects), 'Project · axis.');
+  assert.equal(routeTitle('/projects/p1', undefined), 'Project · axis.');
 });
 
 test('no two app routes share a title', () => {
@@ -30,7 +30,7 @@ test('no two app routes share a title', () => {
 });
 
 test('root and unknown paths fall back to the board title', () => {
-  assert.equal(routeTitle('/', projects), 'Board: Axis');
-  assert.equal(routeTitle('', projects), 'Board: Axis');
-  assert.equal(routeTitle('/nonsense', projects), 'Board: Axis');
+  assert.equal(routeTitle('/', projects), 'Board · axis.');
+  assert.equal(routeTitle('', projects), 'Board · axis.');
+  assert.equal(routeTitle('/nonsense', projects), 'Board · axis.');
 });

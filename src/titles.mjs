@@ -1,6 +1,6 @@
 // D-127 (audit item 2): every route carries its own document.title.
 // Before this, all nine routes reported the shell's static title
-// ("Axis — Work with direction"), so a browser tab, a history entry or a
+// ("axis. Work with direction"), so a browser tab, a history entry or a
 // bookmark could not tell Board from Inbox, and a screen reader announced
 // the same page name on every navigation.
 //
@@ -19,7 +19,7 @@ const NAMES = {
   ui: 'UI harness',
 };
 
-const BRAND = 'Axis';
+const BRAND = 'axis.';
 
 export function routeTitle(pathname, projects) {
   const parts = String(pathname || '/').split('/').filter(Boolean);
@@ -28,7 +28,7 @@ export function routeTitle(pathname, projects) {
     const list = Array.isArray(projects) ? projects : [];
     const project = list.find((p) => p && p.id === parts[1]);
     const name = project && project.name ? project.name : 'Project';
-    return `${name}: ${BRAND}`;
+    return `${name} · ${BRAND}`;
   }
-  return `${NAMES[first] || NAMES.board}: ${BRAND}`;
+  return `${NAMES[first] || NAMES.board} · ${BRAND}`;
 }

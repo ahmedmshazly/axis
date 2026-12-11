@@ -21,7 +21,6 @@ import { resolveSiteUrl } from './site-url.mjs';
 // its own address instead of claiming to be production.
 const SITE = resolveSiteUrl();
 const BRAND = 'axis.';
-const TAGLINE = 'Work with direction';
 const OG_IMAGE = `${SITE}/art/og/home.png`;
 
 // Every route has its own drawn card (web/src/art/og.mjs, rasterised by
@@ -75,7 +74,7 @@ const counts = [];
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function headFor({ title, description, path: routePath, noindex }) {
-  const full = `${title} · ${BRAND} ${TAGLINE}`;
+  const full = `${title} · ${BRAND}`;
   const url = `${SITE}${routePath}`;
   const card = CARD(routePath);
   return [

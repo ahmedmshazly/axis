@@ -1,6 +1,6 @@
 ---
 route: /
-title: Axis: a task board for one person
+title: A task board for one person
 description: Capture in seconds, sort by what is important rather than what is loudest, then work on one thing. Axis is a personal task board that runs in your browser.
 h1: A task board for one person.
 ---

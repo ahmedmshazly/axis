@@ -2,7 +2,7 @@
 // Do not edit by hand: change the frontmatter in the content file.
 
 export const ROUTES = [
-  { path: "/", title: "Axis: a task board for one person", description: "Capture in seconds, sort by what is important rather than what is loudest, then work on one thing. Axis is a personal task board that runs in your browser." },
+  { path: "/", title: "A task board for one person", description: "Capture in seconds, sort by what is important rather than what is loudest, then work on one thing. Axis is a personal task board that runs in your browser." },
   { path: "/about", title: "About", description: "Axis is built by Ahmed Elshazlly, a data engineer in Cairo, for his own working day. One person, no company, and a deliberately narrow scope." },
   { path: "/changelog", title: "Changelog", description: "What changed in Axis, in the order it shipped, taken from the repository history. If a change has not shipped, it is not listed." },
   { path: "/contact", title: "Contact", description: "Write to Ahmed at ahmed@ahmdmshazly.me about Axis, a bug, a question, or what the app got wrong in your day." },
