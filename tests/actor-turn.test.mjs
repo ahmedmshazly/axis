@@ -11,17 +11,20 @@ import {turnOf, turnBucketOf, needsMe, isStale, gateOutstanding, toCheck, isVeri
 const RULES = [
   {when: (t) => t.status === 'done', turn: 'none'},
   {when: (t) => t.turnOverride != null, turn: (t) => t.turnOverride},
+  {when: (t) => t.status === 'backlog', turn: 'none'},
+  // No actor up the chain is its own answer: nothing resolvable is unassigned,
+  // never "yours by default".
+  {when: (t, actor) => actor == null, turn: 'unassigned'},
   {
     when: (t) => t.status === 'waiting',
-    turn: (t, actor) => (actor === 'me' ? 'outside' : actor === 'agent' || actor === 'paired' ? 'me' : actor === 'outside' ? 'outside' : 'me'),
+    turn: (t, actor) => (actor === 'me' ? 'outside' : actor === 'agent' || actor === 'paired' ? 'me' : 'outside'),
   },
-  {when: (t) => t.status === 'backlog', turn: 'none'},
-  {when: (t) => true, turn: (t, actor) => (actor === 'agent' || actor === 'paired' ? 'agent' : actor === 'outside' ? 'outside' : 'me')},
+  {when: () => true, turn: (t, actor) => (actor === 'agent' || actor === 'paired' ? 'agent' : actor === 'outside' ? 'outside' : 'me')},
 ];
 function oracle(task, project) {
   const actor = task.actor ?? project?.actor ?? null;
   for (const rule of RULES) {
-    if (rule.when(task)) return typeof rule.turn === 'function' ? rule.turn(task, actor) : rule.turn;
+    if (rule.when(task, actor)) return typeof rule.turn === 'function' ? rule.turn(task, actor) : rule.turn;
   }
   throw new Error('unreachable');
 }
@@ -67,15 +70,21 @@ test('a turn override wins over everything except being settled', () => {
   assert.equal(turnOf({status: 'done', actor: 'agent', turnOverride: 'me'}, null), 'none', 'a settled task has no next move');
 });
 
-test('the four judgement calls land where the design says', () => {
+test('the judgement calls land where the design says', () => {
   // An agent that stopped is waiting on a human.
   assert.equal(turnOf({status: 'waiting', actor: 'agent'}, null), 'me');
   // Waiting on your own task means something external is pending.
   assert.equal(turnOf({status: 'waiting', actor: 'me'}, null), 'outside');
   // Backlog is nobody's move yet.
   assert.equal(turnOf({status: 'backlog', actor: 'agent'}, null), 'none');
-  // Nothing resolves: fail safe, toward you.
-  assert.equal(turnOf({status: 'todo', actor: null}, null), 'me');
+  // Nothing resolves: unassigned, never "yours". An invented owner is worse
+  // than an honest empty lane: on his real board the old fallback turned 158
+  // unassigned tasks into "Mine 100".
+  assert.equal(turnOf({status: 'todo', actor: null}, null), 'unassigned');
+  assert.equal(turnOf({status: 'waiting', actor: null}, null), 'unassigned');
+  assert.equal(turnOf({status: 'progress', actor: null}, {actor: null}), 'unassigned');
+  assert.equal(turnOf({status: 'backlog', actor: null}, null), 'none', "backlog is still nobody's move, not unassigned");
+  assert.equal(needsMe({status: 'todo', actor: null}, null), false, 'unassigned work is not yours to move');
 });
 
 test('a gate does not move the turn by itself', () => {

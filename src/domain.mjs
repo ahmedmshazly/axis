@@ -267,10 +267,10 @@ export const ACTORS=[['me','Me'],['agent','Agent'],['paired','Both'],['outside',
 export const OVERSIGHTS=[['watched','Watched'],['gated','Gated'],['alone','Alone']];
 export const CADENCES=[['silent','Silent'],['milestone','Milestone'],['exceptions','Exceptions']];
 export const GATES=[['money','Money'],['people','Real people'],['send','Sending'],['account','Account'],['safety','Safety']];
-export const TURNS=[['me','Mine'],['agent','Agent'],['outside','Outside'],['blocked','Blocked']];
+export const TURNS=[['me','Mine'],['agent','Agent'],['outside','Outside'],['unassigned','Unassigned'],['blocked','Blocked']];
 const ACTOR_LABEL={me:'Me',agent:'Agent',paired:'Both',outside:'Outside'};
 const OVERSIGHT_LABEL={watched:'Watched',gated:'Gated',alone:'Alone'};
-const TURN_LABEL={me:'Mine',agent:'Agent',outside:'Outside',blocked:'Blocked',none:'Settled'};
+const TURN_LABEL={me:'Mine',agent:'Agent',outside:'Outside',unassigned:'Unassigned',blocked:'Blocked',none:'Settled'};
 /** The task's own actor, else its project's contract. Null means unset. */
 export function effectiveActor(t,p){return t.actor??p?.actor??null;}
 /** Oversight only exists for agent-owned work; otherwise there is none. */
@@ -291,13 +291,20 @@ export function turnLabel(x){return TURN_LABEL[x]??x;}
 export function turnOf(t,p){
   if(t.status==='done')return 'none';
   if(t.turnOverride!=null)return t.turnOverride;
-  const actor=effectiveActor(t,p);
-  if(t.status==='waiting')return actor==='me'?'outside':(isAgentOwnedActor(actor)?'me':(actor==='outside'?'outside':'me'));
   if(t.status==='backlog')return 'none';
+  const actor=effectiveActor(t,p);
+  // No actor anywhere up the chain is its own answer. This used to fall
+  // through to 'me' on the theory that hiding work is worse than showing it,
+  // and on a real board of 158 unassigned tasks it read as "Ahmed owns a
+  // hundred tasks he has never heard of". An invented owner is worse than an
+  // honest empty lane: nothing resolvable is 'unassigned', and the interface
+  // gives that its own lane and its own count.
+  if(actor==null)return 'unassigned';
+  if(t.status==='waiting')return actor==='me'?'outside':(isAgentOwnedActor(actor)?'me':(actor==='outside'?'outside':'me'));
   if(actor==='me')return 'me';
   if(isAgentOwnedActor(actor))return 'agent';
   if(actor==='outside')return 'outside';
-  return 'me';
+  return 'unassigned';
 }
 export function needsMe(t,p){return turnOf(t,p)==='me';}
 /**

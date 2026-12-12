@@ -59,6 +59,10 @@ const TURN_COLUMNS: Array<readonly [string, string]> = [
   ['me', 'Mine'],
   ['agent', 'Agent'],
   ['outside', 'Outside'],
+  // Unassigned is a lane, not a fallback: a task with no actor anywhere up the
+  // chain is nobody's move, and pretending it is Mine is how a board of 158
+  // tasks came to read as 100 of his.
+  ['unassigned', 'Unassigned'],
   ['blocked', 'Blocked'],
   ['check', 'To check'],
 ];
