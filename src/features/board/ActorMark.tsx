@@ -47,16 +47,31 @@ export function ActorMark({ task, project, goal, size = 'card' }: ActorMarkProps
     >
       <span className="actor-ring" aria-hidden="true" />
       <span className="actor-word">{actor ? (actor === 'me' ? 'Me' : actor === 'agent' ? 'Agent' : actor === 'paired' ? 'Both' : 'Outside') : 'Unassigned'}</span>
-      {ownerNames ? (
-        <span className={`actor-owners${owned.from && owned.from !== 'task' ? ' is-inherited' : ''}`} title={ownerTitle}>
-          · {ownerNames}
-        </span>
-      ) : null}
       {gate ? (
         <span className="actor-gate" aria-hidden="true" title={`Gate: ${gate}`}>
           {gate === 'money' ? '$' : gate === 'people' ? 'p' : gate === 'send' ? '→' : gate === 'account' ? 'a' : '!'}
         </span>
       ) : null}
+    </span>
+  );
+}
+
+/**
+ * The owners, on their own line under the meta row. The mark cannot carry them:
+ * the meta row is ~120 px in a lane and "Muse + Atlas" needs more than the two
+ * letters it was being given, which made the one fact this feature exists to
+ * show unreadable on the card. The line wraps rather than truncating, so a
+ * long name costs a line of card height and keeps its letters.
+ */
+export function OwnersLine({ task, project, goal }: ActorMarkProps) {
+  const owned = effectiveOwners(task, project, goal ?? undefined);
+  const names = ownersLabel(owned.owners);
+  if (!names) return null;
+  const source = ownersSourceLabel(owned.from, project, goal ?? undefined);
+  return (
+    <span className={`card-owners${owned.from && owned.from !== 'task' ? ' is-inherited' : ''}`} title={`Owned by ${names}${source ? ` (${source})` : ''}`}>
+      {`Owned by ${names}`}
+      {source ? <> <small>{source}</small></> : null}
     </span>
   );
 }

@@ -258,6 +258,12 @@ export function BoardView() {
   // mobile switcher all keep working unchanged.
   const turnLens = showActor && lens === 'turn';
   const columns: Array<readonly [string, string]> = turnLens ? TURN_COLUMNS : statuses;
+  // On a phone one lane is on screen at a time. The state is shared by both
+  // lenses, so a lane name from the other lens (a status like "todo" while the
+  // Turn lens is on) left the picker blank and no lane visible at all — which
+  // is what a direct link to /board?lens=turn showed. The lane in use is
+  // always one the current lens has.
+  const laneStatus = columns.some(([v]) => v === mobileStatus) ? mobileStatus : columns[0][0];
   // Slice 17 (F-04/G-13, §3.25): the real empty board — zero active tasks
   // (archived excluded) with no search or filter narrowing it. Distinct
   // from the first-run panel: the panel is for a fresh sample workspace,
@@ -659,7 +665,7 @@ export function BoardView() {
           {!matrix ? (
             <div className="mobile-status">
               <span className="mobile-status-label" aria-hidden="true">Lane</span>
-              <Select value={mobileStatus} onChange={setMobileStatus} options={columns} aria-label="Lane" />
+              <Select value={laneStatus} onChange={setMobileStatus} options={columns} aria-label="Lane" />
             </div>
           ) : null}
           <div className="view-switch">
@@ -843,7 +849,7 @@ export function BoardView() {
                 <section
                   key={v}
                   aria-label={`${l} column, ${ts.length} tasks`}
-                  className={`kanban-column ${turnLens ? 'turn-' + v : 'status-' + v} ${mobileStatus === v ? 'mobile-visible' : ''} ${dropStatus === v ? 'drop-target' : ''}`}
+                  className={`kanban-column ${turnLens ? 'turn-' + v : 'status-' + v} ${laneStatus === v ? 'mobile-visible' : ''} ${dropStatus === v ? 'drop-target' : ''}`}
                   onDragOver={(e) => {
                     e.preventDefault();
                     if (draggingId) setDropStatus(v);

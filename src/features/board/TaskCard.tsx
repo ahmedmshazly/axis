@@ -24,7 +24,7 @@ import { Icon } from '../../components/icons.js';
 import { Button } from '../../components/ui/index.js';
 import type { DragRenderApi } from '../../components/ui/index.js';
 import { TaskMenu } from '../../components/Menus.js';
-import { ActorMark } from './ActorMark.js';
+import { ActorMark, OwnersLine } from './ActorMark.js';
 import { taskCardEqual } from './card-equal.mjs';
 import { dateLabel, labelQ } from '../../components/format.js';
 
@@ -151,6 +151,7 @@ function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, 
           </span>
         ) : null}
       </div>
+      {showActor ? <OwnersLine task={t} project={p} /> : null}
     </article>
   );
 }
