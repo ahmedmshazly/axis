@@ -11,7 +11,7 @@
 // the Slice 1 `namedItem` fix), resources, pin, footer actions. No
 // onboarding content (Slice 17).
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { ACTORS, GATES, OVERSIGHTS, STATUSES, actorIsInherited, addChecklistItem, effectiveActor, isAgentOwnedActor, lastActivity, oversightIsInherited, quadrant, stamp, taskGoalChoice, toCheck, turnLabel, turnOf, validateRecurrenceEnd } from '../../domain.mjs';
+import { ACTORS, GATES, OVERSIGHTS, STATUSES, actorIsInherited, addChecklistItem, effectiveActor, effectiveOwners, isAgentOwnedActor, lastActivity, oversightIsInherited, ownersLabel, ownersSourceLabel, quadrant, stamp, taskGoalChoice, toCheck, turnLabel, turnOf, validateRecurrenceEnd } from '../../domain.mjs';
 import type { Recurrence, Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
@@ -97,6 +97,12 @@ export function TaskDrawer() {
   const projectGoal = p?.goalId != null ? goalsById.get(p.goalId) ?? null : null;
   const inheritedGoal = !t.goalId && !t.goalOptOut && projectGoal ? projectGoal : null;
   const goalValue = t.goalOptOut ? 'none' : t.goalId ?? (inheritedGoal ? 'inherit' : 'none');
+  // Owners are who answers for this; the effective goal is where a project with
+  // no owners of its own inherits them from.
+  const effectiveGoal = directGoal ?? inheritedGoal ?? null;
+  const owned = effectiveOwners(t, p, effectiveGoal);
+  const ownerNames = ownersLabel(owned.owners);
+  const ownerSource = ownersSourceLabel(owned.from, p, effectiveGoal);
   const goalFieldOptions: [string, string][] = [];
   if (dangling && t.goalId != null) goalFieldOptions.push([t.goalId, 'Goal unavailable']);
   // A directly-linked ARCHIVED goal is not offered as a target, but it
@@ -213,6 +219,22 @@ export function TaskDrawer() {
                     options={pairOptions('None', GATES)}
                   />
                 </Field>
+              </div>
+              <div className="owners-row">
+                <span className="eyebrow">OWNED BY</span>
+                {owned.owners.length ? (
+                  <span className="owner-chips">
+                    {owned.owners.map((o: NonNullable<Task['owners']>[number], i: number) => (
+                      <span key={`${o.kind}-${o.name}-${i}`} className={`owner-chip owner-${o.kind}`}>
+                        {o.name}
+                        <small>{o.kind === 'agent' ? 'agent' : 'person'}</small>
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <span className="muted owners-none">Nobody is named yet. Owners set on the project cover everything in it.</span>
+                )}
+                {ownerSource ? <span className="ownership-turn muted">{`inherited ${ownerSource}`}</span> : null}
               </div>
               <p className="ownership-foot">
                 {t.status === 'done' ? (

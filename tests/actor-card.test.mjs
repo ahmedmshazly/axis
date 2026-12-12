@@ -35,6 +35,7 @@ test('every field the mark reads actually changes the signature', () => {
   const mutations = {
     actor: 'agent', oversight: 'gated', gate: 'money', verification: 'claimed',
     turnOverride: 'me', agentName: 'Muse', status: 'progress', title: 'Other', projectId: 'p2',
+    owners: [{kind: 'agent', name: 'Muse'}],
   };
   for (const [field, value] of Object.entries(mutations)) {
     assert.notEqual(actorSignature({...base, [field]: value}, project), sig, `${field} must change the signature`);
@@ -45,7 +46,7 @@ test('every field the mark reads actually changes the signature', () => {
   // updating on that field, which is the failure this file exists to catch.
   assert.deepEqual(Object.keys(mutations).sort(), [...MARK_TASK_FIELDS].sort(),
     'a field the mark reads has no mutation here: add one, and make actorSignature include it');
-  const projectMutations = {actor: 'agent', oversight: 'alone', agentName: 'Muse', name: 'Q', id: 'p9'};
+  const projectMutations = {actor: 'agent', oversight: 'alone', agentName: 'Muse', name: 'Q', id: 'p9', owners: [{kind: 'agent', name: 'Atlas'}]};
   assert.deepEqual(Object.keys(projectMutations).sort(), [...MARK_PROJECT_FIELDS].sort(),
     'a project field the mark reads has no mutation here: add one, and make actorSignature include it');
   for (const [field, value] of Object.entries(projectMutations)) {

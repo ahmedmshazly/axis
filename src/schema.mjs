@@ -90,12 +90,26 @@ export const GoalLifecycleSchema = z.enum(['active', 'paused', 'achieved', 'drop
 // a subgoal is a goal with `parentId !== null`. One level of subgoals
 // only (ADR-G6, V-7); lifecycle and archive are orthogonal (ADR-G7);
 // milestone achievement is a timestamp, not a boolean (ADR-G8).
+// Owners (ownership feature, 12 Dec): who answers for this existing at all.
+// A list, because a task can have more than one. Names, not ids: there is no
+// roster yet and `agentName` is free text, so ids would mean migrating every
+// name before anything could render. See docs/OWNERSHIP.md.
+export const OwnerSchema = z.object({
+  kind: z.enum(['person', 'agent']),
+  name: z.string().trim().min(1).max(60),
+}).strict();
+/** Per-field attribution: who last changed that field, and when. */
+export const FieldWritersSchema = z.record(z.string(), z.object({ who: z.string().trim().min(1).max(60), at: z.string() })).nullable().optional();
+const owners = z.array(OwnerSchema).max(8).nullable().optional();
+
 export const GoalSchema = z.object({
   id, title: short, reason: text, successCriterion: text,
   parentId: id.nullable(), lifecycle: GoalLifecycleSchema,
   targetDate: date, order: z.number().finite(),
   createdAt: z.string(), updatedAt: z.string(),
   achievedAt: z.string().nullable(), archivedAt: z.string().nullable(),
+  owners,
+  fieldWriters: FieldWritersSchema,
 }).strict();
 
 export const MilestoneSchema = z.object({
@@ -132,6 +146,8 @@ export const TaskSchema = z.object({
   // strings a person reads, not a workflow.
   decisionOptions: z.array(z.string().trim().min(1).max(120)).max(4).nullable().optional(),
   decisionAnswer: z.string().trim().max(120).nullable().optional(),
+  owners,
+  fieldWriters: FieldWritersSchema,
 }).strict();
 
 export const ProjectSchema = z.object({
@@ -153,6 +169,8 @@ export const ProjectSchema = z.object({
   oversight: OversightSchema.nullable().optional(),
   cadence: CadenceSchema.nullable().optional(),
   agentName: z.string().nullable().optional(),
+  owners,
+  fieldWriters: FieldWritersSchema,
 }).strict();
 
 export const SettingsSchema = z.object({

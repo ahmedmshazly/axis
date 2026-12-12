@@ -4,7 +4,7 @@
 // description, checklist and links), plus archived tasks in their own
 // section — so a reader can check the export against the board line by line.
 // JSON export is untouched; this is the second format D-10 requires.
-import { QUADRANTS, STATUSES, actorIsInherited, actorLabel, effectiveActor, effectiveOversight, oversightLabel, quadrant, today } from './domain.mjs';
+import { QUADRANTS, STATUSES, actorIsInherited, actorLabel, effectiveActor, effectiveOversight, effectiveOwners, oversightLabel, ownersLabel, ownersSourceLabel, quadrant, today } from './domain.mjs';
 
 const STATUS_LABEL = Object.fromEntries(STATUSES);
 const QUADRANT_LABEL = Object.fromEntries(QUADRANTS.map(([value, label]) => [value, label]));
@@ -18,7 +18,7 @@ function mdText(value) {
     .replace(/\s*\n\s*/g, ' ');
 }
 
-function taskMeta(t, project, showActor) {
+function taskMeta(t, project, showActor, goal) {
   const parts = [STATUS_LABEL[t.status] ?? t.status, QUADRANT_LABEL[quadrant(t)] ?? 'Unclassified'];
   // Actor & autonomy (slice 1): who does this, and whether it was inherited.
   // The export is a record someone checks line by line, so an inherited
@@ -30,6 +30,11 @@ function taskMeta(t, project, showActor) {
       parts.push(`Who: ${actorLabel(actor)}${oversight ? ` (${oversightLabel(oversight).toLowerCase()})` : ''}${actorIsInherited(t, project) ? ' — from project' : ''}`);
     }
     if (t.gate) parts.push(`Gate: ${t.gate}`);
+    // Owners are a different question from the actor: who answers for it.
+    // Inherited owners say where they came from, like the actor line does.
+    const owned = effectiveOwners(t, project, goal);
+    const names = ownersLabel(owned.owners);
+    if (names) parts.push(`Owned by ${names}${owned.from === 'task' ? '' : ` (${ownersSourceLabel(owned.from, project, goal) ?? 'inherited'})`}`);
     if (t.verification) parts.push(t.verification === 'verified' ? 'Checked' : 'Claimed, not checked');
   }
   if (t.due) parts.push(`Due ${t.due}`);

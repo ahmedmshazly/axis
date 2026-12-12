@@ -88,7 +88,7 @@ export function lensCounts(tasks){
   return counts;
 }
 /** @param {Partial<Task>} [input] @returns {Task} */
-export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,decisionOptions:null,decisionAnswer:null,...input};}
+export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,decisionOptions:null,decisionAnswer:null,owners:null,fieldWriters:null,...input};}
 /** @param {Task} t @param {string} title @returns {ChecklistItem[]} */
 export function addChecklistItem(t,title){const v=(title||'').trim();if(!v)return t.checklist;return [...t.checklist,{id:uid(),title:v,done:false}];}
 export function tryRestoreWorkspace(raw){return validateWorkspace(JSON.parse(raw));}
@@ -122,7 +122,7 @@ let next=nextOccurrence(t.due||day,t.recurrence),guard=0;while(next<=day&&guard+
 /** @param {Task[]} tasks @param {string} id @param {string} [day] @returns {Task[]} */
 export function completeTask(tasks,id,day=today()){const t=tasks.find(t=>t.id===id);if(!t)return tasks;const done=moveTask(tasks,id,'done');const next=spawnRecurrence(t,day);if(!next)return done;const maxOrder=Math.max(0,...done.map(x=>x.order));return [...done,{...next,order:maxOrder+1024}];}
 /** @param {Partial<Project>} [input] @returns {Project} */
-export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,goalId:null,actor:null,oversight:null,cadence:null,agentName:null,...input};}
+export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,goalId:null,actor:null,oversight:null,cadence:null,agentName:null,owners:null,fieldWriters:null,...input};}
 /** @param {Partial<Goal>} [input] @returns {Goal} */
 // Slice 5.1 (Goals): a goal and a subgoal are the same entity — a
 // subgoal is a goal with `parentId !== null`. Factories never invent a
@@ -279,6 +279,32 @@ export function effectiveOversight(t,p){const a=effectiveActor(t,p);return isAge
 export function actorIsInherited(t,p){return t.actor==null&&(p?.actor??null)!=null;}
 export function oversightIsInherited(t,p){return t.oversight==null&&(p?.oversight??null)!=null&&isAgentOwnedActor(effectiveActor(t,p));}
 export function actorLabel(a){return a?ACTOR_LABEL[a]??a:'Unassigned';}
+/**
+ * Who answers for this, and where the answer came from. A task with no owners
+ * of its own shows its project's, and a project with none shows its goal's —
+ * inherited is a render-time fact, never written onto the child, for the same
+ * reason oversight is not copied onto every task. `from` names the level the
+ * owners came from so the interface can say so; null means nobody has said.
+ */
+export function effectiveOwners(task,project,goal){
+  if(task?.owners?.length)return {owners:task.owners,from:'task'};
+  if(project?.owners?.length)return {owners:project.owners,from:'project'};
+  if(goal?.owners?.length)return {owners:goal.owners,from:'goal'};
+  return {owners:[],from:null};
+}
+/** "Muse + Ahmed", or null when nobody is named. */
+export function ownersLabel(owners){
+  const names=(owners??[]).map(o=>o?.name).filter(Boolean);
+  if(!names.length)return null;
+  return names.length===1?names[0]:`${names.slice(0,-1).join(', ')} + ${names[names.length-1]}`;
+}
+/** Where an inherited owner line came from, in words the drawer can print. */
+export function ownersSourceLabel(from,project,goal){
+  if(from==='project')return project?.name?`from ${project.name}`:'from the project';
+  if(from==='goal')return goal?.title?`from ${goal.title}`:'from the goal';
+  return null;
+}
+
 export function oversightLabel(o){return o?OVERSIGHT_LABEL[o]??o:'';}
 export function turnLabel(x){return TURN_LABEL[x]??x;}
 /**
@@ -350,13 +376,13 @@ export function isStale(t,p,settings,now=new Date()){
 // What the actor mark reads. A new schema field must be classified here or
 // in MARK_IGNORED, and `tests/actor-card.test.mjs` fails until it is — the
 // guard against a badge that silently stops updating when a field is added.
-export const MARK_TASK_FIELDS=['actor','oversight','gate','verification','turnOverride','agentName','status','title','projectId'];
-export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','waitingReason','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer'];
-export const MARK_PROJECT_FIELDS=['id','name','actor','oversight','agentName'];
-export const MARK_IGNORED_PROJECT=['description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence'];
+export const MARK_TASK_FIELDS=['actor','oversight','gate','verification','turnOverride','agentName','status','title','projectId','owners'];
+export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','waitingReason','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer','fieldWriters'];
+export const MARK_PROJECT_FIELDS=['id','name','actor','oversight','agentName','owners'];
+export const MARK_IGNORED_PROJECT=['description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence','fieldWriters'];
 /** A compact signature of everything the mark renders from. */
 export function actorSignature(t,p){
-  return [t.actor??'',t.oversight??'',t.gate??'',t.verification??'',t.turnOverride??'',t.agentName??'',t.status??'',t.title??'',t.projectId??'',p?.id??'',p?.name??'',p?.actor??'',p?.oversight??'',p?.agentName??''].join('\u0000');
+  return [t.actor??'',t.oversight??'',t.gate??'',t.verification??'',t.turnOverride??'',t.agentName??'',t.status??'',t.title??'',t.projectId??'',ownersLabel(t.owners)??'',p?.id??'',p?.name??'',p?.actor??'',p?.oversight??'',p?.agentName??'',ownersLabel(p?.owners)??''].join('\u0000');
 }
 /** The timestamp staleness was measured from, and whether an agent set it. */
 export function lastActivity(t){return t.agentActivityAt?{at:t.agentActivityAt,byAgent:true}:{at:t.updatedAt,byAgent:false};}
