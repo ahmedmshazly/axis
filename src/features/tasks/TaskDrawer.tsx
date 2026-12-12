@@ -227,6 +227,7 @@ export function TaskDrawer() {
                 owners={(t.owners ?? null) as Owner[] | null}
                 inherited={owned.from && owned.from !== 'task' ? (owned.owners as Owner[]) : []}
                 inheritedFrom={ownerSource}
+                fallbackFrom={p?.owners?.length ? `from ${p.name}` : effectiveGoal?.owners?.length ? `from ${effectiveGoal.title}` : null}
                 onChange={(next) =>
                   patch(
                     { owners: next },

@@ -104,6 +104,19 @@ export function ProjectPage() {
   // + a Remove link action — never a blank row, never a crash.
   const projectGoal = p.goalId != null ? (data.goals || []).find((g) => g.id === p.goalId) ?? null : null;
   const projectGoalOwners = ((projectGoal?.owners ?? []) as Owner[]);
+  // The cascade, in numbers, before he clicks: naming an owner on a project
+  // silently changes every task under it that has none, and a silent cascade
+  // is the same defect as a silent overwrite.
+  const projectTasks = data.tasks.filter((t) => t.projectId === p.id && !t.archivedAt);
+  const unownedTaskCount = projectTasks.filter((t) => !(t.owners ?? []).length).length;
+  const taskWord = `${unownedTaskCount} ${unownedTaskCount === 1 ? 'task' : 'tasks'}`;
+  const ownerCascadeNote = (p.owners ?? []).length
+    ? unownedTaskCount
+      ? `Its owners cover the ${taskWord} under it that have none of their own. Remove the last owner and those go back to Unassigned.`
+      : 'Every task under this project has owners of its own, so nothing below changes.'
+    : unownedTaskCount
+      ? `Naming an owner here covers the ${taskWord} under it that have none of their own.`
+      : 'Every task under this project already has owners of its own, so nothing below would change.';
   const projectGoalDangling = p.goalId != null && projectGoal == null;
 
   const rows = (section: Section | null, sectionIndex = 0) => {
@@ -263,9 +276,17 @@ export function ProjectPage() {
           owners={(p.owners ?? null) as Owner[] | null}
           inherited={projectGoalOwners}
           inheritedFrom={projectGoal ? `from ${projectGoal.title}` : null}
+          fallbackFrom={projectGoalOwners.length ? `from ${projectGoal?.title ?? 'its goal'}` : null}
           emptyNote="Nobody is named yet. Its goal's owners cover it, and its tasks inherit from here."
+          note={ownerCascadeNote}
           onChange={(next) =>
-            patchProject(p.id, { owners: next }, next ? `Project owners updated: ${ownersLabel(next) ?? 'none'}` : 'Project owners cleared, so it follows its goal again')
+            patchProject(
+              p.id,
+              { owners: next },
+              next
+                ? `Project owners updated: ${ownersLabel(next) ?? 'none'}${unownedTaskCount ? `, covering ${unownedTaskCount} tasks under it that had none` : ''}`
+                : `Project owners cleared${unownedTaskCount ? `, so ${unownedTaskCount} tasks under it go back to Unassigned` : ', so it follows its goal again'}`,
+            )
           }
         />
       </section>

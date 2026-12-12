@@ -241,6 +241,7 @@
   font-size: 12px;
 }
 .owner-error { flex-basis: 100%; }
+.owner-hint { flex-basis: 100%; font-size: 11.5px; line-height: 1.4; }
 
 /* The owners line on the card: its own line under the meta row, full width,
    wrapping rather than truncating. A card one line taller is cheaper than an

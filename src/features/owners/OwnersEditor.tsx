@@ -23,10 +23,14 @@ interface OwnersEditorProps {
   inherited?: Owner[];
   /** Where the inherited names come from, in the drawer's words. */
   inheritedFrom?: string | null;
+  /** Where it would fall back to if its own owners were removed. */
+  fallbackFrom?: string | null;
   /** `null` clears the entity's own owners so it inherits again. */
   onChange: (next: Owner[] | null) => void;
   label?: string;
   emptyNote?: string;
+  /** What this control changes beyond this one thing, said before he clicks. */
+  note?: string;
   disabled?: boolean;
 }
 
@@ -36,7 +40,7 @@ const REASON_TEXT: Record<string, string> = {
   full: 'Eight owners is the limit for one thing.',
 };
 
-export function OwnersEditor({ owners, inherited = [], inheritedFrom = null, onChange, label = 'OWNED BY', emptyNote, disabled = false }: OwnersEditorProps) {
+export function OwnersEditor({ owners, inherited = [], inheritedFrom = null, fallbackFrom = null, onChange, label = 'OWNED BY', emptyNote, note, disabled = false }: OwnersEditorProps) {
   const own = owners ?? [];
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'person' | 'agent'>('person');
@@ -113,6 +117,17 @@ export function OwnersEditor({ owners, inherited = [], inheritedFrom = null, onC
           {error}
         </span>
       ) : null}
+      {/* Removing the last name does not leave a blank: the entity inherits
+          again and a different name appears on its card. Said before he clicks,
+          because a button that swaps one name for another reads as broken. */}
+      {own.length === 1 ? (
+        <span className="owner-hint muted">
+          {(fallbackFrom ?? inheritedFrom)
+            ? `Remove the last one and this goes back to its owners ${fallbackFrom ?? inheritedFrom}.`
+            : 'Remove the last one and this has no owner again.'}
+        </span>
+      ) : null}
+      {note ? <span className="owner-hint muted">{note}</span> : null}
     </div>
   );
 }

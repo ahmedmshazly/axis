@@ -35,6 +35,8 @@ test('the drawer adds and removes an owner, and the card follows', async ({ page
   await row.getByRole('button', { name: 'Add owner' }).click();
   await expect(row.locator('.owner-chip')).toHaveCount(1);
   await expect(row.locator('.owner-chip')).toContainText('Ahmed');
+  // With one owner left, the button says what it will do before he presses it.
+  await expect(row).toContainText('Remove the last one and this goes back to its owners from Lenu.');
   await expect(row).not.toContainText('inherited from Lenu');
 
   await page.getByRole('button', { name: 'Close' }).first().click();
@@ -70,9 +72,13 @@ test('the project page names an owner, and the tasks underneath inherit it', asy
   await open(page, '/projects/p1');
   const section = page.getByRole('region', { name: 'Who owns this project' });
   await expect(section.locator('.owner-chip')).toContainText('Muse');
+  // The cascade is said in numbers before he clicks: a silent cascade is the
+  // same defect as a silent overwrite.
+  await expect(section).toContainText('Its owners cover the 1 task under it that have none of their own.');
   await section.getByLabel('New owner name').fill('Ahmed');
   await section.getByRole('button', { name: 'Add owner' }).click();
   await expect(section.locator('.owner-chip')).toHaveCount(2);
+  await expect(section).toContainText('Remove the last owner and those go back to Unassigned.');
   await page.goto('/board');
   const card = page.locator('.task-card').filter({ hasText: 'Rename the pricing page' });
   await expect(card.locator('.card-owners')).toContainText('Muse + Ahmed');

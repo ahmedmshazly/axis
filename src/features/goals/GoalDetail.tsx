@@ -1036,6 +1036,16 @@ export function GoalDetail() {
     );
   }
 
+  // What naming an owner here would actually reach: the projects under this
+  // goal and the tasks under those that have no owners of their own.
+  const goalProjects = (data.projects || []).filter((pr) => pr.goalId === goal.id);
+  const goalProjectIds = new Set(goalProjects.map((pr) => pr.id));
+  const goalUnownedTasks = (data.tasks || []).filter(
+    (t) => !t.archivedAt && t.projectId && goalProjectIds.has(t.projectId) && !(t.owners ?? []).length,
+  ).length;
+  const goalOwnerNote = goalProjects.length
+    ? `Naming an owner here reaches ${goalProjects.length} ${goalProjects.length === 1 ? 'project' : 'projects'} under it${goalUnownedTasks ? `, and covers ${goalUnownedTasks} tasks below them that have none of their own` : ''}.`
+    : 'No projects sit under this goal yet, so naming an owner here changes nothing below it.';
   const isSubgoal = goal.parentId != null;
   const target = targetState(goal);
   const targetPassed = target.state === 'passed' && (goal.lifecycle === 'active' || goal.lifecycle === 'paused');
@@ -1239,6 +1249,7 @@ export function GoalDetail() {
         <OwnersEditor
           owners={(goal.owners ?? null) as Owner[] | null}
           emptyNote="Nobody is named yet. Projects and tasks under this goal inherit it once someone is."
+          note={goalOwnerNote}
           onChange={(next) =>
             commit(
               (w) => ({
