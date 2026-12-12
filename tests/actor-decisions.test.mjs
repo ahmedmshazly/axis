@@ -79,3 +79,32 @@ test('one task yields one row, not four', () => {
   assert.equal(rows.length, 1);
   assert.equal(rows[0].kind, 'check');
 });
+
+test('a task parked on his decision queues up, whoever owns it', () => {
+  // The live defect: 29 tasks waited on his answer, the queue read 0, because a
+  // row only qualified if an agent owned it or a gate was outstanding. The
+  // selector is the turn (his move) plus the reason the task gives.
+  const mine = task({
+    id: 'd1', title: 'Name the account', projectId: 'p', status: 'waiting',
+    actor: 'me', owners: [{ kind: 'person', name: 'Ahmed' }],
+    waitingReason: 'Ahmed: he has to name the account before anything else moves.',
+  });
+  const rows = decisionsFor([mine], projects);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].kind, 'question');
+  assert.deepEqual(rows[0].options, ['Decided', 'Not yet']);
+  assert.match(rows[0].question, /name the account/);
+
+  // The same task answered is no longer a decision.
+  assert.equal(decisionsFor([{ ...mine, decisionAnswer: 'Decided' }], projects).length, 0);
+  // A task that is not waiting on him is not in the queue: same reason, but the
+  // move is the agent's.
+  const notMine = { ...mine, id: 'd2', status: 'todo' };
+  assert.equal(decisionsFor([notMine], projects).length, 0);
+  // Waiting with no reason at all still queues, asking the title instead.
+  const bare = { ...mine, id: 'd4', waitingReason: '' };
+  assert.equal(decisionsFor([bare], projects)[0].question, bare.title);
+  // An agent's move is not his decision.
+  const agent = { ...mine, id: 'd3', actor: 'agent', owners: [{ kind: 'agent', name: 'Muse' }] };
+  assert.equal(decisionsFor([agent], projects).length, 0);
+});

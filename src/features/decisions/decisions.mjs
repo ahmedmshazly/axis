@@ -16,6 +16,7 @@ import { effectiveActor, gateOutstanding, isAgentOwnedActor, toCheck, turnOf } f
  * @returns {Decision[]}
  */
 export function decisionsFor(tasks, projects) {
+  /** @type {Decision[]} */
   const out = [];
   for (const t of tasks) {
     if (t.archivedAt || t.inbox) continue;
@@ -49,6 +50,27 @@ export function decisionsFor(tasks, projects) {
     }
     if (agentOwned && t.decisionOptions?.length && t.decisionAnswer == null) {
       out.push({ task: t, project: p, kind: 'question', question: t.title, options: t.decisionOptions, since: t.updatedAt });
+      continue;
+    }
+    // A task parked because HE has to decide is a decision, not a status. Until
+    // now only agent work could queue, so 29 tasks waiting on his answer showed
+    // as 0 while their titles said "decision". The selector is the turn, the
+    // same rule the badge uses, plus the reason the task gives for waiting: the
+    // reason IS the question, in the words whoever parked it wrote.
+    //
+    // No keyword matching on purpose. The live reasons read "he has to name the
+    // account" and "it commits him to a price"; a word list would catch some,
+    // miss others, and a miss here looks exactly like "you have nothing to
+    // decide", which is the silent-loss shape this queue exists to prevent.
+    if (turnOf(t, p) === 'me' && t.status === 'waiting' && t.decisionAnswer == null) {
+      out.push({
+        task: t,
+        project: p,
+        kind: 'question',
+        question: (t.waitingReason || '').trim() || t.title,
+        options: t.decisionOptions?.length ? t.decisionOptions : ['Decided', 'Not yet'],
+        since: t.updatedAt,
+      });
     }
   }
   // Oldest first: the thing that has been waiting longest is the thing most
