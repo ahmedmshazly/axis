@@ -12,6 +12,7 @@ const NAMES = {
   inbox: 'Inbox',
   focus: 'Focus',
   projects: 'Projects',
+  goals: 'Goals',
   archive: 'Archive',
   settings: 'Settings',
   account: 'Account',
@@ -21,13 +22,22 @@ const NAMES = {
 
 const BRAND = 'axis.';
 
-export function routeTitle(pathname, projects) {
+export function routeTitle(pathname, projects, goals) {
   const parts = String(pathname || '/').split('/').filter(Boolean);
   const first = parts[0] || 'board';
   if (first === 'projects' && parts[1]) {
     const list = Array.isArray(projects) ? projects : [];
     const project = list.find((p) => p && p.id === parts[1]);
     const name = project && project.name ? project.name : 'Project';
+    return `${name} · ${BRAND}`;
+  }
+  // Slice 5.3: the goal detail route names the goal itself, like the
+  // project route does. An unknown id falls back to 'Goal', never the
+  // board title.
+  if (first === 'goals' && parts[1]) {
+    const list = Array.isArray(goals) ? goals : [];
+    const goal = list.find((g) => g && g.id === parts[1]);
+    const name = goal && goal.title ? goal.title : 'Goal';
     return `${name} · ${BRAND}`;
   }
   return `${NAMES[first] || NAMES.board} · ${BRAND}`;
