@@ -116,6 +116,41 @@ function stripLocallyDeletedGoalRefs(target, deletedGoalIds, deletedMilestoneIds
   };
 }
 
+// Field-level merge for same-entity concurrent edits.
+//
+// The retry sends this session's own delta, which carries whole entities. That
+// was enough to protect entities this session never touched, but not fields:
+// when the other writer set `waitingReason` on a task while this session set
+// `description` on the same task, our upsert carried our stale copy of
+// `waitingReason` and reverted theirs — silently, with nothing to see. The
+// sync lane reproduced it as waiting reasons missing on tasks whose
+// descriptions saved, on the same task, in the same batch.
+//
+// So an upsert is rebuilt from the FRESH entity with only the fields this
+// session actually changed written over it. Fields the other writer changed
+// and we did not keep their value; a field both of us changed stays
+// last-writer-wins (ours), which is the documented contract and is reported as
+// a collision. A whole-value field such as `checklist` or `links` is one
+// field: whoever changed it last owns the list.
+function changedFields(baseEntity, ourEntity) {
+  const out = {};
+  if (!baseEntity) return { ...ourEntity }; // we created it: all of it is ours
+  for (const [key, value] of Object.entries(ourEntity)) {
+    if (canonical(baseEntity[key]) !== canonical(value)) out[key] = value;
+  }
+  return out;
+}
+
+function mergeChangedFields(baseList, freshList, deltaList) {
+  const baseById = new Map((baseList || []).map((e) => [e.id, e]));
+  const freshById = new Map((freshList || []).map((e) => [e.id, e]));
+  return (deltaList || []).map((entity) => {
+    const theirs = freshById.get(entity.id);
+    if (!theirs) return entity;
+    return { ...theirs, ...changedFields(baseById.get(entity.id), entity) };
+  });
+}
+
 // Rebase this session's pending workspace onto the fresh server doc.
 // Returns:
 // - `delta`: send this PATCH against the fresh revision (never a PUT of
@@ -130,11 +165,20 @@ function stripLocallyDeletedGoalRefs(target, deletedGoalIds, deletedMilestoneIds
 export function rebaseOntoFresh(lastSynced, pending, fresh) {
   const repaired = repairRebasedGoalLinks(pending, fresh, lastSynced);
   const localDelta = diffWorkspaces(lastSynced, repaired.workspace);
-  const target = applyDelta(fresh, localDelta);
+  // Same-entity concurrent edits are merged per field, not per entity, so the
+  // other writer's fields survive our retry (see mergeChangedFields).
+  const mergedDelta = {
+    ...localDelta,
+    upsertTasks: mergeChangedFields(lastSynced.tasks, fresh.tasks, localDelta.upsertTasks),
+    upsertProjects: mergeChangedFields(lastSynced.projects, fresh.projects, localDelta.upsertProjects),
+    upsertGoals: mergeChangedFields(lastSynced.goals, fresh.goals, localDelta.upsertGoals),
+    upsertMilestones: mergeChangedFields(lastSynced.milestones, fresh.milestones, localDelta.upsertMilestones),
+  };
+  const target = applyDelta(fresh, mergedDelta);
   const stripped = stripLocallyDeletedGoalRefs(
     target,
-    new Set(localDelta.deleteGoalIds),
-    new Set(localDelta.deleteMilestoneIds),
+    new Set(mergedDelta.deleteGoalIds),
+    new Set(mergedDelta.deleteMilestoneIds),
   );
   const syncedWorkspace = stripped.workspace;
   // Diffing fresh → syncedWorkspace yields exactly localDelta plus the
@@ -157,17 +201,36 @@ export function rebaseOntoFresh(lastSynced, pending, fresh) {
 // A delete on either side is not counted here: a deletion that wins already
 // has its own notice, and a deletion that loses is not a version to restore.
 export function sameEntityCollisions(lastSynced, delta, fresh) {
-  const changedByOther = (beforeList, afterList, id) => {
-    const after = (afterList || []).find((e) => e.id === id);
-    if (!after) return false;
-    const before = (beforeList || []).find((e) => e.id === id);
-    if (!before) return true;
-    return canonical(before) !== canonical(after);
+  // A collision is now a FIELD collision, not an entity one. The retry merges
+  // per field (mergeChangedFields), so when the other writer changed
+  // `waitingReason` and we changed `description` on the same task, nothing of
+  // theirs was replaced and there is nothing to warn about. Warning anyway
+  // would tell the user to reload a copy back over work that is already
+  // merged, which is its own kind of damage. Only a field both sides changed
+  // is a real collision, and that one is still last-writer-wins (ours).
+  const fieldsChanged = (before, after) => {
+    const out = new Set();
+    if (!after) return out;
+    if (!before) {
+      for (const k of Object.keys(after)) out.add(k);
+      return out;
+    }
+    for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (canonical(before[k]) !== canonical(after[k])) out.add(k);
+    }
+    return out;
   };
   const out = [];
   const scan = (kind, deltaKey, listKey) => {
-    for (const e of delta[deltaKey] || []) {
-      if (changedByOther(lastSynced[listKey], fresh[listKey], e.id)) out.push({ kind, id: e.id });
+    const baseById = new Map((lastSynced[listKey] || []).map((e) => [e.id, e]));
+    const freshById = new Map((fresh[listKey] || []).map((e) => [e.id, e]));
+    for (const entity of delta[deltaKey] || []) {
+      const theirs = freshById.get(entity.id);
+      if (!theirs) continue; // we created it, or they deleted it
+      const theirFields = fieldsChanged(baseById.get(entity.id), theirs);
+      if (theirFields.size === 0) continue;
+      const ourFields = fieldsChanged(theirs, entity);
+      if ([...ourFields].some((k) => theirFields.has(k))) out.push({ kind, id: entity.id });
     }
   };
   scan('task', 'upsertTasks', 'tasks');

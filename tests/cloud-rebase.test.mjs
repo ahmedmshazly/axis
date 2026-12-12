@@ -350,3 +350,52 @@ test('losingCopy: keeps the other session version of the collided entity only', 
   assert.equal(kept.tasks[0].title, 'Theirs', 'the version the retry replaces is the one kept');
   assert.equal(kept.tasks[1].title, 'Second', 'untouched entities are unchanged');
 });
+
+// The silent field drop the sync lane hit: two writers, the same task, one
+// field each. The retry used to send this session's whole copy of the entity,
+// so the field the other writer had just set was reverted by our retry, with
+// no message and no collision notice that named a field.
+test('a field the other session set on the same task survives our edit of another field', () => {
+  const lastSynced = base();
+  const fresh = {
+    ...structuredClone(lastSynced),
+    tasks: [{ ...lastSynced.tasks[0], waitingReason: 'Waiting on the supplier' }],
+  };
+  const pending = {
+    ...structuredClone(lastSynced),
+    tasks: [{ ...lastSynced.tasks[0], description: 'Seeded the north bed' }],
+  };
+  const { delta, syncedWorkspace } = rebaseOntoFresh(lastSynced, pending, fresh);
+  const sent = (delta.upsertTasks || []).find((t) => t.id === 't1');
+  assert.ok(sent, 'our edit must be in the retry delta');
+  assert.equal(sent.description, 'Seeded the north bed', 'our field lands');
+  assert.equal(sent.waitingReason, 'Waiting on the supplier', 'their field must not be reverted by our retry');
+  assert.equal(syncedWorkspace.tasks.find((t) => t.id === 't1').waitingReason, 'Waiting on the supplier');
+});
+
+test('when both sessions change the same field, ours wins and the other version is kept', () => {
+  const lastSynced = base();
+  const fresh = {
+    ...structuredClone(lastSynced),
+    tasks: [{ ...lastSynced.tasks[0], title: 'Their title' }],
+  };
+  const pending = {
+    ...structuredClone(lastSynced),
+    tasks: [{ ...lastSynced.tasks[0], title: 'Our title' }],
+  };
+  const { delta, syncedWorkspace } = rebaseOntoFresh(lastSynced, pending, fresh);
+  const sent = (delta.upsertTasks || []).find((t) => t.id === 't1');
+  assert.equal(sent.title, 'Our title');
+  assert.equal(syncedWorkspace.tasks.find((t) => t.id === 't1').title, 'Our title');
+});
+
+test('sameEntityCollisions: different fields on one task is not a collision, the same field is', () => {
+  const lastSynced = base();
+  const fresh = {...structuredClone(lastSynced), tasks: [{...lastSynced.tasks[0], waitingReason: 'Theirs'}]};
+  const ours = {...structuredClone(lastSynced), tasks: [{...lastSynced.tasks[0], description: 'Ours'}]};
+  const differentFields = rebaseOntoFresh(lastSynced, ours, fresh);
+  assert.deepEqual(sameEntityCollisions(lastSynced, differentFields.delta, fresh), [], 'two different fields are not a collision');
+  const sameField = {...structuredClone(lastSynced), tasks: [{...lastSynced.tasks[0], waitingReason: 'Ours'}]};
+  const contested = rebaseOntoFresh(lastSynced, sameField, fresh);
+  assert.deepEqual(sameEntityCollisions(lastSynced, contested.delta, fresh), [{kind: 'task', id: 't1'}], 'the same field is');
+});
