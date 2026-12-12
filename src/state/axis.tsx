@@ -21,7 +21,7 @@ export type SaveFailure = {
   actionLabel: string;
 };
 import { useNavigate } from 'react-router-dom';
-import { activeProjectCount, activeTaskCount, applyDoneAgePolicy, canCreateProject, canCreateTask, completeTask, deleteProject, deleteTask, dueGroups, emptyWorkspace, fixtureWorkspace, moveSection as moveSectionDomain, moveTask, normalizeWorkspace, pickRestorableCopy, planCaps, project as makeProject, removeSection, setQuadrant as setQuadrantDomain, stamp, task as makeTask, today, turnLabel, validateWorkspace } from '../domain.mjs';
+import { activeProjectCount, activeTaskCount, stampFieldWriters, applyDoneAgePolicy, canCreateProject, canCreateTask, completeTask, deleteProject, deleteTask, dueGroups, emptyWorkspace, fixtureWorkspace, moveSection as moveSectionDomain, moveTask, normalizeWorkspace, pickRestorableCopy, planCaps, project as makeProject, removeSection, setQuadrant as setQuadrantDomain, stamp, task as makeTask, today, turnLabel, validateWorkspace } from '../domain.mjs';
 // Slice 5.2 (§6.5): the provider needs the goal-link repair helpers on
 // the save path (commit and load), so the pure goals module is imported
 // here. Only the pure functions enter the entry chunk — the Goals UI
@@ -520,6 +520,26 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     [remote],
   );
 
+  const stampWriters = useCallback((prev: Workspace, next: Workspace): Workspace => {
+    const who = dataRef.current?.settings?.writerName || 'you';
+    const at = new Date().toISOString();
+    const byId = <T extends { id: string; fieldWriters?: Record<string, { who: string; at: string }> | null }>(list: T[] | undefined, before: T[] | undefined) => {
+      const old = new Map((before ?? []).map((x) => [x.id, x]));
+      return (list ?? []).map((x) => {
+        const p = old.get(x.id);
+        if (!p) return x;
+        const fw = stampFieldWriters(p, x, who, at);
+        return fw === (x.fieldWriters ?? null) ? x : { ...x, fieldWriters: fw };
+      });
+    };
+    return {
+      ...next,
+      tasks: byId(next.tasks, prev.tasks),
+      projects: byId(next.projects, prev.projects),
+      goals: byId(next.goals, prev.goals),
+    };
+  }, []);
+
   const commit = useCallback(
     (updater: Workspace | ((w: Workspace) => Workspace), message: string | null = '', undo = false): boolean => {
       // Slice 18 (D-48): the Slice 10/17 save hold is retired — an edit
@@ -529,7 +549,11 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       // pending. Try again shortly." and kept the draft; the queue option
       // is what the Slice 17 acceptance allows.)
       const before = dataRef.current;
-      const next = typeof updater === 'function' ? updater(before) : updater;
+      const raw = typeof updater === 'function' ? updater(before) : updater;
+      // Every save stamps the fields it changed with who changed them, so a
+      // field the other writer touched shows their name instead of looking like
+      // his own work (docs/OWNERSHIP.md, the writer map).
+      const next = stampWriters(before, raw);
       // Slice 5.2 (§6.5): repair-then-commit. When validation fails ONLY
       // because of dangling task/project goal links, strip those links
       // and retry once. Goal-parent and milestone-owner links are never

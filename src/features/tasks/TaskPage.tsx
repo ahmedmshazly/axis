@@ -6,7 +6,7 @@
 // control only appears when he clicks the fact.
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { GATES, OVERSIGHTS, STATUSES, effectiveActor, effectiveOwners, effectiveOversight, gateOutstanding, isOverdue, lastActivity, ownersLabel, ownersSourceLabel, planDateOf, quadrant, today, turnLabel, turnOf } from '../../domain.mjs';
+import { GATES, OVERSIGHTS, STATUSES, fieldWriterLabel, effectiveActor, effectiveOwners, effectiveOversight, gateOutstanding, isOverdue, lastActivity, ownersLabel, ownersSourceLabel, planDateOf, quadrant, today, turnLabel, turnOf } from '../../domain.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Button, DatePicker, Select, TextArea, TextInput } from '../../components/ui/index.js';
 import { OwnersEditor, type Owner } from '../owners/OwnersEditor.js';
@@ -16,7 +16,7 @@ import type { Task } from '../../schema.js';
 const PAIRS = (list: string[][]) => list.map(([v, l]) => [v, l] as readonly [string, string]);
 
 /** A fact on the page: read as words, edited only when he clicks it. */
-function Fact({ label, children, onEdit, editLabel }: { label: string; children: React.ReactNode; onEdit?: () => void; editLabel?: string }) {
+function Fact({ label, children, onEdit, editLabel, by }: { label: string; children: React.ReactNode; onEdit?: () => void; editLabel?: string; by?: string | null }) {
   return (
     <div className="fact">
       <span className="fact-label">{label}</span>
@@ -27,6 +27,7 @@ function Fact({ label, children, onEdit, editLabel }: { label: string; children:
       ) : (
         <span className="fact-value">{children}</span>
       )}
+      {by ? <span className="fact-by">{`last written by ${by}`}</span> : null}
     </div>
   );
 }
@@ -160,13 +161,13 @@ export function TaskPage() {
           {turnLabel(turn)}
           {waiting ? <span className="fact-note">{waiting}</span> : null}
         </Fact>
-        <Fact label="Status" onEdit={() => setEditing('status')}>
+        <Fact label="Status" onEdit={() => setEditing('status')} by={fieldWriterLabel(t, 'status')}>
           {t.status}
         </Fact>
         {editing === 'status' ? (
           <Select value={t.status} onChange={(v) => { move(t.id, v as Task['status']); setEditing(null); }} options={STATUSES} aria-label="Task status" />
         ) : null}
-        <Fact label="Oversight" onEdit={() => setEditing('oversight')}>
+        <Fact label="Oversight" onEdit={() => setEditing('oversight')} by={fieldWriterLabel(t, 'oversight')}>
           {oversight ? OVERSIGHTS.find(([v]) => v === oversight)?.[1] ?? oversight : actor === 'me' ? 'None, because no agent runs this' : 'Not set'}
         </Fact>
         {editing === 'oversight' ? (
@@ -177,7 +178,7 @@ export function TaskPage() {
             aria-label="Oversight"
           />
         ) : null}
-        <Fact label="Gate" onEdit={() => setEditing('gate')}>
+        <Fact label="Gate" onEdit={() => setEditing('gate')} by={fieldWriterLabel(t, 'gate')}>
           {t.gate ? GATES.find(([v]) => v === t.gate)?.[1] ?? t.gate : 'No gate: nothing stops an agent here'}
           {gateOutstanding(t, p) ? <span className="fact-note">Waiting on you to pass it</span> : null}
         </Fact>
@@ -190,7 +191,7 @@ export function TaskPage() {
           />
         ) : null}
         <Fact label="Ranks">{q === 'none' ? 'Not ranked yet' : labelQ(q)}</Fact>
-        <Fact label="Expected" onEdit={() => setEditing('expected')}>
+        <Fact label="Expected" onEdit={() => setEditing('expected')} by={fieldWriterLabel(t, 'expectedDate')}>
           {planDateOf(t) || 'No date in the plan yet'}
         </Fact>
         {editing === 'expected' ? (
@@ -200,7 +201,7 @@ export function TaskPage() {
             aria-label="Expected date"
           />
         ) : null}
-        <Fact label="Deadline" onEdit={() => setEditing('deadline')}>
+        <Fact label="Deadline" onEdit={() => setEditing('deadline')} by={fieldWriterLabel(t, 'deadline')}>
           {t.deadline ? `${t.deadline}${isOverdue(t, today()) ? ' · overdue' : ''}` : 'No deadline. This is a plan date, not a promise'}
         </Fact>
         {editing === 'deadline' ? (

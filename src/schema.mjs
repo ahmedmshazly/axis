@@ -195,6 +195,9 @@ export const SettingsSchema = z.object({
   // one global staleness threshold (Q3).
   actorModel: ActorModelSchema.optional(),
   staleAfterHours: z.number().int().min(1).max(720).optional(),
+  // Who this browser's saves are stamped as, for the per-field writer map.
+  // Free text like `agentName`; absent means the map says "you".
+  writerName: z.string().trim().min(1).max(60).nullable().optional(),
 }).strict();
 
 export const WorkspaceSchema = z.object({

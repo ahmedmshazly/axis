@@ -319,6 +319,29 @@ export const OWNER_LIMIT=8;
  * the two that can make anything overdue. One function reads the deadline for
  * the filter, the card and the page, so no surface can invent its own rule.
  */
+/**
+ * Who last changed each field, and when (docs/OWNERSHIP.md). Written by whoever
+ * saves, so a field the other writer touched shows their name instead of
+ * silently looking like his own work. Names, not ids: the same reason owners
+ * carry names.
+ */
+export const WRITER_FIELDS=['title','description','status','owners','actor','oversight','gate','verification','due','expectedDate','startDate','deadline','projectId','goalId','important','urgent','pinned','waitingReason'];
+export function stampFieldWriters(prev,next,who,at){
+  if(!prev||!next||!who)return next?.fieldWriters??null;
+  const map={...(next.fieldWriters??{})};
+  let changed=false;
+  for(const f of WRITER_FIELDS){
+    const a=JSON.stringify(prev[f]??null), b=JSON.stringify(next[f]??null);
+    if(a!==b){map[f]={who,at};changed=true;}
+  }
+  return changed?map:(next.fieldWriters??null);
+}
+/** "last written by Muse, 12 Dec", or null when nothing recorded it. */
+export function fieldWriterLabel(entity,field){
+  const w=entity?.fieldWriters?.[field];
+  if(!w?.who)return null;
+  return `${w.who}, ${String(w.at??'').slice(0,10)}`;
+}
 export function dateOf(entity){return entity?.deadline??null;}
 export function planDateOf(entity){
   return entity?.expectedDate??entity?.due??entity?.target??entity?.targetDate??null;

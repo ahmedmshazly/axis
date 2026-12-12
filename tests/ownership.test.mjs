@@ -3,7 +3,7 @@
 // no owners of its own shows the ones above it rather than nothing.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {OWNER_LIMIT, addOwner, dateOf, effectiveOwners, effectivePlanDate, emptyWorkspace, goal, isLateAgainstPlan, isOverdue, ownersLabel, ownersSourceLabel, project, removeOwner, task, turnOf} from '../src/domain.mjs';
+import {OWNER_LIMIT, addOwner, dateOf, fieldWriterLabel, stampFieldWriters, effectiveOwners, effectivePlanDate, emptyWorkspace, goal, isLateAgainstPlan, isOverdue, ownersLabel, ownersSourceLabel, project, removeOwner, task, turnOf} from '../src/domain.mjs';
 import {validateWorkspace} from '../src/schema.mjs';
 
 const muse = {kind: 'agent', name: 'Muse'};
@@ -126,4 +126,19 @@ test('a typed date beats the rollup, and a computed one says so', () => {
   assert.deepEqual(effectivePlanDate({ expectedDate: null }, kids), { date: '2026-12-28', from: 'children', count: 2 }, 'finished work does not push the plan out');
   assert.deepEqual(effectivePlanDate({ expectedDate: '2026-12-10' }, kids), { date: '2026-12-10', from: 'own' });
   assert.deepEqual(effectivePlanDate({ expectedDate: null }, []), { date: null, from: null });
+});
+
+test('the writer map records who changed which field, and only the changed ones', () => {
+  const before = { title: 'A', status: 'todo', owners: null, fieldWriters: null };
+  const after = { title: 'A', status: 'progress', owners: [{ kind: 'agent', name: 'Muse' }], fieldWriters: null };
+  const map = stampFieldWriters(before, after, 'you', '2026-12-12T20:00:00.000Z');
+  assert.deepEqual(Object.keys(map).sort(), ['owners', 'status'], 'a field nobody touched carries no stamp');
+  assert.equal(map.status.who, 'you');
+  // The stamp survives the next save that touches something else.
+  const third = { ...after, title: 'B', fieldWriters: map };
+  const map2 = stampFieldWriters(after, third, 'Muse', '2026-12-12T21:00:00.000Z');
+  assert.equal(map2.title.who, 'Muse');
+  assert.equal(map2.status.who, 'you', 'the earlier writer keeps their credit on the field they changed');
+  assert.equal(fieldWriterLabel({ fieldWriters: map2 }, 'title'), 'Muse, 2026-12-12');
+  assert.equal(fieldWriterLabel({ fieldWriters: null }, 'title'), null, 'nothing recorded reads as unknown, not as a guess');
 });
