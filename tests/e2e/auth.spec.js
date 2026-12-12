@@ -348,8 +348,8 @@ async function signInVerified(page, store) {
 // survive a reload, a closed tab, and a browser restart, until explicit
 // sign-out. A fresh page in the same browser context is the tab-close /
 // reopen case: sessionStorage (browserSessionPersistence) does not carry
-// over to it, IndexedDB/local persistence (browserLocalPersistence) does.
-// This test fails on session persistence and passes on local persistence.
+// over to it, the default local hierarchy (IndexedDB/localStorage) does.
+// This test fails on session persistence and passes on the default.
 test('auth: session persists across reload and into a fresh tab (durable local persistence)', async ({ page, context }) => {
   const store = { workspace: mockedWorkspace(), revision: 1, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
   const errors = await signInVerified(page, store);
@@ -359,15 +359,21 @@ test('auth: session persists across reload and into a fresh tab (durable local p
   await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('heading', { name: 'Work with direction.' })).toHaveCount(0);
 
-  // Fresh tab in the same browser (tab closed and reopened / browser
-  // restarted): still signed in, no sign-in card.
+  // Tab closed, then a fresh tab in the same browser (reopen / browser
+  // restart): still signed in, no sign-in card. Closing page1 first
+  // means page2 can only pass from stored state, not live cross-tab
+  // sync with a still-open signed-in tab.
+  await page.close();
   const page2 = await context.newPage();
+  const errors2 = [];
+  page2.on('pageerror', (e) => errors2.push(String(e)));
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
   await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
   await expect(page2.getByRole('heading', { name: 'Work with direction.' })).toHaveCount(0);
   expect(errors).toEqual([]);
+  expect(errors2).toEqual([]);
 });
 
 test('auth: type 12 characters into the email field — all 12 present (§3.38)', async ({ page }) => {

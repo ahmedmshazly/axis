@@ -42,8 +42,6 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   signOut,
-  setPersistence,
-  browserLocalPersistence,
   updatePassword,
   verifyBeforeUpdateEmail,
 } from 'firebase/auth';
@@ -106,18 +104,24 @@ const RESEND_COOLDOWN_MS = 60_000;
 
 export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   if (Object.values(config).some((v) => !v)) throw Error('Missing Firebase client settings');
+  // Durable local persistence, deliberately the getAuth default (Ahmed,
+  // 2026-12-12: the session must "stay long time"): the login survives
+  // reloads, tab close, and browser restart, for days/weeks, until
+  // explicit sign-out, clearing site data, or token revocation. The
+  // default hierarchy is IndexedDB, then localStorage, then
+  // sessionStorage — first supported wins, and a session found in a
+  // secondary store is moved to the primary. Do NOT call setPersistence
+  // here: the previous browserSessionPersistence kept the session only
+  // in the current tab's sessionStorage, so a fresh tab / reopened
+  // browser landed back on the sign-in card; and pinning
+  // browserLocalPersistence would fight the hierarchy on every boot
+  // (moving the user between stores, which can sign out other tabs)
+  // and drop the fallback if localStorage is blocked. Firebase
+  // refreshes the ID token automatically from the stored refresh
+  // token; there is no fixed expiry while that token stays valid.
+  // Regression: tests/e2e/auth.spec.js "session persists across reload
+  // and into a fresh tab".
   const auth = getAuth(initializeApp(config));
-  // Durable local persistence (Ahmed, 2026-12-12: the session must "stay
-  // long time"): the login survives reloads, tab close, and browser
-  // restart, for days/weeks, until explicit sign-out, clearing site
-  // data, or token revocation. The previous browserSessionPersistence
-  // kept the session only in the current tab's sessionStorage, so a
-  // fresh tab / reopened browser landed back on the sign-in card.
-  // Firebase stores the refresh token in IndexedDB and refreshes the
-  // ID token automatically; there is no fixed expiry while the refresh
-  // token stays valid. Regression: tests/e2e/auth.spec.js "session
-  // persists across reload and into a fresh tab".
-  await setPersistence(auth, browserLocalPersistence);
 
   // The auth shell honours the stored theme (same key the app uses) so the
   // v2 logomark variant matches the shell's colours; dark is the default.
