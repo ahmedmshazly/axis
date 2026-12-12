@@ -71,6 +71,7 @@ function Shell() {
     goalRepair,
     repairGoalLinks,
     dismissGoalRepair,
+    signOut,
   } = useAxis();
   // The toast is fixed over the bottom of the window, and the footer is the one
   // piece of chrome that lives there. A fixed offset was a guess that held at
@@ -110,7 +111,12 @@ function Shell() {
     if (saveFailure.action === 'retry') retrySave();
     else if (saveFailure.action === 'reload') window.location.reload();
     else if (saveFailure.action === 'export') exportData();
-    else if (saveFailure.action === 'signin') window.location.assign('/');
+    // One click, not two: a 401 means the session is over, so the banner
+    // ends it here and the sign-in card is what the person sees next. It used
+    // to navigate to /, which booted the dead session and showed the
+    // "your sign-in ended" card first, costing a second click.
+    else if (saveFailure.action === 'signin') signOut?.();
+    else if (saveFailure.action === 'signout') signOut?.();
     else if (saveFailure.action === 'restore') restoreDraft();
     else dismissSaveFailure();
   };

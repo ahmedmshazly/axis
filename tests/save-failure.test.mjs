@@ -105,6 +105,13 @@ test('describeSaveFailure: every kind says the work is still here and offers one
       e.code = 'client-outdated';
       return e;
     })(),
+    // A suspended account is its own kind: telling someone to sign in again
+    // cannot fix it, so it must not collapse into the session copy.
+    (() => {
+      const e = httpError('This account has been suspended.', 403);
+      e.code = 'account-disabled';
+      return e;
+    })(),
     (() => {
       const e = new Error('quota');
       e.name = 'QuotaExceededError';
@@ -244,4 +251,17 @@ test('the draft banner says what happened, keeps the choice, and has no em dash'
   assert.ok(/dismiss/i.test(DRAFT_FAILURE.body), 'the body must say what dismissing does');
   assert.ok(!/\u2014/.test(DRAFT_FAILURE.title + DRAFT_FAILURE.body));
   assert.ok(!/persist|synchroni[sz]|quota|exception|payload|http \d/i.test(DRAFT_FAILURE.title + DRAFT_FAILURE.body));
+});
+
+test('describeSaveFailure: a suspended account is not a session that ended', () => {
+  const suspended = describeSaveFailure({ status: 403, code: 'account-disabled', message: 'This account has been suspended.' });
+  assert.equal(suspended.kind, 'suspended');
+  assert.equal(suspended.action, 'signout');
+  assert.equal(suspended.actionLabel, 'Sign out');
+  assert.match(suspended.body, /suspended/);
+  assert.match(suspended.body, /signing in again will not fix this/);
+  assert.doesNotMatch(suspended.body, /sign-in ended/i);
+  // A plain 403 with no code is still the session rule, not suspension.
+  assert.equal(describeSaveFailure({ status: 403, message: 'Forbidden' }).kind, 'session');
+  assert.equal(describeSaveFailure({ status: 401, message: 'Invalid or revoked session' }).kind, 'session');
 });

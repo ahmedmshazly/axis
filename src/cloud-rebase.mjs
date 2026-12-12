@@ -32,7 +32,7 @@
 // on its next rebase, when repairRebasedGoalLinks clears its link.
 // Symmetrically, a locally deleted milestone strips fresh task links
 // to it.
-import { applyDelta, diffWorkspaces } from './cloud-diff.mjs';
+import { applyDelta, canonical, diffWorkspaces } from './cloud-diff.mjs';
 import { repairRebasedGoalLinks } from './goals.mjs';
 
 // Strip goal references in `target` that dangle because this session
@@ -148,4 +148,47 @@ export function rebaseOntoFresh(lastSynced, pending, fresh) {
     repairedPending: repaired.workspace,
     repairs: [...repaired.repairs, ...stripped.repairs],
   };
+}
+
+// Same-entity collisions. The retry below is entity-level last-writer-wins
+// (the documented contract), so when the other session changed the SAME
+// entity this one changed, the other session's version is about to be
+// overwritten. This finds those entities so the losing version can be kept.
+// A delete on either side is not counted here: a deletion that wins already
+// has its own notice, and a deletion that loses is not a version to restore.
+export function sameEntityCollisions(lastSynced, delta, fresh) {
+  const changedByOther = (beforeList, afterList, id) => {
+    const after = (afterList || []).find((e) => e.id === id);
+    if (!after) return false;
+    const before = (beforeList || []).find((e) => e.id === id);
+    if (!before) return true;
+    return canonical(before) !== canonical(after);
+  };
+  const out = [];
+  const scan = (kind, deltaKey, listKey) => {
+    for (const e of delta[deltaKey] || []) {
+      if (changedByOther(lastSynced[listKey], fresh[listKey], e.id)) out.push({ kind, id: e.id });
+    }
+  };
+  scan('task', 'upsertTasks', 'tasks');
+  scan('project', 'upsertProjects', 'projects');
+  scan('goal', 'upsertGoals', 'goals');
+  scan('milestone', 'upsertMilestones', 'milestones');
+  return out;
+}
+
+// What the other session held for the collided entities: this session's
+// state (which wins) with each collided entity replaced by the version in
+// `fresh` (what the server held before this session's retry). This is the
+// copy that goes into the device draft, so the banner can offer it back.
+export function losingCopy(pending, fresh, collisions) {
+  const listKeyOf = { task: 'tasks', project: 'projects', goal: 'goals', milestone: 'milestones' };
+  const next = { ...pending };
+  for (const [kind, listKey] of Object.entries(listKeyOf)) {
+    const ids = new Set(collisions.filter((c) => c.kind === kind).map((c) => c.id));
+    if (!ids.size) continue;
+    const freshById = new Map((fresh[listKey] || []).map((e) => [e.id, e]));
+    next[listKey] = (pending[listKey] || []).map((e) => (ids.has(e.id) ? (freshById.get(e.id) ?? e) : e));
+  }
+  return next;
 }

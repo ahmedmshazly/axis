@@ -78,7 +78,7 @@ import { deltaEntityCount, diffWorkspaces, isEmptyDelta } from './cloud-diff.mjs
 // which reverted/resurrected the other session's edits and deletions.
 // This module is lazy-loaded in cloud mode only, so importing the pure
 // rebase module here costs zero board first-paint bytes.
-import { rebaseOntoFresh } from './cloud-rebase.mjs';
+import { losingCopy, rebaseOntoFresh, sameEntityCollisions } from './cloud-rebase.mjs';
 import { budgetNotice } from './workspace-doc.mjs';
 
 // A failed request keeps the server's own words for the console, and carries
@@ -285,6 +285,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     type SaveResult = {
       revision: number;
       notice?: { message: string };
+      // A same-entity collision kept the replaced version on this device.
+      // The success path must not clear that copy just because the retry
+      // landed: the copy IS the point.
+      keepDraft?: boolean;
       repairs?: GoalRepairEntry[];
       syncedWorkspace?: Workspace;
       rebaseBase?: Workspace;
@@ -341,6 +345,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     // reload (Slice 5.2, contracts §9.2.2).
     type BatchResult = {
       revision: number;
+      keepDraft?: boolean;
       repairNotice?: string;
       repairs?: GoalRepairEntry[];
       syncedWorkspace?: Workspace;
@@ -391,6 +396,26 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // rides back too, or the provider's next save would resurrect a
       // goal deleted elsewhere.
       const rebased = rebaseOntoFresh(lastSynced, pending, fresh.json.workspace);
+      // Same-entity collision: the other session changed an entity this one
+      // also changed, and the retry below overwrites its version. Keep that
+      // version in the device copy the save-failure path already uses, so it
+      // survives a reload and the existing banner offers it back. Last save
+      // still wins; the loser is kept, not silently dropped. No new screen.
+      const collisions = sameEntityCollisions(lastSynced, rebased.delta, fresh.json.workspace);
+      let collisionNotice: string | undefined;
+      // The draft is written by every save(), so it is normally present here;
+      // the losing copy is the more valuable one (the winner is on the
+      // server), so it replaces it.
+      let keptCollisionCopy = false;
+      if (collisions.length > 0) {
+        if (rememberDraft(losingCopy(pending, fresh.json.workspace, collisions))) {
+          keptCollisionCopy = true;
+          collisionNotice =
+            collisions.length === 1
+              ? 'Another tab changed the same item, so this save replaced it. A copy of their version is kept on this device: reload to put it back.'
+              : `Another tab changed ${collisions.length} of the same items, so this save replaced them. A copy of their versions is kept on this device: reload to put them back.`;
+        }
+      }
       const repairs = rebased.repairs.length > 0 ? rebased.repairs : undefined;
       let repairNotice: string | undefined;
       if (repairs) {
@@ -408,6 +433,9 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
             ? `Removed ${linkCount} broken goal link${linkCount === 1 ? '' : 's'}. The goal no longer exists.`
             : `Removed ${droppedCount} item${droppedCount === 1 ? '' : 's'} linked to a goal that no longer exists.`;
       }
+      // A collision notice is about work that was replaced, so it wins over
+      // the repair notice when both happen in one rebase.
+      if (collisionNotice) repairNotice = collisionNotice;
       pending = rebased.syncedWorkspace;
       lastSynced = fresh.json.workspace;
       lastRevision = fresh.json.revision;
@@ -415,10 +443,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // If the server already holds our changes (a lost response) the
       // delta is empty and there is nothing to resend — but the
       // provider still adopts the fresh state.
-      if (isEmptyDelta(rebased.delta)) return { revision: lastRevision, repairNotice, ...adoption };
+      if (isEmptyDelta(rebased.delta)) return { revision: lastRevision, repairNotice, keepDraft: keptCollisionCopy, ...adoption };
       try {
         const result = await sendBatch(rebased.delta, lastRevision, rebased.syncedWorkspace, true);
-        return { revision: result.revision, repairNotice, ...adoption };
+        return { revision: result.revision, repairNotice, keepDraft: keptCollisionCopy, ...adoption };
       } catch (e) {
         // The retry failed AFTER the rebase (second 409, 429, 500): the
         // repairs and the adoption state must still reach the provider,
@@ -457,7 +485,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         // longer the only place the change exists — but only if nothing
         // newer is still waiting. An eager draft written by a later save
         // must survive a success that does not include it.
-        if (isEmptyDelta(diffWorkspaces(lastSynced, pending))) clearDraft();
+        if (!result.keepDraft && isEmptyDelta(diffWorkspaces(lastSynced, pending))) clearDraft();
         resolveAll({ revision: result.revision, notice: result.repairNotice ? { message: result.repairNotice } : undefined, repairs: result.repairs, syncedWorkspace: result.syncedWorkspace, rebaseBase: result.rebaseBase });
         syncedListeners.forEach((fn) => fn());
         markFirstRunSeen();

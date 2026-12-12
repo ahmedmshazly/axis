@@ -310,3 +310,43 @@ test('F2: an invalid backup is refused whole and throws before anything is offer
   assert.throws(() => prepareWorkspaceImport({ schemaVersion: 2, tasks: 'nope' }));
   assert.throws(() => prepareWorkspaceImport(null));
 });
+
+// --- same-entity collisions (2026-12-12) ------------------------------------
+// Last save wins on the same entity, but the version it replaced must be
+// kept so the existing banner can offer it back.
+import { losingCopy, sameEntityCollisions } from '../src/cloud-rebase.mjs';
+
+const cTask = (id, title) => ({
+  id, title, description: '', projectId: null, sectionId: null, status: 'todo', important: null, urgent: null,
+  due: '', scheduled: '', checklist: [], links: [], waitingReason: '', inbox: false, pinned: false,
+  recurrence: null, order: 1024, createdAt: '2026-12-09T09:00:00Z', updatedAt: '2026-12-09T09:00:00Z',
+  completedAt: null, archivedAt: null, goalId: null, milestoneId: null, goalOptOut: false,
+});
+const cBase = () => ({ schemaVersion: 2, settings: { doneAgeDays: 30, remindersEnabled: false }, tasks: [cTask('t1', 'Original'), cTask('t2', 'Second')], projects: [], goals: [], milestones: [] });
+
+test('sameEntityCollisions: finds the entity both sessions changed, and only that one', () => {
+  const lastSynced = cBase();
+  const pending = { ...lastSynced, tasks: [cTask('t1', 'Mine'), lastSynced.tasks[1]] };
+  const delta = diffWorkspaces(lastSynced, pending);
+  // The other session changed t1 too; t2 is untouched by both.
+  const fresh = { ...lastSynced, tasks: [cTask('t1', 'Theirs'), lastSynced.tasks[1]] };
+  const found = sameEntityCollisions(lastSynced, delta, fresh);
+  assert.deepEqual(found, [{ kind: 'task', id: 't1' }]);
+});
+
+test('sameEntityCollisions: a different entity each is not a collision', () => {
+  const lastSynced = cBase();
+  const pending = { ...lastSynced, tasks: [cTask('t1', 'Mine'), lastSynced.tasks[1]] };
+  const delta = diffWorkspaces(lastSynced, pending);
+  const fresh = { ...lastSynced, tasks: [lastSynced.tasks[0], cTask('t2', 'Theirs')] };
+  assert.deepEqual(sameEntityCollisions(lastSynced, delta, fresh), []);
+});
+
+test('losingCopy: keeps the other session version of the collided entity only', () => {
+  const lastSynced = cBase();
+  const pending = { ...lastSynced, tasks: [cTask('t1', 'Mine'), lastSynced.tasks[1]] };
+  const fresh = { ...lastSynced, tasks: [cTask('t1', 'Theirs'), lastSynced.tasks[1]] };
+  const kept = losingCopy(pending, fresh, [{ kind: 'task', id: 't1' }]);
+  assert.equal(kept.tasks[0].title, 'Theirs', 'the version the retry replaces is the one kept');
+  assert.equal(kept.tasks[1].title, 'Second', 'untouched entities are unchanged');
+});

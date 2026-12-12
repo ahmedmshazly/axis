@@ -18,7 +18,7 @@
 //   export  download the workspace first, then make room
 //   signin  the session is gone, sign in again
 //   none    nothing the person can do from here
-export const SAVE_FAILURE_KINDS = ['offline', 'session', 'limit', 'conflict', 'outdated', 'storage', 'server', 'unknown'];
+export const SAVE_FAILURE_KINDS = ['offline', 'session', 'suspended', 'limit', 'conflict', 'outdated', 'storage', 'server', 'unknown'];
 
 const COPY = {
   offline: {
@@ -34,6 +34,16 @@ const COPY = {
       'Your sign-in ended, so it did not reach the server, and this browser had no room to keep a copy. Sign in again, then make the change once more.',
     action: 'signin',
     actionLabel: 'Sign in again',
+  },
+  // A suspended account is NOT a session that ended. Signing in again cannot
+  // fix it, so the copy must not promise that it will; the one action that
+  // helps is ending the session so the boot path can say what is true.
+  suspended: {
+    title: 'Your change is still on this screen',
+    body: 'This account is suspended, so nothing can save. Your change is kept on this device, and signing in again will not fix this.',
+    bodyNoCopy: 'This account is suspended, so nothing can save, and this browser had no room to keep a copy.',
+    action: 'signout',
+    actionLabel: 'Sign out',
   },
   limit: {
     title: 'Saves are paused for now',
@@ -103,6 +113,10 @@ export function classifySaveFailure(error) {
   // fallback only applies to a 409 — a future server message containing
   // "out of date" on any other status must not read as "reload".
   if (code === 'client-outdated' || (status === 409 && /out of date/i.test(message))) return 'outdated';
+  // Suspension arrives as a 403 with its own code (the API maps
+  // auth/user-disabled to `account-disabled`). Checked before the session
+  // rule, which would otherwise tell a suspended person to sign in again.
+  if (status === 403 && code === 'account-disabled') return 'suspended';
   if (status === 401 || status === 403) return 'session';
   if (status === 409) return 'conflict';
   if (status === 429) return 'limit';

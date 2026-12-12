@@ -296,7 +296,7 @@ function mockWorkspace(page, store) {
       if (store.failNextPatch) {
         const f = store.failNextPatch;
         store.failNextPatch = null;
-        return route.fulfill({ status: f.status, contentType: 'application/json', headers: f.headers || {}, body: JSON.stringify({ error: f.error || 'Server error' }) });
+        return route.fulfill({ status: f.status, contentType: 'application/json', headers: f.headers || {}, body: JSON.stringify({ error: f.error || 'Server error', ...(f.code ? { code: f.code } : {}) }) });
       }
       if (body.baseRevision !== store.revision) {
         return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Workspace changed in another session.' }) });
@@ -840,14 +840,45 @@ test('cloud: a session that ended keeps the work, says so, and offers the way ba
   // mocked session signs straight back in, so what proves the promise is the
   // copy on the device: the change comes back and can be put back in one
   // action, and it saves.
+  // One click: the banner ends the dead session itself, so the sign-in card
+  // is the next thing. It used to navigate to / and boot the dead session,
+  // which showed the "your sign-in ended" card and cost a second click.
   await banner.getByRole('button', { name: 'Sign in again' }).click();
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: 'Your sign-in ended' })).toHaveCount(0);
+  await page.getByLabel('Email', { exact: true }).fill('verify-me@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('testpass123');
+  await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
   const draftBanner = page.locator('.error-banner');
   await expect(draftBanner).toContainText('A change did not reach the server', { timeout: 15000 });
   await expect(draftBanner).toContainText('still on this device');
   await draftBanner.getByRole('button', { name: 'Put it back' }).click();
   await expect.poll(() => store.workspace.settings?.remindersEnabled, { timeout: 15000 }).toBe(true);
   await expect(page.locator('.error-banner')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// A suspended account is not a session that ended. The copy must not tell
+// someone to sign in again, because that cannot fix it; the one action that
+// helps is ending the session so the boot path can say what is true.
+test('cloud: a suspended account is told it is suspended, not that its session ended', async ({ page }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [], failNextPatch: null };
+  const errors = await signInVerified(page, store);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
+
+  store.failNextPatch = { status: 403, error: 'This account has been suspended.', code: 'account-disabled' };
+  await sw.click();
+
+  const banner = page.locator('.error-banner');
+  await expect(banner).toBeVisible({ timeout: 15000 });
+  await expect(banner).toContainText('This account is suspended');
+  await expect(banner).toContainText('signing in again will not fix this');
+  await expect(banner).not.toContainText('Your sign-in ended');
+  // The change is still kept, and the only offered action ends the session.
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -1098,4 +1129,46 @@ test('cloud: two tabs, one edits a task while the other deletes a different one'
   // The rename survived, and the deletion was not undone by the stale tab.
   const titles = store.workspace.tasks.map((t) => t.title);
   expect(titles).toEqual(['Kept and renamed']);
+});
+
+// Two tabs on the same task. The retry is entity-level last-writer-wins (the
+// documented contract, no chooser), but the version it replaces must not
+// vanish: it goes into the device copy the save-failure path already keeps,
+// the existing toast says so, and the existing banner offers it back after a
+// reload. No new screen, and nothing lost.
+test('cloud: two tabs editing the same task — the replaced version is kept and can be put back', async ({ page, context }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
+  await signInVerified(page, store);
+  const page2 = await context.newPage();
+  await mockAuth(page2, 'signin-verified');
+  mockWorkspace(page2, store);
+  await page2.goto(BASE, { waitUntil: 'load' });
+  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+
+  // Tab one renames the task and the server takes it (revision 4).
+  await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
+  await page.locator('.drawer').waitFor();
+  await page.getByLabel('Task title').fill('Tab one version');
+  await page.getByLabel('Description').click();
+  await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
+  expect(store.workspace.tasks[0].title).toBe('Tab one version');
+
+  // Tab two, still on revision 3, renames the same task: 409, rebase, retry.
+  await page2.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
+  await page2.locator('.drawer').waitFor();
+  await page2.getByLabel('Task title').fill('Tab two version');
+  await page2.getByLabel('Description').click();
+  await expect.poll(() => store.revision, { timeout: 15000 }).toBe(5);
+  // Last save wins, as documented.
+  expect(store.workspace.tasks[0].title).toBe('Tab two version');
+  // The person is told what happened to the other version.
+  await expect(page2.locator('.toast')).toContainText('Another tab changed the same item', { timeout: 15000 });
+  // The replaced version is on this device and survives a reload.
+  const draft = await page2.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  expect(draft).toContain('Tab one version');
+  await page2.reload();
+  const banner = page2.locator('.error-banner');
+  await expect(banner).toContainText('A change did not reach the server', { timeout: 15000 });
+  await banner.getByRole('button', { name: 'Put it back' }).click();
+  await expect.poll(() => store.workspace.tasks[0].title, { timeout: 15000 }).toBe('Tab one version');
 });
