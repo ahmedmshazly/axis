@@ -5,6 +5,7 @@
 // somewhere sane"). The drawer, modals and toast render above the routed
 // view, exactly as the class rendered them above the view switch.
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { routeLoader } from './lazy-route.mjs';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AxisProvider, useAxis } from './state/axis.js';
 import type { AxisProps } from './state/axis.js';
@@ -25,29 +26,29 @@ import { pluralize } from './components/format.js';
 // harness, so the SortableTable code they (first) consume never enters the
 // board's first-paint bundle — the board-initial margin is ~3 KB and any
 // eager addition there would breach it.
-const InboxView = lazy(() => import('./features/inbox/InboxView.js').then((m) => ({ default: m.InboxView })));
-const ArchiveView = lazy(() => import('./features/archive/ArchiveView.js').then((m) => ({ default: m.ArchiveView })));
+const InboxView = lazy(routeLoader(() => import('./features/inbox/InboxView.js').then((m) => ({ default: m.InboxView }))));
+const ArchiveView = lazy(routeLoader(() => import('./features/archive/ArchiveView.js').then((m) => ({ default: m.ArchiveView }))));
 
 // Phase 5 (D-84): the account portal is router-lazy like Inbox/Archive,
 // so none of its code enters the board's first-paint bundle.
-const AccountView = lazy(() => import('./features/account/AccountView.js').then((m) => ({ default: m.AccountView })));
+const AccountView = lazy(routeLoader(() => import('./features/account/AccountView.js').then((m) => ({ default: m.AccountView }))));
 
 // Phase 6 (D-103): the founder admin console is router-lazy like the
 // portal, with its own in-route nav — NOT a sidebar item, NOT an app
 // tab — so none of its code enters the board's first-paint bundle.
-const AdminView = lazy(() => import('./features/admin/AdminView.js').then((m) => ({ default: m.AdminView })));
+const AdminView = lazy(routeLoader(() => import('./features/admin/AdminView.js').then((m) => ({ default: m.AdminView }))));
 
 // Slice 5.3 (Goals, UX §3.1/D-UX1): the Goals overview and the detail
 // page are router-lazy chunks, like Inbox/Account/Admin, so no Goals
 // code enters the board's first-paint bundle. Slice 5.4 replaces the
 // 5.3 detail placeholder with the real page (GoalDetail.tsx).
-const GoalsView = lazy(() => import('./features/goals/GoalsView.js').then((m) => ({ default: m.GoalsView })));
-const GoalDetail = lazy(() => import('./features/goals/GoalDetail.js').then((m) => ({ default: m.GoalDetail })));
+const GoalsView = lazy(routeLoader(() => import('./features/goals/GoalsView.js').then((m) => ({ default: m.GoalsView }))));
+const GoalDetail = lazy(routeLoader(() => import('./features/goals/GoalDetail.js').then((m) => ({ default: m.GoalDetail }))));
 
 // Slice 8 component harness (test bed for the hand-built five, not part of
 // the product, not linked from the nav). Lazy so its code — the DnD list
 // and sortable table — stays out of the entry bundle.
-const UiHarness = lazy(() => import('./features/ui/UiHarness.js').then((m) => ({ default: m.UiHarness })));
+const UiHarness = lazy(routeLoader(() => import('./features/ui/UiHarness.js').then((m) => ({ default: m.UiHarness }))));
 
 function Shell() {
   const {
