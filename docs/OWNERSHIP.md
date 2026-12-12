@@ -108,3 +108,43 @@ fields it proposes).
 - No notification on ownership change.
 - No server-side field merge, and no history beyond the per-field map.
 - No change to `turnOf`, Decisions or the Tower: they keep reading the actor.
+
+## Three decisions taken after seeing it live (12 Dec, 18:17)
+
+**1. Unassigned is its own lane, and the fallback is gone.** Seen on his real
+board: 158 tasks, no actors, and the Turn lens showed Mine 100 with every card
+marked Unassigned. That is not "nobody is responsible"; it says "Ahmed owns a
+hundred tasks he has never heard of", and it is wrong in both directions. So:
+
+- `turnOf` stops inventing an owner. A task with no effective actor returns a
+  new turn value, `unassigned`, instead of falling through to `me`.
+- The Turn lens gets a sixth lane, **Unassigned**, with its own count, between
+  Outside and Blocked. A card is Mine only when it is actually his.
+- The sidebar Mine count, Decisions, the Tower and the export all follow the same
+  rule, because they all read `turnOf`.
+- The rule this replaces — "nothing resolvable → yours, because hiding work is
+  worse than showing it" — was a reasonable guess before there was data. There is
+  data now, and an invented owner is worse than an empty lane.
+
+**2. Slice 5 is this job, not a job before it.** Project contracts and task
+actors are the same subject as owners, so they go in together: one migration that
+writes project contracts, task actors and owners, one switch flip, no
+half-owned board in between. The two preconditions the migration was waiting for
+are met: the board is settled, and the aggregate-numbers defect is understood and
+fixed (143 + 15 = 158, live).
+
+**3. The feature populates, it does not only display.** 158 tasks, 16 projects
+and 16 goals with no owner anywhere is the Unassigned board again. The migration
+therefore proposes owners from what each task already says:
+
+- The title prefixes are the first signal. The census of what they actually are,
+  and how many tasks each accounts for, is the first thing the dry run prints.
+- A proposal is written only for a prefix that maps unambiguously to one owner.
+- Everything ambiguous is collected into ONE list, with the proposed reading
+  against each, for him to settle in one pass. Never a guess per task, never a
+  question per task.
+
+**4. Unknown attribution says unknown.** The per-field map attributes only what
+this app writes. A field whose last writer is not recorded reads "last writer
+unknown" in plain words, in the drawer. Half the value is real value: our writes
+are attributed, and a revert by us or by him becomes visible.
