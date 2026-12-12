@@ -103,6 +103,9 @@ export function BoardView() {
   const filterGoal = params.get('goal') ?? 'all';
   const priority = params.get('priority') ?? 'all';
   const matrix = (params.get('view') ?? 'board') === 'matrix';
+  // Actor & autonomy (slice 1): the kill switch. 'off' renders the board
+  // exactly as it was before the feature existed.
+  const showActor = data.settings?.actorModel === 'on';
   const showBacklog = (params.get('backlog') ?? '1') !== '0';
   const showDone = (params.get('done') ?? '1') !== '0';
 
@@ -374,10 +377,11 @@ export function BoardView() {
           goalId={resolved.goal?.id ?? null}
           goalLabel={resolved.goal ? goalDisplayName(resolved.goal, goals) : null}
           onGoalFilter={onGoalChip}
+          showActor={showActor}
         />
       );
     },
-    [taskById, projectById, matrix, draggingId, move, setQuadrant, openDetail, askDelete, settledQuery, ps, goals, onGoalChip],
+    [taskById, projectById, matrix, draggingId, move, setQuadrant, openDetail, askDelete, settledQuery, ps, goals, onGoalChip, showActor],
   );
 
   const onDropColumn = (status: string) => (e: React.DragEvent) => {

@@ -18,12 +18,13 @@
 //   and its hit area is 24 px desktop / 44 px coarse, like the other
 //   card controls.
 import { memo } from 'react';
-import { quadrant, splitHighlight, today } from '../../domain.mjs';
+import { actorSignature, quadrant, splitHighlight, today } from '../../domain.mjs';
 import type { Project, Status, Task } from '../../schema.js';
 import { Icon } from '../../components/icons.js';
 import { Button } from '../../components/ui/index.js';
 import type { DragRenderApi } from '../../components/ui/index.js';
 import { TaskMenu } from '../../components/Menus.js';
+import { ActorMark } from './ActorMark.js';
 import { dateLabel, labelQ } from '../../components/format.js';
 
 export interface TaskCardProps {
@@ -49,9 +50,11 @@ export interface TaskCardProps {
   goalLabel?: string | null;
   /** Chip click: filter the board to this goal (never a reassignment). */
   onGoalFilter?: (goalId: string) => void;
+  /** Actor & autonomy (slice 1): the kill switch. False hides the mark. */
+  showActor?: boolean;
 }
 
-function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, move, setQuadrant, openDetail, askDelete, highlight, goalId, goalLabel, onGoalFilter }: TaskCardProps) {
+function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, move, setQuadrant, openDetail, askDelete, highlight, goalId, goalLabel, onGoalFilter, showActor }: TaskCardProps) {
   const q = quadrant(t);
   const done = t.checklist.filter((x) => x.done).length;
   return (
@@ -93,6 +96,10 @@ function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, 
           : t.title}
       </button>
       <div className="task-meta">
+        {/* Actor & autonomy (slice 1): one mark, always present, never a
+            second badge. Inherited values render quieter and name their
+            project in the title. */}
+        {showActor ? <ActorMark task={t} project={p} /> : null}
         {q !== 'none' ? (
           <span className={`priority-pill ${q}`}>
             <span className="tiny-dot" />
@@ -147,7 +154,7 @@ function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, 
   );
 }
 
-function taskCardEqual(prev: TaskCardProps, next: TaskCardProps): boolean {
+export function taskCardEqual(prev: TaskCardProps, next: TaskCardProps): boolean {
   // Function props are the stable axis callbacks, except `drag.handleProps`
   // (rebuilt per DragList render but ref-stable underneath — see
   // DragDrop.tsx); the booleans carry the drag state that matters.
@@ -160,6 +167,15 @@ function taskCardEqual(prev: TaskCardProps, next: TaskCardProps): boolean {
     prev.highlight === next.highlight &&
     prev.goalId === next.goalId &&
     prev.goalLabel === next.goalLabel &&
+    // Actor & autonomy: the mark is derived from these, so a change to any
+    // of them must repaint the card. `task` identity covers the task's own
+    // fields; `project` identity covers the inherited contract; the switch
+    // covers the kill switch flipping.
+    prev.showActor === next.showActor &&
+    // The mark's own inputs, as one signature. Entity identity above
+    // already covers these; the signature is the guard that a field added
+    // to the schema is classified in MARK_TASK_FIELDS (see the test).
+    actorSignature(prev.task, prev.project) === actorSignature(next.task, next.project) &&
     prev.drag?.active === next.drag?.active &&
     prev.drag?.dropTarget === next.drag?.dropTarget
   );

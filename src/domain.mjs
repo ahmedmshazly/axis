@@ -238,6 +238,74 @@ export function migrateWorkspaceToV2(workspace){
 }
 /** Actor & autonomy: work an agent owns, in either flavour. @param {string|null|undefined} a @returns {boolean} */
 export function isAgentOwnedActor(a){return a==='agent'||a==='paired';}
+
+// Actor & autonomy (slice 1): the vocabulary the UI renders, and the
+// derivations it renders it from. Every function here is pure, so the
+// board, the drawer, the Decisions queue and the Control Tower cannot
+// disagree about the same task.
+export const ACTORS=[['me','Me'],['agent','Agent'],['paired','Both'],['outside','Outside']];
+export const OVERSIGHTS=[['watched','Watched'],['gated','Gated'],['alone','Alone']];
+export const CADENCES=[['silent','Silent'],['milestone','Milestone'],['exceptions','Exceptions']];
+export const GATES=[['money','Money'],['people','Real people'],['send','Sending'],['account','Account'],['safety','Safety']];
+export const TURNS=[['me','Mine'],['agent','Agent'],['outside','Outside'],['blocked','Blocked']];
+const ACTOR_LABEL={me:'Me',agent:'Agent',paired:'Both',outside:'Outside'};
+const OVERSIGHT_LABEL={watched:'Watched',gated:'Gated',alone:'Alone'};
+const TURN_LABEL={me:'Mine',agent:'Agent',outside:'Outside',blocked:'Blocked',none:'Settled'};
+/** The task's own actor, else its project's contract. Null means unset. */
+export function effectiveActor(t,p){return t.actor??p?.actor??null;}
+/** Oversight only exists for agent-owned work; otherwise there is none. */
+export function effectiveOversight(t,p){const a=effectiveActor(t,p);return isAgentOwnedActor(a)?(t.oversight??p?.oversight??null):null;}
+/** True when the value came from the project rather than the task. */
+export function actorIsInherited(t,p){return t.actor==null&&(p?.actor??null)!=null;}
+export function oversightIsInherited(t,p){return t.oversight==null&&(p?.oversight??null)!=null&&isAgentOwnedActor(effectiveActor(t,p));}
+export function actorLabel(a){return a?ACTOR_LABEL[a]??a:'Unassigned';}
+export function oversightLabel(o){return o?OVERSIGHT_LABEL[o]??o:'';}
+export function turnLabel(x){return TURN_LABEL[x]??x;}
+/**
+ * Whose move is it (design §6.4). Derived, never stored: a field somebody
+ * has to remember to update is a field that will be wrong. The three
+ * judgement calls lean the same way — a board that occasionally shows you
+ * something you did not need beats one that quietly holds something you
+ * did.
+ */
+export function turnOf(t,p){
+  if(t.status==='done')return 'none';
+  if(t.turnOverride!=null)return t.turnOverride;
+  const actor=effectiveActor(t,p);
+  if(t.status==='waiting')return actor==='me'?'outside':(isAgentOwnedActor(actor)?'me':(actor==='outside'?'outside':'me'));
+  if(t.status==='backlog')return 'none';
+  if(actor==='me')return 'me';
+  if(isAgentOwnedActor(actor))return 'agent';
+  if(actor==='outside')return 'outside';
+  return 'me';
+}
+export function needsMe(t,p){return turnOf(t,p)==='me';}
+export function toCheck(t){return t.status==='done'&&t.verification==='claimed';}
+export function isVerified(t){return t.status==='done'&&t.verification==='verified';}
+export function gateOutstanding(t,p){return t.gate!=null&&t.status!=='done'&&isAgentOwnedActor(effectiveActor(t,p));}
+/** Staleness is a duration, so it is computed against `now`, never stored. */
+export function isStale(t,p,settings,now=new Date()){
+  if(t.status==='done')return false;
+  if(!isAgentOwnedActor(effectiveActor(t,p)))return false;
+  const hours=settings?.staleAfterHours??72;
+  const last=t.agentActivityAt??t.updatedAt;
+  const at=Date.parse(last);
+  if(Number.isNaN(at))return false;
+  return now.getTime()-at>hours*3600*1000;
+}
+// What the actor mark reads. A new schema field must be classified here or
+// in MARK_IGNORED, and `tests/actor-card.test.mjs` fails until it is — the
+// guard against a badge that silently stops updating when a field is added.
+export const MARK_TASK_FIELDS=['actor','oversight','gate','verification','turnOverride','agentName','status','title','projectId'];
+export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','waitingReason','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt'];
+export const MARK_PROJECT_FIELDS=['id','name','actor','oversight','agentName'];
+export const MARK_IGNORED_PROJECT=['description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence'];
+/** A compact signature of everything the mark renders from. */
+export function actorSignature(t,p){
+  return [t.actor??'',t.oversight??'',t.gate??'',t.verification??'',t.turnOverride??'',t.agentName??'',t.status??'',t.title??'',t.projectId??'',p?.id??'',p?.name??'',p?.actor??'',p?.oversight??'',p?.agentName??''].join('\u0000');
+}
+/** The timestamp staleness was measured from, and whether an agent set it. */
+export function lastActivity(t){return t.agentActivityAt?{at:t.agentActivityAt,byAgent:true}:{at:t.updatedAt,byAgent:false};}
 /** @param {unknown} w @returns {Workspace} */
 // Load normalisation. A null/non-object input is corruption, not an
 // empty workspace (review B2) — the callers only pass validated data
