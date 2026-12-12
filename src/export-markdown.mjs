@@ -62,7 +62,8 @@ export function workspaceToMarkdown(ws, date = today()) {
   const lines = [
     '# Axis workspace export',
     '',
-    `Exported ${date} · ${active.length} active task${active.length === 1 ? '' : 's'} · ${projects.length} project${projects.length === 1 ? '' : 's'}`,
+    `Exported ${date} · ${active.length} active task${active.length === 1 ? '' : 's'} · ${projects.length} project${projects.length === 1 ? '' : 's'}${tasks.length === active.length ? '' : ` · ${tasks.length - active.length} archived`}`,
+    'Every non-archived task is listed, including the inbox and tasks in archived projects, which the board hides: the board can show fewer rows than this file holds.',
     '',
   ];
   // Actor & autonomy: the export says who does the work only when the

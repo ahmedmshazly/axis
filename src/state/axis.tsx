@@ -29,6 +29,7 @@ import { activeProjectCount, activeTaskCount, applyDoneAgePolicy, canCreateProje
 import { applyGoalRepairs, findDanglingGoalLinks, isDanglingOnlyFailure, isNewerVersionWorkspace, mergeRebasedWorkspace, prepareWorkspaceImport, stripDanglingGoalLinks } from '../goals.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
+import { stripExportMeta, verifyExportMeta, withExportMeta } from '../export-meta.mjs';
 import type { Accent, AccountApi, AdminApi, GoalRepairEntry, Plan, PlanUsage, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
 import { captureNow } from '../../web/src/motion/index.js';
 import { labelQ, statusLabel } from '../components/format.js';
@@ -964,24 +965,27 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   }, []);
 
   const exportData = useCallback(() => {
-    // One snapshot, and the file is parsed back and counted before it is
-    // offered: an export that is short has to fail here, out loud, instead of
-    // looking like a valid restore file that quietly loses most of the board.
-    const doc = dataRef.current;
+    // One snapshot, stamped with its own counts, then parsed back and checked
+    // against them before it is offered. The stamp is what makes a short
+    // capture impossible to mistake later: a file holding fewer rows than it
+    // declares is refused by the import by name, instead of looking like a
+    // valid restore file that quietly loses most of the board.
+    const snapshot = dataRef.current;
+    const doc = withExportMeta(snapshot, revisionRef.current);
     const json = JSON.stringify(doc, null, 2);
-    const check = JSON.parse(json);
-    if (check.tasks.length !== doc.tasks.length || check.projects.length !== doc.projects.length) {
-      notify('Export failed: the workspace changed while it was written. Try again.');
+    const check = verifyExportMeta(JSON.parse(json));
+    if (!check.ok) {
+      notify(check.message ?? 'Export failed: the workspace changed while it was written. Try again.');
       return;
     }
-    const active = doc.tasks.filter((t) => !t.archivedAt).length;
+    const active = snapshot.tasks.filter((t) => !t.archivedAt).length;
     const a = document.createElement('a');
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     a.href = url;
     a.download = `axis-${today()}.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify(`Workspace exported: ${doc.tasks.length} tasks (${active} active, ${doc.tasks.length - active} archived), ${doc.projects.length} projects`);
+    notify(`Workspace exported: ${snapshot.tasks.length} tasks (${active} active, ${snapshot.tasks.length - active} archived), ${snapshot.projects.length} projects`);
   }, [notify]);
 
   const exportMarkdown = useCallback(() => {
@@ -1053,6 +1057,13 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       f.text()
         .then((s) => {
           const parsed = JSON.parse(s);
+          // A capture that does not hold what it says it holds is refused
+          // here, by name, rather than restored as a shorter board.
+          const completeness = verifyExportMeta(parsed);
+          if (!completeness.ok) {
+            notify(completeness.message ?? 'This file is incomplete.');
+            return;
+          }
           // Slice 5.2: a backup from a newer version of Axis is refused
           // with its own words, not a generic format error — importing
           // it would silently drop fields this version does not know.
@@ -1071,7 +1082,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
           // replaced). Normalising also canonicalises a v2 backup
           // (e.g. a milestone-only task gains its goal) before commit,
           // not on the next reload.
-          const parsedData = prepareWorkspaceImport(parsed);
+          const parsedData = prepareWorkspaceImport(stripExportMeta(parsed));
           openModal({ type: 'replace', data: parsedData, label: 'Replace workspace with this backup?' });
         })
         .catch((err: unknown) => notify(err instanceof Error ? err.message : String(err)));
