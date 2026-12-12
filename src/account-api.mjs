@@ -23,13 +23,14 @@
 // 'plan-cap') is attached to the thrown error as `.code` when present,
 // so callers can branch on it without parsing a message.
 //
-// Website links (D-92): the marketing website (web/) is a separate app.
-// `https://axis.ahmdmshazly.me/faq` is where it will serve the FAQ once it
-// is deployed at the apex; until that deploy lands, that URL and
-// `/getting-started` both hit the app, which has no such routes — clicking
-// FAQ landed on the board. The account page therefore links to neither
-// today. When the website is live, restore the two links here as absolute
-// URLs against its origin (one place, not in the view).
+// Website links (D-92): the marketing website (web/) is a separate app,
+// live at `https://axis.lenu.me`. Its FAQ and getting-started pages can be
+// linked from the account page as absolute URLs against that origin (one
+// place, not in the view); the app itself has no such routes, so linking to
+// them from here would land on the board. Not restored yet: that is a
+// product decision about what the account page offers, not a fix.
+// (Corrected 2026-12-12: this comment named `axis.ahmdmshazly.me`, which is
+// not the site's domain and does not resolve.)
 
 async function request(getToken, method, path, body) {
   const response = await fetch(path, {

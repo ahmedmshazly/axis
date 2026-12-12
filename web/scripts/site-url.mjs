@@ -37,7 +37,13 @@ export function resolveSiteUrl(env = process.env) {
   return LOCAL;
 }
 
-/** The application's own origin. Deliberately separate from the site's. */
+// The application's own origin. Deliberately separate from the site's.
+//
+// The fallback is the app that is actually live. It used to be
+// `axis.ahmdmshazly.me`, which stopped resolving, so every "Start free" on
+// this site pointed at a 404 (found on the live site 2026-12-12: masthead,
+// hero and closing block on the homepage, and every other page that uses
+// APP_URL). `app.axis.lenu.me` is the confirmed live host.
 export function resolveAppUrl(env = process.env) {
-  return `${normalizeSiteUrl(env.APP_URL || env.VITE_APP_URL) || 'https://axis.ahmdmshazly.me'}/`;
+  return `${normalizeSiteUrl(env.APP_URL || env.VITE_APP_URL) || 'https://app.axis.lenu.me'}/`;
 }

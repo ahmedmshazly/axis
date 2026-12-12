@@ -22,7 +22,7 @@ export const BRAND_TAGLINE = 'Work with direction';
 declare const __APP_URL__: string | undefined;
 declare const __SITE_URL__: string | undefined;
 
-export const APP_URL = typeof __APP_URL__ === 'string' && __APP_URL__ ? __APP_URL__ : 'https://axis.ahmdmshazly.me/';
+export const APP_URL = typeof __APP_URL__ === 'string' && __APP_URL__ ? __APP_URL__ : 'https://app.axis.lenu.me/';
 
 // Canonical public origin of this website, used for canonical links, og:url,
 // absolute og:image URLs (scrapers ignore relative ones) and the sitemap. The
