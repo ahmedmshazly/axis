@@ -351,17 +351,24 @@ if (apiReady) {
   // goal, deletes a task and changes settings; session A edits only a
   // project and rebases. Before the three-way fix the retry reverted
   // B's edits, resurrected the deleted task and reverted settings.
+  // Setup: make sure a project exists for session A to edit (earlier
+  // cases may have deleted the seeded one).
+  const setup4 = await getB();
+  if (!setup4.workspace.projects.some((pr) => pr.id === 'bp1')) {
+    const rSetup = await apiPatch(tokenB, { baseRevision: setup4.revision, changes: { ...changesWithGoals(), upsertProjects: [project('bp1', "B's project")] } }, ORIGIN, 'goal-key-f1-setup');
+    check('api: F1 setup project created', rSetup.status === 200);
+  }
   const aStale4 = await getB();
   const bNow4 = await getB();
   const bTask = bNow4.workspace.tasks.find((t) => t.id === 'b1');
   const bGoal = bNow4.workspace.goals.find((x) => x.id === 'g-added');
   const rB4 = await apiPatch(tokenB2, { baseRevision: bNow4.revision, changes: { ...changesWithGoals(), upsertTasks: [{ ...bTask, title: "B's task, edited by session B" }], upsertGoals: [{ ...bGoal, title: 'Goal edited by session B' }], deleteTaskIds: ['t-added'], settings: { doneAgeDays: 7, remindersEnabled: true } } }, ORIGIN, 'goal-key-f1-b');
-  check('api: session B edits task+goal, deletes a task, changes settings (F1)', rB4.status === 200);
-  const aProject = { ...aStale4.workspace.projects[0], name: "B's project, edited by session A" };
+  check('api: session B edits task+goal, deletes a task, changes settings (F1)', rB4.status === 200, `status ${rB4.status}`);
+  const aProject = { ...aStale4.workspace.projects.find((pr) => pr.id === 'bp1'), name: "B's project, edited by session A" };
   const rStale4 = await apiPatch(tokenB, { baseRevision: aStale4.revision, changes: { ...changesWithGoals(), upsertProjects: [aProject] } }, ORIGIN, 'goal-key-f1-stale');
   check('api: session A stale PATCH is 409 (F1 case)', rStale4.status === 409);
   const fresh4 = await getB();
-  const pendingA4 = { ...aStale4.workspace, projects: [aProject] };
+  const pendingA4 = { ...aStale4.workspace, projects: aStale4.workspace.projects.map((pr) => (pr.id === 'bp1' ? aProject : pr)) };
   const rebased4 = rebaseOntoFresh(aStale4.workspace, pendingA4, fresh4.workspace);
   check('api: F1 rebased delta carries only session A\'s project edit', rebased4.delta.upsertProjects.length === 1 && rebased4.delta.upsertTasks.length === 0 && rebased4.delta.deleteTaskIds.length === 0 && rebased4.delta.upsertGoals.length === 0 && !('settings' in rebased4.delta));
   const rRetry4 = await apiPatch(tokenB, { baseRevision: fresh4.revision, changes: rebased4.delta }, ORIGIN, 'goal-key-f1-retry');
@@ -371,7 +378,7 @@ if (apiReady) {
   check('api: F1 remote goal edit survives the rebase', afterF1.workspace.goals.find((x) => x.id === 'g-added').title === 'Goal edited by session B');
   check('api: F1 remotely deleted task stays deleted', !afterF1.workspace.tasks.some((t) => t.id === 't-added'));
   check('api: F1 remote settings survive the rebase', afterF1.workspace.settings.doneAgeDays === 7 && afterF1.workspace.settings.remindersEnabled === true);
-  check('api: F1 local project edit lands', afterF1.workspace.projects[0].name === "B's project, edited by session A");
+  check('api: F1 local project edit lands', afterF1.workspace.projects.find((pr) => pr.id === 'bp1').name === "B's project, edited by session A");
 
   // Phase 7 review F2: importing an old v1 backup over a cloud
   // workspace with goal data. Link b1 to the goal first, then import
