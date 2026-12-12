@@ -18,5 +18,11 @@
       ],
       "source": "/(.*)"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "**": false
+    }
+  }
 }
