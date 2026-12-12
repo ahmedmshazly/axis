@@ -228,10 +228,10 @@
 }
 .owner-remove:hover { background: var(--line); color: var(--text); }
 .owner-remove:focus-visible { outline: 2px solid var(--accent, var(--text)); outline-offset: 1px; }
-.owner-add { display: flex; align-items: center; gap: 6px; flex-basis: 100%; margin-top: 6px; }
+.owner-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; margin-top: 6px; }
 .owner-add-name {
   min-width: 0;
-  flex: 1 1 120px;
+  flex: 1 1 90px;
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm, 6px);
