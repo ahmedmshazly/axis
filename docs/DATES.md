@@ -85,8 +85,18 @@ and the board's treatment of a parent with open children.
 
 1. Deploy the schema carrying the new fields (the API validates against the
    deployed schema, so a field cannot be written before its code is live).
-2. Backfill in one PATCH from a fresh snapshot: `due` → `deadline` (it has been
-   read as a deadline everywhere), `scheduled` → `startDate`, a project's
-   `target` → `expectedDate`, a goal's `targetDate` → `expectedDate`.
+2. Backfill in one PATCH from a fresh snapshot: `due` → `expectedDate`,
+   `scheduled` → `startDate`, a project's `target` → `expectedDate`, a goal's
+   `targetDate` → `expectedDate`. **`deadline` is left empty.**
+
+   The first draft of this doc mapped `due` to `deadline`, on the grounds that
+   `due` had been read as a deadline everywhere. That is wrong, and it is wrong
+   in the one field where being wrong is expensive: nothing on this board was
+   ever declared a commitment by him. A date he typed into `due` was a plan date,
+   and mapping it to `deadline` would invent a promise he never made, in the
+   field whose whole meaning is "missing this is a failure". A plan date that
+   quietly becomes a commitment is the same defect as a plan date that quietly
+   becomes a promise to somebody else. He promotes any of them to a deadline
+   himself, in one click, on the page.
 3. Read back and count before and after, as with the owners write. No deletes,
    no import, no whole-document replace, baseline stashed in the browser first.
