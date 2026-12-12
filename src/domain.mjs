@@ -68,7 +68,7 @@ export function today(zone='Africa/Cairo', now=new Date()){return new Intl.DateT
 export function dateOffset(days,now=new Date()){const [y,m,d]=today('Africa/Cairo',now).split('-').map(Number);return new Date(Date.UTC(y,m-1,d+days)).toISOString().slice(0,10);}
 export function quadrant(t){if(typeof t.important!=='boolean'||typeof t.urgent!=='boolean')return 'none';return t.important?(t.urgent?'q1':'q2'):(t.urgent?'q3':'q4');}
 /** @param {Partial<Task>} [input] @returns {Task} */
-export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,...input};}
+export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,decisionOptions:null,decisionAnswer:null,...input};}
 /** @param {Task} t @param {string} title @returns {ChecklistItem[]} */
 export function addChecklistItem(t,title){const v=(title||'').trim();if(!v)return t.checklist;return [...t.checklist,{id:uid(),title:v,done:false}];}
 export function tryRestoreWorkspace(raw){return validateWorkspace(JSON.parse(raw));}
@@ -308,7 +308,7 @@ export function isStale(t,p,settings,now=new Date()){
 // in MARK_IGNORED, and `tests/actor-card.test.mjs` fails until it is — the
 // guard against a badge that silently stops updating when a field is added.
 export const MARK_TASK_FIELDS=['actor','oversight','gate','verification','turnOverride','agentName','status','title','projectId'];
-export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','waitingReason','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt'];
+export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','waitingReason','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer'];
 export const MARK_PROJECT_FIELDS=['id','name','actor','oversight','agentName'];
 export const MARK_IGNORED_PROJECT=['description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence'];
 /** A compact signature of everything the mark renders from. */
@@ -373,6 +373,12 @@ export function normalizeWorkspace(w){if(!w||typeof w!=='object'||Array.isArray(
     if(next.status!=='done'&&next.verification!==null)next.verification=null;
     if(next.status==='done'&&next.turnOverride!==null)next.turnOverride=null;
     if(next.agentActivityAt!==null&&Number.isNaN(Date.parse(next.agentActivityAt)))next.agentActivityAt=null;
+    // Decisions (slice 3): options are trimmed, deduped and capped; an
+    // answer that is no longer one of the options is cleared rather than
+    // left contradicting the question.
+    next.decisionOptions=Array.isArray(next.decisionOptions)&&next.decisionOptions.length?[...new Set(next.decisionOptions.map((o)=>String(o).trim()).filter(Boolean))].slice(0,4):null;
+    next.decisionAnswer=next.decisionAnswer!=null?String(next.decisionAnswer).trim().slice(0,120)||null:null;
+    if(next.decisionOptions&&next.decisionAnswer&&!next.decisionOptions.includes(next.decisionAnswer))next.decisionAnswer=null;
     return next;
   });
   return {...migrated,tasks:actorTasks,projects,settings:{doneAgeDays,remindersEnabled,actorModel,staleAfterHours}};

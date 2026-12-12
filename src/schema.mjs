@@ -126,6 +126,12 @@ export const TaskSchema = z.object({
   turnOverride: TurnSchema.nullable().optional(),
   agentActivityAt: z.string().nullable().optional(),
   agentName: z.string().nullable().optional(),
+  // Decisions (slice 3): a question worth answering in one click. At most
+  // four options, each short; the answer is one of them, or free text when
+  // there are no options. No ids and no state machine: the options are
+  // strings a person reads, not a workflow.
+  decisionOptions: z.array(z.string().trim().min(1).max(120)).max(4).nullable().optional(),
+  decisionAnswer: z.string().trim().max(120).nullable().optional(),
 }).strict();
 
 export const ProjectSchema = z.object({
@@ -318,6 +324,11 @@ export function validateWorkspace(value) {
     if (t.turnOverride != null && t.status === 'done') throw new Error('Invalid task');
     // V-A6: the agent's last activity is an instant, or nothing.
     if (t.agentActivityAt != null && Number.isNaN(Date.parse(t.agentActivityAt))) throw new Error('Invalid task');
+    // V-A11: an answer that is not one of the offered options is a
+    // contradiction, not a free choice.
+    if (t.decisionAnswer != null && Array.isArray(t.decisionOptions) && t.decisionOptions.length > 0 && !t.decisionOptions.includes(t.decisionAnswer)) {
+      throw new Error('Invalid task');
+    }
   }
   const projectIds = new Set(w.projects.map((p) => p.id));
   const sectionsByProject = new Map(w.projects.map((p) => [p.id, new Set(p.sections.map((s) => s.id))]));

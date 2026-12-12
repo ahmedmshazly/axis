@@ -119,3 +119,48 @@
 .lens-switch { margin-left: 4px; }
 .lens-notice { margin: 0; min-height: 0; font-size: 12px; color: var(--muted); }
 .lens-notice:empty { display: none; }
+
+/* Decisions (slice 3): a queue, not a board. One row per question, the
+   question is the primary action (opens the drawer), the options are the
+   only buttons. Rose marks the queue because it is the one view whose
+   whole content is "waiting on you". */
+.decisions-page { max-width: 980px; }
+.decisions-count { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+.decisions-list { display: flex; flex-direction: column; gap: 10px; }
+.decision-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--rose);
+  border-radius: 10px;
+  background: var(--card);
+}
+.decision-row.decision-check { border-left-color: var(--amber); }
+.decision-row.decision-blocked { border-left-color: var(--status-danger); }
+.decision-main { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1 1 320px; }
+.decision-kind { font-size: 10px; letter-spacing: 0.08em; color: var(--muted); }
+.decision-question {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
+.decision-question:hover { text-decoration-color: var(--border-strong); }
+.decision-meta { font-size: 12px; color: var(--muted); }
+.decision-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 620px) {
+  .decision-row { align-items: flex-start; }
+  .decision-actions { width: 100%; }
+  .decision-actions .button { flex: 1 1 auto; min-height: 44px; }
+}

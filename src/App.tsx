@@ -42,6 +42,8 @@ const AdminView = lazy(routeLoader(() => import('./features/admin/AdminView.js')
 // page are router-lazy chunks, like Inbox/Account/Admin, so no Goals
 // code enters the board's first-paint bundle. Slice 5.4 replaces the
 // 5.3 detail placeholder with the real page (GoalDetail.tsx).
+const DecisionsView = lazy(routeLoader(() => import('./features/decisions/DecisionsView.js').then((m) => ({ default: m.DecisionsView }))));
+
 const GoalsView = lazy(routeLoader(() => import('./features/goals/GoalsView.js').then((m) => ({ default: m.GoalsView }))));
 const GoalDetail = lazy(routeLoader(() => import('./features/goals/GoalDetail.js').then((m) => ({ default: m.GoalDetail }))));
 
@@ -189,6 +191,14 @@ function Shell() {
               element={
                 <Suspense fallback={<RouteLoading label="Inbox" />}>
                   <InboxView />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/decisions"
+              element={
+                <Suspense fallback={<RouteLoading label="Decisions" />}>
+                  <DecisionsView />
                 </Suspense>
               }
             />

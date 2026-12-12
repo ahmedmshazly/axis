@@ -44,6 +44,7 @@ export function Sidebar() {
   // (they are not on the board yet). Derived, so it cannot go stale.
   const showActor = data.settings?.actorModel === 'on';
   const projectById = new Map(data.projects.map((p) => [p.id, p]));
+  const decisionCount = showActor ? data.tasks.filter((t) => !t.archivedAt && !t.inbox && t.status === 'done' && t.verification === 'claimed').length : 0;
   const mineCount = showActor
     ? data.tasks.filter((t) => !t.archivedAt && !t.inbox && turnOf(t, t.projectId ? projectById.get(t.projectId) : undefined) === 'me').length
     : 0;
@@ -73,6 +74,7 @@ export function Sidebar() {
         <NavItem to="/board" icon="board" label="Board" count={showActor ? mineCount : undefined} />
         <NavItem to="/inbox" icon="inbox" label="Inbox" count={inboxCount} />
         <NavItem to="/projects" icon="folder" label="Projects" />
+        {showActor ? <NavItem to="/decisions" icon="inbox" label="Decisions" count={decisionCount} /> : null}
         <NavItem to="/focus" icon="target" label="Focus" />
         {/* Slice 5.3 (Goals, UX §3.1): one NavItem after Focus, no second
             nav tree, no count badge, no Goals sub-list. */}
