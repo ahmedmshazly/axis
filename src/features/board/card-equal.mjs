@@ -23,6 +23,12 @@ export const COMPARED_PROPS = [
 /** Props compared through a field of their own rather than by identity. */
 export const COMPARED_PARTIAL_PROPS = { drag: ['active', 'dropTarget'] };
 
+/** Props the card receives that the comparator deliberately ignores: its
+ * callbacks. The card only calls them from event handlers, so a new identity
+ * must not repaint 500 cards; they are listed here so that a prop added to
+ * `TaskCardProps` cannot be left out of the comparison by accident. */
+export const IGNORED_PROPS = ['move', 'setQuadrant', 'openDetail', 'askDelete', 'onGoalFilter'];
+
 export function taskCardEqual(prev, next) {
   for (const key of COMPARED_PROPS) {
     if (prev[key] !== next[key]) return false;

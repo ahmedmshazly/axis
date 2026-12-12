@@ -281,6 +281,22 @@ export function turnOf(t,p){
 }
 export function needsMe(t,p){return turnOf(t,p)==='me';}
 /**
+ * The work whose next move is yours, in a live project. The sidebar badge and
+ * the Turn lens's Mine lane must answer the same question Focus does: a task
+ * inside an archived, on-hold or completed project is not yours to move
+ * (`isActionable` excludes it, and the board's own filters exclude it), so the
+ * count excludes it too.
+ */
+export function mineTasks(tasks,projects){
+  const byId=new Map(projects.map(p=>[p.id,p]));
+  return tasks.filter(t=>{
+    if(t.archivedAt||t.inbox)return false;
+    const p=t.projectId?byId.get(t.projectId):undefined;
+    if(p&&p.status!=='active')return false;
+    return turnOf(t,p)==='me';
+  });
+}
+/**
  * The column a task sits in under the Turn lens: the turn, or 'check' when
  * an agent has finished it and nobody has verified. `null` means the task
  * is settled (verified done) or not started (backlog) — both live in the

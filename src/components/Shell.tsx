@@ -5,7 +5,7 @@
 // updated for the role change (`button` → `link`).
 import { useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { turnOf } from '../domain.mjs';
+import { mineTasks } from '../domain.mjs';
 import { useAxis } from '../state/axis.js';
 import { Icon } from './icons.js';
 import { Button } from './ui/index.js';
@@ -45,9 +45,10 @@ export function Sidebar() {
   const showActor = data.settings?.actorModel === 'on';
   const projectById = new Map(data.projects.map((p) => [p.id, p]));
   const decisionCount = showActor ? data.tasks.filter((t) => !t.archivedAt && !t.inbox && t.status === 'done' && t.verification === 'claimed').length : 0;
-  const mineCount = showActor
-    ? data.tasks.filter((t) => !t.archivedAt && !t.inbox && turnOf(t, t.projectId ? projectById.get(t.projectId) : undefined) === 'me').length
-    : 0;
+  // `mineTasks` is the same rule Focus and the Turn lens use, so the badge and
+  // the lane cannot disagree: a task in an archived project is not yours to
+  // move, and counting it here made the badge promise work Focus would not show.
+  const mineCount = showActor ? mineTasks(data.tasks, data.projects).length : 0;
   return (
     <aside className={`sidebar ${menu ? 'mobile-open' : ''}`} aria-label="Workspace navigation">
       <div className="brand">
