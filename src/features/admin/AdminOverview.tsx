@@ -57,6 +57,10 @@ export function AdminOverview({ overview, error, onRetry }: { overview: AdminOve
             <span className="admin-stat-label">Pro</span>
           </div>
           <div className="admin-stat">
+            <span className="admin-stat-num">{t.byPlan.unlimited ?? 0}</span>
+            <span className="admin-stat-label">Unlimited</span>
+          </div>
+          <div className="admin-stat">
             <span className="admin-stat-num">{t.trialsActive}</span>
             <span className="admin-stat-label">Trials active</span>
           </div>

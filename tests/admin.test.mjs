@@ -103,7 +103,7 @@ test('overviewTotals: plans, trials, suspension, usage sums — revenue stays nu
   const { totals, revenue, truncated } = overviewTotals(rows, false);
   assert.equal(totals.accounts, 6);
   // The expired trial reads as free in byPlan, but is counted separately.
-  assert.deepEqual(totals.byPlan, { free: 4, trial: 1, pro: 1 });
+  assert.deepEqual(totals.byPlan, { free: 4, trial: 1, pro: 1, unlimited: 0 });
   assert.equal(totals.trialsActive, 1);
   assert.equal(totals.trialsExpired, 1);
   assert.equal(totals.suspended, 1);
@@ -156,4 +156,20 @@ test('audit cursor: round-trips; malformed cursors read as first page', () => {
   assert.equal(decodeAuditCursor('!!!not-base64!!!'), null);
   assert.equal(decodeAuditCursor(encodeAuditCursor('not-a-date', 'x')), null);
   assert.equal(decodeAuditCursor(encodeAuditCursor('2026-12-10T10:00:00.000Z', '')), null);
+});
+
+test('userRow/overviewTotals: verified owner email reads unlimited, counted separately', () => {
+  const owner = userRow(
+    record('owner', { email: 'ahmdmshazly@gmail.com', emailVerified: true }),
+    doc(ws([task('t1')], [project('p1')]),
+      { firstRunSeen: true, plan: 'free', trialEndsAt: null, trialStartedAt: null, trialUsed: false }),
+    NOW,
+  );
+  assert.equal(owner.plan, 'unlimited');
+  assert.equal(owner.storedPlan, 'free');
+  assert.equal(owner.usage.taskCap, null);
+  assert.equal(owner.usage.projectCap, null);
+  assert.equal(owner.usage.writesLimit, null);
+  const { totals } = overviewTotals([owner], false);
+  assert.deepEqual(totals.byPlan, { free: 0, trial: 0, pro: 0, unlimited: 1 });
 });

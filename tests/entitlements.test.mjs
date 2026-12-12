@@ -5,7 +5,7 @@
 // exact functions, so these tests pin the contract both sides read.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAN_CAPS, TRIAL_DAYS, trialWindow, resolvePlan, usageSummary, planCapViolation } from '../src/entitlements.mjs';
+import { PLAN_CAPS, TRIAL_DAYS, trialWindow, resolvePlan, usageSummary, planCapViolation, effectivePlan, isUnlimitedAccount } from '../src/entitlements.mjs';
 import { canCreateTask, canCreateProject, planCaps } from '../src/domain.mjs';
 
 const NOW = new Date('2026-12-10T10:00:00Z');
@@ -208,4 +208,43 @@ test('usageSummary: goal data changes nothing — same fields, same values', () 
   };
   const freeMeta = { plan: 'free' };
   assert.deepEqual(usageSummary(withGoals, freeMeta, null, NOW), usageSummary(base, freeMeta, null, NOW));
+});
+
+// Owner unlimited override (2026-12-12, Ahmed's request): only the
+// verified owner email resolves to 'unlimited', whatever the stored
+// plan says; everyone else keeps exactly their stored-plan caps.
+test('effectivePlan: verified owner email is unlimited; nobody else is', () => {
+  const owner = { email: 'ahmdmshazly@gmail.com', emailVerified: true };
+  assert.equal(isUnlimitedAccount(owner), true);
+  assert.equal(effectivePlan({ plan: 'free' }, owner, NOW), 'unlimited');
+  assert.equal(effectivePlan({ plan: 'pro' }, owner, NOW), 'unlimited');
+  assert.equal(effectivePlan(undefined, owner, NOW), 'unlimited');
+  // Case/whitespace in the token email does not matter.
+  assert.equal(effectivePlan({ plan: 'free' }, { email: ' AhmdmShazly@Gmail.com ', emailVerified: true }, NOW), 'unlimited');
+  // Unverified email, other people, and missing identity: no override.
+  assert.equal(effectivePlan({ plan: 'free' }, { email: 'ahmdmshazly@gmail.com', emailVerified: false }, NOW), 'free');
+  assert.equal(effectivePlan({ plan: 'free' }, { email: 'someone@example.com', emailVerified: true }, NOW), 'free');
+  assert.equal(effectivePlan({ plan: 'pro' }, { email: 'someone@example.com', emailVerified: true }, NOW), 'pro');
+  assert.equal(effectivePlan({ plan: 'free' }, null, NOW), 'free');
+  assert.equal(effectivePlan({ plan: 'free' }, {}, NOW), 'free');
+  // A stored 'unlimited' value alone never grants it (not settable).
+  assert.equal(resolvePlan({ plan: 'unlimited' }, NOW), 'free');
+});
+
+test('unlimited: no task/project cap, no doneAgeDays gate, caps read as null', () => {
+  assert.equal(canCreateTask(ws(nTasks(499)), 'unlimited'), true);
+  assert.equal(canCreateTask(ws(nTasks(500)), 'unlimited'), false);
+  assert.equal(canCreateProject(ws([], nProjects(99)), 'unlimited'), true);
+  assert.equal(canCreateProject(ws([], nProjects(100)), 'unlimited'), false);
+  const over = ws(nTasks(501), nProjects(101), null);
+  assert.equal(planCapViolation(ws(), over, 'unlimited'), null);
+  const summary = usageSummary(ws(nTasks(3), nProjects(9)), { plan: 'free' }, { day: '2026-12-10', writes: 250 }, NOW,
+    { email: 'ahmdmshazly@gmail.com', emailVerified: true });
+  assert.deepEqual(summary, { activeTasks: 3, projects: 9, taskCap: null, projectCap: null, writesToday: 250, writesLimit: null });
+  // Same workspace, anyone else: free caps unchanged.
+  const other = usageSummary(ws(nTasks(3), nProjects(9)), { plan: 'free' }, null, NOW,
+    { email: 'someone@example.com', emailVerified: true });
+  assert.equal(other.taskCap, 200);
+  assert.equal(other.projectCap, 5);
+  assert.equal(other.writesLimit, 200);
 });

@@ -72,12 +72,14 @@ export interface WorkspaceResponse {
 // Phase 5 (D-84): plan + usage, from the workspace GET (additive fields)
 // and the account GET. `writesToday`/`writesLimit` are null in local mode
 // — there is no daily write budget there (D-40 is server-side only).
-export type Plan = 'free' | 'trial' | 'pro';
+// 'unlimited' is the owner override (effective plan only, never stored).
+export type Plan = 'free' | 'trial' | 'pro' | 'unlimited';
 export interface PlanUsage {
   activeTasks: number;
   projects: number;
-  taskCap: number;
-  projectCap: number;
+  // Null cap = unlimited (owner override).
+  taskCap: number | null;
+  projectCap: number | null;
   writesToday: number | null;
   writesLimit: number | null;
 }
@@ -160,7 +162,7 @@ export interface AdminUserRow {
 }
 export interface AdminOverviewTotals {
   accounts: number;
-  byPlan: { free: number; trial: number; pro: number };
+  byPlan: { free: number; trial: number; pro: number; unlimited: number };
   trialsActive: number;
   trialsExpired: number;
   suspended: number;

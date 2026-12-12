@@ -1155,8 +1155,8 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     usageProp ?? {
       activeTasks: activeTaskCount(data),
       projects: activeProjectCount(data),
-      taskCap: planCaps(plan).activeTasks,
-      projectCap: planCaps(plan).projects,
+      taskCap: plan === 'unlimited' ? null : planCaps(plan).activeTasks,
+      projectCap: plan === 'unlimited' ? null : planCaps(plan).projects,
       writesToday: null,
       writesLimit: null,
     };

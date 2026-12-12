@@ -19,7 +19,7 @@ import { authMessage } from '../../auth-messages.mjs';
 import { today } from '../../domain.mjs';
 import type { AccountInfo, AccountSession, BillingStatus, Plan } from '../../schema.js';
 
-const PLAN_LABELS: Record<Plan, string> = { free: 'Free', trial: 'Trial', pro: 'Pro' };
+const PLAN_LABELS: Record<Plan, string> = { free: 'Free', trial: 'Trial', pro: 'Pro', unlimited: 'Unlimited' };
 const PROVIDER_LABELS: Record<string, string> = { google: 'Google', password: 'Email and password', 'google.com': 'Google' };
 
 function formatDate(iso: string | null): string {
@@ -46,17 +46,17 @@ function trialDaysLeft(trialEndsAt: string | null): number | null {
   return Math.max(0, Math.ceil((ends - Date.now()) / 86400000));
 }
 
-function UsageBar({ label, used, cap }: { label: string; used: number; cap: number }) {
-  const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+function UsageBar({ label, used, cap }: { label: string; used: number; cap: number | null }) {
+  const pct = cap !== null && cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
   return (
     <div>
       <div className="account-row">
         <span>{label}</span>
         <span>
-          {used} of {cap}
+          {cap === null ? `${used} · Unlimited` : `${used} of ${cap}`}
         </span>
       </div>
-      <div className="usage-bar" role="img" aria-label={`${label}: ${used} of ${cap} used`}>
+      <div className="usage-bar" role="img" aria-label={cap === null ? `${label}: ${used} used, unlimited` : `${label}: ${used} of ${cap} used`}>
         <div className="usage-fill" style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -452,7 +452,9 @@ export function AccountView() {
           <div className="account-row">
             <dt>Write budget today</dt>
             <dd>
-              {shownUsage.writesToday === null || shownUsage.writesLimit === null
+              {shownPlan === 'unlimited'
+                ? 'Unlimited'
+                : shownUsage.writesToday === null || shownUsage.writesLimit === null
                 ? remote
                   ? 'Not reported by the server'
                   : 'Not applicable in local mode'
@@ -671,7 +673,9 @@ export function AccountView() {
 
       <section className="settings-panel" aria-labelledby="account-billing-h">
         <h2 id="account-billing-h">Billing</h2>
-        {!accountApi ? (
+        {shownPlan === 'unlimited' && !(billing && billing.provider === 'polar' && billing.subscription) ? (
+          <p>Unlimited owner account. No subscription is needed and nothing is charged.</p>
+        ) : !accountApi ? (
           <p>Billing is in sandbox testing. No live billing yet, no payment method stored, no invoices.</p>
         ) : billingLoading && !billing ? (
           <p>Checking billing status…</p>

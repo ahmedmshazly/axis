@@ -8,7 +8,7 @@
 // defaults). It must never be imported by `src/domain.mjs` or any
 // entry-chunk module — the admin client talks to the API, it does not
 // compute these numbers itself.
-import { resolvePlan, trialWindow, usageSummary } from './entitlements.mjs';
+import { effectivePlan, resolvePlan, trialWindow, usageSummary } from './entitlements.mjs';
 import { normalizeDoc, normalizeMeta } from './workspace-doc.mjs';
 
 export { normalizeDoc, normalizeMeta };
@@ -51,7 +51,8 @@ export function userRow(record, docData, now = new Date()) {
   const data = docData ? normalizeDoc(docData, now) : null;
   const meta = data ? data.meta : normalizeMeta(null);
   const workspace = data ? data.workspace : null;
-  const usage = data ? usageSummary(workspace, meta, data.usage, now) : usageSummary(null, meta, null, now);
+  const account = { email: record?.email ?? null, emailVerified: !!record?.emailVerified };
+  const usage = data ? usageSummary(workspace, meta, data.usage, now, account) : usageSummary(null, meta, null, now, account);
   let createdAt = record?.metadata?.creationTime ?? null;
   if (typeof createdAt === 'string' && Number.isFinite(Date.parse(createdAt))) createdAt = new Date(Date.parse(createdAt)).toISOString();
   else createdAt = null;
@@ -62,7 +63,7 @@ export function userRow(record, docData, now = new Date()) {
     disabled: !!record.disabled,
     createdAt,
     providers: mapProviders(record.providerData),
-    plan: resolvePlan(meta, now),
+    plan: effectivePlan(meta, { email: record?.email ?? null, emailVerified: !!record?.emailVerified }, now),
     storedPlan: meta.plan,
     trialEndsAt: meta.trialEndsAt,
     trialUsed: meta.trialUsed,
@@ -80,7 +81,7 @@ export function userRow(record, docData, now = new Date()) {
 export function overviewTotals(rows, truncated = false) {
   const totals = {
     accounts: rows.length,
-    byPlan: { free: 0, trial: 0, pro: 0 },
+    byPlan: { free: 0, trial: 0, pro: 0, unlimited: 0 },
     trialsActive: 0,
     trialsExpired: 0,
     suspended: 0,
@@ -91,10 +92,11 @@ export function overviewTotals(rows, truncated = false) {
   for (const row of rows) {
     if (row.plan === 'trial') totals.byPlan.trial += 1;
     else if (row.plan === 'pro') totals.byPlan.pro += 1;
+    else if (row.plan === 'unlimited') totals.byPlan.unlimited += 1;
     else totals.byPlan.free += 1;
     if (row.storedPlan === 'trial' && row.trialEndsAt && Number.isFinite(Date.parse(row.trialEndsAt))) {
       if (row.plan === 'trial') totals.trialsActive += 1;
-      else totals.trialsExpired += 1;
+      else if (row.plan !== 'unlimited') totals.trialsExpired += 1;
     }
     if (row.disabled) totals.suspended += 1;
     totals.activeTasks += row.usage?.activeTasks || 0;

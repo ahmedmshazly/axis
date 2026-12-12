@@ -5,7 +5,7 @@
 // in the UI so nothing is hidden behind a label.
 import type { Plan } from '../../schema.js';
 
-export const PLAN_LABELS: Record<Plan, string> = { free: 'Free', trial: 'Trial', pro: 'Pro' };
+export const PLAN_LABELS: Record<Plan, string> = { free: 'Free', trial: 'Trial', pro: 'Pro', unlimited: 'Unlimited' };
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'account.created': 'Account created',

@@ -34,6 +34,13 @@ export const PLAN_CAPS = Object.freeze({
   free: Object.freeze({ projects: 5, activeTasks: 200 }),
   trial: Object.freeze({ projects: 100, activeTasks: 500 }),
   pro: Object.freeze({ projects: 100, activeTasks: 500 }),
+  // Owner override only (see `effectivePlan` in entitlements.mjs): the
+  // effective plan 'unlimited' is never stored and never purchasable;
+  // it resolves server-side from the verified owner email alone.
+  // Client gate mirrors the API transport ceilings (100 projects /
+  // 500 tasks in one workspace doc) so the UI never promises a create
+  // the server would reject; plan caps themselves do not apply.
+  unlimited: Object.freeze({ projects: 100, activeTasks: 500 }),
 });
 export const DEFAULT_DONE_AGE_DAYS = 30;
 export function planCaps(plan) {

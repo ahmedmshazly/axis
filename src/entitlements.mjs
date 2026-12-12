@@ -42,6 +42,25 @@ export function resolvePlan(meta, now = new Date()) {
   return 'free';
 }
 
+// Owner unlimited override (2026-12-12, at the owner's request): the
+// founder's own account is not a free account and has no usage caps.
+// Keyed ONLY to the verified email on the Firebase ID token (checked
+// server-side in api/_app.mjs) — never to a stored plan value, so no
+// admin/billing write can grant or revoke it, and a billing webhook
+// downgrading the stored plan cannot take it away. Everyone else
+// resolves exactly as before.
+export const UNLIMITED_OWNER_EMAILS = Object.freeze(['ahmdmshazly@gmail.com']);
+export function isUnlimitedAccount(account) {
+  if (!account || account.emailVerified !== true || typeof account.email !== 'string') return false;
+  return UNLIMITED_OWNER_EMAILS.includes(account.email.trim().toLowerCase());
+}
+// Effective plan including the owner override. `account` is the
+// verified identity ({email, emailVerified}) or null.
+export function effectivePlan(meta, account = null, now = new Date()) {
+  if (isUnlimitedAccount(account)) return 'unlimited';
+  return resolvePlan(meta, now);
+}
+
 // Server enforcement predicate (D-84/D-85), pure so the unit tests and
 // the API share it exactly. Compares the MERGED workspace against the
 // STORED doc, never the request alone. A new id that would push the
@@ -54,6 +73,7 @@ export function resolvePlan(meta, now = new Date()) {
 // grandfathered — keeping it is not a change. Returns the error message,
 // or null when the write is allowed.
 export function planCapViolation(stored, merged, plan) {
+  if (plan === 'unlimited') return null;
   const caps = PLAN_CAPS[plan] || PLAN_CAPS.free;
   const label = plan === 'pro' ? 'Pro' : plan === 'trial' ? 'Trial' : 'Free';
   const storedTaskIds = new Set((stored?.tasks || []).map((t) => t.id));
@@ -91,8 +111,8 @@ export function planCapViolation(stored, merged, plan) {
 // non-archived projects only (D-100): an archived project is not a slot,
 // so the displayed usage always matches the create gate. `writesToday`
 // is 0 when no counter is supplied or the stored day is not today.
-export function usageSummary(workspace, meta, usage = null, now = new Date()) {
-  const plan = resolvePlan(meta, now);
+export function usageSummary(workspace, meta, usage = null, now = new Date(), account = null) {
+  const plan = effectivePlan(meta, account, now);
   const caps = PLAN_CAPS[plan] || PLAN_CAPS.free;
   const tasks = Array.isArray(workspace?.tasks) ? workspace.tasks : [];
   const projects = Array.isArray(workspace?.projects) ? workspace.projects : [];
@@ -104,9 +124,11 @@ export function usageSummary(workspace, meta, usage = null, now = new Date()) {
   return {
     activeTasks: tasks.filter((t) => !t.archivedAt).length,
     projects: projects.filter((p) => p.status !== 'archived').length,
-    taskCap: caps.activeTasks,
-    projectCap: caps.projects,
+    // Unlimited caps serialise as null (Infinity is not JSON); the
+    // client renders null as "Unlimited".
+    taskCap: plan === 'unlimited' ? null : caps.activeTasks,
+    projectCap: plan === 'unlimited' ? null : caps.projects,
     writesToday,
-    writesLimit: DAILY_WRITE_LIMIT,
+    writesLimit: plan === 'unlimited' ? null : DAILY_WRITE_LIMIT,
   };
 }

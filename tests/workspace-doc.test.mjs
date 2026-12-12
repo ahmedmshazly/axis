@@ -139,3 +139,12 @@ test('markFirstRunSeenForContent: content marks the account seen, an empty save 
   assert.equal(out.plan, 'free');
   assert.equal(fresh.firstRunSeen, false); // input not mutated
 });
+
+test('chargeWrite: unlimited accounts are never refused by the daily budget', () => {
+  const now = new Date('2026-12-10T10:00:00Z');
+  const over = chargeWrite({ day: '2026-12-10', writes: 100000 }, now, { unlimited: true });
+  assert.equal(over.allowed, true);
+  assert.equal(over.usage.writes, 100001);
+  const normal = chargeWrite({ day: '2026-12-10', writes: 200 }, now);
+  assert.equal(normal.allowed, false);
+});

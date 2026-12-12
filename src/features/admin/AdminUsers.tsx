@@ -338,6 +338,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
               ['free', 'Free'],
               ['trial', 'Trial'],
               ['pro', 'Pro'],
+              ['unlimited', 'Unlimited'],
             ]}
           />
         </Field>
@@ -426,19 +427,21 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
                 <div className="account-row">
                   <dt>Active tasks</dt>
                   <dd>
-                    {detail.usage.activeTasks} of {detail.usage.taskCap}
+                    {detail.usage.taskCap === null ? `${detail.usage.activeTasks} · Unlimited` : `${detail.usage.activeTasks} of ${detail.usage.taskCap}`}
                   </dd>
                 </div>
                 <div className="account-row">
                   <dt>Projects</dt>
                   <dd>
-                    {detail.usage.projects} of {detail.usage.projectCap}
+                    {detail.usage.projectCap === null ? `${detail.usage.projects} · Unlimited` : `${detail.usage.projects} of ${detail.usage.projectCap}`}
                   </dd>
                 </div>
                 <div className="account-row">
                   <dt>Saves today</dt>
                   <dd>
-                    {detail.usage.writesToday ?? 'Not reported'} of {detail.usage.writesLimit ?? 'unknown'}
+                    {detail.usage.writesLimit === null
+                      ? `${detail.usage.writesToday ?? 'Not reported'} · Unlimited`
+                      : `${detail.usage.writesToday ?? 'Not reported'} of ${detail.usage.writesLimit}`}
                   </dd>
                 </div>
               </dl>

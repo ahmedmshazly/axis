@@ -22,7 +22,7 @@ import {shouldRejectClientOutdated} from '../src/goals.mjs';
 import {chargeWrite, findIdempotencyKey, markFirstRunSeenForContent, normalizeDoc, recordIdempotencyKey, utcDay} from '../src/workspace-doc.mjs';
 // Phase 5 (D-84/D-85): entitlements — plan resolution, trial windows,
 // usage summaries, and the caps (re-exported from `src/domain.mjs`).
-import {planCapViolation, resolvePlan, trialWindow, usageSummary} from '../src/entitlements.mjs';
+import {effectivePlan, isUnlimitedAccount, planCapViolation, resolvePlan, trialWindow, usageSummary} from '../src/entitlements.mjs';
 // Phase 7 (D-117): provider-neutral billing seam — pure signature
 // verifiers, event normalisation, and plan mapping. The API layer owns
 // the env-var secrets, the raw body, and the Firestore writes.
@@ -155,6 +155,9 @@ export function createApp(env = process.env) {
       if (!token) return res.status(401).json({error: 'Authentication required'});
       const user = await getAuth().verifyIdToken(token, true);
       req.uid = user.uid;
+      // Owner unlimited override: identity comes only from the verified
+      // token (email + email_verified), never from the request.
+      req.account = {email: user.email ?? null, emailVerified: user.email_verified === true};
       next();
     } catch (e) {
       // Phase 5 (D-84): a suspended account is a 403 with its own code,
@@ -231,10 +234,10 @@ export function createApp(env = process.env) {
     const snap = await db.doc(`users/${req.uid}/private/workspace`).get();
     if (!snap.exists) {
       const workspace = emptyWorkspace();
-      return res.json({workspace, revision: 0, firstRunSeen: false, plan: 'free', trialEndsAt: null, usage: usageSummary(workspace, {plan: 'free'}, null)});
+      return res.json({workspace, revision: 0, firstRunSeen: false, plan: effectivePlan({plan: 'free'}, req.account), trialEndsAt: null, usage: usageSummary(workspace, {plan: 'free'}, null, new Date(), req.account)});
     }
     const data = normalizeDoc(snap.data());
-    res.json({workspace: data.workspace, revision: data.revision, firstRunSeen: data.meta.firstRunSeen, plan: resolvePlan(data.meta), trialEndsAt: data.meta.trialEndsAt, usage: usageSummary(data.workspace, data.meta, data.usage)});
+    res.json({workspace: data.workspace, revision: data.revision, firstRunSeen: data.meta.firstRunSeen, plan: effectivePlan(data.meta, req.account), trialEndsAt: data.meta.trialEndsAt, usage: usageSummary(data.workspace, data.meta, data.usage, new Date(), req.account)});
   });
 
   app.put('/api/v1/workspace', auth, async (req, res) => {
@@ -257,9 +260,9 @@ export function createApp(env = process.env) {
       if (current.revision !== parsed.data.revision) return {error: 'conflict'};
       // Phase 5 (D-85): plan caps are checked against the STORED doc
       // before the write is charged — a refused write costs no budget.
-      const violation = planCapViolation(current.workspace, incoming, resolvePlan(current.meta));
+      const violation = planCapViolation(current.workspace, incoming, effectivePlan(current.meta, req.account));
       if (violation) return {error: 'plan-cap', message: violation};
-      const charged = chargeWrite(current.usage);
+      const charged = chargeWrite(current.usage, new Date(), {unlimited: isUnlimitedAccount(req.account)});
       if (!charged.allowed) return {error: 'budget', retryAfter: charged.retryAfter};
       const revision = current.revision + 1;
       tx.set(ref, {workspace: incoming, revision, usage: charged.usage, meta: markFirstRunSeenForContent(current.meta, incoming), docVersion: 2, recentKeys: current.recentKeys});
@@ -302,9 +305,9 @@ export function createApp(env = process.env) {
       const merged = applyDelta(current.workspace, c);
       let canonicalMerged;
       try { canonicalMerged = migrateWorkspaceToV2(merged).workspace; } catch { return {error: 'invalid-fields'}; }
-      const violation = planCapViolation(current.workspace, canonicalMerged, resolvePlan(current.meta));
+      const violation = planCapViolation(current.workspace, canonicalMerged, effectivePlan(current.meta, req.account));
       if (violation) return {error: 'plan-cap', message: violation};
-      const charged = chargeWrite(current.usage);
+      const charged = chargeWrite(current.usage, new Date(), {unlimited: isUnlimitedAccount(req.account)});
       if (!charged.allowed) return {error: 'budget', retryAfter: charged.retryAfter};
       try { validateWorkspace(canonicalMerged); } catch { return {error: 'invalid-relationships'}; }
       if (canonicalMerged.tasks.length > 500 || canonicalMerged.projects.length > 100 || (canonicalMerged.goals || []).length > 100 || (canonicalMerged.milestones || []).length > 500) return {error: 'invalid-fields'};
@@ -381,11 +384,11 @@ export function createApp(env = process.env) {
       providers,
       createdAt,
       disabled: record.disabled,
-      plan: resolvePlan(data.meta),
+      plan: effectivePlan(data.meta, req.account),
       trialEndsAt: data.meta.trialEndsAt,
       trialStartedAt: data.meta.trialStartedAt,
       trialUsed: data.meta.trialUsed,
-      usage: usageSummary(data.workspace, data.meta, data.usage),
+      usage: usageSummary(data.workspace, data.meta, data.usage, new Date(), req.account),
     });
   });
 
@@ -396,7 +399,7 @@ export function createApp(env = process.env) {
       const current = snap.exists ? normalizeDoc(snap.data()) : normalizeDoc({workspace: emptyWorkspace(), revision: 0});
       // One trial per account, from the Free plan only. An expired trial
       // resolves to 'free' but `trialUsed` still blocks a second trial.
-      if (current.meta.trialUsed || resolvePlan(current.meta) !== 'free') return {error: 'trial-unavailable'};
+      if (current.meta.trialUsed || effectivePlan(current.meta, req.account) !== 'free') return {error: 'trial-unavailable'};
       const window = trialWindow();
       const meta = {...current.meta, plan: 'trial', trialStartedAt: window.trialStartedAt, trialEndsAt: window.trialEndsAt, trialUsed: true};
       tx.set(ref, {...current, meta});
@@ -412,6 +415,7 @@ export function createApp(env = process.env) {
 
   app.post('/api/v1/account/end-trial', auth, async (req, res) => {
     const ref = db.doc(`users/${req.uid}/private/workspace`);
+    if (isUnlimitedAccount(req.account)) return res.status(409).json({error: 'This account has unlimited access. There is no trial to end.'});
     const result = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const current = snap.exists ? normalizeDoc(snap.data()) : normalizeDoc({workspace: emptyWorkspace(), revision: 0});
@@ -483,6 +487,9 @@ export function createApp(env = process.env) {
   });
 
   app.post('/api/v1/billing/checkout', auth, async (req, res) => {
+    // Owner unlimited account: no subscription is created or charged,
+    // enforced here, not just by hiding the button in the UI.
+    if (isUnlimitedAccount(req.account)) return res.status(409).json({error: 'This account has unlimited access. No subscription is needed.', code: 'unlimited-account'});
     const provider = req.body?.provider;
     const interval = req.body?.interval;
     if (!BILLING_PROVIDERS.includes(provider)) return res.status(400).json({error: 'Provider must be polar, creem, or paddle.'});
@@ -638,6 +645,11 @@ export function createApp(env = process.env) {
     if (plan !== 'free' && plan !== 'trial' && plan !== 'pro') return res.status(400).json({error: 'Plan must be free, trial, or pro.'});
     const record = await adminUserOr404(req.params.uid, res);
     if (!record) return;
+    // The owner unlimited override is not a stored plan; changing the
+    // stored plan would write a misleading audit entry with no effect.
+    if (isUnlimitedAccount({email: record.email ?? null, emailVerified: !!record.emailVerified})) {
+      return res.status(409).json({error: 'This account has unlimited owner access, which is not a stored plan and cannot be changed here.', code: 'unlimited-account'});
+    }
     const ref = db.doc(`users/${req.params.uid}/private/workspace`);
     const result = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);

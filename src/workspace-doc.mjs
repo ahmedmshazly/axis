@@ -94,9 +94,9 @@ export function normalizeDoc(data, now = new Date()) {
 // `{allowed: true, usage}` with the incremented counter, or
 // `{allowed: false, usage, retryAfter}` when the day's budget is spent
 // (the stored counter is unchanged — a refused write is not charged).
-export function chargeWrite(usage, now = new Date()) {
+export function chargeWrite(usage, now = new Date(), { unlimited = false } = {}) {
   const current = normalizeUsage(usage, now);
-  if (current.writes >= DAILY_WRITE_LIMIT) {
+  if (!unlimited && current.writes >= DAILY_WRITE_LIMIT) {
     return { allowed: false, usage: current, retryAfter: secondsUntilUtcMidnight(now) };
   }
   return { allowed: true, usage: { day: current.day, writes: current.writes + 1 } };
