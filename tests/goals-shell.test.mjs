@@ -239,6 +239,26 @@ test('goalCardLines: target date passed is a cue on the outcome, never progress'
   assert.equal(out.outcome, 'No progress recorded');
 });
 
+test('goalCardLines (5.8, D-5.8-2): archived goals never offer "Add a milestone"', () => {
+  // No milestones + archived: the card used to show the action (5.7
+  // review note); archived goals are read-only for milestones.
+  const archived = lines(ws({ goals: [g('g1', { archivedAt: STAMP })] }), 'g1');
+  assert.equal(archived.showAddMilestone, false);
+  // An active goal with no milestones still offers it.
+  const active = lines(ws({ goals: [g('g1')] }), 'g1');
+  assert.equal(active.showAddMilestone, true);
+});
+
+test('goalCardLines (5.8, D-5.8-1): one milestone achieved reads "All 1 milestone achieved"', () => {
+  const out = lines(ws({
+    goals: [g('g1', { lifecycle: 'active' })],
+    milestones: [m('m1', 'g1', { achievedAt: STAMP })],
+  }), 'g1');
+  assert.equal(out.outcome, 'All 1 milestone achieved');
+  assert.equal(out.trackValueText, '1 of 1 milestones achieved');
+  assert.equal(out.showMarkAchieved, true);
+});
+
 test('goalCardLines (5.7): paused / dropped cards carry the preservation line', () => {
   const paused = lines(ws({ goals: [g('g1', { lifecycle: 'paused' })] }), 'g1');
   assert.equal(paused.stateLine, 'Paused — milestones and linked work are kept as they are.');

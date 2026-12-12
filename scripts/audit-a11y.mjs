@@ -98,6 +98,77 @@ await page.goto('http://127.0.0.1:4173/admin');
 await page.getByRole('heading', { name: 'Admin', exact: true }).waitFor();
 results.push(await runAxe('admin-light'));
 
+// Goals surfaces (Slice 5.8 NB-2, folded in during Phase 6): the committed
+// audit now covers the Goals overview, detail, create modal, board with a
+// goal filter, and Focus with a goal-linked task — the five surfaces the
+// 5.8 temporary axe run checked by hand — in both themes. The seed goes in
+// LAST, after every view above, so replacing the workspace cannot change
+// what the earlier views measure. Synthetic fixture data only.
+const goalsSeed = {
+  schemaVersion: 2,
+  settings: { doneAgeDays: 30, remindersEnabled: false },
+  projects: [{
+    id: 'p1', name: 'Portfolio rebuild', description: '', objective: '', notes: '',
+    color: 'mint', status: 'active', favorite: false, target: '', sections: [], links: [],
+    createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-01T09:00:00Z', archivedAt: null, goalId: 'g1',
+  }],
+  tasks: [{
+    id: 't1', title: 'Write the first draft of the portfolio home page', description: '', projectId: 'p1',
+    sectionId: null, status: 'todo', important: true, urgent: false, due: '', scheduled: '',
+    checklist: [], links: [], waitingReason: '', inbox: false, pinned: false, recurrence: null,
+    order: 1024, createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-01T09:00:00Z',
+    completedAt: null, archivedAt: null, goalId: 'g1', milestoneId: 'm1', goalOptOut: false,
+  }],
+  goals: [{
+    id: 'g1', title: 'Ship the portfolio site', reason: 'So the work has a point',
+    successCriterion: 'Live site, three pages, honest copy', parentId: null, lifecycle: 'active',
+    targetDate: '2027-01-15', order: 1024, createdAt: '2026-12-01T09:00:00Z',
+    updatedAt: '2026-12-01T09:00:00Z', achievedAt: null, archivedAt: null,
+  }],
+  milestones: [
+    {
+      id: 'm1', goalId: 'g1', title: 'First draft finished', definitionOfDone: 'Draft reviewed by a peer',
+      targetDate: '', order: 1024, achievedAt: null,
+      createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-01T09:00:00Z',
+    },
+    {
+      id: 'm2', goalId: 'g1', title: 'Design system tokens frozen', definitionOfDone: 'Tokens reviewed by a peer',
+      targetDate: '', order: 2048, achievedAt: '2026-12-01T09:00:00Z',
+      createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-01T09:00:00Z',
+    },
+  ],
+};
+await page.evaluate((seed) => localStorage.setItem('axis.workspace.v1', JSON.stringify(seed)), goalsSeed);
+await page.reload({ waitUntil: 'networkidle' });
+// The run is in the light theme at this point (see the switch above);
+// the Goals surfaces are measured light first, then dark after a switch
+// back — the same two-theme coverage the rest of the script gives its
+// surfaces where it gives both.
+for (const theme of ['light', 'dark']) {
+  if (theme === 'dark') {
+    await page.evaluate(() => localStorage.setItem('axis.theme', 'dark'));
+    await page.reload({ waitUntil: 'networkidle' });
+  }
+  await page.goto('http://127.0.0.1:4173/goals');
+  await page.getByRole('heading', { name: 'Goals', exact: true }).waitFor();
+  results.push(await runAxe(`goals-overview-${theme}`));
+  await page.goto('http://127.0.0.1:4173/goals/g1');
+  await page.getByRole('heading', { name: 'Ship the portfolio site', exact: true }).waitFor();
+  results.push(await runAxe(`goals-detail-${theme}`));
+  await page.goto('http://127.0.0.1:4173/goals');
+  await page.getByRole('heading', { name: 'Goals', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'New goal', exact: true }).click();
+  await page.getByRole('dialog', { name: 'New goal' }).waitFor();
+  results.push(await runAxe(`goals-modal-${theme}`));
+  await page.keyboard.press('Escape');
+  await page.goto('http://127.0.0.1:4173/board?goal=g1');
+  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  results.push(await runAxe(`goals-board-${theme}`));
+  await page.goto('http://127.0.0.1:4173/focus');
+  await page.getByRole('heading', { name: 'Focus', exact: true }).waitFor();
+  results.push(await runAxe(`goals-focus-${theme}`));
+}
+
 const total = results.reduce((n, r) => n + r.violations.length, 0);
 const byImpact = {};
 for (const r of results) for (const v of r.violations) byImpact[v.impact] = (byImpact[v.impact] || 0) + 1;

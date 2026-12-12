@@ -10,6 +10,7 @@ import projects from '../content/projects.md?raw';
 import recurrence from '../content/recurrence.md?raw';
 import search from '../content/search.md?raw';
 import exportMd from '../content/export.md?raw';
+import goals from '../content/goals.md?raw';
 import localMode from '../content/local-mode.md?raw';
 
 export function FeaturesPage() {
@@ -42,6 +43,10 @@ export function SearchPage() {
 
 export function ExportPage() {
   return <DocPage raw={exportMd} eyebrow="Features" />;
+}
+
+export function GoalsPage() {
+  return <DocPage raw={goals} eyebrow="Features" />;
 }
 
 export function LocalModePage() {

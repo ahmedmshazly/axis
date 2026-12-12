@@ -16,6 +16,7 @@ const ProjectsPage = lazy(() => import('./pages/features.js').then((m) => ({ def
 const RecurrencePage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.RecurrencePage })));
 const SearchPage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.SearchPage })));
 const ExportPage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.ExportPage })));
+const GoalsPage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.GoalsPage })));
 const LocalModePage = lazy(() => import('./pages/features.js').then((m) => ({ default: m.LocalModePage })));
 const DemoPage = lazy(() => import('./pages/demo.js').then((m) => ({ default: m.DemoPage })));
 const SolutionsPage = lazy(() => import('./pages/solutions.js').then((m) => ({ default: m.SolutionsPage })));
@@ -63,6 +64,7 @@ export function AppRoutes() {
             <Route path="/features/recurrence" element={<RecurrencePage />} />
             <Route path="/features/search" element={<SearchPage />} />
             <Route path="/features/export" element={<ExportPage />} />
+            <Route path="/features/goals" element={<GoalsPage />} />
             <Route path="/features/local-mode" element={<LocalModePage />} />
             <Route path="/how-it-works" element={<HowItWorksPage />} />
             <Route path="/writing" element={<WritingPage />} />
