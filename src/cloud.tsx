@@ -72,7 +72,7 @@ import { Button, Field } from './components/ui/index.js';
 // here — never by `src/state/axis.tsx` or anything in the entry chunk, so
 // the delta machinery costs zero board first-paint bytes. `budgetNotice`
 // builds the plain-language 429 toast from the `Retry-After` seconds.
-import { deltaEntityCount, diffWorkspaces, isEmptyDelta } from './cloud-diff.mjs';
+import { deltaEntityCount, diffWorkspaces, isEmptyDelta, mergeRemoteAdditions } from './cloud-diff.mjs';
 // Slice 5.2 (R-CONFLICT-1): the rebase pre-check repairs goal links
 // against the fresh doc before a 409 retry. This module is lazy-loaded
 // in cloud mode only, so importing the pure goals module here costs
@@ -358,6 +358,16 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
             ? `Removed ${linkCount} broken goal link${linkCount === 1 ? '' : 's'}. The goal was deleted in another session.`
             : `Removed ${droppedCount} goal${droppedCount === 1 ? '' : 's'} deleted in another session.`;
       }
+      // Phase 6 (P6-DEFECT-1): before the rebased diff is computed, fold
+      // in entities another session added after our last sync. Without
+      // this, `diffWorkspaces(fresh, pending)` emits them as deletes and
+      // the retry silently deletes the other session's new work. The merge
+      // runs on the pre-rebase `lastSynced` (still the old base here) so
+      // a genuinely local delete — in the old base, absent locally — is
+      // still a delete. `syncedWorkspace` must be the merged snapshot too:
+      // it is what the server holds after the retry lands.
+      pending = mergeRemoteAdditions(pending, fresh.json.workspace, lastSynced);
+      if (syncedWorkspace) syncedWorkspace = pending;
       lastSynced = fresh.json.workspace;
       lastRevision = fresh.json.revision;
       // Rebase = the user's changes (pending vs fresh), not the stale

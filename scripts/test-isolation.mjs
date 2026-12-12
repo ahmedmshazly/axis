@@ -3,7 +3,7 @@ import { getApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { spawn } from 'node:child_process';
-import { canonical, diffWorkspaces } from '../src/cloud-diff.mjs';
+import { canonical, diffWorkspaces, mergeRemoteAdditions } from '../src/cloud-diff.mjs';
 import { repairRebasedGoalLinks } from '../src/goals.mjs';
 import { utcDay } from '../src/workspace-doc.mjs';
 // Slice 18 — multi-user isolation test: rules layer (direct Firestore
@@ -322,6 +322,29 @@ if (apiReady) {
   check('api: session B second commit lands', rB2.status === 200);
   const rStale2 = await apiPatch(tokenB, { baseRevision: fresh2.revision, changes: { ...changesWithGoals(), upsertTasks: [{ ...fresh2.workspace.tasks[1], title: 'stale again' }] } }, ORIGIN, 'goal-key-stale2');
   check('api: a retry against a moved revision is 409 again', rStale2.status === 409);
+
+  // Phase 6 (P6-DEFECT-1): the other rebase direction — session B ADDS a
+  // goal and a task after session A's last sync; session A's PATCH 409s
+  // and rebases. The retry must keep B's additions: before this fix the
+  // rebased diff (fresh vs pending) emitted them as deletes and the retry
+  // silently deleted the other session's new work.
+  const aStale3 = await getB();
+  const bNow3 = await getB();
+  const rAdd = await apiPatch(tokenB2, { baseRevision: bNow3.revision, changes: { ...changesWithGoals(), upsertGoals: [goal('g-added', { title: 'Added by session B' })], upsertTasks: [task('t-added', "B's added task")] } }, ORIGIN, 'goal-key-add');
+  check('api: session B adds a goal and a task', rAdd.status === 200);
+  const editedStale3 = { ...aStale3.workspace.tasks[1], title: "B's second task, edited by stale session A" };
+  const rStale3 = await apiPatch(tokenB, { baseRevision: aStale3.revision, changes: { ...changesWithGoals(), upsertTasks: [editedStale3] } }, ORIGIN, 'goal-key-stale3');
+  check('api: session A stale PATCH is 409 (remote-add case)', rStale3.status === 409);
+  const fresh3 = await getB();
+  const pendingA3 = { ...aStale3.workspace, tasks: aStale3.workspace.tasks.map((t) => (t.id === editedStale3.id ? editedStale3 : t)) };
+  const repaired3 = repairRebasedGoalLinks(pendingA3, fresh3.workspace, aStale3.workspace);
+  const merged3 = mergeRemoteAdditions(repaired3.workspace, fresh3.workspace, aStale3.workspace);
+  const rebased3 = diffWorkspaces(fresh3.workspace, merged3);
+  check('api: rebased retry does not delete the remotely added goal or task', !rebased3.deleteGoalIds.includes('g-added') && !rebased3.deleteTaskIds.includes('t-added'));
+  const rRetry3 = await apiPatch(tokenB, { baseRevision: fresh3.revision, changes: rebased3 }, ORIGIN, 'goal-key-retry3');
+  check('api: rebased retry (remote-add case) lands', rRetry3.status === 200);
+  const afterRebase3 = await getB();
+  check('api: the remotely added goal and task survive the rebase', afterRebase3.workspace.goals.some((x) => x.id === 'g-added') && afterRebase3.workspace.tasks.some((x) => x.id === 't-added') && afterRebase3.workspace.tasks[1].title === "B's second task, edited by stale session A");
 }
 server.kill();
 await new Promise((r) => server.on('exit', r));
