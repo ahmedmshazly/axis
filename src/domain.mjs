@@ -344,7 +344,14 @@ export function turnOf(t,p){
   // honest empty lane: nothing resolvable is 'unassigned', and the interface
   // gives that its own lane and its own count.
   if(actor==null)return 'unassigned';
-  if(t.status==='waiting')return actor==='me'?'outside':(isAgentOwnedActor(actor)?'me':(actor==='outside'?'outside':'me'));
+  // `status: 'waiting'` used to move the turn on its own: waiting + agent was
+  // read as "the agent stopped, so it is yours" and waiting + you as "you are
+  // waiting on the world". On his real board that inverted the owner on 54 of
+  // the 61 waiting tasks, because the agent that wrote them parked them as
+  // `waiting` while its own reason field said "Ahmed: he must ...". A lane that
+  // contradicts the name printed on the same card is worse than no lane, so the
+  // owner now decides and `waiting` is a status the card and drawer show, not a
+  // lane. Work a third party really owes is expressed with an explicit actor.
   if(actor==='me')return 'me';
   if(isAgentOwnedActor(actor))return 'agent';
   if(actor==='outside')return 'outside';
@@ -394,13 +401,13 @@ export function isStale(t,p,settings,now=new Date()){
 // What the actor mark reads. A new schema field must be classified here or
 // in MARK_IGNORED, and `tests/actor-card.test.mjs` fails until it is — the
 // guard against a badge that silently stops updating when a field is added.
-export const MARK_TASK_FIELDS=['actor','oversight','gate','verification','turnOverride','agentName','status','title','projectId','owners'];
-export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','waitingReason','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer','fieldWriters'];
+export const MARK_TASK_FIELDS=['actor','oversight','gate','verification','turnOverride','agentName','status','title','projectId','owners','waitingReason'];
+export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer','fieldWriters'];
 export const MARK_PROJECT_FIELDS=['id','name','actor','oversight','agentName','owners'];
 export const MARK_IGNORED_PROJECT=['description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence','fieldWriters'];
 /** A compact signature of everything the mark renders from. */
 export function actorSignature(t,p){
-  return [t.actor??'',t.oversight??'',t.gate??'',t.verification??'',t.turnOverride??'',t.agentName??'',t.status??'',t.title??'',t.projectId??'',ownersLabel(t.owners)??'',p?.id??'',p?.name??'',p?.actor??'',p?.oversight??'',p?.agentName??'',ownersLabel(p?.owners)??''].join('\u0000');
+  return [t.actor??'',t.oversight??'',t.gate??'',t.verification??'',t.turnOverride??'',t.agentName??'',t.status??'',t.title??'',t.projectId??'',ownersLabel(t.owners)??'',t.waitingReason??'',p?.id??'',p?.name??'',p?.actor??'',p?.oversight??'',p?.agentName??'',ownersLabel(p?.owners)??''].join('\u0000');
 }
 /** The timestamp staleness was measured from, and whether an agent set it. */
 export function lastActivity(t){return t.agentActivityAt?{at:t.agentActivityAt,byAgent:true}:{at:t.updatedAt,byAgent:false};}

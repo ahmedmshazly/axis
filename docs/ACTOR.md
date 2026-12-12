@@ -44,9 +44,19 @@ that carried a gate (the gate did its job).
 ## Whose move, derived
 
 `turnOf` (`src/domain.mjs`) is the single source. In order: done → settled;
-override wins next; `waiting` means the agent is waiting on a human (or you are
-waiting on the world); backlog is nobody's move; otherwise the actor's move;
-nothing resolvable → yours, because hiding work is worse than showing it.
+override wins next; backlog is nobody's move; nothing resolvable → unassigned,
+never an invented owner; otherwise the actor's move, and with no explicit actor
+the owner is the actor (a person owner means his move, an agent owner the
+agent's).
+
+`status: 'waiting'` does **not** move the turn. It used to: waiting on an agent
+task read as "the agent stopped, so it is yours" and waiting on your own task as
+"you are waiting on the world". On the real board of 12 Dec that inverted the
+owner on 54 of 61 waiting tasks, because the agent lane parks work as `waiting`
+while writing a reason that names the human ("Ahmed: he must submit it"). A lane
+that contradicts the name printed on the same card is worse than no lane, so the
+owner decides, and waiting is a status the card and the drawer show. Work a third
+party really owes is expressed with an explicit actor (`outside`).
 
 A gate does **not** move the turn by itself: an agent drafts until it stops or
 claims done, and that is the moment the gate catches it.

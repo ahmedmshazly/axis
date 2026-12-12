@@ -35,7 +35,7 @@ test('every field the mark reads actually changes the signature', () => {
   const mutations = {
     actor: 'agent', oversight: 'gated', gate: 'money', verification: 'claimed',
     turnOverride: 'me', agentName: 'Muse', status: 'progress', title: 'Other', projectId: 'p2',
-    owners: [{kind: 'agent', name: 'Muse'}],
+    owners: [{kind: 'agent', name: 'Muse'}], waitingReason: 'Waiting on the supplier',
   };
   for (const [field, value] of Object.entries(mutations)) {
     assert.notEqual(actorSignature({...base, [field]: value}, project), sig, `${field} must change the signature`);

@@ -62,3 +62,19 @@ test('with no actor set, the owner decides whose move it is', () => {
   // still the agent's move.
   assert.equal(turnOf(task({id: 't5', title: 'A', status: 'todo', actor: 'agent', owners: [ahmed]}), null), 'agent');
 });
+
+test('a waiting task sits in its owner\'s lane, not across it', () => {
+  const muse = {kind: 'agent', name: 'Muse'};
+  const ahmed = {kind: 'person', name: 'Ahmed'};
+  // The regression this guards: the agent lane parks work as `waiting` with a
+  // reason that names the human, and the old rule read the status instead of
+  // the owner, so 54 tasks owned by Ahmed showed in Outside and 7 owned by Muse
+  // showed in Mine.
+  assert.equal(turnOf(task({id: 'w1', title: 'A', status: 'waiting', owners: [ahmed], waitingReason: 'Ahmed: he must submit it'}), null), 'me');
+  assert.equal(turnOf(task({id: 'w2', title: 'A', status: 'waiting', owners: [muse], waitingReason: 'Waiting on the supplier'}), null), 'agent');
+  // The project's owners carry the same rule through inheritance.
+  const p = project({id: 'p1', name: 'P', owners: [ahmed]});
+  assert.equal(turnOf(task({id: 'w3', title: 'A', status: 'waiting', projectId: 'p1'}), p), 'me');
+  // A third party that really owes the work is said with an explicit actor.
+  assert.equal(turnOf(task({id: 'w4', title: 'A', status: 'waiting', actor: 'outside', owners: [ahmed]}), null), 'outside');
+});

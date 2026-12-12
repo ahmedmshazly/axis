@@ -51,6 +51,15 @@ It is the only one of the three that shows who is accountable on a card without
 a new screen, without a roster he has to fill in, and without changing what
 `turnOf` means.
 
+## The lane follows the owner
+
+`turnOf` reads the owner when no explicit actor is set, so a card's lane and the
+name printed on it agree: a person owner sits in Mine, an agent owner in Agent, a
+task with nothing up the chain in Unassigned. `status: 'waiting'` is shown on the
+card (and its reason in the title and the drawer) but it no longer moves the turn;
+see `docs/ACTOR.md`. An explicit actor still wins, which is how a task owned by
+Ahmed but owed by a third party lands in Outside.
+
 ## Inheritance, never blank
 
 - Task with no owners → its project's owners, shown quieter, with the source

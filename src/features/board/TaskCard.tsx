@@ -101,6 +101,16 @@ function TaskCardInner({ task: t, project: p, view, dragging, dropTarget, drag, 
             second badge. Inherited values render quieter and name their
             project in the title. */}
         {showActor ? <ActorMark task={t} project={p} /> : null}
+        {/* The waiting signal used to live in the lane itself (waiting + agent
+            meant "stopped, so it is yours"). The lane now follows the owner, so
+            the card carries the state instead of losing it: one quiet chip with
+            the reason the task is parked in its title. */}
+        {t.status === 'waiting' ? (
+          <span className="date-meta waiting-meta" title={t.waitingReason || 'Waiting on something outside this task'}>
+            <Icon name="clock" size={13} />
+            Waiting
+          </span>
+        ) : null}
         {q !== 'none' ? (
           <span className={`priority-pill ${q}`}>
             <span className="tiny-dot" />

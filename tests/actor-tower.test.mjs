@@ -17,8 +17,10 @@ test('running: agent-owned, unfinished, and the agent has the move', () => {
 });
 
 test('waiting on you: anything whose turn is yours', () => {
+  // The project's actor is the agent, so a waiting task is still the agent's
+  // move; only the explicit override is yours. Waiting is a status, not a lane.
   const tower = towerOf([t({status: 'waiting'}), t({status: 'progress'}), t({status: 'todo', turnOverride: 'me'})], projects, {}, now);
-  assert.equal(tower.waiting.length, 2, 'the agent still has the move on the in-progress task');
+  assert.equal(tower.waiting.length, 1, 'only the override is yours');
   assert.equal(tower.running.length, 1);
 });
 

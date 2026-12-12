@@ -15,10 +15,9 @@ const RULES = [
   // No actor up the chain is its own answer: nothing resolvable is unassigned,
   // never "yours by default".
   {when: (t, actor) => actor == null, turn: 'unassigned'},
-  {
-    when: (t) => t.status === 'waiting',
-    turn: (t, actor) => (actor === 'me' ? 'outside' : actor === 'agent' || actor === 'paired' ? 'me' : 'outside'),
-  },
+  // `waiting` is deliberately absent: it is a status the card shows, not a
+  // lane. The owner (or an explicit actor) decides whose move it is, so the
+  // lane and the name printed on the card can never disagree.
   {when: () => true, turn: (t, actor) => (actor === 'agent' || actor === 'paired' ? 'agent' : actor === 'outside' ? 'outside' : 'me')},
 ];
 function oracle(task, project) {
@@ -71,10 +70,12 @@ test('a turn override wins over everything except being settled', () => {
 });
 
 test('the judgement calls land where the design says', () => {
-  // An agent that stopped is waiting on a human.
-  assert.equal(turnOf({status: 'waiting', actor: 'agent'}, null), 'me');
-  // Waiting on your own task means something external is pending.
-  assert.equal(turnOf({status: 'waiting', actor: 'me'}, null), 'outside');
+  // Waiting does not move the turn: the actor still has it. On his board the
+  // old rule put 54 tasks owned by Ahmed into Outside and 7 owned by Muse into
+  // Mine, each contradicting its own card.
+  assert.equal(turnOf({status: 'waiting', actor: 'agent'}, null), 'agent');
+  assert.equal(turnOf({status: 'waiting', actor: 'me'}, null), 'me');
+  assert.equal(turnOf({status: 'waiting', actor: 'outside'}, null), 'outside');
   // Backlog is nobody's move yet.
   assert.equal(turnOf({status: 'backlog', actor: 'agent'}, null), 'none');
   // Nothing resolves: unassigned, never "yours". An invented owner is worse
@@ -89,7 +90,7 @@ test('the judgement calls land where the design says', () => {
 
 test('a gate does not move the turn by itself', () => {
   assert.equal(turnOf({status: 'progress', actor: 'agent', gate: 'money'}, null), 'agent', 'the agent is still working; the gate is a stop, not a handover');
-  assert.equal(turnOf({status: 'waiting', actor: 'agent', gate: 'money'}, null), 'me', 'it stopped, so it is yours');
+  assert.equal(turnOf({status: 'waiting', actor: 'agent', gate: 'money'}, null), 'agent', 'a stop is not a handover; the gate shows separately');
 });
 
 test('the derived honesty states agree with the turn', () => {
@@ -99,7 +100,8 @@ test('the derived honesty states agree with the turn', () => {
   assert.equal(turnOf(done, null), 'none');
   assert.equal(toCheck({...done, verification: 'verified'}), false);
   assert.equal(isVerified({...done, verification: 'verified'}), true);
-  assert.equal(needsMe({status: 'waiting', actor: 'agent'}, null), true);
+  assert.equal(needsMe({status: 'waiting', actor: 'agent'}, null), false, 'waiting on an agent task is still the agent\'s move');
+  assert.equal(needsMe({status: 'waiting', actor: 'me'}, null), true);
 });
 
 test('gates only exist for agent work', () => {
@@ -139,7 +141,7 @@ test('the Turn lens buckets: check, settled and not-started are different things
   assert.equal(turnBucketOf({status: 'done', actor: 'me'}, project), null, 'your own completed work is settled');
   assert.equal(turnBucketOf({status: 'backlog', actor: 'agent'}, project), null, 'nobody started it');
   assert.equal(turnBucketOf({status: 'todo', actor: 'agent'}, project), 'agent');
-  assert.equal(turnBucketOf({status: 'waiting', actor: 'agent'}, project), 'me');
+  assert.equal(turnBucketOf({status: 'waiting', actor: 'agent'}, project), 'agent', 'waiting keeps the agent lane; the card carries the status');
   assert.equal(turnBucketOf({status: 'todo', actor: null, turnOverride: 'blocked'}, project), 'blocked');
   assert.equal(turnBucketOf({status: 'todo', actor: 'outside'}, project), 'outside');
 });

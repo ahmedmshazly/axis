@@ -22,8 +22,11 @@ export function towerOf(tasks, projects, settings, now = new Date()) {
   const live = tasks.filter((t) => !t.archivedAt && !t.inbox);
   const projectOf = (t) => (t.projectId ? projects.get(t.projectId) : undefined);
   const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
+  // A `waiting` task is parked, not running: the agent has stopped and the
+  // card says why. That used to fall out of `turnOf` for free; now that the
+  // lane follows the owner it has to be said here.
   const running = live
-    .filter((t) => isAgentOwnedActor(effectiveActor(t, projectOf(t))) && t.status !== 'done' && turnOf(t, projectOf(t)) === 'agent')
+    .filter((t) => isAgentOwnedActor(effectiveActor(t, projectOf(t))) && t.status !== 'done' && t.status !== 'waiting' && turnOf(t, projectOf(t)) === 'agent')
     .sort(byOrder);
   const waiting = live.filter((t) => needsMe(t, projectOf(t))).sort(byOrder);
   const unverified = live
