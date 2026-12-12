@@ -343,6 +343,33 @@ async function signInVerified(page, store) {
   return errors;
 }
 
+// Ahmed, 2026-12-12: "login session doesn't persist over simple browser
+// reloads" + "I want it to stay long time". The session must be durable:
+// survive a reload, a closed tab, and a browser restart, until explicit
+// sign-out. A fresh page in the same browser context is the tab-close /
+// reopen case: sessionStorage (browserSessionPersistence) does not carry
+// over to it, IndexedDB/local persistence (browserLocalPersistence) does.
+// This test fails on session persistence and passes on local persistence.
+test('auth: session persists across reload and into a fresh tab (durable local persistence)', async ({ page, context }) => {
+  const store = { workspace: mockedWorkspace(), revision: 1, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
+  const errors = await signInVerified(page, store);
+
+  // Simple reload, same tab.
+  await page.reload({ waitUntil: 'load' });
+  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: 'Work with direction.' })).toHaveCount(0);
+
+  // Fresh tab in the same browser (tab closed and reopened / browser
+  // restarted): still signed in, no sign-in card.
+  const page2 = await context.newPage();
+  await mockAuth(page2, 'signin-verified');
+  mockWorkspace(page2, store);
+  await page2.goto(BASE, { waitUntil: 'load' });
+  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: 'Work with direction.' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('auth: type 12 characters into the email field — all 12 present (§3.38)', async ({ page }) => {
   const errors = await openAuthCard(page);
   // Ready means editable and focused, not merely painted. The old version
