@@ -443,6 +443,14 @@
       "motif": "swap"
     },
     {
+      "file": "og/features-goals.svg",
+      "png": "og/features-goals.png",
+      "size": "1200 x 630",
+      "usedOn": "og:image for /features/goals",
+      "title": "Goals",
+      "motif": "grid"
+    },
+    {
       "file": "og/features-inbox.svg",
       "png": "og/features-inbox.png",
       "size": "1200 x 630",

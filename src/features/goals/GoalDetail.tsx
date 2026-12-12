@@ -375,7 +375,7 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
   useEffect(() => {
     if (openSignal && openSignal !== lastSignal.current) {
       lastSignal.current = openSignal;
-      setAdding(true);
+      if (goal?.archivedAt == null) setAdding(true);
     }
   }, [openSignal]);
   useEffect(() => {
@@ -404,6 +404,9 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
 
   const windowed = windowedList(milestones, showAll);
   const dropped = goal?.lifecycle === 'dropped';
+  // Slice 5.8 (D-5.8-2): an archived goal is read-only for milestones —
+  // no add form and no [+ Add milestone] button. (The card and the hero
+  // already stop offering it via `showAddMilestone`.)
 
   const patchMilestones = (fn: (list: Milestone[]) => Milestone[], message: string, undo = true) =>
     commit((w) => ({ ...w, milestones: fn(w.milestones || []) }), message, undo);
@@ -491,6 +494,7 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
         </Button>
       ) : null}
       {adding ? (
+        goal?.archivedAt != null ? null : (
         <div className="goal-inline-form" ref={addFormRef}>
           <Field label="Milestone title" error={errors.title ?? null}>
             <TextInput value={title} onChange={(v) => { setTitle(v); setErrors((p) => ({ ...p, title: '' })); }} placeholder="e.g. First draft finished" />
@@ -510,7 +514,8 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
             </Button>
           </div>
         </div>
-      ) : (
+        )
+      ) : goal?.archivedAt != null ? null : (
         <button
           type="button"
           id={`add-milestone-${goalId}`}
@@ -735,6 +740,9 @@ function AddSubgoalForm({ parent }: { parent: Goal }) {
       window.setTimeout(() => addButtonRef.current?.focus(), 0);
     }
   };
+
+  // Slice 5.8 (D-5.8-2): an archived parent gains no subgoals.
+  if (parent.archivedAt != null) return null;
 
   if (!open) {
     return (
@@ -1003,6 +1011,16 @@ export function GoalDetail() {
     () => (goal ? descendantGoals(data, goal.id).filter((g: Goal) => g.parentId === goal.id).sort((a: Goal, b: Goal) => a.order - b.order) : []),
     [data, goal],
   );
+  // Slice 5.8 (§8.1, D-5.8-5): navigating to a detail page moves focus
+  // to #main — the App shell's skip-link target. The one exception is
+  // the card's "Add a milestone" navigation, which asked for the add
+  // form: there the form input keeps focus (MilestoneList focuses it
+  // on openSignal). The detail h1 itself stays non-focusable; the
+  // corrupt-error h1 tabIndex={-1} remains the only exception.
+  useEffect(() => {
+    if ((location.state as { addMilestone?: boolean } | null)?.addMilestone === true) return;
+    document.getElementById('main')?.focus();
+  }, [id]);
 
   if (!goal || !progress) {
     return (
@@ -1222,6 +1240,7 @@ export function GoalDetail() {
           <div
             className="progress-track goal-milestone-track"
             role="progressbar"
+            aria-label={`Progress for ${goal.title}`}
             aria-valuemin={0}
             aria-valuemax={direct.total}
             aria-valuenow={direct.achieved}

@@ -54,7 +54,7 @@ test('robots.txt allows the site, blocks the API and points at the sitemap', asy
 test('the sitemap lists only pages that answer 200', async ({ request }) => {
   const xml = await (await request.get('/sitemap.xml')).text();
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  expect(locs.length).toBe(25);
+  expect(locs.length).toBe(26);
   for (const loc of locs) {
     const res = await request.get(new URL(loc).pathname);
     expect(res.status(), `${loc} is in the sitemap`).toBe(200);

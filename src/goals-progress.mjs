@@ -15,7 +15,11 @@
 //     AND the target date has passed.
 //   "{a} of {b} tasks done" — work completion, always a separate line.
 //   "All {b} milestones achieved" — every milestone achieved, goal
-//     still active/paused (never auto-achieved).
+//     still active/paused (never auto-achieved). Singular form when
+//     b == 1: "All 1 milestone achieved" (Slice 5.8, D-5.8-1). The
+//     "{a} of {b} milestones achieved" count formula keeps its §4.2
+//     plural ("1 of 1 milestones achieved") — only the "All …"
+//     sentence takes a singular form.
 //   "Achieved — no milestones were set" — goal achieved with 0 milestones.
 //   "Including subgoals: {a} of {b} milestones achieved" — combined
 //     scope, labelled first (§4.3).
@@ -129,13 +133,12 @@ export function descendantGoals(workspace, goalId) {
 // and archived do not — their history stays on their own detail. The
 // excluded ones are named, never silently dropped from the arithmetic.
 //
-// NOTE — spec conflict, recorded as D-5.7-1: contracts §8.4 says paused
-// descendants ARE included ("Paused is a pause, not an abandonment").
-// UX spec §4.3 says inactive (paused/dropped/archived) descendants are
-// excluded and the line says so. Slice 5.7 follows §4.3 (the slice owns
-// §4 progress language, and the brief quotes §4.3's exclusion list);
-// the contracts table is not silently rewritten here — the deviation is
-// recorded in slice-5-7-acceptance.md for Phase-4 reconciliation.
+// NOTE — spec conflict, reconciled in Slice 5.8 (D-5.8-10): contracts
+// §8.4 said paused descendants ARE included ("Paused is a pause, not
+// an abandonment"). UX spec §4.3 says inactive (paused/dropped/
+// archived) descendants are excluded and the line says so. Slice 5.7
+// followed §4.3; Slice 5.8 amends the contracts doc (§8.4, §6.2) to
+// match the shipped behaviour, so the two docs now agree.
 function includedDescendants(index, goalId) {
   const included = [];
   const excluded = [];
@@ -369,10 +372,8 @@ function goalProgressIdx(index, workByGoal, goalId, day) {
       ? `Including subgoals: ${combined.milestones.achieved} of ${combined.milestones.total} milestones achieved${excludedText}`
       : milestoneSummaryText(combined.milestones)
     : 'No milestones set';
-  // Status text — Slice 5.7, UX spec §4.2 exact copy (D-5.7-1: this
-  // replaces the contracts §8.1 wordings "All checkpoints achieved"
-  // and the bare "No progress recorded", so the pure labels and the
-  // rendered UI agree exactly):
+  // Slice 5.7, UX spec §4.2 exact copy (D-5.7-1, reconciled in 5.8 by
+  // amending contracts §8.1 to these wordings — see D-5.8-10):
   //  - no direct milestones and no direct work and target passed:
   //    "No progress recorded" (the "Target passed" fact is shown
   //    separately, with the date, by the card footer / hero target
@@ -380,7 +381,8 @@ function goalProgressIdx(index, workByGoal, goalId, day) {
   //  - no direct milestones otherwise: "No milestones set" (the
   //    outcome is not recorded, whether or not work exists);
   //  - every direct milestone achieved, goal still active/paused:
-  //    "All N milestones achieved".
+  //    "All N milestones achieved" ("All 1 milestone achieved"
+  //    when N == 1, D-5.8-1).
   let statusText;
   if (goal && goal.lifecycle === 'achieved' && !direct.milestones.hasMilestones) {
     statusText = 'Achieved — no milestones were set';
@@ -390,7 +392,7 @@ function goalProgressIdx(index, workByGoal, goalId, day) {
     goal &&
     (goal.lifecycle === 'active' || goal.lifecycle === 'paused')
   ) {
-    statusText = `All ${direct.milestones.total} milestones achieved`;
+    statusText = `All ${direct.milestones.total} milestone${direct.milestones.total === 1 ? '' : 's'} achieved`;
   } else if (!direct.milestones.hasMilestones && !direct.work.hasWork) {
     statusText = targetCue === 'Target date has passed' ? 'No progress recorded' : 'No milestones set';
   } else {

@@ -1,8 +1,8 @@
 ---
 route: /features
 title: Features
-description: Capture, a five column board, the Eisenhower matrix, Focus, projects, recurrence, search and export, with the limits stated next to each.
-h1: Eight parts, one loop.
+description: Capture, a five column board, the Eisenhower matrix, Focus, projects, goals, recurrence, search and export, with the limits stated next to each.
+h1: Nine parts, one loop.
 ---
 
 Axis is one loop with a small number of parts. Each part below has its own page: what it does, why it matters on a bad day, and what it will not do.
@@ -22,6 +22,10 @@ Importance and urgency are two separate switches, not one priority field. Four q
 ## Projects
 
 Related work, grouped: a description, an objective, links, and sections inside. Progress is counted from the tasks, never estimated. [How projects work](/features/projects)
+
+## Goals
+
+One outcome, in your own words, with milestones you can check off. Progress is counted — milestones achieved, tasks done — never a percentage, and a goal is achieved only when you say so. Goals do not use a project slot or count toward the task limit. [How goals work](/features/goals)
 
 ## Recurrence
 

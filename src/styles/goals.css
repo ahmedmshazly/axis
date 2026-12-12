@@ -97,6 +97,12 @@
   margin-bottom: 6px;
 }
 
+/* Slice 5.8 (§7 overflow rule): a long unbroken goal title wraps
+   anywhere instead of relying on the clamp's clip alone. */
+.goal-card .project-card-name {
+  overflow-wrap: anywhere;
+}
+
 /* Narrow widths: the card footer wraps instead of pushing the card wider,
    and the goal grid is single-column by the auto-fill rule. */
 @media (max-width: 620px) {
@@ -542,8 +548,13 @@
     padding: 16px;
   }
 
+  /* Slice 5.8 (§7.1): the complete-button is 44 px at this width
+     (responsive.css), so the main column takes the rest of the row
+     minus the 6 px task-row gap — button + title on the first line,
+     ↑/↓ + ⋯ on the second. The old calc(100% - 34px) assumed a
+     34 px button and pushed the title off the first line. */
   .goal-milestone-main {
-    flex: 1 1 calc(100% - 34px);
+    flex: 1 1 calc(100% - 50px);
   }
 
   .goal-milestone-row .icon-button,

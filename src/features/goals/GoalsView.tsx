@@ -128,6 +128,7 @@ function GoalCard({ goal, progress, lines, subgoals, onEdit, onLifecycle, onArch
         <div
           className="progress-track"
           role="progressbar"
+          aria-label={`Progress for ${goal.title}`}
           aria-valuemin={0}
           aria-valuemax={progress.direct.milestones.total}
           aria-valuenow={progress.direct.milestones.achieved}

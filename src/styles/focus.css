@@ -67,17 +67,19 @@
   color: var(--faint);
 }
 
-/* Slice 5.6 (UX §5.7): the one goal line per Focus item — 12px muted,
-   one line, truncated with ellipsis. The goal name is a link; the
-   milestone title is plain text. */
+/* Slice 5.6 (UX §5.7) + Slice 5.8 (§7.1, D-5.8-3): the one goal line
+   per Focus item — 12px muted. It WRAPS under the description (the
+   5.6 one-line truncation is gone: §7.1 and §12.5 say the line wraps,
+   it does not hide, and a truncated "Serves:" line would lie about
+   context on the device where it matters most). Long unbroken strings
+   wrap anywhere. The goal name is a link; the milestone title is
+   plain text. */
 .focus-serves {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .focus-serves a {

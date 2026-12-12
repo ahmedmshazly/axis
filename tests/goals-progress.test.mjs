@@ -80,6 +80,19 @@ test('P-F05: all milestones achieved, goal still active — not auto-achieved', 
   assert.equal(pr.labels.milestonesDirect, '3 of 3 milestones achieved');
 });
 
+test('P-F05b (5.8, D-5.8-1): one milestone, achieved — singular "All 1 milestone achieved"', () => {
+  const w = ws({
+    goals: [g('g1')],
+    milestones: [m('m1', 'g1', { achievedAt: STAMP })],
+  });
+  const pr = progress(w, 'g1');
+  assert.equal(pr.labels.status, 'All 1 milestone achieved');
+  assert.equal(pr.lifecycle, 'active');
+  // The "{a} of {b}" count formula keeps its §4.2 plural — only the
+  // "All …" sentence takes a singular form.
+  assert.equal(pr.labels.milestonesDirect, '1 of 1 milestones achieved');
+});
+
 test('P-F06: goal achieved with no milestones — plain evidence status, not an error', () => {
   const w = ws({ goals: [g('g1', { lifecycle: 'achieved', achievedAt: STAMP, successCriterion: 'Ship it and see it live.' })] });
   const pr = progress(w, 'g1');

@@ -49,12 +49,14 @@ export function FocusView() {
       <div className="focus-list">
         {items.map(({ task: t, reason }, i) => {
           const project = t.projectId ? data.projects.find((p) => p.id === t.projectId) : null;
-          // Slice 5.6 (UX §5.7): ONE line per Focus item — the goal it
-          // serves and its next open milestone. The goal name is a real
-          // link to /goals/:id; the milestone title is plain text (it has
-          // no page). No goal → the line is omitted entirely. Goal with
-          // no open milestones → "Serves: <goal name>". The ranking above
-          // (`focus()`) is unchanged: goals add no score and never
+          // Slice 5.6 (UX §5.7) + Slice 5.8 (§10, D-5.8-3/4): ONE line
+          // per Focus item — the goal it serves and its next open
+          // milestone, labelled "Serves: <goal> — Next: <milestone>".
+          // The line wraps (§7.1), never truncates. The goal name is a
+          // real link to /goals/:id; the milestone title is plain text
+          // (it has no page). No goal → the line is omitted entirely.
+          // Goal with no open milestones → "Serves: <goal name>".
+          // The ranking above (`focus()`) is unchanged: goals add no score and never
           // reorder Focus, and the reason still comes from the task alone.
           const resolved = effectiveGoalForTask(t, data.projects, data.goals || []);
           const next = resolved.goal ? nextOpenMilestone(data.milestones || [], resolved.goal.id) : null;
@@ -68,7 +70,7 @@ export function FocusView() {
               {resolved.goal ? (
                 <p className="focus-serves">
                   Serves: <Link to={`/goals/${resolved.goal.id}`}>{goalDisplayName(resolved.goal, data.goals || [])}</Link>
-                  {next ? ` — ${next.title}` : ''}
+                  {next ? ` — Next: ${next.title}` : ''}
                 </p>
               ) : null}
               {project ? <p className="focus-project">{project.name}</p> : null}
