@@ -232,7 +232,7 @@ test('G11 Focus shows "Serves: <goal> — <next milestone>" with a goal link; no
   await expect(serves).toHaveCount(1);
   await expect(serves.first()).toContainText('Serves:');
   await expect(serves.first().getByRole('link', { name: 'Ship the portfolio', exact: true })).toHaveAttribute('href', '/goals/g1');
-  await expect(serves.first()).toContainText('— Publish case study');
+  await expect(serves.first()).toContainText('— Next: Publish case study');
   // The achieved milestone is not the next one; the due-soon list gains no goal line.
   await expect(serves.first()).not.toContainText('Earlier draft');
   await expect(page.locator('.focus-due .focus-serves')).toHaveCount(0);
@@ -367,7 +367,7 @@ for (const { name, theme, accent, bg } of [
     }));
     await page.goto('/focus');
     await expect(page.locator('.focus-serves')).toHaveCount(1);
-    await expect(page.locator('.focus-serves').first()).toContainText('Serves: Ship the portfolio — Publish case study');
+    await expect(page.locator('.focus-serves').first()).toContainText('Serves: Ship the portfolio — Next: Publish case study');
     await page.screenshot({ path: `ascend/goals-programme/evidence/5-6/focus-1280-${name}.png` });
   });
 

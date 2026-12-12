@@ -159,6 +159,17 @@ export function goalCardLines(workspace, goalId, progress = goalProgress(workspa
         ? 'Dropped — kept for the record.'
         : null;
 
+  // Slice 5.8 (D-5.8-2): archived goals are read-only for milestones —
+  // the card never offers "Add a milestone" for one, and the detail
+  // page hides its add forms too. `progress.archived` is the goal's
+  // own archive state (goalProgress returns it).
+  const showAddMilestone =
+    !direct.milestones.hasMilestones && progress.lifecycle !== 'dropped' && !progress.archived;
+  const showMarkAchieved =
+    direct.milestones.hasMilestones &&
+    direct.milestones.achieved === direct.milestones.total &&
+    progress.lifecycle === 'active';
+
   return {
     outcome,
     combined: showCombined ? progress.labels.milestonesCombined : null,
@@ -169,11 +180,8 @@ export function goalCardLines(workspace, goalId, progress = goalProgress(workspa
       : null,
     workCombined: showWorkCombined ? `Including subgoals: ${progress.labels.workCombined}` : null,
     next,
-    showAddMilestone: !direct.milestones.hasMilestones && progress.lifecycle !== 'dropped',
-    showMarkAchieved:
-      direct.milestones.hasMilestones &&
-      direct.milestones.achieved === direct.milestones.total &&
-      progress.lifecycle === 'active',
+    showAddMilestone,
+    showMarkAchieved,
     stateLine,
     trackValueText: direct.milestones.hasMilestones
       ? `${direct.milestones.achieved} of ${direct.milestones.total} milestones achieved`

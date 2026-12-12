@@ -24,9 +24,10 @@ const EXPECTED = {
   '/contact': { h1: 'One address, one reader.', minChars: 850 },
   '/demo': { h1: 'The board, with nothing at stake.', minChars: 860 },
   '/faq': { h1: 'Questions, answered plainly.', minChars: 2950 },
-  '/features': { h1: 'Eight parts, one loop.', minChars: 1410 },
+  '/features': { h1: 'Nine parts, one loop.', minChars: 1410 },
   '/features/board': { h1: 'The board', minChars: 1080 },
   '/features/export': { h1: 'Export', minChars: 900 },
+  '/features/goals': { h1: 'Goals', minChars: 1000 },
   '/features/inbox': { h1: 'The Inbox', minChars: 875 },
   '/features/local-mode': { h1: 'Local mode', minChars: 1230 },
   '/features/matrix-focus': { h1: 'Matrix and Focus', minChars: 1530 },
@@ -58,7 +59,7 @@ test('the route table, the expected map and the sitemap agree', async ({ request
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
   const indexable = ROUTES.filter((r) => !r.noindex).map((r) => r.path);
   expect(locs.sort()).toEqual([...indexable].sort());
-  expect(locs).toHaveLength(25);
+  expect(locs).toHaveLength(26);
   expect(locs).not.toContain('/motion');
 });
 

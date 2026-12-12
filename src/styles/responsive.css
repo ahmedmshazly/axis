@@ -163,9 +163,12 @@
     min-height:44px;
   }
   /* Slice 5.6: the board card goal chip is a <button> in the meta row,
-     so it needs the same 44px target at phone widths. */
+     so it needs the same 44px target at phone widths. Slice 5.8
+     (§7.1): at 360 px it truncates to ~120 px so the meta row keeps
+     room for the date and status. */
   .goal-chip {
     min-height:44px;
+    max-width:120px;
   }
   .menu-item {
     min-height:44px;
