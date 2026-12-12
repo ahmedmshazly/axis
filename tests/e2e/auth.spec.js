@@ -1034,3 +1034,68 @@ test('cloud: two tabs on one board — the tab saving from an older copy keeps b
   // And tab two is showing the merged document, not its stale copy.
   await expect(sw).toHaveAttribute('aria-checked', 'true');
 });
+
+// Two tasks, two tabs, one edit each. Same shape as the test above, but the
+// entities differ, so a correct rebase keeps both without any ambiguity.
+function twoTaskStore() {
+  const workspace = mockedWorkspace();
+  workspace.tasks.push({ ...workspace.tasks[0], id: 'mt2', title: 'Second task', order: 2048 });
+  return { workspace, revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
+}
+
+test('cloud: two tabs editing different tasks keep both edits', async ({ page, context }) => {
+  const store = twoTaskStore();
+  await signInVerified(page, store);
+  const page2 = await context.newPage();
+  await mockAuth(page2, 'signin-verified');
+  mockWorkspace(page2, store);
+  await page2.goto(BASE, { waitUntil: 'load' });
+  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+
+  // Tab one renames the first task.
+  await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
+  await page.locator('.drawer').waitFor();
+  await page.getByLabel('Task title').fill('Renamed first');
+  await page.getByLabel('Description').click();
+  await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
+
+  // Tab two, still on revision 3, renames the second task.
+  await page2.getByRole('button', { name: 'Second task', exact: true }).first().click();
+  await page2.locator('.drawer').waitFor();
+  await page2.getByLabel('Task title').fill('Renamed second');
+  await page2.getByLabel('Description').click();
+  await expect.poll(() => store.revision, { timeout: 15000 }).toBe(5);
+
+  await expect(page2.locator('.error-banner')).toHaveCount(0);
+  const titles = store.workspace.tasks.map((t) => t.title).sort();
+  expect(titles).toEqual(['Renamed first', 'Renamed second']);
+});
+
+test('cloud: two tabs, one edits a task while the other deletes a different one', async ({ page, context }) => {
+  const store = twoTaskStore();
+  await signInVerified(page, store);
+  const page2 = await context.newPage();
+  await mockAuth(page2, 'signin-verified');
+  mockWorkspace(page2, store);
+  await page2.goto(BASE, { waitUntil: 'load' });
+  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+
+  // Tab one renames the first task.
+  await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
+  await page.locator('.drawer').waitFor();
+  await page.getByLabel('Task title').fill('Kept and renamed');
+  await page.getByLabel('Description').click();
+  await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
+
+  // Tab two, still on revision 3, deletes the second task.
+  await page2.getByRole('button', { name: 'Second task', exact: true }).first().click();
+  await page2.locator('.drawer').waitFor();
+  await page2.locator('.drawer-footer').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page2.getByRole('alertdialog').getByRole('button', { name: /delete/i }).last().click();
+  await expect.poll(() => store.revision, { timeout: 15000 }).toBe(5);
+
+  await expect(page2.locator('.error-banner')).toHaveCount(0);
+  // The rename survived, and the deletion was not undone by the stale tab.
+  const titles = store.workspace.tasks.map((t) => t.title);
+  expect(titles).toEqual(['Kept and renamed']);
+});
