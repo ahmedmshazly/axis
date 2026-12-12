@@ -24,6 +24,16 @@ const DAY = '2026-12-11T10:00:00.000Z';
 const g = (id, input = {}) => goal({ id, title: `Goal ${id}`, order: 1024, createdAt: DAY, updatedAt: DAY, ...input });
 const m = (id, goalId, input = {}) => milestone({ id, goalId, title: `Milestone ${id}`, order: 1024, createdAt: DAY, updatedAt: DAY, ...input });
 const ws = (input = {}) => ({ schemaVersion: 2, settings: { doneAgeDays: 30, remindersEnabled: false }, tasks: [], projects: [], goals: [], milestones: [], ...input });
+// A task fixture with a pinned `order` and pinned timestamps. The real
+// `task()` factory stamps `order: Date.now()` and `createdAt`/`updatedAt`
+// with the clock, so two tasks built a millisecond apart are NOT equal.
+// Any test that builds the same task twice (once in each of two
+// workspaces) and compares them with `diffWorkspaces` is then flaky: the
+// comparison sees a timestamp that moved, not the edit under test. This
+// bit the repair test at line ~226 about one run in twelve. Fixtures in
+// this file are fixed in time on purpose; use this helper wherever a
+// task is compared across two workspaces.
+const t = (id, input = {}) => task({ id, title: `Task ${id}`, order: 1024, createdAt: DAY, updatedAt: DAY, ...input });
 
 // --- hasGoalData / shouldRejectClientOutdated ------------------------------
 
@@ -232,9 +242,9 @@ test('repair: the rebased retry carries the pending edit — repairing the bare 
   const lastSynced = ws({
     goals: [g('g1')],
     milestones: [m('m1', 'g1')],
-    tasks: [task({ id: 't1', title: 'T1', goalId: 'g1', milestoneId: 'm1' }), task({ id: 't2', title: 'T2' })],
+    tasks: [t('t1', { title: 'T1', goalId: 'g1', milestoneId: 'm1' }), t('t2', { title: 'T2' })],
   });
-  const fresh = ws({ tasks: [task({ id: 't1', title: 'T1' }), task({ id: 't2', title: 'T2' })] });
+  const fresh = ws({ tasks: [t('t1', { title: 'T1' }), t('t2', { title: 'T2' })] });
   const pending = { ...lastSynced, tasks: [lastSynced.tasks[0], { ...lastSynced.tasks[1], title: 'T2, edited' }] };
   // The bare-snapshot shape loses the edit entirely.
   const bare = diffWorkspaces(fresh, repairRebasedGoalLinks(lastSynced, fresh, lastSynced).workspace);
