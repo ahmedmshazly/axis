@@ -67,6 +67,26 @@ export const stamp=()=>new Date().toISOString();
 export function today(zone='Africa/Cairo', now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function dateOffset(days,now=new Date()){const [y,m,d]=today('Africa/Cairo',now).split('-').map(Number);return new Date(Date.UTC(y,m-1,d+days)).toISOString().slice(0,10);}
 export function quadrant(t){if(typeof t.important!=='boolean'||typeof t.urgent!=='boolean')return 'none';return t.important?(t.urgent?'q1':'q2'):(t.urgent?'q3':'q4');}
+
+/**
+ * The priority lens's numbers, as one rule: a tile's count is how many rows the
+ * board shows when that tile is clicked, so it counts every task in that
+ * quadrant — done ones included — and the tasks with no importance or urgency
+ * set are counted separately rather than vanishing. The four tiles plus
+ * `unclassified` therefore always add up to the tasks they were given.
+ */
+export function lensCounts(tasks){
+  const counts={q1:0,q2:0,q3:0,q4:0,unclassified:0};
+  for(const t of tasks){
+    const q=quadrant(t);
+    if(q==='q1')counts.q1++;
+    else if(q==='q2')counts.q2++;
+    else if(q==='q3')counts.q3++;
+    else if(q==='q4')counts.q4++;
+    else counts.unclassified++;
+  }
+  return counts;
+}
 /** @param {Partial<Task>} [input] @returns {Task} */
 export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,decisionOptions:null,decisionAnswer:null,...input};}
 /** @param {Task} t @param {string} title @returns {ChecklistItem[]} */

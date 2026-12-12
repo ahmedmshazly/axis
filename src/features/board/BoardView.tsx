@@ -32,7 +32,7 @@
 //   `aria-label`s and a text drop hint (§3.34).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, matchTask, quadrant, turnBucketOf, turnOf } from '../../domain.mjs';
+import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, lensCounts, matchTask, quadrant, turnBucketOf, turnOf } from '../../domain.mjs';
 import { deriveChecklist } from '../../onboarding.mjs';
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
@@ -239,11 +239,12 @@ export function BoardView() {
     [filtered, showBacklog, showDone],
   );
   const recs = useMemo(() => focus(data.tasks, ps), [data.tasks, ps]);
-  const quadrantCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const [q] of QUADRANTS.slice(0, 4)) counts[q] = all.filter((t) => t.status !== 'done' && quadrant(t) === q).length;
-    return counts;
-  }, [all]);
+  // A tile's count is what you get when you click it, so it counts every task
+  // in the quadrant — done ones included — and the tasks with no importance or
+  // urgency set are counted in `unclassified` instead of disappearing. The
+  // four tiles plus that number always equal the rows the filters select, so
+  // the lens can no longer say 98 while the board behind it says 158.
+  const quadrantCounts = useMemo<Record<string, number>>(() => lensCounts(all), [all]);
   const statuses = useMemo(
     () => STATUSES.filter(([v]) => (showBacklog || v !== 'backlog') && (showDone || v !== 'done')),
     [showBacklog, showDone],
@@ -594,6 +595,14 @@ export function BoardView() {
           </button>
         ))}
       </div>
+      {quadrantCounts.unclassified ? (
+        // Not a tile: clicking one would need a fifth filter value, and the
+        // honest thing is to say these rows exist and are on the board rather
+        // than let four tiles add up to less than the counter beside them.
+        <p className="muted inline-note lens-unclassified">
+          {`${quadrantCounts.unclassified} ${quadrantCounts.unclassified === 1 ? 'task has' : 'tasks have'} no importance or urgency set, so no tile counts ${quadrantCounts.unclassified === 1 ? 'it' : 'them'}. ${quadrantCounts.unclassified === 1 ? 'It is' : 'They are'} on the board.`}
+        </p>
+      ) : null}
 
       <div className="board-toolbar" role="group" aria-label="Filter board">
         <div className="toolbar-left">
@@ -632,11 +641,11 @@ export function BoardView() {
           </div>
           <span className={`muted count-label${settledQuery ? ' searching' : ''}`} aria-live="polite">
             {settledQuery
-              ? `${filtered.length} ${filtered.length === 1 ? 'result' : 'results'} for '${settledQuery}'`
-              : `${filtered.length} tasks`}
+              ? `${matrixTasks.length} ${matrixTasks.length === 1 ? 'result' : 'results'} for '${settledQuery}'`
+              : `${matrixTasks.length} ${matrixTasks.length === 1 ? 'task' : 'tasks'}`}
           </span>
         </div>
-        <div className="toolbar-right">
+        <div className={`toolbar-right${showActor ? ' has-lens' : ''}`}>
           {/* D-133: on a phone the board shows one lane at a time. That
               picker used to sit alone on its own row above the columns,
               where it read as a stray control and cost a 44px line before

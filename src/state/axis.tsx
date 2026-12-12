@@ -964,18 +964,30 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   }, []);
 
   const exportData = useCallback(() => {
+    // One snapshot, and the file is parsed back and counted before it is
+    // offered: an export that is short has to fail here, out loud, instead of
+    // looking like a valid restore file that quietly loses most of the board.
+    const doc = dataRef.current;
+    const json = JSON.stringify(doc, null, 2);
+    const check = JSON.parse(json);
+    if (check.tasks.length !== doc.tasks.length || check.projects.length !== doc.projects.length) {
+      notify('Export failed: the workspace changed while it was written. Try again.');
+      return;
+    }
+    const active = doc.tasks.filter((t) => !t.archivedAt).length;
     const a = document.createElement('a');
-    const url = URL.createObjectURL(new Blob([JSON.stringify(dataRef.current, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     a.href = url;
     a.download = `axis-${today()}.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify('Workspace exported');
+    notify(`Workspace exported: ${doc.tasks.length} tasks (${active} active, ${doc.tasks.length - active} archived), ${doc.projects.length} projects`);
   }, [notify]);
 
   const exportMarkdown = useCallback(() => {
     const a = document.createElement('a');
-    const url = URL.createObjectURL(new Blob([workspaceToMarkdown(dataRef.current)], { type: 'text/markdown' }));
+    const doc = dataRef.current;
+    const url = URL.createObjectURL(new Blob([workspaceToMarkdown(doc)], { type: 'text/markdown' }));
     a.href = url;
     a.download = markdownFilename();
     a.click();

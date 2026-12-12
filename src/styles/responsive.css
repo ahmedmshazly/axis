@@ -268,6 +268,18 @@
     text-transform:uppercase;
     color:var(--muted);
   }
+  /* Actor & autonomy: with the lens switch on there are four buttons in the
+     view row and the lane picker no longer fits beside them — it was pushed
+     off the right edge, reachable only by a sideways swipe nobody would
+     guess at. The picker takes its own full-width line instead. */
+  .toolbar-right.has-lens {
+    flex-wrap:wrap;
+    row-gap:8px;
+  }
+  .toolbar-right.has-lens .mobile-status {
+    flex:1 1 100%;
+    order:-1;
+  }
   .mobile-status .ui-select-trigger {
     flex:1 1 auto;
     min-width:0;
