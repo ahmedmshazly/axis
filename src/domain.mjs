@@ -280,6 +280,17 @@ export function turnOf(t,p){
   return 'me';
 }
 export function needsMe(t,p){return turnOf(t,p)==='me';}
+/**
+ * The column a task sits in under the Turn lens: the turn, or 'check' when
+ * an agent has finished it and nobody has verified. `null` means the task
+ * is settled (verified done) or not started (backlog) — both live in the
+ * collapsed chips rather than in a column.
+ */
+export function turnBucketOf(t,p){
+  const x=turnOf(t,p);
+  if(x==='none')return t.status==='done'&&t.verification==='claimed'?'check':null;
+  return x;
+}
 export function toCheck(t){return t.status==='done'&&t.verification==='claimed';}
 export function isVerified(t){return t.status==='done'&&t.verification==='verified';}
 export function gateOutstanding(t,p){return t.gate!=null&&t.status!=='done'&&isAgentOwnedActor(effectiveActor(t,p));}

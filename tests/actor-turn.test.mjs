@@ -4,7 +4,7 @@
 // wrong branch survive in the combinations nobody clicked.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {turnOf, needsMe, isStale, gateOutstanding, toCheck, isVerified, effectiveActor, effectiveOversight} from '../src/domain.mjs';
+import {turnOf, turnBucketOf, needsMe, isStale, gateOutstanding, toCheck, isVerified, effectiveActor, effectiveOversight} from '../src/domain.mjs';
 
 // The oracle, written as the decision table from the design (§6.4) rather
 // than as the implementation: a plain lookup, not a chain of early returns.
@@ -121,4 +121,16 @@ test('effective actor and oversight follow the contract, never the other way rou
   assert.equal(effectiveOversight({oversight: null}, {actor: 'agent', oversight: 'gated'}), 'gated');
   assert.equal(effectiveOversight({oversight: 'watched'}, {actor: 'agent', oversight: 'gated'}), 'watched');
   assert.equal(effectiveOversight({oversight: 'watched'}, {actor: 'me'}), null, 'your own work has no oversight');
+});
+
+test('the Turn lens buckets: check, settled and not-started are different things', () => {
+  const project = {actor: 'agent'};
+  assert.equal(turnBucketOf({status: 'done', actor: 'agent', verification: 'claimed'}, project), 'check', 'an agent finished it and nobody looked');
+  assert.equal(turnBucketOf({status: 'done', actor: 'agent', verification: 'verified'}, project), null, 'verified work is settled, not a column');
+  assert.equal(turnBucketOf({status: 'done', actor: 'me'}, project), null, 'your own completed work is settled');
+  assert.equal(turnBucketOf({status: 'backlog', actor: 'agent'}, project), null, 'nobody started it');
+  assert.equal(turnBucketOf({status: 'todo', actor: 'agent'}, project), 'agent');
+  assert.equal(turnBucketOf({status: 'waiting', actor: 'agent'}, project), 'me');
+  assert.equal(turnBucketOf({status: 'todo', actor: null, turnOverride: 'blocked'}, project), 'blocked');
+  assert.equal(turnBucketOf({status: 'todo', actor: 'outside'}, project), 'outside');
 });

@@ -32,7 +32,7 @@
 //   `aria-label`s and a text drop hint (§3.34).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, matchTask, quadrant } from '../../domain.mjs';
+import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, matchTask, quadrant, turnBucketOf, turnOf } from '../../domain.mjs';
 import { deriveChecklist } from '../../onboarding.mjs';
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
@@ -51,14 +51,27 @@ const DEFAULTS: Record<string, string> = { project: 'all', goal: 'all', priority
 const VIRTUALIZE_AT = 200;
 const COLUMN_WINDOW = 40;
 
+// Actor & autonomy (slice 2): the Turn lens. Five columns in, five columns
+// out — the same drag machinery, the same windowing, the same mobile
+// switcher, a different axis. "To check" is the honesty column: an agent
+// finished it and nobody has looked.
+const TURN_COLUMNS: Array<readonly [string, string]> = [
+  ['me', 'Mine'],
+  ['agent', 'Agent'],
+  ['outside', 'Outside'],
+  ['blocked', 'Blocked'],
+  ['check', 'To check'],
+];
+
 export function BoardView() {
-  const { data, density, move: moveTask, reorder: reorderTask, setQuadrant: setQuadrantTask, navigateTo, openCapture, openDetail, askDelete, remote } = useAxis();
+  const { data, density, move: moveTask, reorder: reorderTask, setQuadrant: setQuadrantTask, setTurn, navigateTo, openCapture, openDetail, askDelete, remote } = useAxis();
   const [params, setParams] = useSearchParams();
   const [mobileStatus, setMobileStatus] = useState('todo');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropStatus, setDropStatus] = useState<string | null>(null);
   const [dropQuadrant, setDropQuadrant] = useState<string | null>(null);
+  const [lensNotice, setLensNotice] = useState<string | null>(null);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const dragIdRef = useRef<string | null>(null);
   const kanbanRef = useRef<HTMLDivElement | null>(null);
@@ -103,6 +116,9 @@ export function BoardView() {
   const filterGoal = params.get('goal') ?? 'all';
   const priority = params.get('priority') ?? 'all';
   const matrix = (params.get('view') ?? 'board') === 'matrix';
+  // The lens is its own parameter, not `view`: `view` already means
+  // board|matrix, and reusing it would break every saved board link.
+  const lens = (params.get('lens') ?? 'workflow') === 'turn' ? 'turn' : 'workflow';
   // Actor & autonomy (slice 1): the kill switch. 'off' renders the board
   // exactly as it was before the feature existed.
   const showActor = data.settings?.actorModel === 'on';
@@ -155,6 +171,16 @@ export function BoardView() {
 
   const ps = data.projects;
   const projectById = useMemo(() => new Map(ps.map((p) => [p.id, p])), [ps]);
+  // A task's turn bucket. `null` means settled (verified done) or not
+  // started (backlog / nothing to do yet): both live in the collapsed
+  // chips, not in a column.
+  const turnBucket = useCallback(
+    (t: Task) => {
+      return turnBucketOf(t, t.projectId ? projectById.get(t.projectId) : undefined);
+    },
+    [projectById],
+  );
+
   const taskById = useMemo(() => new Map(data.tasks.map((t) => [t.id, t])), [data.tasks]);
   // Slice 5.6 (UX §5.6): the goal filter's options — "All goals", "No
   // goal", each non-archived goal, subgoals indented under their parent
@@ -222,6 +248,11 @@ export function BoardView() {
     () => STATUSES.filter(([v]) => (showBacklog || v !== 'backlog') && (showDone || v !== 'done')),
     [showBacklog, showDone],
   );
+  // Actor & autonomy (slice 2): the Turn lens replaces the column axis
+  // rather than adding to it, so the drag machinery, the windowing and the
+  // mobile switcher all keep working unchanged.
+  const turnLens = showActor && lens === 'turn';
+  const columns: Array<readonly [string, string]> = turnLens ? TURN_COLUMNS : statuses;
   // Slice 17 (F-04/G-13, §3.25): the real empty board — zero active tasks
   // (archived excluded) with no search or filter narrowing it. Distinct
   // from the first-run panel: the panel is for a fresh sample workspace,
@@ -243,13 +274,13 @@ export function BoardView() {
 
   const columnTasks = useMemo(() => {
     const byStatus: Record<string, Task[]> = {};
-    for (const [v] of statuses) {
-      byStatus[v] = filtered
-        .filter((t) => t.status === v)
-        .sort((a, b) => a.order - b.order);
+    for (const [v] of columns) {
+      byStatus[v] = turnLens
+        ? filtered.filter((t) => turnBucket(t) === v).sort((a, b) => a.order - b.order)
+        : filtered.filter((t) => t.status === v).sort((a, b) => a.order - b.order);
     }
     return byStatus;
-  }, [filtered, statuses]);
+  }, [filtered, columns, turnLens, turnBucket]);
   const cellTasks = useMemo(() => {
     const byQuadrant: Record<string, Task[]> = {};
     for (const [q] of QUADRANTS.slice(0, 4)) {
@@ -265,9 +296,9 @@ export function BoardView() {
   // full column would return null whenever the lengths differ.
   const columnWindow = useMemo(() => {
     const out: Record<string, Task[]> = {};
-    for (const [v] of statuses) out[v] = windowItems(columnTasks[v] ?? [], COLUMN_WINDOW, !!expanded[`col:${v}`]);
+    for (const [v] of columns) out[v] = windowItems(columnTasks[v] ?? [], COLUMN_WINDOW, !!expanded[`col:${v}`]);
     return out;
-  }, [columnTasks, statuses, expanded]);
+  }, [columnTasks, columns, expanded]);
   const cellWindow = useMemo(() => {
     const out: Record<string, Task[]> = {};
     for (const [q] of QUADRANTS.slice(0, 4)) out[q] = windowItems(cellTasks[q] ?? [], COLUMN_WINDOW, !!expanded[`cell:${q}`]);
@@ -275,9 +306,9 @@ export function BoardView() {
   }, [cellTasks, expanded]);
   const columnWindowItems = useMemo(() => {
     const out: Record<string, DragItem[]> = {};
-    for (const [v] of statuses) out[v] = (columnWindow[v] ?? []).map((t) => ({ id: t.id, label: t.title }));
+    for (const [v] of columns) out[v] = (columnWindow[v] ?? []).map((t) => ({ id: t.id, label: t.title }));
     return out;
-  }, [columnWindow, statuses]);
+  }, [columnWindow, columns]);
   const cellWindowItems = useMemo(() => {
     const out: Record<string, DragItem[]> = {};
     for (const [q] of QUADRANTS.slice(0, 4)) out[q] = (cellWindow[q] ?? []).map((t) => ({ id: t.id, label: t.title }));
@@ -391,6 +422,23 @@ export function BoardView() {
     // Same-column drops are the DragList's own reorder (its <li> onDrop
     // ran first); only a foreign id moves here.
     if ((columnTasks[status] ?? []).some((t) => t.id === id)) return;
+    if (turnLens) {
+      // "To check" is derived, not a choice: refusing the drop is the only
+      // honest answer, and it says why in the live region rather than
+      // silently doing nothing.
+      if (status === 'check') {
+        setLensNotice('To check is what an agent leaves behind. Verify the task in its drawer instead.');
+        dragIdRef.current = null;
+        setDraggingId(null);
+        setDropStatus(null);
+        return;
+      }
+      setTurn(id, status);
+      dragIdRef.current = null;
+      setDraggingId(null);
+      setDropStatus(null);
+      return;
+    }
     move(id, status as Status);
     dragIdRef.current = null;
     setDraggingId(null);
@@ -598,7 +646,7 @@ export function BoardView() {
           {!matrix ? (
             <div className="mobile-status">
               <span className="mobile-status-label" aria-hidden="true">Lane</span>
-              <Select value={mobileStatus} onChange={setMobileStatus} options={statuses} aria-label="Lane" />
+              <Select value={mobileStatus} onChange={setMobileStatus} options={columns} aria-label="Lane" />
             </div>
           ) : null}
           <div className="view-switch">
@@ -611,6 +659,32 @@ export function BoardView() {
               Matrix
             </Button>
           </div>
+          {showActor ? (
+            <div className="view-switch lens-switch" aria-label="Board lens">
+              <button
+                type="button"
+                className={`button ${lens === 'workflow' ? 'selected' : ''}`}
+                aria-pressed={lens === 'workflow'}
+                onClick={() => {
+                  updateParams({ lens: null });
+                  setMobileStatus('todo');
+                }}
+              >
+                Workflow
+              </button>
+              <button
+                type="button"
+                className={`button ${lens === 'turn' ? 'selected' : ''}`}
+                aria-pressed={lens === 'turn'}
+                onClick={() => {
+                  updateParams({ lens: 'turn' });
+                  setMobileStatus('me');
+                }}
+              >
+                Whose move
+              </button>
+            </div>
+          ) : null}
           <Button
             className="button subtle backlog-toggle"
             onClick={() => {
@@ -629,6 +703,20 @@ export function BoardView() {
           >
             {showDone ? 'Hide done' : 'Show done'}
           </Button>
+          {/* Actor & autonomy (slice 2): the two states the Turn lens keeps
+              out of its five columns. A count, not a lane: verified work and
+              work nobody has started are both one click away in the
+              Workflow lens, and a column for each would make seven. */}
+          {turnLens ? (
+            <>
+              <Button className="button subtle" onClick={() => updateParams({ lens: null, done: null })}>
+                {`Verified · ${filtered.filter((t) => t.status === 'done' && t.verification === 'verified').length}`}
+              </Button>
+              <Button className="button subtle" onClick={() => updateParams({ lens: null, backlog: null })}>
+                {`Not started · ${filtered.filter((t) => t.status !== 'done' && turnBucketOf(t, t.projectId ? projectById.get(t.projectId) : undefined) === null).length}`}
+              </Button>
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -726,14 +814,15 @@ export function BoardView() {
         </div>
       ) : (
         <div className="board-area">
+          <p className="lens-notice" role="status" aria-live="polite">{lensNotice ?? ''}</p>
           {canScrollRight ? (
             <p className="kanban-scroll-hint" aria-hidden="true">
               Scroll sideways to see all columns
             </p>
           ) : null}
           <div className="kanban-wrap">
-            <div ref={kanbanRef} className={`kanban ${density === 'compact' ? 'compact' : ''}`} style={{ '--columns': statuses.length } as React.CSSProperties}>
-            {statuses.map(([v, l]) => {
+            <div ref={kanbanRef} className={`kanban ${density === 'compact' ? 'compact' : ''}`} style={{ '--columns': columns.length } as React.CSSProperties}>
+            {columns.map(([v, l]) => {
               const ts = columnTasks[v] ?? [];
               const visible = columnWindow[v] ?? [];
               const items = columnWindowItems[v] ?? [];
@@ -741,7 +830,7 @@ export function BoardView() {
                 <section
                   key={v}
                   aria-label={`${l} column, ${ts.length} tasks`}
-                  className={`kanban-column status-${v} ${mobileStatus === v ? 'mobile-visible' : ''} ${dropStatus === v ? 'drop-target' : ''}`}
+                  className={`kanban-column ${turnLens ? 'turn-' + v : 'status-' + v} ${mobileStatus === v ? 'mobile-visible' : ''} ${dropStatus === v ? 'drop-target' : ''}`}
                   onDragOver={(e) => {
                     e.preventDefault();
                     if (draggingId) setDropStatus(v);
@@ -751,8 +840,10 @@ export function BoardView() {
                   <div className="column-header">
                     <span className="status-dot" />
                     <strong>{l}</strong>
-                    <span className="column-count">{ts.length}</span>
-                    <Button className="icon-button" icon="plus" ariaLabel={`Add task to ${l}`} onClick={() => openCapture(v as Status, captureProject, null, false)} />
+                    <span className="column-count" aria-live="polite">{ts.length}</span>
+                    {turnLens && v === 'check' ? null : (
+                      <Button className="icon-button" icon="plus" ariaLabel={`Add task to ${l}`} onClick={() => openCapture((turnLens ? 'todo' : v) as Status, captureProject, null, false)} />
+                    )}
                   </div>
                   <div className="column-body">
                     <DragList
@@ -770,9 +861,11 @@ export function BoardView() {
                         task" (WCAG 2.5.3 Label in Name — "Add a task to …"
                         failed axe) and stay distinct from the column "+"
                         button's "Add task to …", so it names the column. */}
-                    <Button className="add-card" icon="plus" ariaLabel={`Add task to ${l} column`} onClick={() => openCapture(v as Status, captureProject, null, false)}>
-                      Add task
-                    </Button>
+                    {turnLens && v === 'check' ? null : (
+                      <Button className="add-card" icon="plus" ariaLabel={`Add task to ${l} column`} onClick={() => openCapture((turnLens ? 'todo' : v) as Status, captureProject, null, false)}>
+                        Add task
+                      </Button>
+                    )}
                     {windowing && ts.length > visible.length ? (
                       <Button className="button show-all" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))}>
                         {`Show all ${ts.length} tasks in ${l}`}

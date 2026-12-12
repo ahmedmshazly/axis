@@ -21,7 +21,7 @@ export type SaveFailure = {
   actionLabel: string;
 };
 import { useNavigate } from 'react-router-dom';
-import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWorkspace, emptyWorkspace, moveTask, normalizeWorkspace, removeSection, setQuadrant as setQuadrantDomain, dueGroups, moveSection as moveSectionDomain, pickRestorableCopy, stamp, task as makeTask, project as makeProject, today, validateWorkspace, canCreateTask, canCreateProject, activeTaskCount, activeProjectCount, planCaps } from '../domain.mjs';
+import { activeProjectCount, activeTaskCount, applyDoneAgePolicy, canCreateProject, canCreateTask, completeTask, deleteProject, deleteTask, dueGroups, emptyWorkspace, fixtureWorkspace, moveSection as moveSectionDomain, moveTask, normalizeWorkspace, pickRestorableCopy, planCaps, project as makeProject, removeSection, setQuadrant as setQuadrantDomain, stamp, task as makeTask, today, turnLabel, validateWorkspace } from '../domain.mjs';
 // Slice 5.2 (§6.5): the provider needs the goal-link repair helpers on
 // the save path (commit and load), so the pure goals module is imported
 // here. Only the pure functions enter the entry chunk — the Goals UI
@@ -246,6 +246,7 @@ export interface AxisContextValue {
   // instance when the column is Done). Silent: no toast, no undo entry.
   reorder: (id: string, status: Status, before?: string | null) => void;
   setQuadrant: (id: string, q: string) => void;
+  setTurn: (id: string, turn: string) => void;
   moveSection: (projectId: string, sectionId: string, dir: number) => void;
   navigateTo: (path: string) => void;
   openModal: (modal: ModalState) => void;
@@ -684,6 +685,19 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const setQuadrant = useCallback(
     (id: string, q: string) =>
       commit((w) => ({ ...w, tasks: setQuadrantDomain(w.tasks, id, q) }), `Priority set to ${labelQ(q)}`, true),
+    [commit],
+  );
+
+  // Actor & autonomy (slice 2): moving a card between turn columns is a
+  // statement about whose move it is, so it writes the override — the
+  // derivation cannot silently take it back. Undoable like every other move.
+  const setTurn = useCallback(
+    (id: string, turn: string) =>
+      commit(
+        (w) => ({ ...w, tasks: w.tasks.map((t) => (t.id === id ? { ...t, turnOverride: turn as Task['turnOverride'], updatedAt: stamp() } : t)) }),
+        `Moved to ${turnLabel(turn)}`,
+        true,
+      ),
     [commit],
   );
 
@@ -1312,6 +1326,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     move,
     reorder,
     setQuadrant,
+    setTurn,
     moveSection,
     navigateTo,
     openModal,

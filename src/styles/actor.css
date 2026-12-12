@@ -106,3 +106,16 @@
 .ownership-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .ownership-foot { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
 .ownership-foot strong { color: var(--text); }
+
+/* Turn lens columns (slice 2): the same lane geometry as the workflow
+   board, with the column header carrying the meaning. "Mine" is the only
+   lane allowed the rose edge, because it is the one that means act now. */
+.kanban-column.turn-me .status-dot { background: var(--rose); }
+.kanban-column.turn-agent .status-dot { background: var(--blue); }
+.kanban-column.turn-outside .status-dot { background: var(--slate); }
+.kanban-column.turn-blocked .status-dot { background: var(--status-danger); }
+.kanban-column.turn-check .status-dot { background: var(--amber); }
+.kanban-column.turn-check { background: var(--surface2); }
+.lens-switch { margin-left: 4px; }
+.lens-notice { margin: 0; min-height: 0; font-size: 12px; color: var(--muted); }
+.lens-notice:empty { display: none; }
