@@ -47,10 +47,13 @@ export function DecisionsView() {
       return;
     }
     if (d.kind === 'gate') {
-      // The chosen option is the answer. "Not yet" is the one answer that
-      // keeps the item yours; anything else releases the gate for this item
-      // and hands the next move back to the agent.
-      const keep = choice === 'Not yet';
+      // The chosen option is the answer. Only the default pair has a decline
+      // in a known position ("Approve" / "Not yet"), so only the default pair
+      // can keep the item yours; a task's own options are all approvals with
+      // different terms, and matching on the word "Not yet" would misfire on
+      // an option that merely happened to say it.
+      const isDefaultPair = d.options.length === 2 && d.options[0] === 'Approve';
+      const keep = isDefaultPair && choice === d.options[1];
       patchTask(t.id, { gate: keep ? t.gate : null, decisionAnswer: choice, turnOverride: keep ? 'me' : 'agent' }, keep ? 'Kept for you' : `Approved: ${choice}`);
       return;
     }

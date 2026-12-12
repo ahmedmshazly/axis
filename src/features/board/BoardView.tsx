@@ -840,7 +840,7 @@ export function BoardView() {
                   <div className="column-header">
                     <span className="status-dot" />
                     <strong>{l}</strong>
-                    <span className="column-count" aria-live="polite">{ts.length}</span>
+                    <span className="column-count">{ts.length}</span>
                     {turnLens && v === 'check' ? null : (
                       <Button className="icon-button" icon="plus" ariaLabel={`Add task to ${l}`} onClick={() => openCapture((turnLens ? 'todo' : v) as Status, captureProject, null, false)} />
                     )}
