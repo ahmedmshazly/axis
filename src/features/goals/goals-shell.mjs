@@ -84,11 +84,19 @@ export function parentOptions(goals) {
   return (goals || []).filter((g) => g.parentId == null && g.archivedAt == null);
 }
 
-// Which progress lines a goal card shows (slice acceptance D-5.3-9).
+// Which progress lines a goal card shows (slice acceptance D-5.3-9,
+// rewritten in Slice 5.7 for UX spec §4 exact copy).
 // `progress` defaults to a fresh `goalProgress` call; callers that
 // already computed all summaries (the overview, via `allGoalProgress`)
 // pass it in. Returns null for a line that is omitted, never an empty
 // string — the component renders only non-null lines.
+//
+// §4.1 order on the card: outcome line (with the only track), combined
+// line, work line, combined work line, next-checkpoint line.
+// §4.3: with subgoals, the direct lines carry the "Direct: " scope
+// label and the combined lines lead with "Including subgoals: ".
+// `showAddMilestone` / `showMarkAchieved` are the §4.2 inline actions;
+// `stateLine` is the §4.2 Paused/Dropped preservation line.
 export function goalCardLines(workspace, goalId, progress = goalProgress(workspace, goalId)) {
   const direct = progress.direct;
   const combined = progress.combined;
@@ -104,20 +112,72 @@ export function goalCardLines(workspace, goalId, progress = goalProgress(workspa
     (!sameMilestones || (combined.excluded && combined.excluded.length > 0));
   const sameWork = direct.work.done === combined.work.done && direct.work.total === combined.work.total;
   const showWorkCombined = progress.hasSubgoals && combined.work.hasWork && !sameWork;
-  let next;
+
+  // Outcome line (§4.2, direct scope). `labels.status` already carries
+  // the §4.2 copy — with one correction: "No progress recorded" is a
+  // whole-goal state (nothing anywhere, target passed). When the
+  // combined scope DOES hold milestones or work, the direct scope's
+  // honest reading is "No milestones set" — there is progress recorded,
+  // just not directly on this goal.
+  let status = progress.labels.status;
+  if (
+    status === 'No progress recorded' &&
+    (combined.milestones.hasMilestones || combined.work.hasWork)
+  ) {
+    status = 'No milestones set';
+  }
+  // "Direct: " scopes the milestone lines when subgoals exist. The two
+  // whole-goal states ("Achieved — no milestones were set",
+  // "No progress recorded") are not direct-scope lines and stay bare.
+  const isMilestoneLine =
+    status === 'No milestones set' ||
+    status.startsWith('All ') ||
+    /^\d+ of \d+ milestones achieved$/.test(status);
+  const outcome = progress.hasSubgoals && isMilestoneLine ? `Direct: ${status}` : status;
+
+  // Next-checkpoint line (§5.1a + §8.5). A subgoal fallback is labelled
+  // "from <subgoal>" — showing a subgoal's milestone under the parent's
+  // name without saying so would misattribute it. When no checkpoint is
+  // open, the line is OMITTED rather than restating the outcome line
+  // (D-5.7-3): with no milestones the outcome line already says
+  // "No milestones set" and carries the Add action; with all achieved
+  // it already says "All N milestones achieved" and carries the Mark
+  // action. The next-checkpoint question is answered on every card —
+  // either by the Next line or by the outcome line + its action.
+  let next = null;
   if (progress.nextCheckpoint) {
     next = `Next: ${progress.nextCheckpoint.title}`;
-  } else if (direct.milestones.hasMilestones && direct.milestones.achieved === direct.milestones.total) {
-    next = 'All milestones achieved';
-  } else {
-    next = 'No milestones set';
+    if (progress.nextCheckpointSource === 'subgoal' && progress.nextCheckpointSubgoal) {
+      next += ` (from ${progress.nextCheckpointSubgoal})`;
+    }
   }
+
+  const stateLine =
+    progress.lifecycle === 'paused'
+      ? 'Paused — milestones and linked work are kept as they are.'
+      : progress.lifecycle === 'dropped'
+        ? 'Dropped — kept for the record.'
+        : null;
+
   return {
-    outcome: progress.labels.status,
+    outcome,
     combined: showCombined ? progress.labels.milestonesCombined : null,
-    work: progress.labels.workDirect,
-    workCombined: showWorkCombined ? progress.labels.workCombined : null,
+    work: progress.labels.workDirect
+      ? showWorkCombined
+        ? `Direct: ${progress.labels.workDirect}`
+        : progress.labels.workDirect
+      : null,
+    workCombined: showWorkCombined ? `Including subgoals: ${progress.labels.workCombined}` : null,
     next,
+    showAddMilestone: !direct.milestones.hasMilestones && progress.lifecycle !== 'dropped',
+    showMarkAchieved:
+      direct.milestones.hasMilestones &&
+      direct.milestones.achieved === direct.milestones.total &&
+      progress.lifecycle === 'active',
+    stateLine,
+    trackValueText: direct.milestones.hasMilestones
+      ? `${direct.milestones.achieved} of ${direct.milestones.total} milestones achieved`
+      : null,
   };
 }
 

@@ -9,7 +9,7 @@
 // `goalProgress` (contracts §8): no percentage, no ring, no "on track"
 // inference anywhere on these screens.
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { stamp } from '../../domain.mjs';
 import { allGoalProgress, targetState } from '../../goals-progress.mjs';
 import { useAxis } from '../../state/axis.js';
@@ -70,7 +70,7 @@ export function GoalMenu({ goal, onEdit, onLifecycle, onArchive, onDelete }: {
   return <DropdownMenu triggerLabel={`Goal menu for ${goal.title}`} items={items} />;
 }
 
-function GoalCard({ goal, progress, lines, subgoals, onEdit, onLifecycle, onArchive, onDelete }: {
+function GoalCard({ goal, progress, lines, subgoals, onEdit, onLifecycle, onArchive, onDelete, onAddMilestone }: {
   goal: Goal;
   progress: GoalProgress;
   lines: GoalCardLines;
@@ -79,6 +79,7 @@ function GoalCard({ goal, progress, lines, subgoals, onEdit, onLifecycle, onArch
   onLifecycle: (goal: Goal, next: 'active' | 'paused' | 'achieved' | 'dropped') => void;
   onArchive: (goal: Goal) => void;
   onDelete: (goal: Goal) => void;
+  onAddMilestone: (goal: Goal) => void;
 }) {
   const target = targetState(goal);
   const targetPassed = target.state === 'passed' && (goal.lifecycle === 'active' || goal.lifecycle === 'paused');
@@ -86,6 +87,13 @@ function GoalCard({ goal, progress, lines, subgoals, onEdit, onLifecycle, onArch
   const trackWidth = hasMilestones && progress.direct.milestones.total > 0
     ? (progress.direct.milestones.achieved / progress.direct.milestones.total) * 100
     : 0;
+  // Slice 5.7 (UX spec §4.2): the outcome line carries its inline action
+  // ("Add a milestone" / "Mark goal achieved"), and a button may not sit
+  // inside the card-body link (the ProjectsView no-nested-interactives
+  // rule — D-5.7-4). So the link wraps only the title + criterion; the
+  // progress block and footer are siblings of the link. The card still
+  // reads as one card: the first progress label keeps `margin-top: auto`
+  // and pins the group to the foot.
   return (
     <article className={`project-card goal-card${goal.archivedAt != null ? ' goal-archived' : ''}`}>
       <div className="project-card-top">
@@ -102,46 +110,57 @@ function GoalCard({ goal, progress, lines, subgoals, onEdit, onLifecycle, onArch
         <p className="goal-criterion" title={goal.successCriterion || undefined}>
           {goal.successCriterion || 'No success criterion yet.'}
         </p>
-        <div className="project-progress-label">
-          <span>{lines.outcome}</span>
-        </div>
-        {hasMilestones ? (
-          <div
-            className="progress-track"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={progress.direct.milestones.total}
-            aria-valuenow={progress.direct.milestones.achieved}
-            aria-valuetext={lines.outcome}
-          >
-            <div style={{ width: `${trackWidth}%` }} />
-          </div>
-        ) : null}
-        {lines.combined ? (
-          <div className="project-progress-label goal-combined">
-            <span>{lines.combined}</span>
-          </div>
-        ) : null}
-        {lines.work ? (
-          <div className="project-progress-label">
-            <span>{lines.work}</span>
-          </div>
-        ) : null}
-        {lines.workCombined ? (
-          <div className="project-progress-label">
-            <span>{lines.workCombined}</span>
-          </div>
-        ) : null}
-        <div className="goal-next">{lines.next}</div>
-        <div className="project-card-footer">
-          {targetPassed ? (
-            <span className="goal-target-passed">Target passed · {dateLabel(target.date)}</span>
-          ) : (
-            <span>{target.date ? dateLabel(target.date) : 'No target date'}</span>
-          )}
-          <span>{`${subgoals} ${pluralize(subgoals, 'subgoal')} · ${progress.direct.work.total} ${pluralize(progress.direct.work.total, 'task')}`}</span>
-        </div>
       </Link>
+      <div className="project-progress-label">
+        <span>{lines.outcome}</span>
+        {lines.showAddMilestone ? (
+          <Button className="text-button" onClick={() => onAddMilestone(goal)}>
+            Add a milestone
+          </Button>
+        ) : null}
+        {lines.showMarkAchieved ? (
+          <Button className="text-button" onClick={() => onLifecycle(goal, 'achieved')}>
+            Mark goal achieved
+          </Button>
+        ) : null}
+      </div>
+      {hasMilestones ? (
+        <div
+          className="progress-track"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={progress.direct.milestones.total}
+          aria-valuenow={progress.direct.milestones.achieved}
+          aria-valuetext={lines.trackValueText ?? undefined}
+        >
+          <div style={{ width: `${trackWidth}%` }} />
+        </div>
+      ) : null}
+      {lines.combined ? (
+        <div className="project-progress-label goal-combined">
+          <span>{lines.combined}</span>
+        </div>
+      ) : null}
+      {lines.work ? (
+        <div className="project-progress-label">
+          <span>{lines.work}</span>
+        </div>
+      ) : null}
+      {lines.workCombined ? (
+        <div className="project-progress-label">
+          <span>{lines.workCombined}</span>
+        </div>
+      ) : null}
+      {lines.stateLine ? <p className="muted goal-state-line">{lines.stateLine}</p> : null}
+      {lines.next ? <div className="goal-next">{lines.next}</div> : null}
+      <div className="project-card-footer">
+        {targetPassed ? (
+          <span className="goal-target-passed">Target passed · {dateLabel(target.date)}</span>
+        ) : (
+          <span>{target.date ? dateLabel(target.date) : 'No target date'}</span>
+        )}
+        <span>{`${subgoals} ${pluralize(subgoals, 'subgoal')} · ${progress.direct.work.total} ${pluralize(progress.direct.work.total, 'task')}`}</span>
+      </div>
     </article>
   );
 }
@@ -414,6 +433,7 @@ export function DeleteGoalConfirm({ goal, onClose, onDeleted }: {
 
 export function GoalsView() {
   const { data, commit } = useAxis();
+  const navigate = useNavigate();
   const [form, setForm] = useState<{ mode: 'create' | 'edit'; goal?: Goal | null } | null>(null);
   const [deleting, setDeleting] = useState<Goal | null>(null);
 
@@ -462,6 +482,11 @@ export function GoalsView() {
       onLifecycle,
       onArchive,
       onDelete,
+      // §4.2 "Add a milestone" on the card: the add form lives on the
+      // detail page, so the action opens the detail with the form
+      // already open (location state — gone on reload, like the form
+      // itself, §5.11).
+      onAddMilestone: (g: Goal) => navigate(`/goals/${g.id}`, { state: { addMilestone: true } }),
     };
   };
 

@@ -105,7 +105,7 @@ test('board first paint fetches no Goals chunk; entry has no Goals strings (AC-5
     .map((f) => ({ f, size: fs.statSync(path.join(dir, f)).size }))
     .sort((a, b) => b.size - a.size)[0].f;
   const entryText = fs.readFileSync(path.join(dir, entry), 'utf8');
-  for (const s of ['No goals yet', 'What are you working towards?', '09 / OUTCOMES', 'All checkpoints achieved', 'No progress recorded']) {
+  for (const s of ['No goals yet', 'What are you working towards?', '09 / OUTCOMES', 'Mark goal achieved', 'No progress recorded']) {
     expect(entryText.includes(s)).toBe(false);
   }
   expect(fs.readdirSync(dir).some((f) => /^GoalsView-.*\.js$/.test(f))).toBe(true);
@@ -144,10 +144,10 @@ test('overview counts: direct + combined + work + next, no percentages (AC-5.3-1
   }));
   await openGoals(page);
   const card = page.locator('.goal-card').first();
-  await expect(card).toContainText('2 of 4 milestones achieved');
-  await expect(card).toContainText('3 of 6 milestones achieved, including subgoals');
-  await expect(card).toContainText('1 of 3 tasks done');
-  await expect(card).toContainText('2 of 4 tasks done');
+  await expect(card).toContainText('Direct: 2 of 4 milestones achieved');
+  await expect(card).toContainText('Including subgoals: 3 of 6 milestones achieved');
+  await expect(card).toContainText('Direct: 1 of 3 tasks done');
+  await expect(card).toContainText('Including subgoals: 2 of 4 tasks done');
   await expect(card).toContainText('Next: Draft the pricing page');
   await expect(card).toContainText('1 subgoal · 3 tasks');
   await expect(page.locator('.goals-page')).not.toContainText('%');
@@ -172,7 +172,7 @@ test('create title-only with Enter lands on the detail page (AC-5.3-4, AC-5.3-5)
   await page.getByRole('button', { name: 'All goals' }).click();
   await expect(page.getByRole('heading', { name: 'Goals', exact: true })).toBeVisible();
   await expect(page.locator('.goal-card')).toContainText('Learn to sail');
-  await expect(page.locator('.goal-card')).toContainText('No progress recorded');
+  await expect(page.locator('.goal-card')).toContainText('No milestones set');
 });
 
 test('create with Show more saves reason, criterion and target date (AC-5.3-4)', async ({ page }) => {
