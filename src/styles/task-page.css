@@ -1,0 +1,78 @@
+/* One task as a page. It reads top to bottom in one order: title, the sentence
+   that says what this is, the facts as sentences, the work, what happened. No
+   control is visible until he clicks a fact, which is what makes it a page
+   rather than a form and what makes it work on a phone. */
+.task-page { max-width: 780px; }
+.task-page-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.task-page-pos { font-size: 12px; }
+.task-page-step { margin-left: auto; display: inline-flex; gap: 4px; }
+.task-page-title {
+  font-size: 30px;
+  line-height: 1.2;
+  margin: 4px 0 8px;
+  cursor: text;
+  border-radius: 6px;
+}
+.task-page-title-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: text;
+  border-radius: 6px;
+}
+.task-page-title-button:hover, .task-page-title-button:focus-visible { background: var(--line); }
+.task-page-title-input { font-size: 28px; font-weight: 600; width: 100%; }
+.task-page-sentence { font-size: 16px; line-height: 1.5; color: var(--text); margin: 0 0 18px; }
+.task-page-facts {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  margin-bottom: 22px;
+}
+.fact { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; padding: 4px 0; }
+.fact-label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); flex: 0 0 96px; }
+.fact-value { font-size: 14px; line-height: 1.45; }
+.fact-editable {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-bottom: 1px dashed var(--border);
+}
+.fact-editable:hover { border-bottom-color: var(--text); }
+.fact-note { display: block; color: var(--muted); font-size: 12.5px; }
+.task-page-work h2, .task-page-history h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.task-page-work { margin-bottom: 22px; }
+.task-page-desc {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-wrap;
+  cursor: text;
+}
+.task-page-checklist { list-style: none; padding: 0; margin: 12px 0 0; font-size: 14px; }
+.task-page-checklist li { padding: 3px 0; }
+.task-page-checklist li.is-done { color: var(--muted); text-decoration: line-through; }
+@media (max-width: 640px) {
+  .task-page-title { font-size: 24px; }
+  .fact { gap: 4px; }
+  .fact-label { flex-basis: 100%; }
+}

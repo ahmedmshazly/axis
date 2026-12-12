@@ -47,6 +47,7 @@ const DecisionsView = lazy(routeLoader(() => import('./features/decisions/Decisi
 
 const GoalsView = lazy(routeLoader(() => import('./features/goals/GoalsView.js').then((m) => ({ default: m.GoalsView }))));
 const GoalDetail = lazy(routeLoader(() => import('./features/goals/GoalDetail.js').then((m) => ({ default: m.GoalDetail }))));
+const TaskPage = lazy(routeLoader(() => import('./features/tasks/TaskPage.js').then((m) => ({ default: m.TaskPage }))));
 
 // Slice 8 component harness (test bed for the hand-built five, not part of
 // the product, not linked from the nav). Lazy so its code — the DnD list
@@ -214,6 +215,14 @@ function Shell() {
             <Route path="/focus" element={<FocusView />} />
             <Route path="/projects" element={<ProjectsView />} />
             <Route path="/projects/:id" element={<ProjectPage />} />
+            <Route
+              path="/task/:id"
+              element={
+                <Suspense fallback={<RouteLoading label="Task" />}>
+                  <TaskPage />
+                </Suspense>
+              }
+            />
             <Route
               path="/goals"
               element={

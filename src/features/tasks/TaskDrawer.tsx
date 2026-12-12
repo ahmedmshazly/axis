@@ -36,7 +36,7 @@ function DrawerDatePicker({ value, onChange, ...rest }: { value: string; onChang
 }
 
 export function TaskDrawer() {
-  const { data, detail, modal, closeDetail, patchTask, move, askDelete, openModal } = useAxis();
+  const { data, detail, modal, closeDetail, patchTask, move, askDelete, openModal, navigateTo } = useAxis();
   const t = data.tasks.find((x) => x.id === detail);
   // Inline validation state (G-04): an error keeps the user's input in the
   // field and is announced via role="alert"; the patch only runs for a
@@ -235,6 +235,11 @@ export function TaskDrawer() {
                   )
                 }
               />
+              <p className="ownership-foot-open">
+                <Button className="text-button" onClick={() => { closeDetail(); navigateTo(`/task/${t.id}`); }}>
+                  Open the full page
+                </Button>
+              </p>
               <p className="ownership-foot">
                 {t.status === 'done' ? (
                   toCheck(t) ? (
