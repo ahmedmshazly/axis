@@ -73,6 +73,14 @@ export function SettingsView() {
     }
   };
 
+  // Actor & autonomy (slice 1): the kill switch. Turning it off hides every
+  // actor surface and leaves the stored values inert; it never deletes them,
+  // so turning it back on is instant. The caveat is stated here rather than
+  // buried in a document (Q8): off hides, it does not forbid.
+  const setActorModel = (on: boolean) => {
+    commit((w) => ({ ...w, settings: { ...w.settings, actorModel: on ? 'on' : 'off' } }), 'Who does the work ' + (on ? 'on' : 'off'), true);
+  };
+
   const setReminders = (on: boolean) => {
     if (on && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     commit((w) => ({ ...w, settings: { ...w.settings, remindersEnabled: on } }), 'Reminders ' + (on ? 'on' : 'off'), true);
@@ -146,6 +154,18 @@ export function SettingsView() {
             {data.settings?.doneAgeDays === null ? 'Never' : `${data.settings?.doneAgeDays ?? 30} days`}.
           </p>
         ) : null}
+      </section>
+      <section className="settings-panel">
+        <h2>Who does the work</h2>
+        <p className="muted">
+          Shows who owns each task, whose move it is, and whether an agent's finished work has been checked. Off is the default: the board then looks
+          and behaves exactly as it did before this existed.
+        </p>
+        <Switch checked={data.settings?.actorModel === 'on'} onChange={setActorModel} label="Show who does the work" />
+        <p className="muted">
+          Turning this off only hides the feature. Nothing is deleted, every value stays in the workspace, and turning it back on restores the board
+          as you left it. While it is off, an agent can still write those fields; the app simply does not show them.
+        </p>
       </section>
       <section className="settings-panel">
         <h2>Reminders</h2>
