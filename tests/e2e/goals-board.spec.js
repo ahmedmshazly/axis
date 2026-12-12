@@ -352,7 +352,9 @@ for (const { name, theme, accent, bg } of [
     await gotoBoard(page);
     await expect(page.locator('.goal-chip')).toHaveCount(1);
     // 44px touch target at phone widths (responsive.css ≤620px rule).
-    expect((await page.locator('.goal-chip').first().boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    // The 0.1px tolerance is sub-pixel rounding, not a smaller target:
+    // Chromium can measure a 44px box at 43.99997px (CI run 48916283709).
+    expect((await page.locator('.goal-chip').first().boundingBox())?.height).toBeGreaterThanOrEqual(43.9);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `ascend/goals-programme/evidence/5-6/board-390-${name}.png` });
   });
