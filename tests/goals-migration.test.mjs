@@ -39,6 +39,26 @@ test('G01: old v1 workspace opens intact — board content byte-identical apart 
   assert.equal(normalised.goals.length, 0);
 });
 
+test('G01: a v1-stamped workspace that already carries goals keeps them through migration', () => {
+  // Defensive path (Phase 6 mutation M4): a forward/partial state — goals
+  // present but schemaVersion still 1, e.g. a hand-edited import — must
+  // not lose the goals to the v1 -> v2 migration.
+  const partial = {
+    schemaVersion: 1,
+    settings: { doneAgeDays: 30, remindersEnabled: false },
+    tasks: [task({ title: 'T', goalId: 'g1' })],
+    projects: [],
+    goals: [g('g1')],
+    milestones: [m('m1', 'g1', { achievedAt: DAY })],
+  };
+  const out = normalizeWorkspace(partial);
+  assert.equal(out.schemaVersion, 2);
+  assert.deepEqual(out.goals.map((x) => x.id), ['g1']);
+  assert.deepEqual(out.milestones.map((x) => x.id), ['m1']);
+  assert.equal(out.tasks[0].goalId, 'g1');
+  assert.ok(validateWorkspace(out));
+});
+
 test('G01: empty v1 workspace migrates; a v2 workspace round-trips unchanged', () => {
   const { workspace: migrated, changed } = migrateWorkspaceToV2(emptyWorkspace());
   assert.equal(changed, true);
