@@ -1,3 +1,9 @@
+> **Correction, applied 12 Dec after review:** HEIP is a **price tag**, not a grid.
+> HEIP and EGSTATS were both grids in the same blue, which at 16px in the compact
+> form made two projects read as the same object in the same hue, and that breaks
+> the one rule this identity system rests on. With the price tag, all 17 projects
+> have 17 distinct objects. Everything else here stands.
+
 # A visual system, not decoration
 
 Status: **design, ready to build.** The identity grammar, the assignments for all
