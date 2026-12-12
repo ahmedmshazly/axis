@@ -32,7 +32,7 @@
 //   `aria-label`s and a text drop hint (§3.34).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { QUADRANTS, STATUSES, focus, matchTask, quadrant } from '../../domain.mjs';
+import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, matchTask, quadrant } from '../../domain.mjs';
 import { deriveChecklist } from '../../onboarding.mjs';
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
@@ -44,7 +44,7 @@ import { EmptyState, PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
 import { captureNow, registerCapture, useFlip } from '../../../web/src/motion/index.js';
 
-const DEFAULTS: Record<string, string> = { project: 'all', priority: 'all', view: 'board', backlog: '1', done: '1', q: '' };
+const DEFAULTS: Record<string, string> = { project: 'all', goal: 'all', priority: 'all', view: 'board', backlog: '1', done: '1', q: '' };
 
 // Windowing (§3.33): start windowing above this many visible tasks; each
 // column/cell then renders its first COLUMN_WINDOW cards + a "Show all".
@@ -97,6 +97,10 @@ export function BoardView() {
   }, [capture]);
 
   const filterProject = params.get('project') ?? 'all';
+  // Slice 5.6 (UX §5.6): goal filter — 'all' (default), 'none' ("No
+  // goal"), or a goal id. Lives in the URL like the other filters, via
+  // the same `updateParams` (non-default values only).
+  const filterGoal = params.get('goal') ?? 'all';
   const priority = params.get('priority') ?? 'all';
   const matrix = (params.get('view') ?? 'board') === 'matrix';
   const showBacklog = (params.get('backlog') ?? '1') !== '0';
@@ -149,10 +153,39 @@ export function BoardView() {
   const ps = data.projects;
   const projectById = useMemo(() => new Map(ps.map((p) => [p.id, p])), [ps]);
   const taskById = useMemo(() => new Map(data.tasks.map((t) => [t.id, t])), [data.tasks]);
-  // Slice 16 (§3.15): the board search filter — `matchTask` over the
-  // same field list as the palette (title, description, project fields,
-  // section name, link titles+URLs, checklist titles), applied on the
-  // settled (debounced) query.
+  // Slice 5.6 (UX §5.6): the goal filter's options — "All goals", "No
+  // goal", each non-archived goal, subgoals indented under their parent
+  // (the shared Select has no option groups — D-5.5-1 — so the indented
+  // flat form is used, as in the drawer). A selected goal that is no
+  // longer offered (archived since, or deleted) stays in the options so
+  // the trigger never renders blank: archived with its title + marker,
+  // deleted as "Goal unavailable" (the drawer pattern, D-5.5-5).
+  const goals = data.goals || [];
+  const goalsById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
+  const goalOptions: Array<readonly [string, string]> = useMemo(() => {
+    const active = goals.filter((g) => g.archivedAt == null);
+    const opts: Array<readonly [string, string]> = [
+      ['all', 'All goals'],
+      ['none', 'No goal'],
+    ];
+    for (const g of active.filter((x) => x.parentId == null).sort((a, b) => a.order - b.order)) {
+      opts.push([g.id, g.title]);
+      for (const s of active.filter((x) => x.parentId === g.id).sort((a, b) => a.order - b.order)) {
+        opts.push([s.id, `— ${s.title}`]);
+      }
+    }
+    if (filterGoal !== 'all' && filterGoal !== 'none' && !opts.some(([v]) => v === filterGoal)) {
+      const selected = goalsById.get(filterGoal);
+      opts.push([filterGoal, selected ? `${selected.title} (archived)` : 'Goal unavailable']);
+    }
+    return opts;
+  }, [goals, goalsById, filterGoal]);
+  // Slice 5.6: the goal filter composes by intersection with every other
+  // filter — a task must satisfy ALL of them. It is applied here, in
+  // `all`, so the priority tiles' counts (computed over `all`) and the
+  // Matrix cells (derived from `filtered`, below) both honour it — the
+  // G-16 rule: Hide toggles were dead in Matrix until fixed, and the goal
+  // filter must not repeat that mistake.
   const all = useMemo(
     () =>
       data.tasks.filter(
@@ -161,9 +194,13 @@ export function BoardView() {
           !t.inbox &&
           (!t.projectId || !['archived', 'on hold', 'completed'].includes(ps.find((p) => p.id === t.projectId)?.status ?? '')) &&
           (filterProject === 'all' || (filterProject === 'personal' ? !t.projectId : t.projectId === filterProject)) &&
+          (filterGoal === 'all' ||
+            (filterGoal === 'none'
+              ? effectiveGoalForTask(t, ps, goals).goal == null
+              : effectiveGoalForTask(t, ps, goals).goal?.id === filterGoal)) &&
           matchTask(t, settledQuery, ps),
       ),
-    [data.tasks, ps, filterProject, settledQuery],
+    [data.tasks, ps, filterProject, filterGoal, goals, settledQuery],
   );
   const filtered = useMemo(() => all.filter((t) => priority === 'all' || quadrant(t) === priority), [all, priority]);
   // G-16: the Hide toggles apply in Matrix view too — the filtered list
@@ -187,7 +224,7 @@ export function BoardView() {
   // from the first-run panel: the panel is for a fresh sample workspace,
   // this is for a workspace the user has emptied.
   const activeTasks = useMemo(() => data.tasks.filter((t) => !t.archivedAt).length, [data.tasks]);
-  const isTrulyEmpty = activeTasks === 0 && !settledQuery && filterProject === 'all' && priority === 'all';
+  const isTrulyEmpty = activeTasks === 0 && !settledQuery && filterProject === 'all' && filterGoal === 'all' && priority === 'all';
   // Phase 5 (§14): the getting-started checklist is derived from the live
   // task list — no storage, so it survives reloads by construction — and
   // is shown only for a genuinely new CLOUD account (remote). In local
@@ -293,10 +330,34 @@ export function BoardView() {
     [cellWindowItems, taskById, reorder],
   );
 
+  // Slice 5.6 (UX §5.6): clicking a card's goal chip filters the board
+  // to that goal and moves focus to the toolbar's goal select, so the
+  // action is discoverable and reversible. The select is a Radix trigger
+  // (a <button aria-label="Filter goals">), not a native <select>, so
+  // focus moves by querying for it — the trigger persists across the
+  // param re-render, and the retry covers the lazy Select chunk still
+  // loading when the chip is clicked.
+  const onGoalChip = useCallback(
+    (goalId: string) => {
+      updateParams({ goal: goalId });
+      const focusSelect = () => {
+        const el = document.querySelector('button[aria-label="Filter goals"]') as HTMLElement | null;
+        if (el) el.focus();
+        return !!el;
+      };
+      if (!focusSelect()) window.setTimeout(focusSelect, 150);
+    },
+    [updateParams],
+  );
+
   const renderCard = useCallback(
     (item: DragItem, drag: DragRenderApi) => {
       const t = taskById.get(item.id);
       if (!t) return null;
+      // Slice 5.6: the chip's goal comes from the same entry-safe
+      // derivation as the filter — direct link, else inherited, else no
+      // chip at all (absence stays visually quiet).
+      const resolved = effectiveGoalForTask(t, ps, goals);
       return (
         <TaskCard
           task={t}
@@ -310,10 +371,13 @@ export function BoardView() {
           openDetail={openDetail}
           askDelete={askDelete}
           highlight={settledQuery}
+          goalId={resolved.goal?.id ?? null}
+          goalLabel={resolved.goal ? goalDisplayName(resolved.goal, goals) : null}
+          onGoalFilter={onGoalChip}
         />
       );
     },
-    [taskById, projectById, matrix, draggingId, move, setQuadrant, openDetail, askDelete, settledQuery],
+    [taskById, projectById, matrix, draggingId, move, setQuadrant, openDetail, askDelete, settledQuery, ps, goals, onGoalChip],
   );
 
   const onDropColumn = (status: string) => (e: React.DragEvent) => {
@@ -482,6 +546,9 @@ export function BoardView() {
       <div className="board-toolbar" role="group" aria-label="Filter board">
         <div className="toolbar-left">
           <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} aria-label="Filter projects" />
+          {/* Slice 5.6 (UX §5.6): goal filter — after projects, before
+              priorities, following the hierarchy goal → project → priority. */}
+          <Select value={filterGoal} onChange={(v) => updateParams({ goal: v })} options={goalOptions} aria-label="Filter goals" />
           <Select value={priority} onChange={(v) => updateParams({ priority: v })} options={priorityOptions} aria-label="Filter priorities" />
           {/* Slice 16 (§3.15): board search filter. The input never takes
               focus on load; the count is the single `aria-live="polite"`
@@ -575,6 +642,16 @@ export function BoardView() {
             }}
           >
             Clear search
+          </Button>
+        </div>
+      ) : filtered.length === 0 && filterGoal !== 'all' ? (
+        // Slice 5.6 (G10): a goal filter with no matches is an honest
+        // empty state, not a blank board — the count line above already
+        // says "0 tasks", this is the recovery action.
+        <div className="board-empty">
+          <p>No tasks match these filters.</p>
+          <Button className="button subtle" onClick={() => updateParams({ goal: null })}>
+            Clear goal filter
           </Button>
         </div>
       ) : isTrulyEmpty ? (

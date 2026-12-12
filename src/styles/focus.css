@@ -67,6 +67,35 @@
   color: var(--faint);
 }
 
+/* Slice 5.6 (UX §5.7): the one goal line per Focus item — 12px muted,
+   one line, truncated with ellipsis. The goal name is a link; the
+   milestone title is plain text. */
+.focus-serves {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-serves a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.focus-serves a:hover {
+  color: var(--text);
+}
+
+.focus-serves a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 /* The counter is orientation, not decoration: small, tabular, out of the
    way of the title. */
 .focus-number {
