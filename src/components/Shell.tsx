@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { mineTasks } from '../domain.mjs';
+import { decisionsFor } from '../features/decisions/decisions.mjs';
 import { useAxis } from '../state/axis.js';
 import { Icon } from './icons.js';
 import { Button } from './ui/index.js';
@@ -44,7 +45,10 @@ export function Sidebar() {
   // (they are not on the board yet). Derived, so it cannot go stale.
   const showActor = data.settings?.actorModel === 'on';
   const projectById = new Map(data.projects.map((p) => [p.id, p]));
-  const decisionCount = showActor ? data.tasks.filter((t) => !t.archivedAt && !t.inbox && t.status === 'done' && t.verification === 'claimed').length : 0;
+  // The badge is the queue's own number, not a lookalike: it used to count only
+  // claimed-but-unchecked work, so a gate an agent could not pass showed 1 in
+  // the sidebar and 2 on /decisions. Same selector as the page.
+  const decisionCount = showActor ? decisionsFor(data.tasks, projectById).length : 0;
   // `mineTasks` is the same rule Focus and the Turn lens use, so the badge and
   // the lane cannot disagree: a task in an archived project is not yours to
   // move, and counting it here made the badge promise work Focus would not show.
