@@ -271,8 +271,26 @@ export const TURNS=[['me','Mine'],['agent','Agent'],['outside','Outside'],['unas
 const ACTOR_LABEL={me:'Me',agent:'Agent',paired:'Both',outside:'Outside'};
 const OVERSIGHT_LABEL={watched:'Watched',gated:'Gated',alone:'Alone'};
 const TURN_LABEL={me:'Mine',agent:'Agent',outside:'Outside',unassigned:'Unassigned',blocked:'Blocked',none:'Settled'};
-/** The task's own actor, else its project's contract. Null means unset. */
-export function effectiveActor(t,p){return t.actor??p?.actor??null;}
+/**
+ * Who does the work. An explicit actor wins, at the task and then at the
+ * project. With neither set, the OWNER decides, because in almost every case
+ * the person or agent who answers for a task is also the one whose move it is —
+ * one field carrying both meanings by default is what stops a board needing two
+ * backfills. An explicit actor is the override for the handful of cases where
+ * the owner is accountable but somebody else executes.
+ *
+ * No actor and no owner is still null, which turnOf reports as unassigned: the
+ * fallback never invents a name.
+ */
+export function effectiveActor(t,p){
+  const explicit=t.actor??p?.actor??null;
+  if(explicit)return explicit;
+  const owned=effectiveOwners(t,p);
+  if(!owned.owners.length)return null;
+  // A person anywhere in the owner list means a human is accountable, so the
+  // next move is theirs; a list of agents is the agent's.
+  return owned.owners.some(o=>o.kind==='person')?'me':'agent';
+}
 /** Oversight only exists for agent-owned work; otherwise there is none. */
 export function effectiveOversight(t,p){const a=effectiveActor(t,p);return isAgentOwnedActor(a)?(t.oversight??p?.oversight??null):null;}
 /** True when the value came from the project rather than the task. */

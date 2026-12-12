@@ -3,7 +3,7 @@
 // no owners of its own shows the ones above it rather than nothing.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {effectiveOwners, emptyWorkspace, goal, ownersLabel, ownersSourceLabel, project, task} from '../src/domain.mjs';
+import {effectiveOwners, emptyWorkspace, goal, ownersLabel, ownersSourceLabel, project, task, turnOf} from '../src/domain.mjs';
 import {validateWorkspace} from '../src/schema.mjs';
 
 const muse = {kind: 'agent', name: 'Muse'};
@@ -46,4 +46,19 @@ test('a workspace written before owners existed still validates', () => {
   delete w.tasks[0].owners;
   delete w.projects[0].owners;
   assert.doesNotThrow(() => validateWorkspace(w));
+});
+
+test('with no actor set, the owner decides whose move it is', () => {
+  const muse = {kind: 'agent', name: 'Muse'};
+  const ahmed = {kind: 'person', name: 'Ahmed'};
+  // An agent owner: the agent's move. A person owner: his move.
+  assert.equal(turnOf(task({id: 't1', title: 'A', status: 'todo', owners: [muse]}), null), 'agent');
+  assert.equal(turnOf(task({id: 't2', title: 'A', status: 'todo', owners: [ahmed]}), null), 'me');
+  // A mixed pair has a human in it, so the human is the one who has to move.
+  assert.equal(turnOf(task({id: 't3', title: 'A', status: 'todo', owners: [muse, ahmed]}), null), 'me');
+  // No owner and no actor is still unassigned, never invented.
+  assert.equal(turnOf(task({id: 't4', title: 'A', status: 'todo'}), null), 'unassigned');
+  // An explicit actor is the override: an agent-owned task that Ahmed owns is
+  // still the agent's move.
+  assert.equal(turnOf(task({id: 't5', title: 'A', status: 'todo', actor: 'agent', owners: [ahmed]}), null), 'agent');
 });
