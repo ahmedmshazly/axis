@@ -52,33 +52,11 @@ export function diffWorkspaces(before, after) {
   return changes;
 }
 
-// Phase 6 (P6-DEFECT-1): fold entities another session added after our
-// last sync into the pending workspace before a rebase diff is computed.
-// `diffWorkspaces(fresh, pending)` emits "in fresh, absent in pending" as
-// a delete — which is right for something WE deleted (it was in our last
-// synced base and is absent locally) and wrong for something added
-// elsewhere (in fresh, in neither pending nor the old base). Without this
-// merge, a 409 retry silently deleted the other session's newly created
-// goal, milestone, task or project. The merge is additive only: it never
-// changes, drops or reorders anything already in pending, so a local edit
-// to an entity the other session also touched still wins at entity level
-// (the pre-existing last-writer-wins rule for same-entity edits — the
-// merge only protects entities we never saw). Never mutates its inputs.
-export function mergeRemoteAdditions(pending, fresh, lastSynced) {
-  const mergeList = (pendingList, freshList, syncedList) => {
-    const pendingIds = new Set((pendingList || []).map((e) => e.id));
-    const syncedIds = new Set((syncedList || []).map((e) => e.id));
-    const added = (freshList || []).filter((e) => !pendingIds.has(e.id) && !syncedIds.has(e.id));
-    return added.length === 0 ? pendingList || [] : [...(pendingList || []), ...added];
-  };
-  return {
-    ...pending,
-    tasks: mergeList(pending.tasks, fresh.tasks, lastSynced.tasks),
-    projects: mergeList(pending.projects, fresh.projects, lastSynced.projects),
-    goals: mergeList(pending.goals, fresh.goals, lastSynced.goals),
-    milestones: mergeList(pending.milestones, fresh.milestones, lastSynced.milestones),
-  };
-}
+// NOTE (Phase 7 review F1): the Phase 6 `mergeRemoteAdditions` helper
+// that lived here folded remote ADDITIONS into pending before a
+// fresh-vs-pending rebase diff. That diff still reverted remote edits
+// and resurrected remote deletions, so the rebase is now three-way
+// (`src/cloud-rebase.mjs`) and the helper is gone.
 
 export function isEmptyDelta(changes) {
   return (

@@ -72,12 +72,14 @@ import { Button, Field } from './components/ui/index.js';
 // here — never by `src/state/axis.tsx` or anything in the entry chunk, so
 // the delta machinery costs zero board first-paint bytes. `budgetNotice`
 // builds the plain-language 429 toast from the `Retry-After` seconds.
-import { deltaEntityCount, diffWorkspaces, isEmptyDelta, mergeRemoteAdditions } from './cloud-diff.mjs';
-// Slice 5.2 (R-CONFLICT-1): the rebase pre-check repairs goal links
-// against the fresh doc before a 409 retry. This module is lazy-loaded
-// in cloud mode only, so importing the pure goals module here costs
-// zero board first-paint bytes.
-import { repairRebasedGoalLinks } from './goals.mjs';
+import { deltaEntityCount, diffWorkspaces, isEmptyDelta } from './cloud-diff.mjs';
+// Phase 7 review F1: the 409 rebase is three-way — this session's own
+// delta (lastSynced → repaired pending) sent against the fresh
+// revision — never a diff of the full pending snapshot against fresh,
+// which reverted/resurrected the other session's edits and deletions.
+// This module is lazy-loaded in cloud mode only, so importing the pure
+// rebase module here costs zero board first-paint bytes.
+import { rebaseOntoFresh } from './cloud-rebase.mjs';
 import { budgetNotice } from './workspace-doc.mjs';
 
 // A failed request keeps the server's own words for the console, and carries
@@ -255,8 +257,21 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     let budgetBlockedUntil = 0;
     let firstRunSeenPosted = initialFirstRunSeen;
+    // A save that went through a 409 rebase also carries
+    // `syncedWorkspace` (what the server holds after the retry: fresh
+    // doc + this session's delta) and `rebaseBase` (the repaired
+    // pending snapshot the delta was computed from), so the provider
+    // can adopt the other session's work into its live state instead
+    // of reverting it on the next save (Phase 7 review F1).
+    type SaveResult = {
+      revision: number;
+      notice?: { message: string };
+      repairs?: GoalRepairEntry[];
+      syncedWorkspace?: Workspace;
+      rebaseBase?: Workspace;
+    };
     type Deferred = {
-      resolve: (v: { revision: number; notice?: { message: string }; repairs?: GoalRepairEntry[] }) => void;
+      resolve: (v: SaveResult) => void;
       reject: (e: unknown) => void;
     };
     let deferreds: Deferred[] = [];
@@ -278,7 +293,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       return Number.isFinite(v) && v > 0 ? Math.ceil(v) : 3600;
     };
 
-    const resolveAll = (result: { revision: number; notice?: { message: string }; repairs?: GoalRepairEntry[] }) => {
+    const resolveAll = (result: SaveResult) => {
       const ds = deferreds;
       deferreds = [];
       ds.forEach((d) => d.resolve(result));
@@ -305,15 +320,27 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     // client is too old for the stored goal data — so it is thrown
     // straight away: no rebase, no retry, the banner tells the user to
     // reload (Slice 5.2, contracts §9.2.2).
-    const sendBatch = async (changes: ReturnType<typeof diffWorkspaces>, baseRevision: number, workspace: Workspace, isRetry = false): Promise<{ revision: number; repairNotice?: string; repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace }> => {
+    type BatchResult = {
+      revision: number;
+      repairNotice?: string;
+      repairs?: GoalRepairEntry[];
+      syncedWorkspace?: Workspace;
+      rebaseBase?: Workspace;
+    };
+    const sendBatch = async (changes: ReturnType<typeof diffWorkspaces>, baseRevision: number, workspace: Workspace, isRetry = false): Promise<BatchResult> => {
       // PUT fallback (D-41): a delta carrying more entities than the
       // snapshot itself is a full replace in delta clothing. Goals and
-      // milestones count on both sides (Slice 5.2).
-      if (deltaEntityCount(changes) > workspace.tasks.length + workspace.projects.length + (workspace.goals?.length || 0) + (workspace.milestones?.length || 0)) {
+      // milestones count on both sides (Slice 5.2). NEVER on a rebase
+      // retry (Phase 7 review F1): the retry's workspace is the merged
+      // synced state, and PUTting any snapshot there would replace the
+      // server doc wholesale — deleting whatever the other session
+      // added that the snapshot does not carry. The retry is always a
+      // PATCH of this session's own delta.
+      if (!isRetry && deltaEntityCount(changes) > workspace.tasks.length + workspace.projects.length + (workspace.goals?.length || 0) + (workspace.milestones?.length || 0)) {
         const r = await requestRaw(user, 'PUT', '/api/v1/workspace', { workspace, revision: baseRevision });
         if (r.status === 200) return { revision: r.json.revision };
         if (r.status === 409 && r.json?.code === 'client-outdated') throw httpError(r, 'Cloud request failed');
-        if (r.status === 409 && !isRetry) return rebaseAndRetry();
+        if (r.status === 409) return rebaseAndRetry();
         if (r.status === 429) throw new BudgetExceeded(retryAfterOf(r));
         throw httpError(r, 'Cloud request failed');
       }
@@ -325,67 +352,61 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       throw httpError(r, 'Cloud request failed');
     };
 
-    const rebaseAndRetry = async (): Promise<{ revision: number; repairNotice?: string; repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace }> => {
+    const rebaseAndRetry = async (): Promise<BatchResult> => {
       const fresh = await requestRaw(user, 'GET', '/api/v1/workspace');
       if (fresh.status !== 200) throw httpError(fresh, 'Cloud request failed');
-      // Slice 5.2 (R-CONFLICT-1): before the rebased diff is computed,
-      // repair the pending workspace against the fresh doc — links to a
-      // goal or milestone deleted in another session are cleared, and a
-      // goal or milestone deleted elsewhere is dropped from the retry,
-      // never resurrected. The repair is applied to `pending` itself, so
-      // the retry cannot re-upsert a deleted goal. The repaired snapshot
-      // is returned as `syncedWorkspace`: it is what the server holds
-      // after the retry lands, so the flush anchor must be it, not the
-      // stale pre-repair snapshot. The `repairs` list rides back to the
-      // provider, which applies the same removals to its own state —
-      // otherwise its next save would resurrect the deleted goal.
-      const repaired = repairRebasedGoalLinks(pending, fresh.json.workspace, lastSynced);
+      // Three-way rebase (Phase 7 review F1, `src/cloud-rebase.mjs`):
+      // the retry sends THIS session's delta — diff(lastSynced,
+      // repairedPending) — against the fresh revision. Entities this
+      // session never touched are absent from the delta, so edits and
+      // deletions another session made to them survive; only a
+      // same-entity concurrent edit is last-writer-wins. (The old code
+      // diffed the full pending snapshot against fresh, which reverted
+      // remote edits and resurrected remote deletions of tasks,
+      // projects and settings.) `syncedWorkspace` — fresh + delta, what
+      // the server holds once the retry lands — is ALWAYS set here, so
+      // the flush anchor can never fall back to the stale snapshot and
+      // a later PUT cannot delete remote additions. It also rides back
+      // to the provider with `rebaseBase`, so the provider adopts the
+      // other session's work into its live state; the `repairs` list
+      // rides back too, or the provider's next save would resurrect a
+      // goal deleted elsewhere.
+      const rebased = rebaseOntoFresh(lastSynced, pending, fresh.json.workspace);
+      const repairs = rebased.repairs.length > 0 ? rebased.repairs : undefined;
       let repairNotice: string | undefined;
-      let repairs: GoalRepairEntry[] | undefined;
-      let syncedWorkspace: Workspace | undefined;
-      if (repaired.repairs.length > 0) {
-        syncedWorkspace = repaired.workspace;
-        pending = repaired.workspace;
-        repairs = repaired.repairs;
+      if (repairs) {
         // The toast counts links, not removals: deleting one goal with
-        // one linked task removes two things but breaks one link.
-        const linkCount = repaired.repairs.filter(
+        // one linked task removes two things but breaks one link. The
+        // wording stays true for both directions — a goal deleted in
+        // another session, and a link another session made to a goal
+        // deleted in this one (strip-and-notify, see cloud-rebase).
+        const linkCount = repairs.filter(
           (r) => r.kind === 'task-goal' || r.kind === 'task-milestone' || r.kind === 'project-goal',
         ).length;
-        const droppedCount = repaired.repairs.length - linkCount;
+        const droppedCount = repairs.length - linkCount;
         repairNotice =
           linkCount > 0
-            ? `Removed ${linkCount} broken goal link${linkCount === 1 ? '' : 's'}. The goal was deleted in another session.`
-            : `Removed ${droppedCount} goal${droppedCount === 1 ? '' : 's'} deleted in another session.`;
+            ? `Removed ${linkCount} broken goal link${linkCount === 1 ? '' : 's'}. The goal no longer exists.`
+            : `Removed ${droppedCount} item${droppedCount === 1 ? '' : 's'} linked to a goal that no longer exists.`;
       }
-      // Phase 6 (P6-DEFECT-1): before the rebased diff is computed, fold
-      // in entities another session added after our last sync. Without
-      // this, `diffWorkspaces(fresh, pending)` emits them as deletes and
-      // the retry silently deletes the other session's new work. The merge
-      // runs on the pre-rebase `lastSynced` (still the old base here) so
-      // a genuinely local delete — in the old base, absent locally — is
-      // still a delete. `syncedWorkspace` must be the merged snapshot too:
-      // it is what the server holds after the retry lands.
-      pending = mergeRemoteAdditions(pending, fresh.json.workspace, lastSynced);
-      if (syncedWorkspace) syncedWorkspace = pending;
+      pending = rebased.syncedWorkspace;
       lastSynced = fresh.json.workspace;
       lastRevision = fresh.json.revision;
-      // Rebase = the user's changes (pending vs fresh), not the stale
-      // diff: edits another session made to other entities survive, and
-      // if the server already holds our changes (a lost response) the
-      // diff is empty and there is nothing to resend. The retry sends the
-      // latest pending state, not the stale batch.
-      const rebased = diffWorkspaces(lastSynced, pending);
-      if (isEmptyDelta(rebased)) return { revision: lastRevision, repairNotice, repairs, syncedWorkspace };
+      const adoption = { repairs, syncedWorkspace: rebased.syncedWorkspace, rebaseBase: rebased.repairedPending };
+      // If the server already holds our changes (a lost response) the
+      // delta is empty and there is nothing to resend — but the
+      // provider still adopts the fresh state.
+      if (isEmptyDelta(rebased.delta)) return { revision: lastRevision, repairNotice, ...adoption };
       try {
-        const result = await sendBatch(rebased, lastRevision, pending, true);
-        return { revision: result.revision, repairNotice: repairNotice ?? result.repairNotice, repairs: repairs ?? result.repairs, syncedWorkspace: syncedWorkspace ?? result.syncedWorkspace };
+        const result = await sendBatch(rebased.delta, lastRevision, rebased.syncedWorkspace, true);
+        return { revision: result.revision, repairNotice, ...adoption };
       } catch (e) {
-        // The retry failed AFTER the repair (second 409, 429, 500):
-        // the repairs must still reach the provider, or its next save
-        // resurrects the deleted goal. They ride on the error, and the
+        // The retry failed AFTER the rebase (second 409, 429, 500): the
+        // repairs and the adoption state must still reach the provider,
+        // or its next save resurrects the deleted goal / reverts the
+        // other session's work. They ride on the error, and the
         // provider applies them on failure as well as on success.
-        if (repairs && e !== null && typeof e === 'object') (e as { repairs?: GoalRepairEntry[] }).repairs = repairs;
+        if (e !== null && typeof e === 'object') Object.assign(e, adoption);
         throw e;
       }
     };
@@ -406,9 +427,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       try {
         const result = await sendBatch(changes, lastRevision, sent);
         // The anchor is what the server holds now: the sent snapshot,
-        // or the repaired snapshot when a rebase repair happened — the
-        // stale pre-repair snapshot would make the next diff re-send
-        // (and resurrect) a goal the server no longer holds.
+        // or the merged synced workspace when a rebase happened — the
+        // stale pre-rebase snapshot would make the next diff re-send
+        // (and resurrect/revert) work the server no longer holds that
+        // way. A rebase always sets syncedWorkspace (F1).
         lastSynced = result.syncedWorkspace ?? sent;
         lastRevision = result.revision;
         inFlight = false;
@@ -417,7 +439,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         // newer is still waiting. An eager draft written by a later save
         // must survive a success that does not include it.
         if (isEmptyDelta(diffWorkspaces(lastSynced, pending))) clearDraft();
-        resolveAll({ revision: result.revision, notice: result.repairNotice ? { message: result.repairNotice } : undefined, repairs: result.repairs });
+        resolveAll({ revision: result.revision, notice: result.repairNotice ? { message: result.repairNotice } : undefined, repairs: result.repairs, syncedWorkspace: result.syncedWorkspace, rebaseBase: result.rebaseBase });
         syncedListeners.forEach((fn) => fn());
         markFirstRunSeen();
         // Edits that arrived while this batch was in flight go out as
@@ -432,10 +454,12 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           // deliberate: the edit is safe locally and will sync. The
           // repairs ride along too: a rebase repair that preceded the
           // budget hit must still reach the provider, or the next save
-          // resurrects the deleted goal.
+          // resurrects the deleted goal. The adoption state rides
+          // along for the same reason (F1).
           budgetBlockedUntil = Date.now() + e.retryAfterSeconds * 1000;
           scheduleFlush(e.retryAfterSeconds * 1000);
-          resolveAll({ revision: lastRevision, notice: { message: budgetNotice(e.retryAfterSeconds) }, repairs: (e as { repairs?: GoalRepairEntry[] }).repairs });
+          const adoption = e as { repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace; rebaseBase?: Workspace };
+          resolveAll({ revision: lastRevision, notice: { message: budgetNotice(e.retryAfterSeconds) }, repairs: adoption.repairs, syncedWorkspace: adoption.syncedWorkspace, rebaseBase: adoption.rebaseBase });
           return;
         }
         // Keep a copy on this device before telling the app: a reload, a
@@ -521,7 +545,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         // writes are synchronous, so this cannot be interrupted by the
         // tab closing.
         rememberDraft(ws);
-        const promise = new Promise<{ revision: number; notice?: { message: string }; repairs?: GoalRepairEntry[] }>((resolve, reject) => {
+        const promise = new Promise<SaveResult>((resolve, reject) => {
           deferreds.push({ resolve, reject });
         });
         scheduleFlush(2000);

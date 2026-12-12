@@ -209,8 +209,13 @@ export interface WorkspaceAdapter {
   // after a rebase repair also carries `repairs` — the goal removals
   // and link clearances the server applied — so the provider can apply
   // the same removals to its own state instead of resurrecting them on
-  // the next save.
-  save(workspace: Workspace, revision: number): Promise<{ revision: number; notice?: { message: string }; repairs?: GoalRepairEntry[] }>;
+  // the next save. Phase 7 review F1: a save that went through a 409
+  // rebase also carries `syncedWorkspace` (fresh server doc + this
+  // session's delta — what the server holds) and `rebaseBase` (the
+  // repaired pending snapshot the delta was computed from), so the
+  // provider adopts the other session's work instead of reverting it
+  // on the next save. Both may also ride on a rejected save's error.
+  save(workspace: Workspace, revision: number): Promise<{ revision: number; notice?: { message: string }; repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace; rebaseBase?: Workspace }>;
   // Optional: called after any save lands, including one the adapter sent by
   // itself (a connection that came back, a tab that came back). The provider
   // uses it to clear a banner that said the change did not save. Returns an
