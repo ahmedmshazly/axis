@@ -204,10 +204,12 @@ test('§7.1 milestone rows at 390px: complete-button + title on the first line, 
   // ↑/↓ sit on the second row, below the whole first line (the button).
   expect(up.y).toBeGreaterThanOrEqual(btn.y + btn.height);
   expect(down.y).toBeGreaterThanOrEqual(btn.y + btn.height);
-  // 44px targets at phone width.
-  expect(btn.height).toBeGreaterThanOrEqual(44);
-  expect(up.height).toBeGreaterThanOrEqual(44);
-  expect(down.height).toBeGreaterThanOrEqual(44);
+  // 44px targets at phone width. The 0.1px tolerance is sub-pixel
+  // rounding, not a smaller target: Chromium measured the 44px button
+  // at 43.99997px in CI (run 48916283709) and the exact bound flaked.
+  expect(btn.height).toBeGreaterThanOrEqual(43.9);
+  expect(up.height).toBeGreaterThanOrEqual(43.9);
+  expect(down.height).toBeGreaterThanOrEqual(43.9);
 });
 
 test('§7.1 ⋯ menu at 390px opens inside the viewport', async ({ page }) => {
@@ -241,7 +243,7 @@ test('§7.1 board toolbar at 390px: goal filter reachable without the sidebar, n
   const chip = page.locator('.goal-chip').first();
   const chipBox = await chip.boundingBox();
   expect(chipBox.width).toBeLessThanOrEqual(121);
-  expect(chipBox.height).toBeGreaterThanOrEqual(44);
+  expect(chipBox.height).toBeGreaterThanOrEqual(43.9); // 44px target; 0.1px is sub-pixel rounding (see the milestone-row test)
   // At 1024px the search input does not collapse below a usable width.
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto('/board');
