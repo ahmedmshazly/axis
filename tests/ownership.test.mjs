@@ -3,7 +3,7 @@
 // no owners of its own shows the ones above it rather than nothing.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {effectiveOwners, emptyWorkspace, goal, ownersLabel, ownersSourceLabel, project, task, turnOf} from '../src/domain.mjs';
+import {OWNER_LIMIT, addOwner, effectiveOwners, emptyWorkspace, goal, ownersLabel, ownersSourceLabel, project, removeOwner, task, turnOf} from '../src/domain.mjs';
 import {validateWorkspace} from '../src/schema.mjs';
 
 const muse = {kind: 'agent', name: 'Muse'};
@@ -77,4 +77,24 @@ test('a waiting task sits in its owner\'s lane, not across it', () => {
   assert.equal(turnOf(task({id: 'w3', title: 'A', status: 'waiting', projectId: 'p1'}), p), 'me');
   // A third party that really owes the work is said with an explicit actor.
   assert.equal(turnOf(task({id: 'w4', title: 'A', status: 'waiting', actor: 'outside', owners: [ahmed]}), null), 'outside');
+});
+
+test('adding and removing owners keeps the list valid', () => {
+  const muse = { kind: 'agent', name: 'Muse' };
+  const added = addOwner([], { kind: 'person', name: '  Ahmed   Elshazlly  ' });
+  assert.equal(added.ok, true);
+  assert.deepEqual(added.owners, [{ kind: 'person', name: 'Ahmed Elshazlly' }], 'the name is trimmed and its spaces collapsed');
+  // Same name, same kind, any case: refused, and the list is untouched.
+  const dup = addOwner([{ kind: 'person', name: 'Ahmed' }], { kind: 'person', name: 'ahmed' });
+  assert.equal(dup.ok, false);
+  assert.equal(dup.reason, 'duplicate');
+  assert.equal(dup.owners.length, 1);
+  // The same name as an agent is a different owner.
+  assert.equal(addOwner([{ kind: 'person', name: 'Muse' }], { kind: 'agent', name: 'Muse' }).ok, true);
+  assert.equal(addOwner([], { kind: 'person', name: '   ' }).reason, 'empty');
+  const eight = Array.from({ length: OWNER_LIMIT }, (_, i) => ({ kind: 'person', name: `P${i}` }));
+  assert.equal(addOwner(eight, { kind: 'person', name: 'One more' }).reason, 'full');
+  // The last one leaving means inherit again, not "nobody named".
+  assert.equal(removeOwner([{ kind: 'agent', name: 'Muse' }], { kind: 'agent', name: 'muse' }), null);
+  assert.deepEqual(removeOwner([muse, { kind: 'person', name: 'Ahmed' }], muse), [{ kind: 'person', name: 'Ahmed' }]);
 });

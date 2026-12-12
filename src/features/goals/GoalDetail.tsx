@@ -20,9 +20,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   STATUSES,
+  ownersLabel,
   quadrant,
   stamp,
 } from '../../domain.mjs';
+import { OwnersEditor, type Owner } from '../owners/OwnersEditor.js';
 import {
   activeWorkTasks,
   descendantGoals,
@@ -1226,6 +1228,28 @@ export function GoalDetail() {
           <GoalMenu goal={goal} onEdit={() => setForm(true)} onLifecycle={onLifecycle} onArchive={onArchive} onDelete={setDeleting} />
         </div>
       </div>
+
+      {/* Owners on a goal cascade to the projects under it and to the tasks
+          under those, so naming one here is the cheapest way to make a whole
+          branch of the board accountable. */}
+      <section className="goal-section goal-owners" aria-labelledby="goal-owners-heading">
+        <div className="goal-section-head">
+          <h2 id="goal-owners-heading">OWNERS</h2>
+        </div>
+        <OwnersEditor
+          owners={(goal.owners ?? null) as Owner[] | null}
+          emptyNote="Nobody is named yet. Projects and tasks under this goal inherit it once someone is."
+          onChange={(next) =>
+            commit(
+              (w) => ({
+                ...w,
+                goals: (w.goals || []).map((g) => (g.id === goal.id ? { ...g, owners: next, updatedAt: stamp() } : g)),
+              }),
+              next ? `Goal owners updated: ${ownersLabel(next) ?? 'none'}` : 'Goal owners cleared',
+            )
+          }
+        />
+      </section>
 
       <section className="goal-section" aria-labelledby="goal-milestones-heading">
         <div className="goal-section-head">

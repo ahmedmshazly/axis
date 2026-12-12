@@ -19,6 +19,7 @@ import { Button, Drawer, Field, Select, TextInput } from '../../components/ui/in
 import { LinkRow } from '../../components/rows.js';
 import { boolOpts, boolVal, labelQ, parseBool } from '../../components/format.js';
 import { validateTaskDescription, validateTaskTitle } from './validate-drawer.mjs';
+import { OwnersEditor, type Owner } from '../owners/OwnersEditor.js';
 
 // The DatePicker (and its Radix Popover shell) loads behind `React.lazy`
 // so the Popover/`@floating-ui` code is not in the entry bundle; the
@@ -220,22 +221,19 @@ export function TaskDrawer() {
                   />
                 </Field>
               </div>
-              <div className="owners-row">
-                <span className="eyebrow">OWNED BY</span>
-                {owned.owners.length ? (
-                  <span className="owner-chips">
-                    {owned.owners.map((o: NonNullable<Task['owners']>[number], i: number) => (
-                      <span key={`${o.kind}-${o.name}-${i}`} className={`owner-chip owner-${o.kind}`}>
-                        {o.name}
-                        <small>{o.kind === 'agent' ? 'agent' : 'person'}</small>
-                      </span>
-                    ))}
-                  </span>
-                ) : (
-                  <span className="muted owners-none">Nobody is named yet. Owners set on the project cover everything in it.</span>
-                )}
-                {ownerSource ? <span className="ownership-turn muted">{`inherited ${ownerSource}`}</span> : null}
-              </div>
+              {/* Editable in place: the names are the point, and a name he
+                  cannot correct is a claim he has to live with. */}
+              <OwnersEditor
+                owners={(t.owners ?? null) as Owner[] | null}
+                inherited={owned.from && owned.from !== 'task' ? (owned.owners as Owner[]) : []}
+                inheritedFrom={ownerSource}
+                onChange={(next) =>
+                  patch(
+                    { owners: next },
+                    next ? `Owners updated: ${ownersLabel(next) ?? 'none'}` : 'This task has no owners of its own again, so the project covers it',
+                  )
+                }
+              />
               <p className="ownership-foot">
                 {t.status === 'done' ? (
                   toCheck(t) ? (

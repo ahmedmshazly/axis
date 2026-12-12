@@ -4,7 +4,8 @@
 // changes (the class's `nav()` reset it on every navigation).
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ACTORS, CADENCES, OVERSIGHTS, PROJECT_STATES, STATUSES, actorLabel, isAgentOwnedActor, oversightLabel, progress, quadrant, safeUrl, today } from '../../domain.mjs';
+import { ACTORS, CADENCES, OVERSIGHTS, PROJECT_STATES, STATUSES, actorLabel, isAgentOwnedActor, oversightLabel, ownersLabel, progress, quadrant, safeUrl, today } from '../../domain.mjs';
+import { OwnersEditor, type Owner } from '../owners/OwnersEditor.js';
 import type { Project, Resource, Section, Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
@@ -102,6 +103,7 @@ export function ProjectPage() {
   // goal that no longer exists (import/sync) shows "Goal unavailable"
   // + a Remove link action — never a blank row, never a crash.
   const projectGoal = p.goalId != null ? (data.goals || []).find((g) => g.id === p.goalId) ?? null : null;
+  const projectGoalOwners = ((projectGoal?.owners ?? []) as Owner[]);
   const projectGoalDangling = p.goalId != null && projectGoal == null;
 
   const rows = (section: Section | null, sectionIndex = 0) => {
@@ -254,6 +256,19 @@ export function ProjectPage() {
           <p className="contract-summary">{contractSentence(p)}</p>
         </section>
       ) : null}
+      {/* Owners on a project cascade to every task underneath it that has none
+          of its own, so this is the control that fixes a whole group at once. */}
+      <section className="project-owners" aria-label="Who owns this project">
+        <OwnersEditor
+          owners={(p.owners ?? null) as Owner[] | null}
+          inherited={projectGoalOwners}
+          inheritedFrom={projectGoal ? `from ${projectGoal.title}` : null}
+          emptyNote="Nobody is named yet. Its goal's owners cover it, and its tasks inherit from here."
+          onChange={(next) =>
+            patchProject(p.id, { owners: next }, next ? `Project owners updated: ${ownersLabel(next) ?? 'none'}` : 'Project owners cleared, so it follows its goal again')
+          }
+        />
+      </section>
       <div className="project-summary">
         <div className={`summary-progress color-${p.color}`}>
           <p className="eyebrow">TASK COMPLETION</p>

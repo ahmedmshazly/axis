@@ -209,6 +209,38 @@
 }
 .owner-chip small { font-size: 10px; color: var(--muted); letter-spacing: 0.04em; }
 .owners-none { font-size: 12px; }
+/* Editing owners in place: the chips stay the same shape, each gains a small
+   remove control, and the add row sits on its own line under them so a long
+   list never pushes the input off the edge. */
+.owners-editor .owner-chip { align-items: center; }
+.owner-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.owner-remove:hover { background: var(--line); color: var(--text); }
+.owner-remove:focus-visible { outline: 2px solid var(--accent, var(--text)); outline-offset: 1px; }
+.owner-add { display: flex; align-items: center; gap: 6px; flex-basis: 100%; margin-top: 6px; }
+.owner-add-name {
+  min-width: 0;
+  flex: 1 1 120px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.owner-error { flex-basis: 100%; }
 
 /* The owners line on the card: its own line under the meta row, full width,
    wrapping rather than truncating. A card one line taller is cheaper than an

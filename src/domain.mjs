@@ -310,6 +310,29 @@ export function effectiveOwners(task,project,goal){
   if(goal?.owners?.length)return {owners:goal.owners,from:'goal'};
   return {owners:[],from:null};
 }
+export const OWNER_KINDS=[['person','Person'],['agent','Agent']];
+/** Eight is plenty for one task, and the schema refuses more. */
+export const OWNER_LIMIT=8;
+export function ownerKey(o){return `${o?.kind==='agent'?'agent':'person'}:${String(o?.name??'').trim().toLowerCase()}`;}
+/**
+ * Add one owner to a list, or say why not. Returns the list to store rather
+ * than throwing, because the caller is a form that has to keep the typed name
+ * and show the reason, the same contract the drawer's other fields follow.
+ */
+export function addOwner(owners,owner){
+  const list=owners??[];
+  const name=String(owner?.name??'').trim().replace(/\s+/g,' ').slice(0,60);
+  const kind=owner?.kind==='agent'?'agent':'person';
+  if(!name)return {ok:false,reason:'empty',owners:list};
+  if(list.some(o=>ownerKey(o)===ownerKey({kind,name})))return {ok:false,reason:'duplicate',owners:list};
+  if(list.length>=OWNER_LIMIT)return {ok:false,reason:'full',owners:list};
+  return {ok:true,reason:null,owners:[...list,{kind,name}]};
+}
+/** Remove one owner. The last one leaving means null: inherit again, not "nobody". */
+export function removeOwner(owners,owner){
+  const list=(owners??[]).filter(o=>ownerKey(o)!==ownerKey(owner));
+  return list.length?list:null;
+}
 /** "Muse + Ahmed", or null when nobody is named. */
 export function ownersLabel(owners){
   const names=(owners??[]).map(o=>o?.name).filter(Boolean);
