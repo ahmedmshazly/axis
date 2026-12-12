@@ -266,6 +266,12 @@ function mockWorkspace(page, store) {
   page.route('**/api/v1/workspace', async (route) => {
     const method = route.request().method();
     if (method === 'GET') {
+      // A test can make the workspace GET answer the way a server does when
+      // the session is no longer valid (401), so the boot path can be
+      // exercised without a real revocation.
+      if (store.failGet) {
+        return route.fulfill({ status: store.failGet.status, contentType: 'application/json', body: JSON.stringify({ error: store.failGet.error }) });
+      }
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ workspace: store.workspace, revision: store.revision, firstRunSeen: store.firstRunSeen }) });
     }
     if (method === 'PATCH') {
@@ -374,6 +380,37 @@ test('auth: session persists across reload and into a fresh tab (durable local p
   await expect(page2.getByRole('heading', { name: 'Work with direction.' })).toHaveCount(0);
   expect(errors).toEqual([]);
   expect(errors2).toEqual([]);
+});
+
+// A session the server rejects (401) is an auth failure, not a connection
+// failure. The boot path used to land on "Axis could not reach your
+// workspace", which tells the person to check a connection that is fine.
+// It must offer the sign-in card, and it must not end the session on its
+// own: the button does that, so a server-side outage cannot sign anyone
+// out by itself.
+test('auth: a rejected session (401) on boot offers sign-in, not a connection error', async ({ page }) => {
+  const store = {
+    workspace: mockedWorkspace(),
+    revision: 1,
+    firstRunSeen: true,
+    firstRunSeenPosts: 0,
+    patchBodies: [],
+    putBodies: [],
+    failGet: { status: 401, error: 'Invalid or revoked session' },
+  };
+  await mockAuth(page, 'signin-verified');
+  mockWorkspace(page, store);
+  await openAuthCard(page);
+  await page.getByLabel('Email', { exact: true }).fill('verify-me@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('testpass123');
+  await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Your sign-in ended' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Axis could not reach your workspace')).toHaveCount(0);
+  // Still signed in locally: the dead session is ended by the button, not
+  // by rendering the card.
+  await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in again' }).click();
+  await expect(page.getByRole('heading', { name: 'Work with direction.' })).toBeVisible({ timeout: 15000 });
 });
 
 test('auth: type 12 characters into the email field — all 12 present (§3.38)', async ({ page }) => {

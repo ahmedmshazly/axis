@@ -232,8 +232,12 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // Phase 5 (D-84): the error `code` rides on the thrown error so the
       // sign-in flow can branch on it — 'account-disabled' gets the
       // dedicated suspended card below, not the generic one.
-      const error = Error(json?.error || 'Cloud request failed') as Error & { code?: string };
+      const error = Error(json?.error || 'Cloud request failed') as Error & { code?: string; status?: number };
       if (json?.code) error.code = json.code;
+      // The status rides along so the boot path can tell a session that
+      // ended (401) from a server or connection problem. Without it every
+      // failure looked the same and got the connection card.
+      error.status = status;
       throw error;
     }
     return json;
@@ -1077,6 +1081,22 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
               Sign out
             </button>
           </>
+        ));
+        return;
+      }
+      // A 401 from the workspace GET means the session itself is over:
+      // revoked from another device, or the refresh token no longer works.
+      // The connection card below would tell the person to check a
+      // connection that is fine. The session is deliberately NOT ended
+      // automatically here: the button does it, so a server-side Google
+      // outage that makes verifyIdToken fail cannot sign anyone out on its
+      // own. Regression: tests/e2e/auth.spec.js "a rejected session (401)
+      // on boot offers sign-in".
+      if ((e as { status?: number }).status === 401) {
+        card('Your sign-in ended', 'Sign in again to open your workspace. Your work is saved on the server.', (
+          <button className="button primary" type="button" onClick={() => signOut(auth)}>
+            Sign in again
+          </button>
         ));
         return;
       }
