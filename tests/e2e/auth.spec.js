@@ -986,3 +986,51 @@ test('cloud: after a 409 the kept copy is offered back and Put it back saves it'
   // is written up in docs/E2E.md rather than asserted here.
   expect(errors).toEqual([]);
 });
+
+// Two tabs, one board, and the case today's session fix makes ordinary.
+//
+// Before the session fix every tab had its own login, so two tabs rarely
+// shared a document. Now the session is shared, so two tabs sit on the same
+// board by design, and the second one can be holding an older revision when
+// it saves. That save 409s, the adapter rebases once onto the fresh document
+// and retries. The edit that must not happen is the quiet one: tab two's
+// retry overwriting or dropping what tab one already saved.
+//
+// This is the real two-tab shape, not a mock of it: tab one renames the task
+// (server revision 3 -> 4) while tab two still holds revision 3, then tab two
+// changes a setting (a different entity) from its stale copy.
+test('cloud: two tabs on one board — the tab saving from an older copy keeps both edits', async ({ page, context }) => {
+  const store = { workspace: mockedWorkspace(), revision: 3, firstRunSeen: true, firstRunSeenPosts: 0, patchBodies: [], putBodies: [] };
+  await signInVerified(page, store);
+
+  // Second tab in the same browser: same session, same document, revision 3.
+  const page2 = await context.newPage();
+  await mockAuth(page2, 'signin-verified');
+  mockWorkspace(page2, store);
+  await page2.goto(BASE, { waitUntil: 'load' });
+  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+
+  // Tab one saves first: the task is renamed, server revision 3 -> 4.
+  await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
+  await page.locator('.drawer').waitFor();
+  await page.getByLabel('Task title').fill('Renamed in tab one');
+  await page.getByLabel('Description').click();
+  await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
+  expect(store.workspace.tasks[0].title).toBe('Renamed in tab one');
+
+  // Tab two still holds revision 3. Its save conflicts, rebases once, and
+  // must carry its own edit without losing tab one's.
+  await page2.getByRole('link', { name: 'Settings' }).click();
+  const sw = page2.getByRole('switch', { name: 'Browser notifications while the app is open' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await sw.click();
+  await expect.poll(() => store.revision, { timeout: 15000 }).toBe(5);
+
+  // No banner: the rebase landed on its one retry, so nothing is unsaved.
+  await expect(page2.locator('.error-banner')).toHaveCount(0);
+  // Both edits are in the server document.
+  expect(store.workspace.tasks[0].title).toBe('Renamed in tab one');
+  expect(store.workspace.settings.remindersEnabled).toBe(true);
+  // And tab two is showing the merged document, not its stale copy.
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+});
