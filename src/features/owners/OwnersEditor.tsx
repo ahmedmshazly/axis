@@ -93,8 +93,8 @@ export function OwnersEditor({ owners, inherited = [], inheritedFrom = null, fal
             type="text"
             className="owner-add-name"
             value={name}
-            placeholder="Name"
-            aria-label="New owner name"
+            placeholder="Type a name"
+            aria-label="Add an owner"
             onChange={(e) => {
               setName(e.target.value);
               if (error) setError(null);

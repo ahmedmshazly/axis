@@ -31,7 +31,7 @@ test('the drawer adds and removes an owner, and the card follows', async ({ page
   const row = page.locator('.owners-row');
   await expect(row).toContainText('inherited from Lenu');
 
-  await row.getByLabel('New owner name').fill('Ahmed');
+  await row.getByLabel('Add an owner').fill('Ahmed');
   await row.getByRole('button', { name: 'Add owner' }).click();
   await expect(row.locator('.owner-chip')).toHaveCount(1);
   await expect(row.locator('.owner-chip')).toContainText('Ahmed');
@@ -55,14 +55,14 @@ test('a duplicate name is refused in place, with the reason', async ({ page }) =
   await open(page, '/board');
   await page.getByRole('button', { name: 'Rename the pricing page', exact: true }).click();
   const row = page.locator('.owners-row');
-  await row.getByLabel('New owner name').fill('Muse');
+  await row.getByLabel('Add an owner').fill('Muse');
   await row.getByLabel('Owner kind').click();
   await page.getByRole('option', { name: 'Agent' }).click();
   await row.getByRole('button', { name: 'Add owner' }).click();
   // Muse is inherited, not owned here, so the first add is allowed...
   await expect(row.locator('.owner-chip')).toHaveCount(1);
   // ...and the second is not.
-  await row.getByLabel('New owner name').fill('muse');
+  await row.getByLabel('Add an owner').fill('muse');
   await row.getByRole('button', { name: 'Add owner' }).click();
   await expect(row.getByRole('alert')).toContainText('already an owner');
   await expect(row.locator('.owner-chip')).toHaveCount(1);
@@ -75,7 +75,7 @@ test('the project page names an owner, and the tasks underneath inherit it', asy
   // The cascade is said in numbers before he clicks: a silent cascade is the
   // same defect as a silent overwrite.
   await expect(section).toContainText('Its owners cover the 1 task under it that have none of their own.');
-  await section.getByLabel('New owner name').fill('Ahmed');
+  await section.getByLabel('Add an owner').fill('Ahmed');
   await section.getByRole('button', { name: 'Add owner' }).click();
   await expect(section.locator('.owner-chip')).toHaveCount(2);
   await expect(section).toContainText('Remove the last owner and those go back to Unassigned.');
@@ -88,7 +88,7 @@ test('the goal page names an owner for everything under it', async ({ page }) =>
   await open(page, '/goals/g1');
   const section = page.getByRole('region', { name: 'OWNERS' });
   await expect(section).toContainText('Nobody is named yet');
-  await section.getByLabel('New owner name').fill('Ahmed');
+  await section.getByLabel('Add an owner').fill('Ahmed');
   await section.getByRole('button', { name: 'Add owner' }).click();
   await expect(section.locator('.owner-chip')).toContainText('Ahmed');
   await page.reload();
