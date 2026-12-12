@@ -820,12 +820,14 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     (lastTaskFocusRef.current as HTMLElement | null)?.focus?.();
   }, []);
 
-  // A task is a page now, not a drawer: the board opens /task/:id, which gives
-  // it its own address, a real back button and a phone layout that is a page.
+  // The board still opens the drawer: the page exists at /task/:id and the
+  // drawer links to it, but flipping this line turns ~150 e2e references to the
+  // drawer red at once. It flips in the commit that ports them, on its own
+  // branch (feat/page-flip), so no commit here is ever a red suite.
   const openDetail = useCallback((id: string) => {
     lastTaskFocusRef.current = document.activeElement;
-    navigate(`/task/${id}`);
-  }, [navigate]);
+    setDetail(id);
+  }, []);
 
   // Focus the drawer close button once the drawer mounts (the class did
   // this in its setState callback).
