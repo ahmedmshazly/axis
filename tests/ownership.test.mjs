@@ -3,7 +3,7 @@
 // no owners of its own shows the ones above it rather than nothing.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {OWNER_LIMIT, addOwner, effectiveOwners, emptyWorkspace, goal, ownersLabel, ownersSourceLabel, project, removeOwner, task, turnOf} from '../src/domain.mjs';
+import {OWNER_LIMIT, addOwner, dateOf, effectiveOwners, effectivePlanDate, emptyWorkspace, goal, isLateAgainstPlan, isOverdue, ownersLabel, ownersSourceLabel, project, removeOwner, task, turnOf} from '../src/domain.mjs';
 import {validateWorkspace} from '../src/schema.mjs';
 
 const muse = {kind: 'agent', name: 'Muse'};
@@ -97,4 +97,33 @@ test('adding and removing owners keeps the list valid', () => {
   // The last one leaving means inherit again, not "nobody named".
   assert.equal(removeOwner([{ kind: 'agent', name: 'Muse' }], { kind: 'agent', name: 'muse' }), null);
   assert.deepEqual(removeOwner([muse, { kind: 'person', name: 'Ahmed' }], muse), [{ kind: 'person', name: 'Ahmed' }]);
+});
+
+test('the plan date never makes anything overdue, and the deadline always does', () => {
+  const today = '2026-12-12';
+  // A plan date that has passed with no deadline is late against the plan, and
+  // isOverdue stays false: a plan date is not a promise (docs/DATES.md).
+  const planned = { status: 'todo', expectedDate: '2026-12-01' };
+  assert.equal(isOverdue(planned, today), false);
+  assert.equal(isLateAgainstPlan(planned, today), true);
+  // The same date as a deadline is overdue.
+  assert.equal(isOverdue({ status: 'todo', deadline: '2026-12-01' }, today), true);
+  assert.equal(isLateAgainstPlan({ status: 'todo', deadline: '2026-12-01' }, today), false, 'a deadline owns the overdue word alone');
+  // Finished work is neither.
+  assert.equal(isOverdue({ status: 'done', deadline: '2026-12-01' }, today), false);
+  assert.equal(isLateAgainstPlan({ status: 'done', expectedDate: '2026-12-01' }, today), false);
+  // dateOf reads the deadline and nothing else, which is what the filter binds to.
+  assert.equal(dateOf({ expectedDate: '2026-12-05', deadline: null }), null);
+  assert.equal(dateOf({ deadline: '2026-12-05' }), '2026-12-05');
+});
+
+test('a typed date beats the rollup, and a computed one says so', () => {
+  const kids = [
+    { status: 'todo', expectedDate: '2026-12-20' },
+    { status: 'todo', expectedDate: '2026-12-28' },
+    { status: 'done', expectedDate: '2027-06-01' },
+  ];
+  assert.deepEqual(effectivePlanDate({ expectedDate: null }, kids), { date: '2026-12-28', from: 'children', count: 2 }, 'finished work does not push the plan out');
+  assert.deepEqual(effectivePlanDate({ expectedDate: '2026-12-10' }, kids), { date: '2026-12-10', from: 'own' });
+  assert.deepEqual(effectivePlanDate({ expectedDate: null }, []), { date: null, from: null });
 });

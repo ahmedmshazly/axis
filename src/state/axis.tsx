@@ -820,10 +820,12 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     (lastTaskFocusRef.current as HTMLElement | null)?.focus?.();
   }, []);
 
+  // A task is a page now, not a drawer: the board opens /task/:id, which gives
+  // it its own address, a real back button and a phone layout that is a page.
   const openDetail = useCallback((id: string) => {
     lastTaskFocusRef.current = document.activeElement;
-    setDetail(id);
-  }, []);
+    navigate(`/task/${id}`);
+  }, [navigate]);
 
   // Focus the drawer close button once the drawer mounts (the class did
   // this in its setState callback).

@@ -6,7 +6,7 @@
 // control only appears when he clicks the fact.
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ACTORS, GATES, OVERSIGHTS, STATUSES, actorLabel, effectiveActor, effectiveOwners, effectiveOversight, gateOutstanding, lastActivity, ownersLabel, ownersSourceLabel, quadrant, turnLabel, turnOf } from '../../domain.mjs';
+import { GATES, OVERSIGHTS, STATUSES, effectiveActor, effectiveOwners, effectiveOversight, gateOutstanding, isOverdue, lastActivity, ownersLabel, ownersSourceLabel, planDateOf, quadrant, today, turnLabel, turnOf } from '../../domain.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Button, DatePicker, Select, TextArea, TextInput } from '../../components/ui/index.js';
 import { OwnersEditor, type Owner } from '../owners/OwnersEditor.js';
@@ -190,11 +190,27 @@ export function TaskPage() {
           />
         ) : null}
         <Fact label="Ranks">{q === 'none' ? 'Not ranked yet' : labelQ(q)}</Fact>
-        <Fact label="Expected" onEdit={() => setEditing('due')}>
-          {t.due || 'No date in the plan yet'}
+        <Fact label="Expected" onEdit={() => setEditing('expected')}>
+          {planDateOf(t) || 'No date in the plan yet'}
         </Fact>
-        {editing === 'due' ? (
-          <DatePicker value={t.due || ''} onChange={(v) => { patch({ due: v }); setEditing(null); }} aria-label="Expected date" />
+        {editing === 'expected' ? (
+          <DatePicker
+            value={t.expectedDate ?? t.due ?? ''}
+            onChange={(v) => { patch({ expectedDate: v || null, due: '' }); setEditing(null); }}
+            aria-label="Expected date"
+          />
+        ) : null}
+        <Fact label="Deadline" onEdit={() => setEditing('deadline')}>
+          {t.deadline ? `${t.deadline}${isOverdue(t, today()) ? ' · overdue' : ''}` : 'No deadline. This is a plan date, not a promise'}
+        </Fact>
+        {editing === 'deadline' ? (
+          <DatePicker value={t.deadline ?? ''} onChange={(v) => { patch({ deadline: v || null }); setEditing(null); }} aria-label="Deadline" />
+        ) : null}
+        <Fact label="Starts" onEdit={() => setEditing('start')}>
+          {t.startDate ?? t.scheduled ?? 'Not set'}
+        </Fact>
+        {editing === 'start' ? (
+          <DatePicker value={t.startDate ?? t.scheduled ?? ''} onChange={(v) => { patch({ startDate: v || null, scheduled: '' }); setEditing(null); }} aria-label="Start date" />
         ) : null}
         <Fact label="Project">{p ? p.name : 'No project'}</Fact>
         <Fact label="Goal">{goal ? goal.title : 'No goal'}</Fact>

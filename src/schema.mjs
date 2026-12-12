@@ -101,6 +101,16 @@ export const OwnerSchema = z.object({
 /** Per-field attribution: who last changed that field, and when. */
 export const FieldWritersSchema = z.record(z.string(), z.object({ who: z.string().trim().min(1).max(60), at: z.string() })).nullable().optional();
 const owners = z.array(OwnerSchema).max(8).nullable().optional();
+// Dates (docs/DATES.md): the plan date is required on everything, the deadline
+// is a separate optional commitment, and a start date is only meaningful
+// against them. Optional in the schema so a document written before they
+// existed still validates; `normalizeWorkspace` fills the plan date from the
+// old `due` / `target` / `targetDate` so nothing reads as undated.
+const dates = {
+  expectedDate: date.nullable().optional(),
+  startDate: date.nullable().optional(),
+  deadline: date.nullable().optional(),
+};
 
 export const GoalSchema = z.object({
   id, title: short, reason: text, successCriterion: text,
@@ -110,6 +120,7 @@ export const GoalSchema = z.object({
   achievedAt: z.string().nullable(), archivedAt: z.string().nullable(),
   owners,
   fieldWriters: FieldWritersSchema,
+  ...dates,
 }).strict();
 
 export const MilestoneSchema = z.object({
@@ -148,6 +159,7 @@ export const TaskSchema = z.object({
   decisionAnswer: z.string().trim().max(120).nullable().optional(),
   owners,
   fieldWriters: FieldWritersSchema,
+  ...dates,
 }).strict();
 
 export const ProjectSchema = z.object({
@@ -171,6 +183,7 @@ export const ProjectSchema = z.object({
   agentName: z.string().nullable().optional(),
   owners,
   fieldWriters: FieldWritersSchema,
+  ...dates,
 }).strict();
 
 export const SettingsSchema = z.object({

@@ -88,7 +88,7 @@ export function lensCounts(tasks){
   return counts;
 }
 /** @param {Partial<Task>} [input] @returns {Task} */
-export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,decisionOptions:null,decisionAnswer:null,owners:null,fieldWriters:null,...input};}
+export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,decisionOptions:null,decisionAnswer:null,owners:null,fieldWriters:null,expectedDate:null,startDate:null,deadline:null,...input};}
 /** @param {Task} t @param {string} title @returns {ChecklistItem[]} */
 export function addChecklistItem(t,title){const v=(title||'').trim();if(!v)return t.checklist;return [...t.checklist,{id:uid(),title:v,done:false}];}
 export function tryRestoreWorkspace(raw){return validateWorkspace(JSON.parse(raw));}
@@ -122,7 +122,7 @@ let next=nextOccurrence(t.due||day,t.recurrence),guard=0;while(next<=day&&guard+
 /** @param {Task[]} tasks @param {string} id @param {string} [day] @returns {Task[]} */
 export function completeTask(tasks,id,day=today()){const t=tasks.find(t=>t.id===id);if(!t)return tasks;const done=moveTask(tasks,id,'done');const next=spawnRecurrence(t,day);if(!next)return done;const maxOrder=Math.max(0,...done.map(x=>x.order));return [...done,{...next,order:maxOrder+1024}];}
 /** @param {Partial<Project>} [input] @returns {Project} */
-export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,goalId:null,actor:null,oversight:null,cadence:null,agentName:null,owners:null,fieldWriters:null,...input};}
+export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,goalId:null,actor:null,oversight:null,cadence:null,agentName:null,owners:null,fieldWriters:null,expectedDate:null,startDate:null,deadline:null,...input};}
 /** @param {Partial<Goal>} [input] @returns {Goal} */
 // Slice 5.1 (Goals): a goal and a subgoal are the same entity — a
 // subgoal is a goal with `parentId !== null`. Factories never invent a
@@ -313,6 +313,43 @@ export function effectiveOwners(task,project,goal){
 export const OWNER_KINDS=[['person','Person'],['agent','Agent']];
 /** Eight is plenty for one task, and the schema refuses more. */
 export const OWNER_LIMIT=8;
+/**
+ * Dates (docs/DATES.md). The plan date is what he plans around and it is
+ * allowed to move; the deadline is a commitment, optional, and the only one of
+ * the two that can make anything overdue. One function reads the deadline for
+ * the filter, the card and the page, so no surface can invent its own rule.
+ */
+export function dateOf(entity){return entity?.deadline??null;}
+export function planDateOf(entity){
+  return entity?.expectedDate??entity?.due??entity?.target??entity?.targetDate??null;
+}
+/** True only when a deadline has passed. A plan date never makes anything overdue. */
+export function isOverdue(entity,today){
+  const d=dateOf(entity);
+  if(!d)return false;
+  if(entity?.status==='done')return false;
+  return d<today;
+}
+/** Past its plan date with no deadline set: late against the plan, quieter. */
+export function isLateAgainstPlan(entity,today){
+  if(dateOf(entity))return false;
+  if(entity?.status==='done'||entity?.status==='backlog')return false;
+  const d=planDateOf(entity);
+  return d?d<today:false;
+}
+/**
+ * A date set by hand always wins; otherwise the latest among the unfinished
+ * children. `from` says which, so the interface can show a computed date as
+ * computed instead of letting him believe he typed it.
+ */
+export function effectivePlanDate(entity,children){
+  if(entity?.expectedDate)return {date:entity.expectedDate,from:'own'};
+  const kids=(children??[]).filter(c=>c.status!=='done');
+  const dates=kids.map(c=>planDateOf(c)).filter(Boolean).sort();
+  if(dates.length)return {date:dates[dates.length-1],from:'children',count:dates.length};
+  const legacy=planDateOf(entity);
+  return legacy?{date:legacy,from:'own'}:{date:null,from:null};
+}
 export function ownerKey(o){return `${o?.kind==='agent'?'agent':'person'}:${String(o?.name??'').trim().toLowerCase()}`;}
 /**
  * Add one owner to a list, or say why not. Returns the list to store rather
@@ -425,9 +462,9 @@ export function isStale(t,p,settings,now=new Date()){
 // in MARK_IGNORED, and `tests/actor-card.test.mjs` fails until it is — the
 // guard against a badge that silently stops updating when a field is added.
 export const MARK_TASK_FIELDS=['actor','oversight','gate','verification','turnOverride','agentName','status','title','projectId','owners','waitingReason'];
-export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer','fieldWriters'];
+export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer','fieldWriters','expectedDate','startDate','deadline'];
 export const MARK_PROJECT_FIELDS=['id','name','actor','oversight','agentName','owners'];
-export const MARK_IGNORED_PROJECT=['description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence','fieldWriters'];
+export const MARK_IGNORED_PROJECT=['description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence','fieldWriters','expectedDate','startDate','deadline'];
 /** A compact signature of everything the mark renders from. */
 export function actorSignature(t,p){
   return [t.actor??'',t.oversight??'',t.gate??'',t.verification??'',t.turnOverride??'',t.agentName??'',t.status??'',t.title??'',t.projectId??'',ownersLabel(t.owners)??'',t.waitingReason??'',p?.id??'',p?.name??'',p?.actor??'',p?.oversight??'',p?.agentName??'',ownersLabel(p?.owners)??''].join('\u0000');
