@@ -43,6 +43,32 @@ The rule is the same one the 409 retry already follows: compare, do not overwrit
 - If the server has not moved, the banner behaves as it does today, because then
   restoring really is safe.
 
+## 3b. Copy defects seen on the live task page (fold into the copy pass)
+
+Found on the first page he opens, 12 Dec, so they are written down rather than
+remembered:
+
+- **An empty fact renders as a label and a blank.** STARTS showed the word with
+  nothing beside it, which reads as a bug rather than as "not set". Rule: a fact
+  with no value is omitted, or says in words why it is empty.
+- **The deadline sentence explains itself on a task with no dates at all.** "No
+  deadline. This is a plan date, not a promise" appeared under "No date in the
+  plan yet". The explanation belongs where a date exists to explain, or in a
+  tooltip, never on every empty task.
+- **Capitalisation is inconsistent down the strip**: "Settled" and "Plan" beside
+  "done". One rule, applied everywhere.
+- **The add-owner row is always visible**, so a block that is otherwise sentences
+  carries a name field, a kind select and a button. It should be one "Add an
+  owner" that opens the row.
+
+## 3c. A new route needs a vercel.json rewrite
+
+`/task/:id` worked in the dev server all evening and returned Vercel's 404 on
+the deployed origin, because the rewrites are an explicit list, not a catch-all.
+Caught only by opening the live URL. Any new route ships with its rewrite, and
+the check is a `curl -o /dev/null -w '%{http_code}'` against the deployed origin
+before the screenshot, not the dev server.
+
 ## 4. Filters, plain text, visuals (next day, with a design pass)
 
 His brief of 12 Dec 18:57, in his order: one filter system shared by the board,

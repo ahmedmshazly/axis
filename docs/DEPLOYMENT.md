@@ -26,3 +26,14 @@ https://firebase.google.com/docs/firestore/quotas
 https://firebase.google.com/docs/hosting/cloud-run
 https://firebase.google.com/docs/emulator-suite
 These are reference links for Muse; no claim that deployment steps were executed here.
+
+## A new route also needs a rewrite
+
+`vercel.json` lists routes explicitly rather than catching everything to
+`index.html`. A new path therefore works in the dev server and returns
+`404 NOT_FOUND` on the deployed origin until it is added to `rewrites`. Check the
+live origin, not the dev server:
+
+    curl -s -o /dev/null -w '%{http_code}' https://app.axis.lenu.me/task/<id>
+
+Caught this way on 12 Dec with `/task/:id`, after the deploy had already gone out.
