@@ -19,6 +19,13 @@
 ## Release verdict
 Local functional prototype, useful for exploring workflows and product direction. Not production-ready, not deployed. Cloud, security, performance and recovery gates require independent verification. Muse should improve existing code rather than regenerate unrelated scaffolding.
 
+**Correction (2026-12-12):** the verdict above is the 2026-12-09 snapshot and its
+"not deployed" is no longer true. Axis runs in cloud mode at
+`https://app.axis.lenu.me` and is in daily use; `axis.ahmdmshazly.me` is not live
+and is not the app's domain. The gates it lists have since been covered by the
+suite in `tests/` and by `docs/E2E.md`, and the remaining open items are tracked
+there rather than here.
+
 ## 2026-12-09 delivery update (see docs/DELIVERY.md)
 Closed in this delivery: modern npm install + lockfile committed, Vite
 production build verified, production local mode (was dev-only), section

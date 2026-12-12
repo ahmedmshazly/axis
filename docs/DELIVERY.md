@@ -394,6 +394,10 @@ except when Ahmed exports JSON himself.
   Firestore backup/restore configured or tested.
 - **Custom domain — done 2026-12-09 (see "Custom domain + email sign-in" below).**
   `axis.ahmdmshazly.me` is live; the Vercel `*.vercel.app` URL still works.
+  **Correction (2026-12-12):** that domain is no longer live (apex and app routes
+  return 404). The app is served at `https://app.axis.lenu.me`, confirmed by Ahmed
+  ("lenu is the one working now"). The history above is kept as the delivery
+  record for 2026-12-09; do not use it as current configuration.
 - **PNG assets not in the GitHub repo.** The GitHub connector only accepts
   UTF-8 text, so the 12 PNG files (`media/*.png` screenshots and
   `public/brand/icon-*.png`, `wordmark.png`) could not be pushed through it.

@@ -215,3 +215,27 @@ the shared mock. It is a boolean flag on the handler now.
 Nothing on the list above is unproven. Open work belongs to other lanes: the
 prerender fix (all 26 routes), the two head drifts, the phone tap targets, and
 the stale-switch-after-reload question in item 4.
+
+## Two ways this suite can lie (found 2026-12-12)
+
+Both were found while writing `tests/e2e/stale-chunk.spec.js`, and both are
+generic: they can make any test pass or fail for a reason that is not the
+product.
+
+1. **A stale preview server.** `playwright.config.js` uses
+   `reuseExistingServer` outside CI, so if a `scripts/preview.mjs` from an
+   earlier run is still listening on 4173 (or the site preview on 4174), the
+   suite reuses it and tests a `dist/` that is not the working tree. A
+   "fail-before" check then passes against the fixed bundle. If a run behaves
+   impossibly well, check those two ports first; `CI=1` forces a fresh build
+   and no reuse.
+2. **The service worker.** It precaches every asset and serves them
+   cache-first, and its own fetches are not intercepted by `page.route`. A
+   test that intercepts an asset URL can therefore never see its own 404.
+   Block it with `test.use({ serviceWorkers: 'block' })` in any spec whose
+   subject is a failed asset load. `claims.spec.js` keeps it on deliberately,
+   because the worker is the thing under test there.
+
+Also: do not assert a reload by counting navigations. `framenavigated` fires
+for the initial `about:blank`, so a correct run and a reload loop can count
+the same. Count the request the reload is supposed to make instead.

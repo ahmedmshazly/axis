@@ -347,7 +347,9 @@ test('§8.1 tab order (overview): skip link first, Goals nav after Focus, New go
 test('§8.1 navigating to a detail page moves focus to #main; the h1 is not focusable', async ({ page }) => {
   await seed(page, workspace({ goals: [goal()] }));
   await openDetail(page);
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe('main');
+  // Polled: focus lands in an effect after the route change, so a single
+  // read races the render under parallel load (it did, in the 2-worker run).
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('main');
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('MAIN');
   // The detail h1 carries no tabIndex (only the corrupt-error h1 does).
   expect(await page.evaluate(() => document.querySelector('.goal-detail h1')?.getAttribute('tabindex'))).toBeNull();
@@ -508,7 +510,9 @@ test('§8.4 keyboard walkthrough: create a goal, add + achieve a milestone, hear
   await page.keyboard.press('Enter');
   await expect(page.locator('.toast')).toContainText('Goal created');
   await expect(page).toHaveURL(/\/goals\/[0-9a-f-]{8}/);
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe('main');
+  // Polled: focus lands in an effect after the route change, so a single
+  // read races the render under parallel load (it did, in the 2-worker run).
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('main');
   // (3) Add a milestone by keyboard, achieve it, hear the toast.
   await page.getByRole('button', { name: '+ Add milestone' }).click();
   await page.getByLabel('Milestone title').fill('First draft finished');
