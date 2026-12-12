@@ -26,7 +26,7 @@ import { applyDoneAgePolicy, completeTask, deleteProject, deleteTask, fixtureWor
 // the save path (commit and load), so the pure goals module is imported
 // here. Only the pure functions enter the entry chunk — the Goals UI
 // (routes, views, forms, 5.3) stays lazy.
-import { applyGoalRepairs, findDanglingGoalLinks, isDanglingOnlyFailure, isNewerVersionWorkspace, stripDanglingGoalLinks } from '../goals.mjs';
+import { applyGoalRepairs, findDanglingGoalLinks, isDanglingOnlyFailure, isNewerVersionWorkspace, mergeRebasedWorkspace, prepareWorkspaceImport, stripDanglingGoalLinks } from '../goals.mjs';
 import { isReducedMotionStored, isValidTheme, resolveTheme } from '../theme.mjs';
 import { markdownFilename, workspaceToMarkdown } from '../export-markdown.mjs';
 import type { Accent, AccountApi, AdminApi, GoalRepairEntry, Plan, PlanUsage, Project, Status, Task, Workspace, WorkspaceAdapter } from '../schema.js';
@@ -447,36 +447,73 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     timerRef.current = window.setTimeout(() => setToast(null), remaining);
   }, []);
 
-  // Slice 5.2 (R-CONFLICT-1): when a save lands after a rebase repair,
-  // the result carries the repairs the server applied. Apply the same
-  // removals to the provider's live state — otherwise the next save
-  // would resurrect the deleted goal — and hand the repaired state to
-  // the adapter so its pending copy and the on-device draft match.
+  // Slice 5.2 (R-CONFLICT-1) + Phase 7 review F1: when a save went
+  // through a 409 rebase, the result carries the repairs the server
+  // applied and the merged synced workspace (fresh server doc + this
+  // session's delta). Apply the repairs to the provider's live state
+  // first — otherwise the next save would resurrect the deleted goal —
+  // then adopt the synced workspace three-way (base = the repaired
+  // pending snapshot), so the other session's edits, deletions and
+  // additions enter the live state and the next save cannot revert
+  // them. Edits made while the save was in flight survive the adoption
+  // and are handed back to the adapter to sync.
   const applySaveRepairs = useCallback(
-    (result: { revision?: number; repairs?: GoalRepairEntry[] }) => {
-      if (!remote || !result.repairs?.length) return;
-      const { workspace: repaired, applied } = applyGoalRepairs(dataRef.current, result.repairs);
-      if (!applied) return;
-      dataRef.current = repaired;
-      setData(repaired);
+    (result: { revision?: number; repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace; rebaseBase?: Workspace }) => {
+      if (!remote) return;
+      if (!result.repairs?.length && !result.syncedWorkspace) return;
+      let next = dataRef.current;
+      let changed = false;
+      if (result.repairs?.length) {
+        const repaired = applyGoalRepairs(next, result.repairs);
+        if (repaired.applied) {
+          next = repaired.workspace;
+          changed = true;
+        }
+      }
+      let hasUnsyncedChanges = false;
+      if (result.syncedWorkspace && result.rebaseBase) {
+        const merged = mergeRebasedWorkspace(result.rebaseBase, next, result.syncedWorkspace);
+        try {
+          validateWorkspace(merged.workspace);
+          next = merged.workspace;
+          hasUnsyncedChanges = merged.hasUnsyncedChanges;
+          changed = true;
+        } catch {
+          // The merged state does not validate (an edit made during the
+          // flight references something the rebase removed, beyond what
+          // the repairs cover). Keep the repaired live state; its next
+          // save goes through commit validation / the save banner
+          // rather than adopting a broken workspace silently.
+          hasUnsyncedChanges = true;
+        }
+      }
+      if (!changed && !hasUnsyncedChanges) return;
+      dataRef.current = next;
+      setData(next);
       // The banner is recomputed from what is left, never cleared
       // blindly: a repair can leave unrepairable dangling links (a
       // goal's parent, a milestone's owner), and the banner is the only
       // thing that explains that state.
-      const remaining = findDanglingGoalLinks(repaired);
+      const remaining = findDanglingGoalLinks(next);
       setGoalRepair(remaining.length > 0 ? { count: remaining.length, links: remaining, dismissed: false } : null);
-      // Chain the follow-up save's result back through the same repair
-      // path: it can itself rebase-repair (another goal deleted in the
-      // meantime), and discarding its repairs would resurrect that goal
-      // on the next user edit.
-      remote
-        .save(repaired, result.revision ?? revisionRef.current)
-        .then((r) => applySaveRepairs(r))
-        .catch((err: unknown) => {
-          if (err && typeof err === 'object' && Array.isArray((err as { repairs?: unknown }).repairs)) {
-            applySaveRepairs(err as { repairs?: GoalRepairEntry[] });
-          }
-        });
+      // Hand the adopted state to the adapter when it carries edits the
+      // server does not hold yet (flight edits, or the fallback above),
+      // so its pending copy and the on-device draft match. When the
+      // merged state is exactly what the server holds there is nothing
+      // to send. Chain the follow-up save's result back through this
+      // same path: it can itself rebase (another session moved again),
+      // and discarding its repairs/adoption would resurrect or revert
+      // work on the next user edit.
+      if (hasUnsyncedChanges) {
+        remote
+          .save(next, result.revision ?? revisionRef.current)
+          .then((r) => applySaveRepairs(r))
+          .catch((err: unknown) => {
+            if (err && typeof err === 'object' && (Array.isArray((err as { repairs?: unknown }).repairs) || (err as { syncedWorkspace?: unknown }).syncedWorkspace)) {
+              applySaveRepairs(err as { repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace; rebaseBase?: Workspace });
+            }
+          });
+      }
     },
     [remote],
   );
@@ -582,8 +619,8 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             // the adapter attaches them to the error. Apply them here
             // too, or the retry (which overwrites the adapter's pending
             // with this unrepaired state) resurrects the deleted goal.
-            if (e && typeof e === 'object' && Array.isArray((e as { repairs?: unknown }).repairs)) {
-              applySaveRepairs(e as { repairs?: GoalRepairEntry[] });
+            if (e && typeof e === 'object' && (Array.isArray((e as { repairs?: unknown }).repairs) || (e as { syncedWorkspace?: unknown }).syncedWorkspace)) {
+              applySaveRepairs(e as { repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace; rebaseBase?: Workspace });
             }
           });
       } else if (toastMessage) {
@@ -997,7 +1034,18 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             notify('This backup was made by a newer version of Axis');
             return;
           }
-          const parsedData = validateWorkspace(parsed);
+          // Phase 7 review F2: validate whole, then normalise BEFORE
+          // the replace is offered. A v1 backup becomes explicit v2
+          // (goal collections present, every goal link an explicit
+          // null), so importing it over a workspace with goal data
+          // actually replaces — the save delta clears links instead of
+          // omitting them, and preserve-on-omit cannot keep a link to a
+          // goal the same delta deletes (which made every save fail
+          // with "Missing goal" after the local state had already
+          // replaced). Normalising also canonicalises a v2 backup
+          // (e.g. a milestone-only task gains its goal) before commit,
+          // not on the next reload.
+          const parsedData = prepareWorkspaceImport(parsed);
           openModal({ type: 'replace', data: parsedData, label: 'Replace workspace with this backup?' });
         })
         .catch((err: unknown) => notify(err instanceof Error ? err.message : String(err)));
@@ -1139,8 +1187,8 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         // Slice 5.2 (B1): same as commit's catch — a failed retry can
         // carry repairs on the error, and they must be applied or the
         // next save resurrects the deleted goal.
-        if (e && typeof e === 'object' && Array.isArray((e as { repairs?: unknown }).repairs)) {
-          applySaveRepairs(e as { repairs?: GoalRepairEntry[] });
+        if (e && typeof e === 'object' && (Array.isArray((e as { repairs?: unknown }).repairs) || (e as { syncedWorkspace?: unknown }).syncedWorkspace)) {
+          applySaveRepairs(e as { repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace; rebaseBase?: Workspace });
         }
       });
   }, [remote, notify, applySaveRepairs]);

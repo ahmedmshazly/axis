@@ -3,8 +3,9 @@ import { getApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { spawn } from 'node:child_process';
-import { canonical, diffWorkspaces, mergeRemoteAdditions } from '../src/cloud-diff.mjs';
-import { repairRebasedGoalLinks } from '../src/goals.mjs';
+import { canonical, diffWorkspaces } from '../src/cloud-diff.mjs';
+import { rebaseOntoFresh } from '../src/cloud-rebase.mjs';
+import { prepareWorkspaceImport, repairRebasedGoalLinks } from '../src/goals.mjs';
 import { utcDay } from '../src/workspace-doc.mjs';
 // Slice 18 — multi-user isolation test: rules layer (direct Firestore
 // access) + API layer (the real server against the emulators). Requires
@@ -310,7 +311,9 @@ if (apiReady) {
   const pendingA = { ...aStale.workspace, tasks: aStale.workspace.tasks.map((t) => (t.id === editedByA.id ? editedByA : t)) };
   const repaired = repairRebasedGoalLinks(pendingA, fresh.workspace, aStale.workspace);
   check('api: rebase repair drops the deleted goal and clears the link', repaired.repairs.some((r) => r.kind === 'goal-dropped' && r.id === 'g1') && repaired.workspace.tasks[0].goalId === null);
-  const rebased = diffWorkspaces(fresh.workspace, repaired.workspace);
+  // Phase 7 review F1: the retry is the three-way delta (this session's
+  // changes only), exactly as src/cloud.tsx sends it.
+  const rebased = rebaseOntoFresh(aStale.workspace, pendingA, fresh.workspace).delta;
   const rRetry = await apiPatch(tokenB, { baseRevision: fresh.revision, changes: rebased }, ORIGIN, 'goal-key-retry');
   check('api: rebased retry lands', rRetry.status === 200);
   const afterRebase = await getB();
@@ -337,14 +340,62 @@ if (apiReady) {
   check('api: session A stale PATCH is 409 (remote-add case)', rStale3.status === 409);
   const fresh3 = await getB();
   const pendingA3 = { ...aStale3.workspace, tasks: aStale3.workspace.tasks.map((t) => (t.id === editedStale3.id ? editedStale3 : t)) };
-  const repaired3 = repairRebasedGoalLinks(pendingA3, fresh3.workspace, aStale3.workspace);
-  const merged3 = mergeRemoteAdditions(repaired3.workspace, fresh3.workspace, aStale3.workspace);
-  const rebased3 = diffWorkspaces(fresh3.workspace, merged3);
+  const rebased3 = rebaseOntoFresh(aStale3.workspace, pendingA3, fresh3.workspace).delta;
   check('api: rebased retry does not delete the remotely added goal or task', !rebased3.deleteGoalIds.includes('g-added') && !rebased3.deleteTaskIds.includes('t-added'));
   const rRetry3 = await apiPatch(tokenB, { baseRevision: fresh3.revision, changes: rebased3 }, ORIGIN, 'goal-key-retry3');
   check('api: rebased retry (remote-add case) lands', rRetry3.status === 200);
   const afterRebase3 = await getB();
   check('api: the remotely added goal and task survive the rebase', afterRebase3.workspace.goals.some((x) => x.id === 'g-added') && afterRebase3.workspace.tasks.some((x) => x.id === 't-added') && afterRebase3.workspace.tasks[1].title === "B's second task, edited by stale session A");
+
+  // Phase 7 review F1 probe (the BLOCK): session B edits a task and a
+  // goal, deletes a task and changes settings; session A edits only a
+  // project and rebases. Before the three-way fix the retry reverted
+  // B's edits, resurrected the deleted task and reverted settings.
+  const aStale4 = await getB();
+  const bNow4 = await getB();
+  const bTask = bNow4.workspace.tasks.find((t) => t.id === 'b1');
+  const bGoal = bNow4.workspace.goals.find((x) => x.id === 'g-added');
+  const rB4 = await apiPatch(tokenB2, { baseRevision: bNow4.revision, changes: { ...changesWithGoals(), upsertTasks: [{ ...bTask, title: "B's task, edited by session B" }], upsertGoals: [{ ...bGoal, title: 'Goal edited by session B' }], deleteTaskIds: ['t-added'], settings: { doneAgeDays: 7, remindersEnabled: true } } }, ORIGIN, 'goal-key-f1-b');
+  check('api: session B edits task+goal, deletes a task, changes settings (F1)', rB4.status === 200);
+  const aProject = { ...aStale4.workspace.projects[0], name: "B's project, edited by session A" };
+  const rStale4 = await apiPatch(tokenB, { baseRevision: aStale4.revision, changes: { ...changesWithGoals(), upsertProjects: [aProject] } }, ORIGIN, 'goal-key-f1-stale');
+  check('api: session A stale PATCH is 409 (F1 case)', rStale4.status === 409);
+  const fresh4 = await getB();
+  const pendingA4 = { ...aStale4.workspace, projects: [aProject] };
+  const rebased4 = rebaseOntoFresh(aStale4.workspace, pendingA4, fresh4.workspace);
+  check('api: F1 rebased delta carries only session A\'s project edit', rebased4.delta.upsertProjects.length === 1 && rebased4.delta.upsertTasks.length === 0 && rebased4.delta.deleteTaskIds.length === 0 && rebased4.delta.upsertGoals.length === 0 && !('settings' in rebased4.delta));
+  const rRetry4 = await apiPatch(tokenB, { baseRevision: fresh4.revision, changes: rebased4.delta }, ORIGIN, 'goal-key-f1-retry');
+  check('api: F1 rebased retry lands', rRetry4.status === 200);
+  const afterF1 = await getB();
+  check('api: F1 remote task edit survives the rebase', afterF1.workspace.tasks.find((t) => t.id === 'b1').title === "B's task, edited by session B");
+  check('api: F1 remote goal edit survives the rebase', afterF1.workspace.goals.find((x) => x.id === 'g-added').title === 'Goal edited by session B');
+  check('api: F1 remotely deleted task stays deleted', !afterF1.workspace.tasks.some((t) => t.id === 't-added'));
+  check('api: F1 remote settings survive the rebase', afterF1.workspace.settings.doneAgeDays === 7 && afterF1.workspace.settings.remindersEnabled === true);
+  check('api: F1 local project edit lands', afterF1.workspace.projects[0].name === "B's project, edited by session A");
+
+  // Phase 7 review F2: importing an old v1 backup over a cloud
+  // workspace with goal data. Link b1 to the goal first, then import
+  // the same workspace as a v1 backup (no goal collections, no link
+  // keys) through prepareWorkspaceImport — the delta must land, the
+  // goal must be gone and the link explicitly cleared. Before the fix
+  // this delta 400d with "Missing goal" on every save.
+  const bNow5 = await getB();
+  const linkedB1 = { ...bNow5.workspace.tasks.find((t) => t.id === 'b1'), goalId: 'g-added' };
+  const rLink = await apiPatch(tokenB, { baseRevision: bNow5.revision, changes: { ...changesWithGoals(), upsertTasks: [linkedB1] } }, ORIGIN, 'goal-key-f2-link');
+  check('api: task linked to goal before v1 import (F2)', rLink.status === 200);
+  const stored5 = await getB();
+  const v1Backup = structuredClone(stored5.workspace);
+  v1Backup.schemaVersion = 1;
+  delete v1Backup.goals;
+  delete v1Backup.milestones;
+  for (const t of v1Backup.tasks) { delete t.goalId; delete t.milestoneId; delete t.goalOptOut; }
+  for (const pr of v1Backup.projects) delete pr.goalId;
+  const preparedImport = prepareWorkspaceImport(v1Backup);
+  const importDelta = diffWorkspaces(stored5.workspace, preparedImport);
+  const rImport = await apiPatch(tokenB, { baseRevision: stored5.revision, changes: importDelta }, ORIGIN, 'goal-key-f2-import');
+  check('api: v1 backup import over goal data lands (F2)', rImport.status === 200, `status ${rImport.status}`);
+  const afterImport = await getB();
+  check('api: v1 import replaced the workspace — goal gone, link cleared', afterImport.workspace.goals.length === 0 && afterImport.workspace.tasks.find((t) => t.id === 'b1').goalId === null);
 }
 server.kill();
 await new Promise((r) => server.on('exit', r));

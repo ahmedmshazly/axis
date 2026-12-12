@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWorkspace } from '../src/schema.mjs';
-import { diffWorkspaces, isEmptyDelta, mergeRemoteAdditions } from '../src/cloud-diff.mjs';
+import { diffWorkspaces, isEmptyDelta } from '../src/cloud-diff.mjs';
+import { rebaseOntoFresh } from '../src/cloud-rebase.mjs';
 import { emptyWorkspace, goal, milestone, project, task } from '../src/domain.mjs';
 import {
   applyGoalRepairs,
@@ -418,21 +419,20 @@ test('export: a workspace with no goals has no Goals section (v1 export unchange
   assert.ok(md.includes('# Axis workspace export'), md);
 });
 
-// --- rebase composition (Phase 6, P6-DEFECT-1) -----------------------------
+// --- rebase composition (Phase 6 P6-DEFECT-1, Phase 7 F1) -----------------
 // The exact 409 shape from the Phase 6 probe: session A edits a goal title
-// while session B adds another goal. Repair + merge + diff must keep both:
+// while session B adds another goal. The three-way rebase must keep both:
 // the local edit upserts, the remote addition is neither upserted nor
 // deleted. The delete direction still holds: a goal B deleted stays
-// deleted and is never resurrected by the retry.
+// deleted and is never resurrected by the retry. (Remote edits/deletions/
+// settings are covered in tests/cloud-rebase.test.mjs.)
 
 test('rebase: a remotely added goal survives the retry; a remotely deleted goal stays deleted', () => {
   const lastSynced = ws({ goals: [g('g1'), g('gone')] });
   const fresh = ws({ goals: [g('g1'), g('g2', { title: 'Added elsewhere' })] });
   const pending = ws({ goals: [{ ...g('g1'), title: 'Goal g1, edited locally' }, g('gone')] });
-  const { workspace: repaired, repairs } = repairRebasedGoalLinks(pending, fresh, lastSynced);
+  const { delta: rebased, syncedWorkspace: merged, repairs } = rebaseOntoFresh(lastSynced, pending, fresh);
   assert.ok(repairs.some((r) => r.kind === 'goal-dropped' && r.id === 'gone'));
-  const merged = mergeRemoteAdditions(repaired, fresh, lastSynced);
-  const rebased = diffWorkspaces(fresh, merged);
   assert.deepEqual(rebased.deleteGoalIds, []);
   assert.deepEqual(rebased.upsertGoals.map((x) => x.id), ['g1']);
   assert.equal(merged.goals.find((x) => x.id === 'g2').title, 'Added elsewhere');

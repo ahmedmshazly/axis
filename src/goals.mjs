@@ -13,7 +13,7 @@
 //   "{a} of {b} tasks done" — work completion, always a separate line.
 //   "All checkpoints achieved" — every milestone achieved, goal still active.
 //   "Achieved — no milestones were set" — goal achieved with 0 milestones.
-import { today as cairoToday, validateWorkspace } from './domain.mjs';
+import { normalizeWorkspace, today as cairoToday, validateWorkspace } from './domain.mjs';
 import { GoalSchema, MilestoneSchema } from './schema.mjs';
 
 const asArray = (v) => (Array.isArray(v) ? v : []);
@@ -786,4 +786,115 @@ export function applyGoalRepairs(workspace, repairs) {
   });
   if (!applied) return { workspace, applied: false };
   return { workspace: { ...workspace, goals, milestones, tasks, projects }, applied: true };
+}
+
+// Stable stringify for entity comparison (sorted keys), so key order can
+// never fake a local change. Duplicated in miniature from
+// `cloud-diff.mjs`'s `canonical` on purpose: importing cloud-diff here
+// would pull the delta machinery into the entry chunk (D-41), and this
+// module is already in it via the provider.
+function stableStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+}
+
+// Provider adoption after a three-way rebase (Phase 7 review F1): the
+// adapter returns `syncedWorkspace` (fresh server doc + this session's
+// delta — what the server holds) and `repairedPending` (the pending
+// snapshot the delta was computed from). The provider's live state may
+// hold edits made while the save was in flight, so adoption is itself
+// three-way: start from `syncedWorkspace`, then re-apply only what
+// changed between `repairedPending` (base) and the live state
+// (current). Remote edits/deletions/additions the provider never saw
+// enter its state here; without this step the provider's next save
+// would diff its stale snapshot against the merged anchor and silently
+// revert the other session's work all over again. Same-entity edits
+// made during the flight win over the synced version (entity-level
+// last-writer-wins, the accepted limitation). The caller applies the
+// rebase `repairs` to the live state BEFORE merging: `base` is already
+// repaired, so an unrepaired live state would look like a local create
+// of every goal the other session deleted and resurrect it. Returns
+// `{ workspace, hasUnsyncedChanges }` — the flag is true when the
+// merged state differs from `syncedWorkspace`, i.e. the flight edits
+// still need a save. Never mutates its inputs.
+export function mergeRebasedWorkspace(base, current, synced) {
+  let hasUnsyncedChanges = false;
+  const mergeList = (baseList, currentList, syncedList) => {
+    const baseById = new Map(asArray(baseList).map((e) => [e.id, e]));
+    const currentById = new Map(asArray(currentList).map((e) => [e.id, e]));
+    const result = [];
+    const resultIds = new Set();
+    for (const entity of asArray(syncedList)) {
+      const baseEntity = baseById.get(entity.id);
+      const currentEntity = currentById.get(entity.id);
+      if (baseEntity && !currentEntity) {
+        // Deleted locally during the flight: it leaves the merged state,
+        // and the server still holds it, so a save is owed.
+        hasUnsyncedChanges = true;
+        continue;
+      }
+      if (currentEntity && (!baseEntity || stableStringify(currentEntity) !== stableStringify(baseEntity))) {
+        // Changed locally during the flight (or created locally and
+        // already synced by the rebase — then it equals the synced copy
+        // and owes nothing).
+        if (stableStringify(currentEntity) !== stableStringify(entity)) hasUnsyncedChanges = true;
+        result.push(currentEntity);
+      } else {
+        result.push(entity);
+      }
+      resultIds.add(entity.id);
+    }
+    for (const entity of asArray(currentList)) {
+      if (resultIds.has(entity.id)) continue;
+      const baseEntity = baseById.get(entity.id);
+      if (!baseEntity || stableStringify(entity) !== stableStringify(baseEntity)) {
+        // A local create (or a local edit of an entity the synced doc no
+        // longer holds — the other session deleted it and the rebase
+        // dropped it; a flight edit resurrects it deliberately, as the
+        // user's newest word on that entity).
+        result.push(entity);
+        hasUnsyncedChanges = true;
+      }
+      // Otherwise: unchanged locally and absent from synced — deleted by
+      // the other session. It stays deleted.
+    }
+    return result;
+  };
+  const tasks = mergeList(base?.tasks, current?.tasks, synced?.tasks);
+  const projects = mergeList(base?.projects, current?.projects, synced?.projects);
+  const goals = mergeList(base?.goals, current?.goals, synced?.goals);
+  const milestones = mergeList(base?.milestones, current?.milestones, synced?.milestones);
+  let settings = synced?.settings;
+  if (stableStringify(current?.settings ?? null) !== stableStringify(base?.settings ?? null)) {
+    settings = current?.settings;
+    if (stableStringify(settings ?? null) !== stableStringify(synced?.settings ?? null)) hasUnsyncedChanges = true;
+  }
+  return {
+    workspace: { ...synced, tasks, projects, goals, milestones, settings },
+    hasUnsyncedChanges,
+  };
+}
+
+// Prepare a parsed backup for import (Phase 7 review F2): validate it
+// whole, then NORMALISE it before it is offered as a replacement.
+// Normalising stamps schemaVersion 2, adds the goal collections, and
+// fills every task/project goal link with its explicit default
+// (`goalId: null` etc.), and canonicalises milestone-only links.
+//
+// Without this, importing an old v1 backup over a cloud workspace that
+// holds goal data half-applied: the local state replaced immediately,
+// but the save delta carried `deleteGoalIds` plus task upserts OMITTING
+// the goal keys, and preserve-on-omit (ADR-G11) kept the stored
+// `goalId` pointing at a goal the same delta deleted — the server
+// refused every save with "Missing goal" and the imported state could
+// never land. With explicit nulls the replace actually replaces: the
+// modal already tells the user this replaces the current workspace and
+// to export first, so a v1 backup restoring over goal data is the
+// user's stated intent, not something to refuse. Throws on invalid
+// input, exactly as validateWorkspace does; the caller shows the
+// message and local state is untouched.
+export function prepareWorkspaceImport(parsed) {
+  return normalizeWorkspace(validateWorkspace(parsed));
 }
