@@ -527,12 +527,19 @@ test('§9 track fill is 450ms (--motion-progress); modal-in is 200ms, translate 
     milestones: [milestone({ id: 'm1', title: 'One', order: 1024, achievedAt: STAMP }), milestone({ id: 'm2', title: 'Two', order: 2048 })],
   }));
   await openGoals(page);
+  // The track is rendered by the card; wait for it before reading the
+  // computed transition (the value is a style, but the element must
+  // exist — under load the first paint can lag the navigation).
+  await page.locator('.goal-card .progress-track > div').first().waitFor();
   const track = await page.evaluate(() => {
     const el = document.querySelector('.goal-card .progress-track > div');
     return getComputedStyle(el).transitionDuration;
   });
   expect(track).toBe('0.45s');
   await page.getByRole('button', { name: 'New goal', exact: true }).click();
+  // Wait for the dialog to mount before reading its animation: Radix
+  // mounts the portal asynchronously, so an immediate query can miss it.
+  await expect(page.getByRole('dialog')).toBeVisible();
   const modal = await page.evaluate(() => {
     const el = document.querySelector('.modal');
     const cs = getComputedStyle(el);
