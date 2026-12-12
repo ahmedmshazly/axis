@@ -50,8 +50,10 @@ type FilterState = {
 
   // The detail set. Closed until opened; every one of them is off by default.
   status:      Status[];        // empty = all five
-  turn:        Turn[];          // me | agent | outside | unassigned | blocked | check
-  owner:       string[];        // person or agent name, or 'none' (nobody recorded)
+  turn:        Turn[];          // the lane: me | agent | outside | unassigned | blocked | check
+  owner:       string[];        // a person or agent name, or 'none'. No panel row: it is
+                                // set from the name printed on a card, or from the ask box
+                                // (see 3.2.1 for why a name is not a lane)
   oversight:   Oversight[];     // watched | gated | alone
   gate:        Gate[];          // money | people | send | account | safety
   verification:('claimed'|'verified'|'none')[];
@@ -168,50 +170,78 @@ columns disappear.
 `Popover`, not a drawer: it must not cover the board it is filtering).
 
 ```
-┌ Filters ─────────────────────────────────── Clear all ┐
-│ WHO                                                    │
-│   Who does it   ( Me ) ( Agent ) ( Paired ) ( Outside ) │
-│   Next move     ( Mine ) ( Agent ) ( Outside )          │
-│                 ( Unassigned ) ( Blocked ) ( To check ) │
-│   Owned by      [ + Add a person or agent ]             │
-│   Oversight     ( Watched ) ( Gated ) ( Alone )         │
-│   Gate          ( Money ) ( People ) ( Send )           │
-│                 ( Account ) ( Safety )                  │
-│ WHAT                                                   │
-│   Status        ( Backlog ) ( To do ) ( In progress )   │
-│                 ( Waiting ) ( Done )                    │
-│   Priority      ( Do now ) ( Plan ) ( Simplify )        │
-│                 ( Reconsider ) ( Not set )              │
-│   Flags         ( Pinned ) ( Has a checklist )          │
-│                 ( Has links ) ( Repeats )               │
-│                 ( No goal ) ( Still in the inbox )      │
-│ WHEN                                                   │
-│   Dates         ( Overdue ) ( Today ) ( This week )     │
-│                 ( No date )                             │
-│ WHERE                                                  │
-│   ( the three selects, repeated — see below )           │
-└────────────────────────────── 12 of 188 tasks ────────┘
+┌ Filters ────────────────────────────────────────────────── Clear all ┐
+│                                                                      │
+│ Whose move          ( Mine ) ( Agent ) ( Outside )                   │
+│                     ( Unassigned ) ( Blocked ) ( To check )          │
+│ ─────────────────────────────────────────────────────────────────    │
+│ How it is watched   ( Watched ) ( Gated ) ( Alone )                  │
+│ What it cannot      ( Money ) ( People ) ( Send ) ( Account )        │
+│   pass without you    ( Safety )                                     │
+│ ─────────────────────────────────────────────────────────────────    │
+│ Status              ( Backlog ) ( To do ) ( In progress )            │
+│                     ( Waiting ) ( Done )                             │
+│ Priority            ( Do now ) ( Plan ) ( Simplify )                 │
+│                     ( Reconsider ) ( Not set )                       │
+│ Also has            ( Pinned ) ( A checklist ) ( Links )             │
+│                     ( Repeats ) ( No goal ) ( Still in the inbox )   │
+│ Dates               ( Overdue ) ( Today ) ( This week ) ( No date )  │
+│ Project             [ Any project ▾ ]                                │
+│ Goal                [ Any goal ▾ ]                                   │
+│                                                                      │
+└───────────────────────────────────────── 12 of 188 tasks ───────────┘
 ```
 
 Rules for the panel:
 
-1. **Every control is a multi-select chip, not a dropdown.** One click sets,
-   one click unsets, and the state of the whole panel is legible without
-   opening anything.
-2. **The count updates as he clicks**, at the bottom, from the same matcher the
+1. **Every row is a question, written as one.** The label is on the row, not a
+   heading above a group of rows: "Whose move", "How it is watched", "What it
+   cannot pass without you". If a row's label cannot be written as a question he
+   would ask out loud, the row is wrong.
+2. **One row per question, and no two rows may share a word.** That is why there
+   is no actor row (see §3.2.1): `Me` next to `Mine`, or `Agent` next to
+   `Agent`, is twenty chips in a heap and teaches the opposite of what the panel
+   is for.
+3. **Every control is a multi-select chip, not a dropdown**, except project and
+   goal: 17 projects as 17 chips is a scroll, so those two rows hold the same
+   `Select` the bar holds, bound to the same state.
+4. **The count updates as he clicks**, at the bottom, from the same matcher the
    board uses. This is the panel's whole value: he sees the board narrow while
    the panel is open, behind it.
-3. **Project, goal and priority appear in the panel too**, under WHERE, bound
-   to the same state as the three selects. Two controls, one value: change one
-   and the other follows. This is deliberate — a panel that omits the three
-   teaches him that the three are a different kind of thing, which is the exact
-   confusion this design exists to prevent.
-4. **No Apply button.** The panel filters as it goes. `Done` closes it.
-5. **Groups are named in his words**: Who, What, When, Where. No "Dimensions",
-   no "Facets".
-6. **Unsupported on this page**: a key the page cannot honour is shown, greyed,
-   with the reason in its title ("Goals are not filtered by gate"). It is never
-   hidden, because a filter he cannot see is one he cannot remove.
+5. **No Apply button.** The panel filters as it goes. `Done` closes it.
+6. **A hairline separates the three bands** (who, what, when) instead of a
+   heading over each. The rows already say what they are; a heading above them
+   would be the second label for the same thing.
+7. **Unsupported on this page**: a row the page cannot honour is shown, greyed,
+   with the reason in its title ("Goals are not filtered by what they can pass").
+   It is never hidden, because a filter he cannot see is one he cannot remove.
+
+#### 3.2.1 Why there is no "who does this" row
+
+The actor (`me` / `agent` / `paired` / `outside`) and the lane (`Mine` / `Agent`
+/ `Outside` / `Unassigned` / `Blocked` / `To check`) are not two questions. The
+lane is derived from the owner, and the actor falls back to the owner, so the
+pair reads as the same thing spelled two ways. Putting both in the panel is the
+confusion this design exists to prevent, in the one place it would have created
+it.
+
+So the panel filters the **lane**, because the lane is what the board shows and
+what he is looking at when he filters. It does not filter the actor, and that is
+a decision with a cost worth stating:
+
+- A task owned by Ahmed with an explicit actor of `outside` sits in Outside, not
+  in Mine. Filtering Mine therefore returns the lanes he sees, not the fields.
+  That is the honest set for a filter: it matches the screen.
+- `paired` is inside the Agent lane. Its "Who does this" is on the card and in
+  the drawer, where a field belongs.
+
+**Ownership by name is still filterable, and it is not a panel row.** A name is
+a standing fact ("who answers for this"), not a lane, so it is set where the
+name is printed: clicking `Owned by Muse` on a card, or typing a name in the ask
+box (§4). It becomes a chip like any other, removable like any other. The panel
+holds every question the board answers with a row of chips; a name is not one of
+those rows, and inventing one would put `Muse` next to `Agent` and start the
+confusion again.
 
 ### 3.3 Visible: the chip row
 
@@ -535,6 +565,12 @@ hidden default is indistinguishable from missing work.
 **G. Hide unsupported filters on other pages.** Rejected in §6.5: a filter he
 cannot see is one he cannot remove, and its effect on the next page is then a
 surprise.
+
+**H. A "who does this" row beside the lane row.** Rejected in §3.2.1: the two
+rows share three words (`Me`/`Mine`, `Agent`/`Agent`, `Outside`/`Outside`) and
+the lane is derived from the actor, so the pair reads as one question spelled
+twice. The lane is what the board shows, so the lane is what the panel filters.
+Ownership by name is set where the name is printed, not in a lookalike row.
 
 ---
 
