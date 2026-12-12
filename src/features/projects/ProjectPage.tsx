@@ -4,7 +4,7 @@
 // changes (the class's `nav()` reset it on every navigation).
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { PROJECT_STATES, STATUSES, progress, quadrant, safeUrl, today } from '../../domain.mjs';
+import { ACTORS, CADENCES, OVERSIGHTS, PROJECT_STATES, STATUSES, actorLabel, isAgentOwnedActor, oversightLabel, progress, quadrant, safeUrl, today } from '../../domain.mjs';
 import type { Project, Resource, Section, Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
@@ -86,6 +86,18 @@ export function ProjectPage() {
 
   const ts = data.tasks.filter((t) => t.projectId === p.id && !t.archivedAt);
   const pr = progress(ts, p.id);
+  // Actor & autonomy (slice 1): the kill switch, and the sentence that
+  // explains the three chips in plain words.
+  const showActor = data.settings?.actorModel === 'on';
+  const contractSentence = (project: Project) => {
+    if (!project.actor) return 'No one is assigned to this project yet. Its tasks show as Unassigned until you choose.';
+    if (project.actor === 'me') return 'You do this work yourself. No agent runs it, and nothing here waits on one.';
+    if (project.actor === 'outside') return 'A third party owes this. Neither you nor an agent can move it until they do.';
+    const who = project.actor === 'paired' ? 'You and an agent work this together' : 'An agent runs this';
+    const free = project.oversight === 'watched' ? ', with you watching live' : project.oversight === 'gated' ? ', stopping at each item before it goes' : project.oversight === 'alone' ? ' alone' : ', with oversight not set';
+    const when = project.cadence === 'silent' ? ' It reports only when it is done or stuck.' : project.cadence === 'milestone' ? ' It reports at milestones.' : project.cadence === 'exceptions' ? ' It interrupts you only for money, real people or safety.' : ' Its reporting is not set, so treat it as exceptions until you choose.';
+    return `${who}${free}.${when}`;
+  };
   // Slice 5.5 — the project's goal (UX §5.5 Direction B). A link to a
   // goal that no longer exists (import/sync) shows "Goal unavailable"
   // + a Remove link action — never a blank row, never a crash.
@@ -191,6 +203,57 @@ export function ProjectPage() {
           <ProjectMenu project={p} />
         </div>
       </div>
+      {/* Actor & autonomy (slice 1): the project's operating contract,
+          editable where it is visible. Three selects and one sentence that
+          says what they mean together — the sentence is the feature's
+          documentation and it lives where the setting does. */}
+      {showActor ? (
+        <section className="project-contract" aria-label="How this project runs">
+          <div className="contract-head">
+            <span className="eyebrow">HOW THIS PROJECT RUNS</span>
+            <div className="contract-chips">
+              <span className="contract-chip"><strong>{actorLabel(p.actor)}</strong></span>
+              {isAgentOwnedActor(p.actor) ? (
+                <>
+                  <span className="contract-chip">Oversight <strong>{p.oversight ? oversightLabel(p.oversight) : 'not set'}</strong></span>
+                  <span className="contract-chip">Interrupts <strong>{p.cadence ?? 'not set'}</strong></span>
+                </>
+              ) : null}
+            </div>
+          </div>
+          <div className="contract-controls">
+            <Field label="Who runs this">
+              <Select
+                value={p.actor ?? ''}
+                onChange={(v) => {
+                  const actor = (v || null) as Project['actor'];
+                  // Keep the model valid as you change it: a project with no
+                  // agent cannot carry oversight or a cadence (V-A5).
+                  patchProject(p.id, isAgentOwnedActor(actor) ? { actor } : { actor, oversight: null, cadence: null }, 'Project contract updated');
+                }}
+                options={[['', 'Unassigned'], ...ACTORS.map(([v, l]) => [v, l] as readonly [string, string])]}
+              />
+            </Field>
+            <Field label="Oversight">
+              <Select
+                value={p.oversight ?? ''}
+                onChange={(v) => patchProject(p.id, { oversight: (v || null) as Project['oversight'] }, 'Project contract updated')}
+                disabled={!isAgentOwnedActor(p.actor)}
+                options={[['', 'Not set'], ...OVERSIGHTS.map(([v, l]) => [v, l] as readonly [string, string])]}
+              />
+            </Field>
+            <Field label="Interrupts">
+              <Select
+                value={p.cadence ?? ''}
+                onChange={(v) => patchProject(p.id, { cadence: (v || null) as Project['cadence'] }, 'Project contract updated')}
+                disabled={!isAgentOwnedActor(p.actor)}
+                options={[['', 'Not set'], ...CADENCES.map(([v, l]) => [v, l] as readonly [string, string])]}
+              />
+            </Field>
+          </div>
+          <p className="contract-summary">{contractSentence(p)}</p>
+        </section>
+      ) : null}
       <div className="project-summary">
         <div className={`summary-progress color-${p.color}`}>
           <p className="eyebrow">TASK COMPLETION</p>

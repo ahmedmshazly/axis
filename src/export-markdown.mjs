@@ -4,7 +4,7 @@
 // description, checklist and links), plus archived tasks in their own
 // section — so a reader can check the export against the board line by line.
 // JSON export is untouched; this is the second format D-10 requires.
-import { QUADRANTS, STATUSES, quadrant, today } from './domain.mjs';
+import { QUADRANTS, STATUSES, actorIsInherited, actorLabel, effectiveActor, effectiveOversight, oversightLabel, quadrant, today } from './domain.mjs';
 
 const STATUS_LABEL = Object.fromEntries(STATUSES);
 const QUADRANT_LABEL = Object.fromEntries(QUADRANTS.map(([value, label]) => [value, label]));
@@ -18,8 +18,20 @@ function mdText(value) {
     .replace(/\s*\n\s*/g, ' ');
 }
 
-function taskMeta(t) {
+function taskMeta(t, project, showActor) {
   const parts = [STATUS_LABEL[t.status] ?? t.status, QUADRANT_LABEL[quadrant(t)] ?? 'Unclassified'];
+  // Actor & autonomy (slice 1): who does this, and whether it was inherited.
+  // The export is a record someone checks line by line, so an inherited
+  // value says so rather than passing itself off as a choice.
+  if (showActor) {
+    const actor = effectiveActor(t, project);
+    if (actor) {
+      const oversight = effectiveOversight(t, project);
+      parts.push(`Who: ${actorLabel(actor)}${oversight ? ` (${oversightLabel(oversight).toLowerCase()})` : ''}${actorIsInherited(t, project) ? ' — from project' : ''}`);
+    }
+    if (t.gate) parts.push(`Gate: ${t.gate}`);
+    if (t.verification) parts.push(t.verification === 'verified' ? 'Checked' : 'Claimed, not checked');
+  }
   if (t.due) parts.push(`Due ${t.due}`);
   if (t.scheduled) parts.push(`Scheduled ${t.scheduled}`);
   if (t.pinned) parts.push('Pinned');
@@ -27,8 +39,8 @@ function taskMeta(t) {
   return parts.join(' · ');
 }
 
-function taskLines(t, indent) {
-  const lines = [`${indent}- [${t.status === 'done' ? 'x' : ' '}] ${mdText(t.title)}: ${taskMeta(t)}`];
+function taskLines(t, indent, project, showActor) {
+  const lines = [`${indent}- [${t.status === 'done' ? 'x' : ' '}] ${mdText(t.title)}: ${taskMeta(t, project, showActor)}`];
   if (t.description) lines.push(`${indent}  - ${mdText(t.description)}`);
   for (const item of t.checklist ?? []) lines.push(`${indent}  - [${item.done ? 'x' : ' '}] ${mdText(item.title)}`);
   for (const link of t.links ?? []) lines.push(`${indent}  - [${mdText(link.title)}](${link.url})`);
@@ -53,6 +65,10 @@ export function workspaceToMarkdown(ws, date = today()) {
     `Exported ${date} · ${active.length} active task${active.length === 1 ? '' : 's'} · ${projects.length} project${projects.length === 1 ? '' : 's'}`,
     '',
   ];
+  // Actor & autonomy: the export says who does the work only when the
+  // feature is on, so an export from a workspace with it off reads exactly
+  // as it did before the feature existed.
+  const showActor = ws.settings?.actorModel === 'on';
   const byProject = new Map();
   for (const t of active) {
     const key = t.projectId ?? '';
@@ -76,12 +92,12 @@ export function workspaceToMarkdown(ws, date = today()) {
       const inSection = ts.filter((t) => t.sectionId === s.id);
       if (!inSection.length) continue;
       lines.push(`### ${mdText(s.name)}`, '');
-      for (const t of inSection) lines.push(...taskLines(t, ''));
+      for (const t of inSection) lines.push(...taskLines(t, '', p, showActor));
       lines.push('');
     }
     if (unsectioned.length) {
       if (sections.length) lines.push('### Unsectioned', '');
-      for (const t of unsectioned) lines.push(...taskLines(t, ''));
+      for (const t of unsectioned) lines.push(...taskLines(t, '', p, showActor));
       lines.push('');
     }
   }
@@ -141,12 +157,12 @@ export function workspaceToMarkdown(ws, date = today()) {
   const personal = projectTasks('');
   if (personal.length) {
     lines.push('## Personal', '');
-    for (const t of personal) lines.push(...taskLines(t, ''));
+    for (const t of personal) lines.push(...taskLines(t, '', undefined, showActor));
     lines.push('');
   }
   if (archived.length) {
     lines.push('## Archived', '');
-    for (const t of [...archived].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) lines.push(...taskLines(t, ''));
+    for (const t of [...archived].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) lines.push(...taskLines(t, '', projects.find((x) => x.id === t.projectId), showActor));
     lines.push('');
   }
   return lines.join('\n');

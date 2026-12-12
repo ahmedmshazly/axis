@@ -11,8 +11,8 @@
 // the Slice 1 `namedItem` fix), resources, pin, footer actions. No
 // onboarding content (Slice 17).
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { STATUSES, addChecklistItem, quadrant, stamp, taskGoalChoice, validateRecurrenceEnd } from '../../domain.mjs';
-import type { Recurrence, Status } from '../../schema.js';
+import { ACTORS, GATES, OVERSIGHTS, STATUSES, actorIsInherited, addChecklistItem, effectiveActor, isAgentOwnedActor, lastActivity, oversightIsInherited, quadrant, stamp, taskGoalChoice, toCheck, turnLabel, turnOf, validateRecurrenceEnd } from '../../domain.mjs';
+import type { Recurrence, Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
 import { Button, Drawer, Field, Select, TextInput } from '../../components/ui/index.js';
@@ -60,6 +60,24 @@ export function TaskDrawer() {
   const endsErrorShown = endsError || storedEndsError;
   const p = data.projects.find((x) => x.id === t.projectId);
   const patch = (v: Partial<typeof t>, m?: string) => patchTask(t.id, v, m);
+  // Actor & autonomy (slice 1). The three controls keep the model valid as
+  // you change it: switching to your own work clears the agent-only fields
+  // rather than leaving a save that the validator rejects.
+  const showActor = data.settings?.actorModel === 'on';
+  const agentOwned = isAgentOwnedActor(effectiveActor(t, p));
+  const setActor = (v: Task['actor']) => {
+    const stillAgent = isAgentOwnedActor(v ?? p?.actor ?? null);
+    patch({ actor: v, ...(stillAgent ? {} : { oversight: null, gate: null }) });
+  };
+  const inheritedNote = (inherited: boolean, projectName?: string) => (inherited && projectName ? `From project: ${projectName}` : null);
+  // The option lists live in domain.mjs (shared with the project editor), so
+  // they arrive as plain string pairs; Select wants readonly tuples.
+  const pairOptions = (none: string, list: string[][]): Array<readonly [string, string]> => [['', none] as readonly [string, string], ...list.map(([v, l]) => [v, l] as readonly [string, string])];
+  const activityText = (task: typeof t) => {
+    const { at, byAgent } = lastActivity(task);
+    const day = at.slice(0, 10);
+    return byAgent ? `from the agent on ${day}` : `from your own edits on ${day}`;
+  };
 
   // Slice 5.5 — Goal field (UX §5.5 Direction B, contracts §4). The
   // effective goal is derived inline here, NOT imported from the lazy
@@ -159,6 +177,64 @@ export function TaskDrawer() {
           <Field label="Task status">
             <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} />
           </Field>
+          {/* Actor & autonomy (slice 1): the Ownership block sits directly
+              under the status control, because "who" and "what state" are
+              the two things you change together. Full width: three selects
+              side by side on a narrow drawer would be unreadable. */}
+          {showActor ? (
+            <section className="ownership" aria-label="Who does this work">
+              <div className="ownership-head">
+                <span className="eyebrow">WHO DOES THIS</span>
+                <span className="ownership-turn" data-turn={turnOf(t, p)}>
+                  Next move: {turnLabel(turnOf(t, p))}
+                </span>
+              </div>
+              <div className="ownership-grid">
+                <Field label="Who" hint={inheritedNote(actorIsInherited(t, p), p?.name)}>
+                  <Select
+                    value={t.actor ?? ''}
+                    onChange={(v) => setActor((v || null) as Task['actor'])}
+                    options={pairOptions(p?.actor ? `From project: ${p.name}` : 'Unassigned', ACTORS)}
+                  />
+                </Field>
+                <Field label="Oversight" hint={!agentOwned ? 'Only agent work has oversight' : inheritedNote(oversightIsInherited(t, p), p?.name)}>
+                  <Select
+                    value={t.oversight ?? ''}
+                    onChange={(v) => patch({ oversight: (v || null) as Task['oversight'] })}
+                    disabled={!agentOwned}
+                    options={pairOptions(agentOwned ? 'None set' : 'Not applicable', OVERSIGHTS)}
+                  />
+                </Field>
+                <Field label="Gate" hint={!agentOwned ? 'Gates stop an agent, not you' : 'What may not pass without you'}>
+                  <Select
+                    value={t.gate ?? ''}
+                    onChange={(v) => patch({ gate: (v || null) as Task['gate'] })}
+                    disabled={!agentOwned}
+                    options={pairOptions('None', GATES)}
+                  />
+                </Field>
+              </div>
+              <p className="ownership-foot">
+                {t.status === 'done' ? (
+                  toCheck(t) ? (
+                    <>
+                      <strong>An agent finished this. Nobody has checked it.</strong>{' '}
+                      <Button className="text-button" onClick={() => patch({ verification: 'verified' }, 'Marked as checked')}>
+                        I checked it
+                      </Button>
+                    </>
+                  ) : (
+                    <>Checked{lastActivity(t).byAgent ? '' : ''} · verified completion.</>
+                  )
+                ) : (
+                  <>
+                    {agentOwned ? `Last activity ${activityText(t)}` : 'No agent is on this task.'}
+                    {t.gate ? ` · ${t.gate} needs your approval before it goes` : ''}
+                  </>
+                )}
+              </p>
+            </section>
+          ) : null}
           <Field label="Project">
             <Select
               value={t.projectId || ''}

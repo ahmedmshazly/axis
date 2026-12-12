@@ -5,6 +5,7 @@
 // updated for the role change (`button` → `link`).
 import { useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { turnOf } from '../domain.mjs';
 import { useAxis } from '../state/axis.js';
 import { Icon } from './icons.js';
 import { Button } from './ui/index.js';
@@ -38,6 +39,14 @@ export function Sidebar() {
   const { data, resolvedTheme, menu, setMenu, toggleTheme, remote, openModal } = useAxis();
   const ps = data.projects.filter((p) => p.status !== 'archived');
   const inboxCount = data.tasks.filter((t) => t.inbox && !t.archivedAt).length;
+  // Actor & autonomy (slice 1): the ten-second answer, on every screen.
+  // Counts tasks whose next move is yours, excluding captured inbox items
+  // (they are not on the board yet). Derived, so it cannot go stale.
+  const showActor = data.settings?.actorModel === 'on';
+  const projectById = new Map(data.projects.map((p) => [p.id, p]));
+  const mineCount = showActor
+    ? data.tasks.filter((t) => !t.archivedAt && !t.inbox && turnOf(t, t.projectId ? projectById.get(t.projectId) : undefined) === 'me').length
+    : 0;
   return (
     <aside className={`sidebar ${menu ? 'mobile-open' : ''}`} aria-label="Workspace navigation">
       <div className="brand">
@@ -61,7 +70,7 @@ export function Sidebar() {
       </div>
       <div className="nav-group">
         <p className="eyebrow">WORKSPACE</p>
-        <NavItem to="/board" icon="board" label="Board" />
+        <NavItem to="/board" icon="board" label="Board" count={showActor ? mineCount : undefined} />
         <NavItem to="/inbox" icon="inbox" label="Inbox" count={inboxCount} />
         <NavItem to="/projects" icon="folder" label="Projects" />
         <NavItem to="/focus" icon="target" label="Focus" />
