@@ -68,7 +68,7 @@ export function today(zone='Africa/Cairo', now=new Date()){return new Intl.DateT
 export function dateOffset(days,now=new Date()){const [y,m,d]=today('Africa/Cairo',now).split('-').map(Number);return new Date(Date.UTC(y,m-1,d+days)).toISOString().slice(0,10);}
 export function quadrant(t){if(typeof t.important!=='boolean'||typeof t.urgent!=='boolean')return 'none';return t.important?(t.urgent?'q1':'q2'):(t.urgent?'q3':'q4');}
 /** @param {Partial<Task>} [input] @returns {Task} */
-export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,...input};}
+export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,...input};}
 /** @param {Task} t @param {string} title @returns {ChecklistItem[]} */
 export function addChecklistItem(t,title){const v=(title||'').trim();if(!v)return t.checklist;return [...t.checklist,{id:uid(),title:v,done:false}];}
 export function tryRestoreWorkspace(raw){return validateWorkspace(JSON.parse(raw));}
@@ -102,7 +102,7 @@ let next=nextOccurrence(t.due||day,t.recurrence),guard=0;while(next<=day&&guard+
 /** @param {Task[]} tasks @param {string} id @param {string} [day] @returns {Task[]} */
 export function completeTask(tasks,id,day=today()){const t=tasks.find(t=>t.id===id);if(!t)return tasks;const done=moveTask(tasks,id,'done');const next=spawnRecurrence(t,day);if(!next)return done;const maxOrder=Math.max(0,...done.map(x=>x.order));return [...done,{...next,order:maxOrder+1024}];}
 /** @param {Partial<Project>} [input] @returns {Project} */
-export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,goalId:null,...input};}
+export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,goalId:null,actor:null,oversight:null,cadence:null,agentName:null,...input};}
 /** @param {Partial<Goal>} [input] @returns {Goal} */
 // Slice 5.1 (Goals): a goal and a subgoal are the same entity — a
 // subgoal is a goal with `parentId !== null`. Factories never invent a
@@ -190,7 +190,7 @@ export function moveSection(projects,projectId,sectionId,direction){return proje
 /** @param {Workspace} workspace @param {string} projectId @param {string} sectionId @returns {Workspace} */
 export function removeSection(workspace,projectId,sectionId){const p=workspace.projects.find(p=>p.id===projectId);if(!p||!p.sections.some(s=>s.id===sectionId))return workspace;return {...workspace,projects:workspace.projects.map(x=>x.id===projectId?{...x,sections:x.sections.filter(s=>s.id!==sectionId)}:x),tasks:workspace.tasks.map(t=>t.projectId===projectId&&t.sectionId===sectionId?{...t,sectionId:null}:t)};}
 /** @returns {Settings} */
-export function defaultSettings(){return {doneAgeDays:30,remindersEnabled:false};}
+export function defaultSettings(){return {doneAgeDays:30,remindersEnabled:false,actorModel:'off',staleAfterHours:72};}
 // Slice 5.1 (Goals, contracts §10.1): lazy v1 → v2 migration. Pure,
 // never mutates its input, never invents a goal, a link or a date.
 // - v1 → v2: schemaVersion := 2; goals := []; milestones := []; every
@@ -236,12 +236,14 @@ export function migrateWorkspaceToV2(workspace){
   if(!changed)return {workspace,changed:false};
   return {workspace:{...workspace,schemaVersion:2,tasks:newTasks,projects:newProjects,goals:hasGoals?workspace.goals:[],milestones:hasMilestones?workspace.milestones:[]},changed:true};
 }
+/** Actor & autonomy: work an agent owns, in either flavour. @param {string|null|undefined} a @returns {boolean} */
+export function isAgentOwnedActor(a){return a==='agent'||a==='paired';}
 /** @param {unknown} w @returns {Workspace} */
 // Load normalisation. A null/non-object input is corruption, not an
 // empty workspace (review B2) — the callers only pass validated data
 // (local: `validateWorkspace` in `readLocal`; cloud: server-validated),
 // so a throw here surfaces corruption instead of silently emptying it.
-export function normalizeWorkspace(w){if(!w||typeof w!=='object'||Array.isArray(w))throw new TypeError('Invalid workspace');const s=w.settings;const doneAgeDays=s&&typeof s==='object'?(s.doneAgeDays===null||(Number.isInteger(s.doneAgeDays)&&s.doneAgeDays>=0&&s.doneAgeDays<=365)?s.doneAgeDays:30):30;const remindersEnabled=s&&typeof s==='object'&&typeof s.remindersEnabled==='boolean'?s.remindersEnabled:false;
+export function normalizeWorkspace(w){if(!w||typeof w!=='object'||Array.isArray(w))throw new TypeError('Invalid workspace');const s=w.settings;const doneAgeDays=s&&typeof s==='object'?(s.doneAgeDays===null||(Number.isInteger(s.doneAgeDays)&&s.doneAgeDays>=0&&s.doneAgeDays<=365)?s.doneAgeDays:30):30;const remindersEnabled=s&&typeof s==='object'&&typeof s.remindersEnabled==='boolean'?s.remindersEnabled:false;const actorModel=s&&typeof s==='object'&&s.actorModel==='on'?'on':'off';const staleAfterHours=s&&typeof s==='object'&&Number.isInteger(s.staleAfterHours)&&s.staleAfterHours>=1&&s.staleAfterHours<=720?s.staleAfterHours:72;
   // Slice 5.1: migrate to v2, then apply the link normalisations
   // (contracts §10.1c, §4 R-3, §4.3/§5.3). (a) A task with `milestoneId`
   // set and `goalId` absent inherits its goal from the milestone — but
@@ -275,7 +277,26 @@ export function normalizeWorkspace(w){if(!w||typeof w!=='object'||Array.isArray(
     }
     return t;
   });
-  return {...migrated,tasks,settings:{doneAgeDays,remindersEnabled}};
+  // Actor & autonomy (slice 0): canonical defaults, and the same repairs
+  // `validateWorkspace` rejects as V-A1–V-A6. Filling `null` is not a
+  // guess — it is the canonical "unset", which inherits the project's
+  // contract. Nothing here invents an actor for a task.
+  const projects=(migrated.projects||[]).map((p)=>{
+    const next={...p,actor:p.actor??null,oversight:p.oversight??null,cadence:p.cadence??null,agentName:p.agentName??null};
+    if(!isAgentOwnedActor(next.actor)){if(next.oversight!==null)next.oversight=null;if(next.cadence!==null)next.cadence=null;}
+    return next;
+  });
+  const projectActorById=new Map(projects.map((p)=>[p.id,p.actor]));
+  const actorTasks=tasks.map((t)=>{
+    const next={...t,actor:t.actor??null,oversight:t.oversight??null,gate:t.gate??null,verification:t.verification??null,turnOverride:t.turnOverride??null,agentActivityAt:t.agentActivityAt??null,agentName:t.agentName??null};
+    const actor=next.actor??projectActorById.get(next.projectId)??null;
+    if(!isAgentOwnedActor(actor)){if(next.oversight!==null)next.oversight=null;if(next.gate!==null)next.gate=null;}
+    if(next.status!=='done'&&next.verification!==null)next.verification=null;
+    if(next.status==='done'&&next.turnOverride!==null)next.turnOverride=null;
+    if(next.agentActivityAt!==null&&Number.isNaN(Date.parse(next.agentActivityAt)))next.agentActivityAt=null;
+    return next;
+  });
+  return {...migrated,tasks:actorTasks,projects,settings:{doneAgeDays,remindersEnabled,actorModel,staleAfterHours}};
 }
 // Slice 5.1 (Goals, contracts §6.1): the delete-goal blocker predicate.
 // Pure — it lists what blocks deleting a goal; it deletes nothing.

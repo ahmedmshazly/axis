@@ -65,6 +65,20 @@ export const StatusSchema = z.enum(['backlog', 'todo', 'progress', 'waiting', 'd
 export const ProjectStatusSchema = z.enum(['planned', 'active', 'on hold', 'completed', 'archived']);
 export const AccentSchema = z.enum(['mint', 'blue', 'violet', 'amber', 'rose', 'slate']);
 
+// Actor model (Actor & autonomy, slice 0): WHO does the work, HOW much
+// freedom it has, WHAT gates it, and WHETHER a completion has been
+// checked. Every field is optional so a pre-feature payload still
+// parses; `normalizeWorkspace` fills the canonical defaults. `null` is a
+// real state, not a placeholder: it means "unset", which inherits the
+// project's contract. Nothing here is ever defaulted to a guess.
+export const ActorSchema = z.enum(['me', 'agent', 'paired', 'outside']);
+export const OversightSchema = z.enum(['watched', 'gated', 'alone']);
+export const GateSchema = z.enum(['money', 'people', 'send', 'account', 'safety']);
+export const CadenceSchema = z.enum(['silent', 'milestone', 'exceptions']);
+export const TurnSchema = z.enum(['me', 'agent', 'outside', 'blocked']);
+export const VerificationSchema = z.enum(['claimed', 'verified']);
+export const ActorModelSchema = z.enum(['off', 'on']);
+
 export const ResourceSchema = z.object({ id, title: short, url: z.string().refine((v) => !!safeUrl(v)) }).strict();
 export const SectionSchema = z.object({ id, name: short }).strict();
 export const ChecklistItemSchema = z.object({ id, title: short, done: z.boolean() }).strict();
@@ -102,6 +116,16 @@ export const TaskSchema = z.object({
   // parse; `normalizeWorkspace` fills the canonical defaults.
   goalId: id.nullable().optional(), milestoneId: id.nullable().optional(),
   goalOptOut: z.boolean().optional(),
+  // Actor & autonomy (slice 0). `actor`/`oversight` inherit from the
+  // project when null; `gate` and `verification` never inherit. `agentName`
+  // is free text trimmed by the UI — no roster, no ids (Q7).
+  actor: ActorSchema.nullable().optional(),
+  oversight: OversightSchema.nullable().optional(),
+  gate: GateSchema.nullable().optional(),
+  verification: VerificationSchema.nullable().optional(),
+  turnOverride: TurnSchema.nullable().optional(),
+  agentActivityAt: z.string().nullable().optional(),
+  agentName: z.string().nullable().optional(),
 }).strict();
 
 export const ProjectSchema = z.object({
@@ -116,11 +140,24 @@ export const ProjectSchema = z.object({
   archivedAt: z.string().nullable().optional(),
   // Goals (Slice 5.1, ADR-G2): the project's single outcome link.
   goalId: id.nullable().optional(),
+  // The project's operating contract (actor & autonomy, slice 0): who
+  // runs this work, how free it is, and when it interrupts. Tasks inherit
+  // the first two when they have none of their own.
+  actor: ActorSchema.nullable().optional(),
+  oversight: OversightSchema.nullable().optional(),
+  cadence: CadenceSchema.nullable().optional(),
+  agentName: z.string().nullable().optional(),
 }).strict();
 
 export const SettingsSchema = z.object({
   doneAgeDays: z.number().int().min(0).max(365).nullable().optional(),
   remindersEnabled: z.boolean().optional(),
+  // Actor & autonomy (slice 0). `actorModel` is the kill switch: 'off'
+  // hides every actor surface and leaves the stored fields inert. It
+  // defaults to 'off' so the feature ships dark. `staleAfterHours` is the
+  // one global staleness threshold (Q3).
+  actorModel: ActorModelSchema.optional(),
+  staleAfterHours: z.number().int().min(1).max(720).optional(),
 }).strict();
 
 export const WorkspaceSchema = z.object({
@@ -254,6 +291,33 @@ export function validateWorkspace(value) {
   // V-15: achievedAt is present exactly when the lifecycle is 'achieved'.
   for (const g of goals) {
     if ((g.achievedAt !== null) !== (g.lifecycle === 'achieved')) throw new Error('Invalid goal');
+  }
+  // Actor & autonomy (slice 0, V-A1–V-A6). The effective actor is the
+  // task's own, else its project's: the same inheritance the UI shows, so
+  // validation and rendering cannot disagree. Rejection here, repair in
+  // `normalizeWorkspace` — the asymmetry this file already documents for
+  // goal links.
+  const projectActorById = new Map(w.projects.map((p) => [p.id, p.actor ?? null]));
+  const isAgentOwned = (a) => a === 'agent' || a === 'paired';
+  for (const p of w.projects) {
+    // V-A5: cadence describes when an agent interrupts you; a project with
+    // no agent (unset or yours) cannot have one.
+    if (p.cadence != null && !isAgentOwned(p.actor ?? null)) throw new Error('Invalid project');
+    if (p.oversight != null && !isAgentOwned(p.actor ?? null)) throw new Error('Invalid project');
+  }
+  for (const t of w.tasks) {
+    const actor = t.actor ?? projectActorById.get(t.projectId) ?? null;
+    // V-A1: oversight is only meaningful for agent-owned work.
+    if (t.oversight != null && !isAgentOwned(actor)) throw new Error('Invalid task');
+    // V-A2: a gate on your own work is meaningless — gates exist to stop
+    // an agent, and nothing stops you from acting.
+    if (t.gate != null && !isAgentOwned(actor)) throw new Error('Invalid task');
+    // V-A3: a completion is only claimed or verified once the task is done.
+    if (t.verification != null && t.status !== 'done') throw new Error('Invalid task');
+    // V-A4: a settled task has no next move to override.
+    if (t.turnOverride != null && t.status === 'done') throw new Error('Invalid task');
+    // V-A6: the agent's last activity is an instant, or nothing.
+    if (t.agentActivityAt != null && Number.isNaN(Date.parse(t.agentActivityAt))) throw new Error('Invalid task');
   }
   const projectIds = new Set(w.projects.map((p) => p.id));
   const sectionsByProject = new Map(w.projects.map((p) => [p.id, new Set(p.sections.map((s) => s.id))]));

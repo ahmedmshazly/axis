@@ -8,10 +8,15 @@
 import type { z } from 'zod';
 import {
   AccentSchema,
+  ActorModelSchema,
+  ActorSchema,
+  CadenceSchema,
   ChecklistItemSchema,
+  GateSchema,
   GoalLifecycleSchema,
   GoalSchema,
   MilestoneSchema,
+  OversightSchema,
   ProjectSchema,
   ProjectStatusSchema,
   RecurrenceSchema,
@@ -20,14 +25,21 @@ import {
   SettingsSchema,
   StatusSchema,
   TaskSchema,
+  TurnSchema,
+  VerificationSchema,
   WorkspacePayloadSchema,
   WorkspaceSchema,
 } from './schema.mjs';
 
 export {
   AccentSchema,
+  ActorModelSchema,
+  ActorSchema,
+  CadenceSchema,
   ChecklistItemSchema,
   GoalLifecycleSchema,
+  GateSchema,
+  OversightSchema,
   GoalSchema,
   MilestoneSchema,
   ProjectSchema,
@@ -38,11 +50,20 @@ export {
   SettingsSchema,
   StatusSchema,
   TaskSchema,
+  TurnSchema,
+  VerificationSchema,
   WorkspacePayloadSchema,
   WorkspaceSchema,
 };
 
 export type Status = z.infer<typeof StatusSchema>;
+export type Actor = z.infer<typeof ActorSchema>;
+export type Oversight = z.infer<typeof OversightSchema>;
+export type Gate = z.infer<typeof GateSchema>;
+export type Cadence = z.infer<typeof CadenceSchema>;
+export type Turn = z.infer<typeof TurnSchema>;
+export type Verification = z.infer<typeof VerificationSchema>;
+export type ActorModel = z.infer<typeof ActorModelSchema>;
 export type ProjectStatus = z.infer<typeof ProjectStatusSchema>;
 export type Accent = z.infer<typeof AccentSchema>;
 export type Priority = boolean | null;

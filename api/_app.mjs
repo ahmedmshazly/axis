@@ -178,16 +178,16 @@ export function createApp(env = process.env) {
   const link = ResourceSchema.extend({id, title: short, url: z.string().max(2048).refine(v => !!safeUrl(v))}).strict();
   const section = z.object({id, name: short}).strict();
   const check = ChecklistItemSchema.extend({id, title: short}).strict();
-  const project = ProjectSchema.extend({id, name: short, description: text, objective: text, notes: text, target: date, sections: z.array(section).max(100), links: z.array(link).max(100), createdAt: time, updatedAt: time, archivedAt: time.nullable().optional(), goalId: id.nullable().optional()}).strict();
+  const project = ProjectSchema.extend({id, name: short, description: text, objective: text, notes: text, target: date, sections: z.array(section).max(100), links: z.array(link).max(100), createdAt: time, updatedAt: time, archivedAt: time.nullable().optional(), goalId: id.nullable().optional(), agentName: z.string().trim().max(200).nullable().optional()}).strict();
   const recurrence = RecurrenceSchema;
-  const task = TaskSchema.extend({id, title: short, description: text, projectId: id.nullable(), sectionId: id.nullable(), due: date, scheduled: date, checklist: z.array(check).max(100), links: z.array(link).max(100), waitingReason: text, recurrence: recurrence.nullable().optional(), createdAt: time, updatedAt: time, completedAt: time.nullable(), archivedAt: time.nullable(), goalId: id.nullable().optional(), milestoneId: id.nullable().optional(), goalOptOut: z.boolean().optional()}).strict();
+  const task = TaskSchema.extend({id, title: short, description: text, projectId: id.nullable(), sectionId: id.nullable(), due: date, scheduled: date, checklist: z.array(check).max(100), links: z.array(link).max(100), waitingReason: text, recurrence: recurrence.nullable().optional(), createdAt: time, updatedAt: time, completedAt: time.nullable(), archivedAt: time.nullable(), goalId: id.nullable().optional(), milestoneId: id.nullable().optional(), goalOptOut: z.boolean().optional(), agentName: z.string().trim().max(200).nullable().optional(), agentActivityAt: time.nullable().optional()}).strict();
   // Slice 5.2: goal and milestone transport — the same limits as the
   // contract (§9.2): goals ≤100, milestones ≤500 per workspace; titles
   // ≤500, text ≤20,000; ids match the id pattern; dates are YYYY-MM-DD
   // or ''; timestamps are ISO instants or null.
   const goal = GoalSchema.extend({id, title: short, reason: text, successCriterion: text, parentId: id.nullable(), targetDate: date, createdAt: time, updatedAt: time, achievedAt: time.nullable(), archivedAt: time.nullable()}).strict();
   const milestone = MilestoneSchema.extend({id, goalId: id, title: short, definitionOfDone: text, targetDate: date, createdAt: time, updatedAt: time, achievedAt: time.nullable()}).strict();
-  const workspace = WorkspaceSchema.extend({settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional()}).strict().optional(), tasks: z.array(task).max(500), projects: z.array(project).max(100), goals: z.array(goal).max(100).optional(), milestones: z.array(milestone).max(500).optional()}).strict();
+  const workspace = WorkspaceSchema.extend({settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional(), actorModel: z.enum(['off', 'on']).optional(), staleAfterHours: z.number().int().min(1).max(720).optional()}).strict().optional(), tasks: z.array(task).max(500), projects: z.array(project).max(100), goals: z.array(goal).max(100).optional(), milestones: z.array(milestone).max(500).optional()}).strict();
   const payload = z.object({workspace, revision: z.number().int().nonnegative()}).strict();
   // Slice 18 (D-41): the delta body. All four entity lists are required
   // (the adapter always sends all four, empty when nothing changed);
@@ -206,7 +206,7 @@ export function createApp(env = process.env) {
     deleteGoalIds: z.array(id).max(100).optional().default([]),
     upsertMilestones: z.array(milestone).max(500).optional().default([]),
     deleteMilestoneIds: z.array(id).max(500).optional().default([]),
-    settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional()}).strict().optional(),
+    settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional(), actorModel: z.enum(['off', 'on']).optional(), staleAfterHours: z.number().int().min(1).max(720).optional()}).strict().optional(),
   }).strict();
   const patchPayload = z.object({baseRevision: z.number().int().nonnegative(), changes, idempotencyKey: z.string().max(128).optional()}).strict();
 

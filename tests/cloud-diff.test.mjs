@@ -66,10 +66,10 @@ test('diff: a removed task is a delete id; a new task is an upsert; a project ed
 
 test('diff: settings ride as one whole object, only when they changed', () => {
   const before = base();
-  const same = diffWorkspaces(before, { ...before, settings: { doneAgeDays: 30, remindersEnabled: false } });
+  const same = diffWorkspaces(before, { ...before, settings: { ...before.settings } });
   assert.equal('settings' in same, false);
-  const changed = diffWorkspaces(before, { ...before, settings: { doneAgeDays: 7, remindersEnabled: true } });
-  assert.deepEqual(changed.settings, { doneAgeDays: 7, remindersEnabled: true });
+  const changed = diffWorkspaces(before, { ...before, settings: { ...before.settings, doneAgeDays: 7, remindersEnabled: true } });
+  assert.deepEqual(changed.settings, { ...before.settings, doneAgeDays: 7, remindersEnabled: true });
   assert.equal(isEmptyDelta(changed), false);
 });
 

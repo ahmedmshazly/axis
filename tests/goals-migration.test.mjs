@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { validateWorkspace } from '../src/schema.mjs';
 import { applyDelta } from '../src/cloud-diff.mjs';
 import {
-  emptyWorkspace, fixtureWorkspace, goal, milestone, normalizeWorkspace,
+  defaultSettings, emptyWorkspace, fixtureWorkspace, goal, milestone, normalizeWorkspace,
   migrateWorkspaceToV2, project, task,
 } from '../src/domain.mjs';
 import { workspaceContentHash } from '../src/doc-migration.mjs';
@@ -15,7 +15,7 @@ import { workspaceContentHash } from '../src/doc-migration.mjs';
 const DAY = '2026-12-11T10:00:00.000Z';
 const g = (id, input = {}) => goal({ id, title: `Goal ${id}`, order: 1024, createdAt: DAY, updatedAt: DAY, ...input });
 const m = (id, goalId, input = {}) => milestone({ id, goalId, title: `Milestone ${id}`, order: 1024, createdAt: DAY, updatedAt: DAY, ...input });
-const ws = (input = {}) => ({ schemaVersion: 2, settings: { doneAgeDays: 30, remindersEnabled: false }, tasks: [], projects: [], goals: [], milestones: [], ...input });
+const ws = (input = {}) => ({ schemaVersion: 2, settings: defaultSettings(), tasks: [], projects: [], goals: [], milestones: [], ...input });
 
 test('G01: old v1 workspace opens intact — board content byte-identical apart from added fields', () => {
   const v1 = fixtureWorkspace();

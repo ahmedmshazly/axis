@@ -60,7 +60,7 @@ test('done-age policy is a no-op for never, missing dates and already archived',
   assert.equal(out,w2);
 });
 test('settings default to 30 days and reminders off, and normalize repairs missing or bad settings',()=>{
-  assert.deepEqual(defaultSettings(),{doneAgeDays:30,remindersEnabled:false});
+  assert.deepEqual(defaultSettings(),{doneAgeDays:30,remindersEnabled:false,actorModel:'off',staleAfterHours:72});
   assert.equal(normalizeWorkspace({schemaVersion:1,projects:[],tasks:[]}).settings.doneAgeDays,30);
   assert.equal(normalizeWorkspace({schemaVersion:1,projects:[],tasks:[]}).settings.remindersEnabled,false);
   assert.equal(normalizeWorkspace({schemaVersion:1,settings:{doneAgeDays:7,remindersEnabled:true},projects:[],tasks:[]}).settings.remindersEnabled,true);
