@@ -21,5 +21,5 @@ No forecasts, no streaks, no suggestions about what your goals should be. Goals 
 
 ## Actions
 
-- Try goals in the demo → `/demo`
+- Start free → app sign-up (`APP_URL`)
 - See the plans → `/pricing`
