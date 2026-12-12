@@ -46,6 +46,7 @@ import {
   verifyBeforeUpdateEmail,
 } from 'firebase/auth';
 import type { User } from 'firebase/auth';
+import { normalizeWorkspace } from './domain.mjs';
 import type { AxisProps } from './state/axis.js';
 import type { AccountApi, AccountSession, AdminApi, GoalRepairEntry, Workspace } from './schema.js';
 import { authMessage } from './auth-messages.mjs';
@@ -976,6 +977,19 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // trial + usage fields; an older server omits them and the provider
       // defaults (free plan, locally computed usage) apply instead.
       const { workspace, revision, firstRunSeen, plan, trialEndsAt, usage } = await request(user);
+      // Normalise ONCE, and use the same object as the adapter's baseline
+      // and as the provider's initial state. The provider normalises what
+      // it is given (`normalizeWorkspace`), which fills the v1-era task
+      // fields (goalId/milestoneId/goalOptOut) and settles link
+      // normalisations. If the adapter kept the RAW server doc as
+      // `lastSynced`, every such task compared canonically different from
+      // the provider's copy, so EVERY save carried every one of them as an
+      // upsert. Harmless in one tab (same values), silently destructive
+      // with two: a tab holding an older copy re-sent the stale task on
+      // its next save and reverted the edit the other tab had already
+      // landed, with no banner and nothing to see. Regression:
+      // tests/e2e/auth.spec.js "two tabs on one board".
+      const normalized = normalizeWorkspace(workspace);
       if (g !== generation) return;
       // Phase 5 (D-84): the account operations the portal needs, bound to
       // this signed-in user. The fetch calls go through account-api.mjs;
@@ -1027,7 +1041,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // coalescing adapter — not a raw PUT per commit. It owns the
       // first-run-seen POST after the first save lands, and the panel
       // dismiss (via the App prop) marks seen the same way.
-      const adapter = createCloudSaveAdapter(user, revision, workspace, firstRunSeen === true);
+      const adapter = createCloudSaveAdapter(user, revision, normalized, firstRunSeen === true);
       // The launch-path boundary (defect 2) is wired here too, not only in
       // local mode: without it a render throw in cloud mode unmounts the
       // whole tree blank. The recovery screen itself is proven by
@@ -1037,7 +1051,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         <AppError>
           <App
             key={user.uid}
-          initial={workspace}
+          initial={normalized}
           revision={revision}
           remote={{ save: (ws, rev) => adapter.save(ws, rev), onSynced: (cb) => adapter.onSynced(cb) }}
           firstRunSeen={firstRunSeen === true}
