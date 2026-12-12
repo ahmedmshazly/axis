@@ -75,6 +75,7 @@ export function Sidebar() {
         <NavItem to="/inbox" icon="inbox" label="Inbox" count={inboxCount} />
         <NavItem to="/projects" icon="folder" label="Projects" />
         {showActor ? <NavItem to="/decisions" icon="inbox" label="Decisions" count={decisionCount} /> : null}
+        {showActor ? <NavItem to="/tower" icon="grid" label="Control Tower" /> : null}
         <NavItem to="/focus" icon="target" label="Focus" />
         {/* Slice 5.3 (Goals, UX §3.1): one NavItem after Focus, no second
             nav tree, no count badge, no Goals sub-list. */}
