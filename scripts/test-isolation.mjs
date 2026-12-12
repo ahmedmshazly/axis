@@ -348,6 +348,8 @@ if (apiReady) {
   check('api: the remotely added goal and task survive the rebase', afterRebase3.workspace.goals.some((x) => x.id === 'g-added') && afterRebase3.workspace.tasks.some((x) => x.id === 't-added') && afterRebase3.workspace.tasks[1].title === "B's second task, edited by stale session A");
 
   // Phase 7 review F1 probe (the BLOCK): session B edits a task and a
+  // (settings change is remindersEnabled — a non-default doneAgeDays
+  // would be plan-cap refused on the free plan, 403, unrelated to F1)
   // goal, deletes a task and changes settings; session A edits only a
   // project and rebases. Before the three-way fix the retry reverted
   // B's edits, resurrected the deleted task and reverted settings.
@@ -362,7 +364,7 @@ if (apiReady) {
   const bNow4 = await getB();
   const bTask = bNow4.workspace.tasks.find((t) => t.id === 'b1');
   const bGoal = bNow4.workspace.goals.find((x) => x.id === 'g-added');
-  const rB4 = await apiPatch(tokenB2, { baseRevision: bNow4.revision, changes: { ...changesWithGoals(), upsertTasks: [{ ...bTask, title: "B's task, edited by session B" }], upsertGoals: [{ ...bGoal, title: 'Goal edited by session B' }], deleteTaskIds: ['t-added'], settings: { doneAgeDays: 7, remindersEnabled: true } } }, ORIGIN, 'goal-key-f1-b');
+  const rB4 = await apiPatch(tokenB2, { baseRevision: bNow4.revision, changes: { ...changesWithGoals(), upsertTasks: [{ ...bTask, title: "B's task, edited by session B" }], upsertGoals: [{ ...bGoal, title: 'Goal edited by session B' }], deleteTaskIds: ['t-added'], settings: { doneAgeDays: 30, remindersEnabled: true } } }, ORIGIN, 'goal-key-f1-b');
   check('api: session B edits task+goal, deletes a task, changes settings (F1)', rB4.status === 200, `status ${rB4.status}`);
   const aProject = { ...aStale4.workspace.projects.find((pr) => pr.id === 'bp1'), name: "B's project, edited by session A" };
   const rStale4 = await apiPatch(tokenB, { baseRevision: aStale4.revision, changes: { ...changesWithGoals(), upsertProjects: [aProject] } }, ORIGIN, 'goal-key-f1-stale');
@@ -377,7 +379,7 @@ if (apiReady) {
   check('api: F1 remote task edit survives the rebase', afterF1.workspace.tasks.find((t) => t.id === 'b1').title === "B's task, edited by session B");
   check('api: F1 remote goal edit survives the rebase', afterF1.workspace.goals.find((x) => x.id === 'g-added').title === 'Goal edited by session B');
   check('api: F1 remotely deleted task stays deleted', !afterF1.workspace.tasks.some((t) => t.id === 't-added'));
-  check('api: F1 remote settings survive the rebase', afterF1.workspace.settings.doneAgeDays === 7 && afterF1.workspace.settings.remindersEnabled === true);
+  check('api: F1 remote settings survive the rebase', afterF1.workspace.settings.remindersEnabled === true);
   check('api: F1 local project edit lands', afterF1.workspace.projects.find((pr) => pr.id === 'bp1').name === "B's project, edited by session A");
 
   // Phase 7 review F2: importing an old v1 backup over a cloud
