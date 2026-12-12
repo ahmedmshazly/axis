@@ -11,7 +11,7 @@
 // the Slice 1 `namedItem` fix), resources, pin, footer actions. No
 // onboarding content (Slice 17).
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { STATUSES, addChecklistItem, quadrant, stamp, validateRecurrenceEnd } from '../../domain.mjs';
+import { STATUSES, addChecklistItem, quadrant, stamp, taskGoalChoice, validateRecurrenceEnd } from '../../domain.mjs';
 import type { Recurrence, Status } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
@@ -60,6 +60,64 @@ export function TaskDrawer() {
   const endsErrorShown = endsError || storedEndsError;
   const p = data.projects.find((x) => x.id === t.projectId);
   const patch = (v: Partial<typeof t>, m?: string) => patchTask(t.id, v, m);
+
+  // Slice 5.5 — Goal field (UX §5.5 Direction B, contracts §4). The
+  // effective goal is derived inline here, NOT imported from the lazy
+  // Goals chunk: this drawer is in the entry bundle, and importing
+  // `resolveTaskGoal` (goals-progress.mjs) would pull the progress module
+  // into first paint. The derivation is the contracts §4.1 rule in six
+  // lines — direct link wins, else the project's goal is inherited live,
+  // else none; the opt-out wins over everything — and `taskGoalChoice`
+  // (domain.mjs, shared with the lazy picker) owns the patch. A dangling
+  // direct link (goal deleted elsewhere / bad import) shows
+  // "Goal unavailable" + a Remove link action, never a blank row or a
+  // crash (UX §5.5, state matrix).
+  const goalsById = new Map((data.goals || []).map((g) => [g.id, g]));
+  const activeGoals = (data.goals || []).filter((g) => g.archivedAt == null);
+  const directGoal = t.goalId != null ? goalsById.get(t.goalId) ?? null : null;
+  const dangling = t.goalId != null && directGoal == null;
+  const projectGoal = p?.goalId != null ? goalsById.get(p.goalId) ?? null : null;
+  const inheritedGoal = !t.goalId && !t.goalOptOut && projectGoal ? projectGoal : null;
+  const goalValue = t.goalOptOut ? 'none' : t.goalId ?? (inheritedGoal ? 'inherit' : 'none');
+  const goalFieldOptions: [string, string][] = [];
+  if (dangling && t.goalId != null) goalFieldOptions.push([t.goalId, 'Goal unavailable']);
+  // A directly-linked ARCHIVED goal is not offered as a target, but it
+  // is the task's current value: it stays in the options, labelled, so
+  // the trigger never renders blank and the user can move away from it.
+  if (directGoal && directGoal.archivedAt != null) goalFieldOptions.push([directGoal.id, `${directGoal.title} (archived)`]);
+  const noneLabel = t.goalOptOut ? 'No goal (overrides project goal)' : p?.goalId ? 'No goal — not even the project’s' : 'No goal';
+  goalFieldOptions.push(['none', noneLabel]);
+  if (projectGoal && p) goalFieldOptions.push(['inherit', `From project: ${p.name}`]);
+  for (const g of activeGoals.filter((x) => x.parentId == null).sort((a, b) => a.order - b.order)) {
+    goalFieldOptions.push([g.id, g.title]);
+    for (const s of activeGoals.filter((x) => x.parentId === g.id).sort((a, b) => a.order - b.order)) {
+      goalFieldOptions.push([s.id, `— ${s.title}`]);
+    }
+  }
+  const servesText = directGoal
+    ? `Serves: ${directGoal.title}`
+    : inheritedGoal
+      ? `Serves: ${inheritedGoal.title} (from project ${p?.name ?? ''})`
+      : 'No goal — this task stands alone.';
+  const onGoalChange = (v: string) => {
+    if (dangling && v === t.goalId) return;
+    if (!dangling && v === goalValue) return;
+    const prevTitle = directGoal?.title ?? inheritedGoal?.title ?? null;
+    if (v === 'inherit') {
+      patch(taskGoalChoice(t, p ?? null, { type: 'inherit' }), prevTitle ? `Task now follows the project goal (was ${prevTitle})` : 'Task follows the project goal');
+    } else if (v === 'none') {
+      const c = taskGoalChoice(t, p ?? null, { type: 'none' });
+      patch(c, c.goalOptOut ? 'Task will not follow the project’s goal' : 'Task unlinked from goal');
+    } else {
+      const g = goalsById.get(v);
+      if (!g) return;
+      patch(
+        taskGoalChoice(t, p ?? null, { type: 'goal', goalId: v }),
+        prevTitle && prevTitle !== g.title ? `Task linked to ${g.title} (was ${prevTitle})` : `Task linked to ${g.title}`,
+      );
+    }
+  };
+  const removeDanglingGoal = () => patch({ goalId: null, milestoneId: null }, 'Link removed');
 
   return (
     <Drawer title="TASK DETAILS" inert={!!modal} onClose={closeDetail}>
@@ -123,6 +181,19 @@ export function TaskDrawer() {
               />
             </Field>
           ) : null}
+          <Field label="Goal">
+            <Select value={dangling ? t.goalId ?? 'none' : goalValue} onChange={onGoalChange} options={goalFieldOptions} />
+          </Field>
+          {dangling ? (
+            <div className="drawer-goal-serves">
+              <span>Goal unavailable — this link points to a goal that no longer exists.</span>{' '}
+              <button type="button" className="text-button" onClick={removeDanglingGoal}>
+                Remove link
+              </button>
+            </div>
+          ) : (
+            <p className="drawer-goal-serves">{servesText}</p>
+          )}
           <Field label="Importance">
             <Select value={boolVal(t.important)} onChange={(v) => patch({ important: parseBool(v) })} options={boolOpts} />
           </Field>

@@ -2,8 +2,8 @@
 // hand-built `Tabs` (D-34 — roving tabindex, Arrow/Home/End), section rows,
 // context sidebar. The tab is local state and resets when the project id
 // changes (the class's `nav()` reset it on every navigation).
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { PROJECT_STATES, STATUSES, progress, quadrant, safeUrl, today } from '../../domain.mjs';
 import type { Project, Resource, Section, Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
@@ -12,6 +12,11 @@ import { Button, Field, Select, Tabs } from '../../components/ui/index.js';
 import { ProjectMenu, TaskMenu } from '../../components/Menus.js';
 import { EmptyState, LinkRow } from '../../components/rows.js';
 import { dateLabel, labelQ, pretty } from '../../components/format.js';
+
+// Slice 5.5 — the goal picker is lazy: this page is in the entry bundle
+// and the picker (plus the Goals chunk behind it) must not enter the
+// board's first paint. It loads only when "Link a goal" is opened.
+const LinkWorkPicker = lazy(() => import('../goals/LinkWorkPicker.js').then((m) => ({ default: m.LinkWorkPicker })));
 
 // Light-theme pass: the row used to print the project's own name as its
 // subtitle on the project's own page, which told the reader nothing and
@@ -73,6 +78,7 @@ export function ProjectPage() {
   const { id } = useParams();
   const { data, navigateTo, openModal, openCapture, patchProject, moveSection } = useAxis();
   const [tab, setTab] = useState('work');
+  const [goalPicker, setGoalPicker] = useState(false);
   useEffect(() => setTab('work'), [id]);
 
   const p = data.projects.find((x) => x.id === id);
@@ -80,6 +86,11 @@ export function ProjectPage() {
 
   const ts = data.tasks.filter((t) => t.projectId === p.id && !t.archivedAt);
   const pr = progress(ts, p.id);
+  // Slice 5.5 — the project's goal (UX §5.5 Direction B). A link to a
+  // goal that no longer exists (import/sync) shows "Goal unavailable"
+  // + a Remove link action — never a blank row, never a crash.
+  const projectGoal = p.goalId != null ? (data.goals || []).find((g) => g.id === p.goalId) ?? null : null;
+  const projectGoalDangling = p.goalId != null && projectGoal == null;
 
   const rows = (section: Section | null, sectionIndex = 0) => {
     const items = ts.filter((t) => t.sectionId === (section?.id || null));
@@ -247,6 +258,29 @@ export function ProjectPage() {
           </Field>
           <p className="eyebrow">OBJECTIVE</p>
           <p className="context-text">{p.objective || 'No objective set.'}</p>
+          <p className="eyebrow">GOAL</p>
+          {projectGoalDangling ? (
+            <p className="context-text muted">
+              Goal unavailable — this link points to a goal that no longer exists.{' '}
+              <button type="button" className="text-button" onClick={() => patchProject(p.id, { goalId: null }, 'Link removed')}>
+                Remove link
+              </button>
+            </p>
+          ) : projectGoal ? (
+            <p className="context-text">
+              <Link to={`/goals/${projectGoal.id}`}>{projectGoal.title}</Link>
+            </p>
+          ) : (
+            <p className="context-text">No goal set.</p>
+          )}
+          <Button className="text-button" onClick={() => setGoalPicker(true)}>
+            Link a goal
+          </Button>
+          {goalPicker ? (
+            <Suspense fallback={null}>
+              <LinkWorkPicker mode="goal" targetKind="project" targetId={p.id} onClose={() => setGoalPicker(false)} />
+            </Suspense>
+          ) : null}
           <p className="eyebrow">TARGET DATE</p>
           <p className="context-text">{p.target || 'Not scheduled'}</p>
           <div className="section-line">

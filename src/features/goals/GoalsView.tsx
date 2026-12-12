@@ -10,18 +10,28 @@
 // inference anywhere on these screens.
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { stamp } from '../../domain.mjs';
 import { allGoalProgress, targetState } from '../../goals-progress.mjs';
 import { useAxis } from '../../state/axis.js';
-import { Button, Dialog, DropdownMenu } from '../../components/ui/index.js';
+import { Button, Dialog, DropdownMenu, Select } from '../../components/ui/index.js';
 import { Icon } from '../../components/icons.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { dateLabel, pluralize, pretty } from '../../components/format.js';
-import type { Goal } from '../../schema.js';
+import type { Goal, Project, Task } from '../../schema.js';
 import {
   archiveGoal, archivedGoals, deleteGoalSummary, goalCardLines,
   restoreGoal, setGoalLifecycle, sortGoalsForOverview, subgoalCount,
 } from './goals-shell.mjs';
 import { GoalFormModal } from './GoalFormModal.js';
+import { deleteSubgoalWorkspace } from './goals-detail.mjs';
+import {
+  goalOptions,
+  linkTaskToGoalWorkspace,
+  promoteSubgoalWorkspace,
+  setProjectGoalWorkspace,
+  unlinkProjectWorkspace,
+  unlinkTaskWorkspace,
+} from './goals-linking.mjs';
 import '../../styles/goals.css';
 
 type GoalProgress = {
@@ -140,9 +150,12 @@ function GoalCard({ goal, progress, lines, subgoals, onEdit, onLifecycle, onArch
 // consequence with live numbers, Danger primary, Cancel; "Archive instead"
 // as the secondary action). A goal that still has subgoals or linked work
 // is blocked: the Delete button stays disabled and the dialog names what
-// blocks it — inline unlink/reassign handling is the linking slice (5.5);
-// until then, archiving is the way to shelve it. The shared Dialog owns
-// the focus trap, Esc, outside-dismiss and focus restore.
+// blocks it — and, since 5.5 (contracts §6.1, D-5.5-2), the handling is
+// inline here, so deletion is actually reachable: each subgoal can be
+// moved to top level or deleted, each project/task unlinked or reassigned
+// to another goal. The dialog recomputes after every inline action; only
+// when all three lists are empty does Delete enable. The shared Dialog
+// owns the focus trap, Esc, outside-dismiss and focus restore.
 //
 // Slice 5.4: `onDeleted` fires after a confirmed delete so the detail
 // page can navigate back to the overview (the goal no longer exists).
@@ -162,6 +175,78 @@ export function DeleteGoalConfirm({ goal, onClose, onDeleted }: {
     const linked = summary.tasks.direct.length + summary.tasks.inherited.length;
     if (linked) counts.push(`${linked} ${pluralize(linked, 'task')} linked`);
   }
+  // Work linked to this goal's subgoals is not in the summary's task
+  // lists, but it blocks deleting those subgoals inline — so it is
+  // listed here too, labelled with the subgoal, with the same Unlink /
+  // Reassign handling. A subgoal's inline Delete stays disabled until
+  // its own work is handled.
+  const subgoalIds = new Set((summary?.subgoals || []).map((g: Goal) => g.id));
+  const viaSubgoalTasks = (data.tasks || []).filter((t) => t.goalId != null && subgoalIds.has(t.goalId));
+  const viaSubgoalProjects = (data.projects || []).filter((p) => p.goalId != null && subgoalIds.has(p.goalId));
+  const subgoalTitle = (id: string) => (data.goals || []).find((g) => g.id === id)?.title ?? 'subgoal';
+  // Reassign targets: active goals except this goal and its subgoals —
+  // reassigning work onto a goal that is itself about to be deleted
+  // would be incoherent, so those are never offered.
+  const reassignOptions = goalOptions(data)
+    .filter((o) => o.value !== goal.id && !subgoalIds.has(o.value))
+    .map((o) => [o.value, o.label] as readonly [string, string]);
+  const unlinkTask = (t: Task) => {
+    commit(() => unlinkTaskWorkspace(data, t.id).workspace, 'Link removed', true);
+  };
+  // An inherited task has no direct link to clear: unlinking it alone is
+  // the explicit opt-out (contracts §6, ADR-G3) — it stops serving this
+  // goal without touching its project or the project's other tasks.
+  // (Unlinking the project instead unblocks all its inherited tasks at
+  // once; both actions are offered in this dialog.)
+  const unlinkInheritedTask = (t: Task) => {
+    commit(
+      (w) => ({
+        ...w,
+        tasks: w.tasks.map((x) => (x.id === t.id ? { ...x, goalId: null, milestoneId: null, goalOptOut: true, updatedAt: stamp() } : x)),
+      }),
+      'Link removed',
+      true,
+    );
+  };
+  const unlinkProject = (p: Project) => {
+    commit(() => unlinkProjectWorkspace(data, p.id).workspace, 'Link removed', true);
+  };
+  const reassignTask = (t: Task, goalId: string) => {
+    let result;
+    try {
+      result = linkTaskToGoalWorkspace(data, t.id, goalId);
+    } catch {
+      return;
+    }
+    if (!result.changed) return;
+    const next = result.workspace;
+    const was = result.previousGoalId != null ? (data.goals || []).find((g) => g.id === result.previousGoalId)?.title : null;
+    const target = (data.goals || []).find((g) => g.id === goalId)?.title ?? 'goal';
+    const message = was && was !== target ? `Task linked to ${target} (was ${was})` : `Task linked to ${target}`;
+    commit(() => next, message, true);
+  };
+  const reassignProject = (p: Project, goalId: string) => {
+    let result;
+    try {
+      result = setProjectGoalWorkspace(data, p.id, goalId);
+    } catch {
+      return;
+    }
+    if (!result.changed) return;
+    const next = result.workspace;
+    const was = result.previousGoalId != null ? (data.goals || []).find((g) => g.id === result.previousGoalId)?.title : null;
+    const target = (data.goals || []).find((g) => g.id === goalId)?.title ?? 'goal';
+    const message = was && was !== target ? `Project linked to ${target} (was ${was})` : `Project linked to ${target}`;
+    commit(() => next, message, true);
+  };
+  const promoteSubgoal = (s: Goal) => {
+    commit(() => promoteSubgoalWorkspace(data, s.id), 'Subgoal moved to top level', true);
+  };
+  const deleteSubgoal = (s: Goal) => {
+    commit(() => deleteSubgoalWorkspace(data, s.id).workspace, 'Subgoal deleted', true);
+  };
+  const subgoalWorkCount = (s: Goal) =>
+    (data.tasks || []).filter((t) => t.goalId === s.id).length + (data.projects || []).filter((p) => p.goalId === s.id).length;
   const doDelete = () => {
     // Milestones belong to the goal and go with it (contracts §6.1);
     // tasks and projects never do — a blocked goal cannot reach here.
@@ -191,10 +276,119 @@ export function DeleteGoalConfirm({ goal, onClose, onDeleted }: {
     <Dialog title={`Delete '${goal.title}'?`} alert initialFocus="cancel" describedBy="delete-goal-desc" onClose={onClose}>
       <div id="delete-goal-desc">
         {blocked ? (
-          <p className="muted">
-            This goal still has {counts.join(', ')}. Unlink the work and move the subgoals first — deleting a goal never deletes a task or a
-            project. Until then, archiving keeps it out of the way without losing anything.
-          </p>
+          <>
+            <p className="muted">
+              This goal still has {counts.join(', ')}. Handle each item below — deleting a goal never deletes a task or a project. Until
+              then, archiving keeps it out of the way without losing anything.
+            </p>
+            {summary && summary.subgoals.length ? (
+              <>
+                <p className="eyebrow">SUBGOALS</p>
+                <ul className="goal-delete-blockers">
+                  {summary.subgoals.map((s: Goal) => {
+                    const n = subgoalWorkCount(s);
+                    return (
+                      <li key={s.id}>
+                        <span dir="auto">{s.title}{n ? ` — ${n} ${pluralize(n, 'item')} linked` : ''}</span>
+                        <span className="goal-delete-blocker-actions">
+                          <Button className="text-button" onClick={() => promoteSubgoal(s)}>
+                            Move to top level
+                          </Button>
+                          <Button
+                            className="text-button"
+                            disabled={n > 0}
+                            title={n > 0 ? 'Unlink its work first' : undefined}
+                            onClick={() => deleteSubgoal(s)}
+                          >
+                            Delete
+                          </Button>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            ) : null}
+            {summary && (summary.projects.length + viaSubgoalProjects.length > 0) ? (
+              <>
+                <p className="eyebrow">PROJECTS</p>
+                <ul className="goal-delete-blockers">
+                  {summary.projects.map((p: Project) => (
+                    <li key={p.id}>
+                      <span dir="auto">{p.name}</span>
+                      <span className="goal-delete-blocker-actions">
+                        <Button className="text-button" onClick={() => unlinkProject(p)}>
+                          Unlink
+                        </Button>
+                        {reassignOptions.length ? (
+                          <Select value="" placeholder="Reassign to…" aria-label={`Reassign ${p.name} to`} options={reassignOptions} onChange={(v) => reassignProject(p, v)} />
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                  {viaSubgoalProjects.map((p) => (
+                    <li key={`via-project-${p.id}`}>
+                      <span dir="auto">{p.name} (via subgoal {subgoalTitle(p.goalId ?? '')})</span>
+                      <span className="goal-delete-blocker-actions">
+                        <Button className="text-button" onClick={() => unlinkProject(p)}>
+                          Unlink
+                        </Button>
+                        {reassignOptions.length ? (
+                          <Select value="" placeholder="Reassign to…" aria-label={`Reassign ${p.name} to`} options={reassignOptions} onChange={(v) => reassignProject(p, v)} />
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {summary && (summary.tasks.direct.length + summary.tasks.inherited.length + viaSubgoalTasks.length > 0) ? (
+              <>
+                <p className="eyebrow">TASKS</p>
+                <ul className="goal-delete-blockers">
+                  {summary.tasks.direct.map((t) => (
+                    <li key={`direct-${t.id}`}>
+                      <span dir="auto">{t.title}</span>
+                      <span className="goal-delete-blocker-actions">
+                        <Button className="text-button" onClick={() => unlinkTask(t)}>
+                          Unlink
+                        </Button>
+                        {reassignOptions.length ? (
+                          <Select value="" placeholder="Reassign to…" aria-label={`Reassign ${t.title} to`} options={reassignOptions} onChange={(v) => reassignTask(t, v)} />
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                  {summary.tasks.inherited.map((t) => (
+                    <li key={`inherited-${t.id}`}>
+                      <span dir="auto">{t.title} (from project)</span>
+                      <span className="goal-delete-blocker-actions">
+                        <Button className="text-button" onClick={() => unlinkInheritedTask(t)}>
+                          Unlink
+                        </Button>
+                        {reassignOptions.length ? (
+                          <Select value="" placeholder="Reassign to…" aria-label={`Reassign ${t.title} to`} options={reassignOptions} onChange={(v) => reassignTask(t, v)} />
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                  {viaSubgoalTasks.map((t) => (
+                    <li key={`via-${t.id}`}>
+                      <span dir="auto">{t.title} (via subgoal {subgoalTitle(t.goalId ?? '')})</span>
+                      <span className="goal-delete-blocker-actions">
+                        <Button className="text-button" onClick={() => unlinkTask(t)}>
+                          Unlink
+                        </Button>
+                        {reassignOptions.length ? (
+                          <Select value="" placeholder="Reassign to…" aria-label={`Reassign ${t.title} to`} options={reassignOptions} onChange={(v) => reassignTask(t, v)} />
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </>
         ) : (
           <p className="muted">
             {summary && summary.milestones.length

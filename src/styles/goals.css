@@ -408,6 +408,106 @@
   margin: 0;
 }
 
+/* Link work picker (§5.5): 440 px modal (the shared .modal width),
+   search + aria-live count, grouped radio lists, consequence lines.
+   Rows are labels around native radios — keyboard accessible, and the
+   whole row is the target. */
+.goal-picker-count {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+
+.goal-picker-filter {
+  margin: 12px 0 4px;
+}
+
+.goal-picker-group {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+}
+
+.goal-picker-group legend {
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.goal-picker-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.goal-picker-row:hover {
+  background: var(--hover, transparent);
+}
+
+.goal-picker-row input[type='radio'] {
+  flex: none;
+  width: auto;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.goal-picker-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.goal-picker-row-text small {
+  font-size: 12px;
+}
+
+.goal-picker-consequence {
+  font-size: 12px;
+  margin: 12px 0 0;
+}
+
+.goal-picker-current {
+  font-size: 12px;
+  margin: 0 0 4px;
+}
+
+/* Delete-dialog blocker rows (§5.9 + §6.1): name on the left, the
+   handling actions on the right. */
+.goal-delete-blockers {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.goal-delete-blockers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.goal-delete-blocker-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.goal-delete-blocker-actions .ui-select-trigger {
+  max-width: 150px;
+}
+
 /* Narrow widths (§7.1): hero padding 22px → 16px; milestone rows put
    the complete-button + title on the first line and ↑/↓ + ⋯ on the
    second; inline forms stack (DatePicker full width via the grid). */
@@ -427,5 +527,15 @@
 
   .goal-subgoal-milestones {
     margin-left: 12px;
+  }
+
+  /* Picker + blocker rows: 44 px targets at narrow widths. */
+  .goal-picker-row {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .goal-delete-blockers li {
+    min-height: 44px;
   }
 }
