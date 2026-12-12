@@ -266,12 +266,17 @@ test('applyDelta: a v1 delta (no goal lists at all) leaves a v2 workspace untouc
 // A rebase diff is diffWorkspaces(fresh, pending): without the merge, an
 // entity added by another session after our last sync (in fresh, in
 // neither pending nor the old base) is emitted as a delete and the retry
-// silently deletes the other session's new work.
+// silently deletes the other session's new work. Every fixture below is
+// derived from ONE base() snapshot (structuredClone) — the domain
+// factories stamp `now`, so calling base() twice can differ by a
+// millisecond and fake a change.
+
+const mergeBase = () => ({ ...base(), goals: [g('g1')] });
 
 test('merge: a goal added by another session is folded in, never deleted by the rebased diff', () => {
-  const lastSynced = { ...base(), goals: [g('g1')] };
-  const fresh = { ...base(), goals: [g('g1'), g('g2', { title: 'Remote goal' })] };
-  const pending = { ...base(), goals: [{ ...g('g1'), title: 'Goal g1, edited locally' }] };
+  const lastSynced = mergeBase();
+  const fresh = { ...structuredClone(lastSynced), goals: [g('g1'), g('g2', { title: 'Remote goal' })] };
+  const pending = { ...structuredClone(lastSynced), goals: [{ ...g('g1'), title: 'Goal g1, edited locally' }] };
   const merged = mergeRemoteAdditions(pending, fresh, lastSynced);
   assert.equal(merged.goals.find((x) => x.id === 'g2').title, 'Remote goal');
   assert.equal(merged.goals.find((x) => x.id === 'g1').title, 'Goal g1, edited locally');
@@ -281,11 +286,14 @@ test('merge: a goal added by another session is folded in, never deleted by the 
 });
 
 test('merge: a task, project and milestone added elsewhere all survive the rebased diff', () => {
-  const t3 = task({ id: 't3', title: 'Remote task', order: 3072 });
-  const p2 = project({ id: 'p2', name: 'Remote project' });
-  const lastSynced = { ...base(), goals: [g('g1')] };
-  const fresh = { ...base(), goals: [g('g1')], tasks: [...base().tasks, t3], projects: [...base().projects, p2], milestones: [m('m9', 'g1', { title: 'Remote milestone' })] };
-  const pending = { ...base(), goals: [g('g1')] };
+  const lastSynced = mergeBase();
+  const fresh = {
+    ...structuredClone(lastSynced),
+    tasks: [...structuredClone(lastSynced.tasks), task({ id: 't3', title: 'Remote task', order: 3072 })],
+    projects: [...structuredClone(lastSynced.projects), project({ id: 'p2', name: 'Remote project' })],
+    milestones: [m('m9', 'g1', { title: 'Remote milestone' })],
+  };
+  const pending = structuredClone(lastSynced);
   const merged = mergeRemoteAdditions(pending, fresh, lastSynced);
   const rebased = diffWorkspaces(fresh, merged);
   assert.deepEqual(rebased.deleteTaskIds, []);
@@ -295,27 +303,27 @@ test('merge: a task, project and milestone added elsewhere all survive the rebas
 });
 
 test('merge: a goal deleted locally is still deleted — it was in the old base', () => {
-  const lastSynced = { ...base(), goals: [g('g1'), g('g2')] };
-  const fresh = { ...base(), goals: [g('g1'), g('g2')] };
-  const pending = { ...base(), goals: [g('g1')] };
+  const lastSynced = { ...mergeBase(), goals: [g('g1'), g('g2')] };
+  const fresh = structuredClone(lastSynced);
+  const pending = { ...structuredClone(lastSynced), goals: [g('g1')] };
   const merged = mergeRemoteAdditions(pending, fresh, lastSynced);
   const rebased = diffWorkspaces(fresh, merged);
   assert.deepEqual(rebased.deleteGoalIds, ['g2']);
 });
 
 test('merge: a local edit keeps the local version, never the fresh copy', () => {
-  const lastSynced = { ...base(), goals: [g('g1')] };
-  const fresh = { ...base(), goals: [{ ...g('g1'), title: 'Goal g1, edited elsewhere' }] };
-  const pending = { ...base(), goals: [{ ...g('g1'), title: 'Goal g1, edited locally' }] };
+  const lastSynced = mergeBase();
+  const fresh = { ...structuredClone(lastSynced), goals: [{ ...g('g1'), title: 'Goal g1, edited elsewhere' }] };
+  const pending = { ...structuredClone(lastSynced), goals: [{ ...g('g1'), title: 'Goal g1, edited locally' }] };
   const merged = mergeRemoteAdditions(pending, fresh, lastSynced);
   assert.equal(merged.goals.find((x) => x.id === 'g1').title, 'Goal g1, edited locally');
   assert.deepEqual(diffWorkspaces(fresh, merged).upsertGoals.map((x) => x.id), ['g1']);
 });
 
 test('merge: with no remote additions the workspace is unchanged and no input is mutated', () => {
-  const lastSynced = { ...base(), goals: [g('g1')] };
+  const lastSynced = mergeBase();
   const fresh = structuredClone(lastSynced);
-  const pending = { ...base(), goals: [{ ...g('g1'), title: 'Goal g1, edited locally' }] };
+  const pending = { ...structuredClone(lastSynced), goals: [{ ...g('g1'), title: 'Goal g1, edited locally' }] };
   const before = canonical({ lastSynced, fresh, pending });
   const merged = mergeRemoteAdditions(pending, fresh, lastSynced);
   assert.equal(canonical({ lastSynced, fresh, pending }), before);
@@ -324,8 +332,8 @@ test('merge: with no remote additions the workspace is unchanged and no input is
 });
 
 test('merge: without the merge, the hazard is real — the raw diff deletes the remote goal (negative control)', () => {
-  const lastSynced = { ...base(), goals: [g('g1')] };
-  const fresh = { ...base(), goals: [g('g1'), g('g2', { title: 'Remote goal' })] };
-  const pending = { ...base(), goals: [{ ...g('g1'), title: 'Goal g1, edited locally' }] };
+  const lastSynced = mergeBase();
+  const fresh = { ...structuredClone(lastSynced), goals: [g('g1'), g('g2', { title: 'Remote goal' })] };
+  const pending = { ...structuredClone(lastSynced), goals: [{ ...g('g1'), title: 'Goal g1, edited locally' }] };
   assert.deepEqual(diffWorkspaces(fresh, pending).deleteGoalIds, ['g2']);
 });
