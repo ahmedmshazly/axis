@@ -74,17 +74,20 @@ function TaskCardInner({ task: t, subtasks, project: p, projectIdentity, goalIde
       <div className="task-meta">
         <span className={`priority-pill ${q}`}><span className="tiny-dot" aria-hidden="true" />{labelQ(q)}</span>
         {showActor ? <ActorMark task={t} project={p} goal={goal} /> : null}
+        {dates.deadline || dates.expected ? <div className="card-dates">
+          {dates.deadline ? <span className={`date-meta ${dates.deadline.overdue ? 'overdue' : ''}`}><Icon name="calendar" size={13} /> <span>Deadline {dates.deadline.label}{dates.deadline.overdue ? ' · Overdue' : ''}</span></span> : null}
+          {dates.expected ? <span className="date-meta"><Icon name="calendar" size={13} /><span>Expected {dates.expected.label}{dates.expected.late ? ' · Late against plan' : ''}{dates.expected.from === 'children' ? ` · From ${dates.expected.count} subtasks` : ''}</span></span> : null}
+        </div> : null}
+        {/* The owners sit in the same row as the priority and the date, not on
+            their own line: at 390 four stacked meta lines made a tall card for
+            three short facts, and the row wraps only when it has to. */}
+        <OwnersLine task={t} project={p} goal={goal} size="card" onOwnerFilter={onOwnerFilter} />
       </div>
       {nextMove !== undefined ? <p className="card-next-move"><span>Next move: {turnLabel(nextMove ?? 'none')}</span>{t.turnOverride ? <span> · Explicit</span> : null}<span> · {t.status==='progress'?'In progress':t.status==='todo'?'To do':t.status.charAt(0).toUpperCase()+t.status.slice(1)}</span></p> : null}
       {waiting ? <p className="card-waiting" title={waiting.full}><span aria-hidden="true" dir="auto">Waiting: {waiting.preview}</span><span className="ui-visually-hidden">Waiting: {waiting.full}</span></p> : null}
-      {dates.deadline || dates.expected ? <div className="card-dates">
-        {dates.deadline ? <span className={`date-meta ${dates.deadline.overdue ? 'overdue' : ''}`}><Icon name="calendar" size={13} /> <span>Deadline {dates.deadline.label}{dates.deadline.overdue ? ' · Overdue' : ''}</span></span> : null}
-        {dates.expected ? <span className="date-meta"><Icon name="calendar" size={13} /><span>Expected {dates.expected.label}{dates.expected.late ? ' · Late against plan' : ''}{dates.expected.from === 'children' ? ` · From ${dates.expected.count} subtasks` : ''}</span></span> : null}
-      </div> : null}
       {goalLabel && goalId ? <button type="button" className="goal-chip" title={goalLabel} aria-label={`Show only tasks for ${goalIdentity?.short ?? goalLabel}${goalIdentity && goalIdentity.short !== goalLabel ? ` (${goalLabel})` : ''}`} onClick={() => onGoalFilter?.(goalId)} disabled={!onGoalFilter}>
         {goalIdentity ? <IdentityLabel identity={goalIdentity} fullName={goalLabel} size={16}/> : <><Icon name="goal" size={13} /><span className="goal-chip-text" dir="auto">{goalLabel}</span></>}
       </button> : null}
-      <OwnersLine task={t} project={p} goal={goal} size="card" onOwnerFilter={onOwnerFilter} />
       {pickedUp || dropTarget ? <span className="card-drag-note">{dropTarget ? 'Drop position' : 'Reordering'}</span> : null}
       <div className="card-footer">
         <div className="card-support">

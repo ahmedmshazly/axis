@@ -8,7 +8,17 @@
 .task-card .project-label { white-space:normal; overflow:visible; }
 .card-title-row { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px; align-items:start; }
 .task-card .task-title { min-width:0; min-height:24px; padding:2px 0; font-size:var(--type-work); font-weight:600; line-height:1.45; text-align:start; }
-.task-card .task-meta { gap:5px; min-height:0; align-items:start; }
+.task-card .task-meta { gap:2px 8px; min-height:0; align-items:center; }
+/* The card's short facts share one wrapping row instead of one line each:
+   priority, the dates and the owners. Three short facts stacked as four lines
+   made a tall card at 390 for no gain, and the row only wraps when the width
+   actually runs out. The separators are decoration; every fact keeps its own
+   element and its own accessible name. */
+.card-dates { display:contents; }
+/* No printed separators: when the row wraps, a leading mark starts the next
+   line as an orphan (seen at 390 before this line was removed). The gap plus
+   each fact's own marker — the pill's dot, the calendar icon, the words
+   "Owned by" — already separate them. */
 .task-card .priority-pill { padding:0; border:0; }
 .task-card .actor-mark { white-space:normal; flex-wrap:wrap; line-height:1.35; color:var(--muted); overflow-wrap:anywhere; }
 .task-card .actor-mark .actor-word { opacity:1; overflow:visible; }
@@ -17,7 +27,6 @@
 .task-card .card-owners { margin:0; font-size:var(--type-meta); color:var(--text); }
 .task-card .card-owners small { font-size:var(--type-meta); }
 .card-waiting { margin:0; border-inline-start:2px solid var(--control-edge); padding-inline-start:6px; font-size:var(--type-meta); color:var(--muted); overflow-wrap:anywhere; }
-.card-dates { display:grid; gap:3px; }
 .task-card .date-meta { white-space:normal; align-items:flex-start; overflow-wrap:anywhere; line-height:1.35; min-width:0; }
 .task-card .date-meta svg { flex:none; }
 .task-card .goal-chip { min-height:24px; max-width:100%; justify-self:start; white-space:normal; }
