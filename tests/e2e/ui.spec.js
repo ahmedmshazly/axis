@@ -193,7 +193,20 @@ test('Drag and drop: pointer drag moves the row', async ({ page }) => {
   // and the scroll-into-view + drag gesture races. Dragging from the first
   // row's label into the last row's label is the same user gesture,
   // deterministic: drop on the last row moves the first row to position 3.
-  await first.dragTo(last, { sourcePosition: { x: 100, y: 24 }, targetPosition: { x: 100, y: 24 } });
+  // Deterministic under load: scroll both rows into view first, then drag with
+  // explicit steps so the gesture is not a single instantaneous jump that a
+  // busy page can miss. It failed twice in three-worker runs and passed alone;
+  // the fix is to remove the race, not to retry.
+  await first.scrollIntoViewIfNeeded();
+  await last.scrollIntoViewIfNeeded();
+  const source = await first.boundingBox();
+  const target = await last.boundingBox();
+  if (!source || !target) throw new Error('drag rows not measurable');
+  await page.mouse.move(source.x + 100, source.y + 24);
+  await page.mouse.down();
+  await page.mouse.move(source.x + 100, source.y + 40, { steps: 5 });
+  await page.mouse.move(target.x + 100, target.y + 24, { steps: 10 });
+  await page.mouse.up();
   await expect(page.getByTestId('harness-dnd-order')).toContainText(
     'Order: Review the irrigation layout | Plan quarterly offsite | Write launch notes',
   );

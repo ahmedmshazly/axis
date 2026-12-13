@@ -14,7 +14,7 @@ import { pretty } from './format.js';
 import { routeTitle } from '../titles.mjs';
 import { prefetchRoute } from '../prefetch.js';
 
-function NavItem({ to, icon, label, count }: { to: string; icon: string; label: string; count?: number }) {
+function NavItem({ to, icon, label, count, countMeaning }: { to: string; icon: string; label: string; count?: number; countMeaning?: string }) {
   // Start the page's code on hover or focus so the click usually lands on a
   // ready page. Touch gets the same help on touchstart.
   const warm = () => prefetchRoute(to);
@@ -30,7 +30,11 @@ function NavItem({ to, icon, label, count }: { to: string; icon: string; label: 
       <Icon name={icon} />
       <span className="nav-label">
         {label}
-        {count != null ? <small>{count}</small> : null}
+        {count != null ? (
+          // The number says what it counts, in words, because the board beside it
+          // shows a different total and two unlabelled numbers are a trap.
+          <small title={countMeaning}>{count}</small>
+        ) : null}
       </span>
     </NavLink>
   );
@@ -76,7 +80,13 @@ export function Sidebar() {
       </div>
       <div className="nav-group">
         <p className="eyebrow">WORKSPACE</p>
-        <NavItem to="/board" icon="board" label="Board" count={showActor ? mineCount : undefined} />
+        <NavItem
+          to="/board"
+          icon="board"
+          label="Board"
+          count={showActor ? mineCount : undefined}
+          countMeaning={`${mineCount} tasks whose next move is yours`}
+        />
         <NavItem to="/inbox" icon="inbox" label="Inbox" count={inboxCount} />
         <NavItem to="/projects" icon="folder" label="Projects" />
         {showActor ? <NavItem to="/decisions" icon="inbox" label="Decisions" count={decisionCount} /> : null}
