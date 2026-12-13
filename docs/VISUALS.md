@@ -419,3 +419,21 @@ what MOTION.md R9 forbids.
 **F. A motion pass on every surface to make the app "feel alive".** The budget
 is five cases because five is what explains a change. Everything else is the
 app asking for attention it has not earned.
+
+## The identity registry and the public bundle
+
+The registry maps his real project and goal ids to names and glyphs, so it is
+data about him, not decoration. It must not reach a client that does not already
+hold his board.
+
+**Decided (parent, 13 Dec):** per-user rows from the server in the hosted app,
+and the map as it is on the device in local mode, where the board is already in
+the browser and shipping the map leaks nothing. No per-session route needed.
+
+**Also decided:** projects render in a rounded square and goals as a bare mark,
+because thirteen compact marks are shared between a project and a goal and a
+name must not be the only thing telling the two kinds apart. That is one CSS
+rule, not a second registry.
+
+**Also decided:** the four sample projects with a null glyph get the neutral
+fallback mark, so an unassigned project looks deliberate rather than broken.

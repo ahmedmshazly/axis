@@ -331,3 +331,28 @@ in §1. Left alone except for the two flat sentences in §4.8.
 **F. One long voice guide.** The app has `web/src/content/voice-guide.md` for the
 marketing site. The product needs rules plus a table, not a tone essay: he reads
 the screen, not the manual.
+
+## 5. The task page, as it stands today
+
+Six defects from the first read of the live-shaped page. They are listed here so
+the copy pass starts from them. None is fixed yet.
+
+1. **Repeats is said three times.** The fact reads "Every day, until
+   2026-12-27", then the editor adds "REPEAT EVERY 1 day" and "REPEAT ENDS
+   2026-12-27" underneath. One fact, one place: show the sentence, and show the
+   two raw fields only while he is editing them.
+2. **"IMPORTANCE No" and "URGENCY No".** A boolean leaking into a sentence. They
+   are answers to a question, so render them as the answer ("Important",
+   "Not important") or as a control he can see, not as a label beside "No". A
+   fact he can click must not look like one he cannot.
+3. **"STATUS todo".** The stored word. It reads "To do" everywhere else in the
+   app, and the page should not be the one place that shows the database.
+4. **"STARTS" is a label with no value.** An empty fact row is worse than no
+   row: give it a value ("Not scheduled") or do not draw it.
+5. **The description appears twice**, once as the sentence under the title and
+   again under "THE WORK". Pick one. The sentence is the promise; the work is
+   the detail, so the work section should hold the full text and the sentence
+   should be its first line only if the two ever differ.
+6. **"EXPECTED 2026-12-20" is a raw ISO date** beside prose everywhere else.
+   Dates he reads should read as dates ("20 December", or "in 7 days" when the
+   distance is the useful part).
