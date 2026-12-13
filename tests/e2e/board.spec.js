@@ -121,7 +121,7 @@ test('768px: Done lane reachable by direct selector; single-lane width capped', 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   await expect(page.locator('.kanban-column.status-todo')).toBeVisible();
-  await page.getByRole('combobox', {name:'Lane'}).click();
+  await page.getByRole('combobox', {name:'Lane', exact:true}).click();
   await page.getByRole('option', {name:/^Done ·/}).click();
   await expect(page.locator('.kanban-column.status-done')).toBeVisible();
   await expect(page.locator('.kanban-column.status-todo')).not.toBeVisible();
@@ -218,7 +218,8 @@ test('500-task board: windowed render, Show all, Move to… still works', async 
   expect(cards).toBeGreaterThan(0);
   // A late To do task is beyond the 40-card window until expanded.
   await expect(page.getByRole('button', { name: 'Task 496', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show all 100 tasks in To do' }).click();
+  // The lane line is the door now: it counts what the cut hid and reveals it.
+  await page.locator('.kanban-column.status-todo .lane-more').click();
   await expect(page.getByRole('button', { name: 'Task 496', exact: true })).toBeVisible();
   // Move-to at scale: Task 1 (To do) → In progress. The move appends it
   // at the end of the In progress list, past the 40-card window, so the
@@ -226,6 +227,6 @@ test('500-task board: windowed render, Show all, Move to… still works', async 
   await page.getByRole('button', { name: 'Task actions for Task 1', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Move to In progress' }).click();
   await expect(page.getByText('Moved to In progress')).toBeVisible();
-  await page.getByRole('button', { name: 'Show all 101 tasks in In progress' }).click();
+  await page.locator('.kanban-column.status-progress .lane-more').click();
   await expect(page.locator('.kanban-column.status-progress').getByRole('button', { name: 'Task 1', exact: true })).toBeVisible();
 });
