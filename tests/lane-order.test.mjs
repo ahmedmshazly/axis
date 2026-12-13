@@ -90,7 +90,7 @@ test('done shows today only, and says so when nothing finished', () => {
   const done = doneToday(tasks, DAY);
   assert.deepEqual(done.shown.map((t) => t.id), ['today2', 'today1']);
   assert.equal(done.empty, null);
-  assert.deepEqual(doneToday(tasks.slice(2), DAY), { shown: [], empty: 'Nothing finished today' });
+  assert.deepEqual(doneToday(tasks.slice(2), DAY), { shown: [], empty: 'Nothing finished today', reason: 'Finished today' });
 });
 
 test('the three lengths are the whole control, and five is the default', () => {

@@ -276,11 +276,12 @@ export function BoardView() {
       out[v] = {
         visible,
         line: doneLane || open || lane === 'all' ? null : laneLine(slice),
-        reason: new Map(slice.shown.map((e) => [e.task.id, e.reason])),
+        reason: doneLane ? new Map(doneToday(ts, day).shown.map((t) => [t.id, 'Finished today'])) : new Map(slice.shown.map((e) => [e.task.id, e.reason])),
       };
     }
     return out;
   }, [columnTasks, columns, day, laneContext, lane, laneLength, expanded, turnLens]);
+  const shownCardCount = useMemo(() => Object.values(laneViews).reduce((n, v) => n + v.visible.length, 0), [laneViews]);
   const cellTasks = useMemo(() => {
     const byQuadrant: Record<string, Task[]> = {};
     for (const [q] of QUADRANTS.slice(0, 4)) {
@@ -553,7 +554,7 @@ export function BoardView() {
             </div>
           ) : null}
         </div>
-        <span className="board-match-count count-label" aria-live="polite">{filtered.length} of {denominator} tasks{matrix?` · ${matrixCounts.total} in context`:''}</span>
+        <span className="board-match-count count-label" aria-live="polite">{matrix ? `${filtered.length} of ${denominator} tasks` : `${shownCardCount} of ${filtered.length} tasks`}{matrix?` · ${matrixCounts.total} in context`:''}</span>
       </div>
       <div className="board-filter-bar unified-filter-bar">
         <AskBox countFor={askCount} onFilters={()=>{setEditKey('');setDetailOpen(true)}}/>
@@ -779,6 +780,14 @@ export function BoardView() {
                     )}
                   </div>
                   <div className="column-body">
+                    {/* The line sits above the slice, not below it: the column
+                        scrolls, and a door at the bottom of a scrolled column
+                        is a door he never sees. */}
+                    {laneView?.line ? (
+                      <button type="button" className="button show-all lane-more" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))} aria-label={`${laneView.line} in ${l}. Show them`}>
+                        {laneView.line}
+                      </button>
+                    ) : null}
                     {ts.length===0 ? <p className="board-lane-empty">{turnLens?(filtersActive?`No matching tasks in ${l}.`:nextMoveEmpty(v)):v==='done'?'Nothing finished today':workflowEmpty(v,eligible.filter(t=>t.status===v).length)}</p> : visible.length===0 && v==='done' ? <p className="board-lane-empty">Nothing finished today</p> : null}
                     <DragList
                       items={items}
@@ -803,14 +812,7 @@ export function BoardView() {
                         Add task
                       </Button>
                     )}
-                    {/* The line is a door, not a label: it reveals exactly
-                        the cards it counts, in this lane, without touching
-                        the length control. */}
-                    {laneView?.line ? (
-                      <button type="button" className="button show-all lane-more" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))} aria-label={`${laneView.line} in ${l}. Show them`}>
-                        {laneView.line}
-                      </button>
-                    ) : null}
+
                   </div>
                 </section>
               );

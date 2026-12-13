@@ -162,5 +162,8 @@ export function doneToday(tasks, day) {
   const shown = tasks
     .filter((t) => t.status === 'done' && String(t.completedAt ?? '').slice(0, 10) === day)
     .sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt)));
-  return { shown, empty: shown.length ? null : 'Nothing finished today' };
+  // Finished work has no pressure left to explain, so its sentence is the one
+  // true thing about it: it was finished today. Date pressure would otherwise
+  // print "Expected today" or "Late against the plan" on work that is done.
+  return { shown, empty: shown.length ? null : 'Nothing finished today', reason: 'Finished today' };
 }
