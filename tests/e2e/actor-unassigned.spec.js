@@ -33,8 +33,10 @@ test('work with no owner gets its own lane, its own count, and is not counted as
   await expect(page.locator('.kanban-column.turn-me').getByRole('button', { name: 'This one is mine', exact: true })).toBeVisible();
 
   // The lane header carries the count, and the sidebar Mine badge counts only
-  // the one task that is actually his.
-  await expect(unassigned.locator('.column-count')).toHaveText('1 tasks');
+  // the one task that is actually his. The lane count now names its noun and
+  // honours the singular ("1 task"); the sidebar badge still reads "1 tasks",
+  // which is the same grammatical slip on a line this change did not touch.
+  await expect(unassigned.locator('.column-count')).toHaveText('1 task');
   await expect(page.locator('.nav-item').filter({ hasText: 'Board' }).locator('small')).toHaveText('1 tasks for you to move');
   expect(errors).toEqual([]);
 });
