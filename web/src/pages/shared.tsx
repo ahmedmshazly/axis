@@ -20,9 +20,11 @@ import {
   QUADRANTS,
   STATUSES,
   fixtureWorkspace,
-  focus,
   quadrant,
 } from '../../../src/domain.mjs';
+// The app's Focus reading, not the old domain `focus()`: the website shows the
+// same reason the product would, and `focusReading` is what the board uses.
+import { focusReading } from '../../../src/features/focus/focus-contract.mjs';
 import type { Project, Task, Workspace } from '../../../src/schema.js';
 
 export type { Project, Task, Workspace };
@@ -276,7 +278,7 @@ export function MiniMatrix({ ws }: { ws: Workspace }) {
 /** Focus strip: the single next action the shipped Focus view picks, with
     the reason derived from the task's real properties. */
 export function FocusStrip({ ws }: { ws: Workspace }) {
-  const picked = focus(ws.tasks, ws.projects);
+  const picked = focusReading(ws.tasks, ws.projects).recommendations;
   const first = picked[0];
   if (!first) return <p className="mini-empty">Nothing to focus on in the example workspace.</p>;
   return (
