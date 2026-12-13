@@ -266,15 +266,22 @@ export function BoardView() {
   // card still means what it meant before.
   const laneContext = useCallback((t: Task) => ({ project: t.projectId ? projectById.get(t.projectId) ?? null : null, goal: effectiveGoalForTask(t, ps, goals).goal }), [projectById, ps, goals]);
   const laneViews = useMemo(() => {
-    const out: Record<string, { visible: Task[]; line: string | null; reason: Map<string, string> }> = {};
+    const out: Record<string, { visible: Task[]; chosen: Task[]; chosenLength: number; line: string | null; reason: Map<string, string> }> = {};
     for (const [v] of columns) {
       const ts = columnTasks[v] ?? [];
       const open = !!expanded[`col:${v}`];
       const doneLane = v === 'done' && !turnLens;
       const slice = laneSlice(ts, { day, context: laneContext, length: doneLane || open || lane === 'all' ? Number.POSITIVE_INFINITY : laneLength });
-      const visible = (doneLane ? doneToday(ts, day).shown : slice.shown.map((e) => e.task)).slice().sort((a, b) => a.order - b.order);
+      const chosen = (doneLane ? doneToday(ts, day).shown : slice.shown.map((e) => e.task)).slice().sort((a, b) => a.order - b.order);
+      // The cut is the design; the window is a performance guard for very long
+      // lanes, and it keeps the "Show all" door it always had. Two doors for
+      // two different questions: what the lane cut, and what the browser is
+      // holding back.
+      const visible = boardWindow(chosen, chosen.length, open, VIRTUALIZE_AT, COLUMN_WINDOW);
       out[v] = {
         visible,
+        chosen,
+        chosenLength: chosen.length,
         line: doneLane || open || lane === 'all' ? null : laneLine(slice),
         reason: doneLane ? new Map(doneToday(ts, day).shown.map((t) => [t.id, 'Finished today'])) : new Map(slice.shown.map((e) => [e.task.id, e.reason])),
       };
@@ -331,8 +338,18 @@ export function BoardView() {
     if (!change) return false;
     return reorder(change.id, change.status as Status, change.beforeId);
   }, [statusOrder, reorder]);
-  const onReorderColumn = useCallback((status: string) => (next: DragItem[], id: string) =>
-    !turnLens && commitReorder(columnTasks[status] ?? [], columnWindow[status] ?? [], next, id), [turnLens, commitReorder, columnTasks, columnWindow]);
+  // A cut lane is a selection, not a prefix, so a reorder inside it is
+  // resolved against what is on screen: the five he can see are the list he is
+  // moving within. A windowed lane keeps the old full-list/window pair, which
+  // is what lets a card be moved to the boundary of a 201-task lane.
+  const onReorderColumn = useCallback((status: string) => (next: DragItem[], id: string) => {
+    if (turnLens) return false;
+    const view = laneViews[status];
+    if (!view) return commitReorder(columnTasks[status] ?? [], columnWindow[status] ?? [], next, id);
+    return view.visible.length < view.chosen.length
+      ? commitReorder(view.chosen, view.visible, next, id)
+      : commitReorder(view.chosen, view.chosen, next, id);
+  }, [turnLens, commitReorder, columnTasks, columnWindow, laneViews]);
   const onReorderCell = useCallback((q: string) => (next: DragItem[], id: string) =>
     { const accepted=commitReorder(cellTasks[q] ?? [], cellWindow[q] ?? [], next, id); if(!accepted)setMatrixNotice('This position cannot be saved using the existing same-status order. Move within the same workflow status.'); return accepted; }, [commitReorder, cellTasks, cellWindow]);
   // Clear pointer ownership if a filter, lens or task update invalidates the original list.
@@ -554,7 +571,13 @@ export function BoardView() {
             </div>
           ) : null}
         </div>
-        <span className="board-match-count count-label" aria-live="polite">{matrix ? `${filtered.length} of ${denominator} tasks` : `${shownCardCount} of ${filtered.length} tasks`}{matrix?` · ${matrixCounts.total} in context`:''}</span>
+                {/* One sentence, one place: how many cards are on screen out of the
+            board's own total. It keeps the shape the Ask preview and the
+            filter tests read ("N of M tasks") instead of becoming a second
+            number he has to reconcile with the first. When nothing is cut the
+            two numbers are the same, which is the common case on a small
+            board. */}
+        <span className="board-match-count count-label" aria-live="polite">{matrix ? `${filtered.length} of ${denominator} tasks` : `${shownCardCount} of ${denominator} tasks`}{matrix?` · ${matrixCounts.total} in context`:''}</span>
       </div>
       <div className="board-filter-bar unified-filter-bar">
         <AskBox countFor={askCount} onFilters={()=>{setEditKey('');setDetailOpen(true)}}/>
@@ -795,6 +818,11 @@ export function BoardView() {
                       <button type="button" className="button show-all lane-more" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))} aria-label={`${ts.length - visible.length} finished earlier. Show them`}>
                         {ts.length - visible.length} finished earlier
                       </button>
+                    ) : null}
+                    {laneView && laneView.chosenLength > visible.length ? (
+                      <Button className="button show-all" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))}>
+                        {`Show all ${laneView.chosenLength} tasks in ${l}`}
+                      </Button>
                     ) : null}
                     {ts.length===0 ? <p className="board-lane-empty">{turnLens?(filtersActive?`No matching tasks in ${l}.`:nextMoveEmpty(v)):v==='done'?'Nothing finished today':workflowEmpty(v,eligible.filter(t=>t.status===v).length)}</p> : visible.length===0 && v==='done' ? <p className="board-lane-empty">Nothing finished today</p> : null}
                     <DragList
