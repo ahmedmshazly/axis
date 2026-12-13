@@ -774,7 +774,7 @@ export function BoardView() {
                   <div className="column-header">
                     <span className="status-dot" />
                     <strong>{l}</strong>
-                    <span className="column-count">{ts.length} {ts.length===1?'task':'tasks'}</span>
+                    <span className="column-count">{v === 'done' && !turnLens ? `${visible.length} finished today` : `${ts.length} ${ts.length===1?'task':'tasks'}`}</span>
                     {turnLens ? null : (
                       <Button className="icon-button" icon="plus" ariaLabel={`Add task to ${l}`} onClick={() => openCapture((turnLens ? 'todo' : v) as Status, captureProject, null, false)} />
                     )}
@@ -786,6 +786,14 @@ export function BoardView() {
                     {laneView?.line ? (
                       <button type="button" className="button show-all lane-more" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))} aria-label={`${laneView.line} in ${l}. Show them`}>
                         {laneView.line}
+                      </button>
+                    ) : v === 'done' && !turnLens && ts.length > visible.length && !expanded[`col:${v}`] ? (
+                      /* Done is not cut for length, so it does not count like
+                         the others: it shows today and offers the rest rather
+                         than leaving the header claiming a number the lane is
+                         not showing. */
+                      <button type="button" className="button show-all lane-more" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))} aria-label={`${ts.length - visible.length} finished earlier. Show them`}>
+                        {ts.length - visible.length} finished earlier
                       </button>
                     ) : null}
                     {ts.length===0 ? <p className="board-lane-empty">{turnLens?(filtersActive?`No matching tasks in ${l}.`:nextMoveEmpty(v)):v==='done'?'Nothing finished today':workflowEmpty(v,eligible.filter(t=>t.status===v).length)}</p> : visible.length===0 && v==='done' ? <p className="board-lane-empty">Nothing finished today</p> : null}
