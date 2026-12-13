@@ -63,6 +63,16 @@
   --accent-ink:#fff;
   --accent-soft:#d8eee4;
   --focus:var(--accent);
+  /* Layer scale. Every overlay takes its number from here, so a new surface
+     cannot land between two layers by accident. Popups (portalled menus,
+     selects, popovers, tooltips) sit ABOVE the dialog and drawer layers
+     because they are opened from inside them: with no number of its own the
+     Add task dialog painted over its own dropdowns, which was unusable. */
+  --layer-sidebar:10;
+  --layer-drawer:30;
+  --layer-dialog:40;
+  --layer-toast:50;
+  --layer-popup:70;
   /* Editorial reading roles: metadata must remain readable on both paper and lift. */
   --editorial-ink:color-mix(in srgb,var(--text) 84%,black);
   --editorial-soft:var(--muted);

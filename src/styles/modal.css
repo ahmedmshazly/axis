@@ -1,7 +1,7 @@
 /* Capture modal + search results. No hex literals here. */
 
 .modal-layer {
-  z-index:40;
+  z-index:var(--layer-dialog);
   align-items:flex-start;
   justify-content:center;
   padding:12vh 16px 16px;

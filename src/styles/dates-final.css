@@ -19,7 +19,7 @@
 .date-picker-final .ui-datepicker-row {gap:6px;min-width:0;}
 .date-picker-final input {width:0;min-width:0;flex:1 1 0;min-height:36px;font-variant-numeric:tabular-nums;}
 .date-picker-final .icon-button {flex:none;width:36px;height:36px;border:1px solid var(--control-edge);border-radius:var(--radius-md);background:var(--surface);color:var(--text);}
-.date-calendar-popover {width:310px;max-width:calc(100vw - 4px);max-height:var(--radix-popover-content-available-height,calc(100dvh - 8px));overflow:auto;padding:4px;z-index:70;}
+.date-calendar-popover {width:310px;max-width:calc(100vw - 4px);max-height:var(--radix-popover-content-available-height,calc(100dvh - 8px));overflow:auto;padding:4px;z-index:var(--layer-popup);}
 .date-calendar-final {min-width:0;width:100%;}
 .date-calendar-final .ui-calendar-head {gap:4px;}
 .date-calendar-final .ui-calendar-head strong {text-align:center;overflow-wrap:anywhere;}

@@ -3,7 +3,7 @@
 .drawer-layer,.modal-layer {
   position:fixed;
   inset:0;
-  z-index:30;
+  z-index:var(--layer-drawer);
   display:flex;
   justify-content:flex-end;
 }

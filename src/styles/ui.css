@@ -77,6 +77,14 @@
   color:var(--muted);
 }
 
+/* Radix portals every menu, select, popover and tooltip to this wrapper on
+   <body>, and Radix writes `z-index: auto` on it as an inline style. Left
+   alone, anything opened inside the dialog (layer 40) painted underneath the
+   dialog: the Add task dropdowns appeared outside it and could not be
+   clicked. The layer is ours, not the library's, so this rule overrides the
+   inline value deliberately rather than being one more !important habit. */
+[data-radix-popper-content-wrapper] { z-index:var(--layer-popup) !important; }
+
 .ui-select-content,.ui-popover-content {
   background:var(--sidebar);
   border:1px solid var(--border);
