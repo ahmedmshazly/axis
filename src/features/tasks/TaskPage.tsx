@@ -6,7 +6,7 @@
 // control only appears when he clicks the fact.
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { GATES, OVERSIGHTS, STATUSES, fieldWriterLabel, effectiveActor, effectiveOwners, effectiveOversight, gateOutstanding, isOverdue, lastActivity, ownersLabel, ownersSourceLabel, planDateOf, quadrant, today, turnLabel, turnOf } from '../../domain.mjs';
+import { GATES, OVERSIGHTS, STATUSES, addChecklistItem, effectiveActor, effectiveOwners, effectiveOversight, fieldWriterLabel, gateOutstanding, isOverdue, lastActivity, ownersLabel, ownersSourceLabel, planDateOf, quadrant, safeUrl, taskGoalChoice, today, turnLabel, turnOf } from '../../domain.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Button, DatePicker, Select, TextArea, TextInput } from '../../components/ui/index.js';
 import { OwnersEditor, type Owner } from '../owners/OwnersEditor.js';
@@ -34,7 +34,7 @@ function Fact({ label, children, onEdit, editLabel, by }: { label: string; child
 
 export function TaskPage() {
   const { id } = useParams();
-  const { data, patchTask, navigateTo, move } = useAxis();
+  const { data, patchTask, navigateTo, move, askDelete } = useAxis();
   const [editing, setEditing] = useState<string | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
   const [descDraft, setDescDraft] = useState('');
@@ -79,7 +79,17 @@ export function TaskPage() {
   }
 
   const p = data.projects.find((x) => x.id === t.projectId);
-  const goal = t.goalId ? (data.goals || []).find((g) => g.id === t.goalId) : p?.goalId ? (data.goals || []).find((g) => g.id === p.goalId) : undefined;
+  const directGoal = t.goalId != null ? (data.goals || []).find((g) => g.id === t.goalId) : undefined;
+  const danglingGoal = t.goalId != null && directGoal == null;
+  const projectGoal = p?.goalId != null ? (data.goals || []).find((g) => g.id === p.goalId) : undefined;
+  const goal = directGoal ?? projectGoal ?? undefined;
+  const goalChoice = t.goalOptOut ? 'none' : t.goalId ?? (projectGoal ? 'inherit' : 'none');
+  const goalOptions: Array<readonly [string, string]> = [
+    ...(danglingGoal && t.goalId ? ([[t.goalId, 'Goal unavailable']] as Array<readonly [string, string]>) : []),
+    ['none', t.goalOptOut ? 'No goal (overrides the project)' : 'No goal'],
+    ...(projectGoal ? ([[('inherit'), `From project: ${projectGoal.title}`]] as Array<readonly [string, string]>) : []),
+    ...(data.goals || []).filter((g) => !g.archivedAt).sort((a, b) => a.order - b.order).map((g) => [g.id, g.title] as readonly [string, string]),
+  ];
   const owned = effectiveOwners(t, p, goal ?? undefined);
   const ownerSource = ownersSourceLabel(owned.from, p, goal ?? undefined);
   const actor = effectiveActor(t, p);
@@ -214,7 +224,28 @@ export function TaskPage() {
           <DatePicker value={t.startDate ?? t.scheduled ?? ''} onChange={(v) => { patch({ startDate: v || null, scheduled: '' }); setEditing(null); }} aria-label="Start date" />
         ) : null}
         <Fact label="Project">{p ? p.name : 'No project'}</Fact>
-        <Fact label="Goal">{goal ? goal.title : 'No goal'}</Fact>
+        <Fact label="Goal" onEdit={() => setEditing('goal')} by={fieldWriterLabel(t, 'goalId')}>
+          {directGoal
+            ? directGoal.title
+            : danglingGoal
+              ? 'Goal unavailable'
+              : projectGoal
+                ? `From project: ${projectGoal.title}`
+                : 'No goal — this task stands alone.'}
+        </Fact>
+        {editing === 'goal' ? (
+          <Select
+            value={goalChoice}
+            onChange={(v) => {
+              if (v === 'inherit') patch(taskGoalChoice(t, p ?? null, { type: 'inherit' }));
+              else if (v === 'none') patch(taskGoalChoice(t, p ?? null, { type: 'none' }));
+              else patch(taskGoalChoice(t, p ?? null, { type: 'goal', goalId: v }));
+              setEditing(null);
+            }}
+            options={goalOptions}
+            aria-label="Goal"
+          />
+        ) : null}
       </section>
 
       <section className="task-page-work" aria-label="The work">
