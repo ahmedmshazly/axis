@@ -4,16 +4,19 @@
 // other: the title, one sentence saying what this is, a strip of facts written
 // as sentences, the work, then what happened. Every fact is editable, but the
 // control only appears when he clicks the fact.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { GATES, OVERSIGHTS, STATUSES, addChecklistItem, effectiveActor, effectiveOwners, effectiveOversight, fieldWriterLabel, gateOutstanding, isOverdue, lastActivity, ownersLabel, ownersSourceLabel, planDateOf, quadrant, safeUrl, taskGoalChoice, today, turnLabel, turnOf } from '../../domain.mjs';
+import { GATES, OVERSIGHTS, STATUSES, addChecklistItem, effectiveActor, effectiveOwners, effectiveOversight, fieldWriterLabel, gateOutstanding, isOverdue, lastActivity, ownersLabel, ownersSourceLabel, planDateOf, quadrant, safeUrl, stamp, taskGoalChoice, today, turnLabel, turnOf, validateRecurrenceEnd } from '../../domain.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Button, DatePicker, Select, TextArea, TextInput } from '../../components/ui/index.js';
 import { OwnersEditor, type Owner } from '../owners/OwnersEditor.js';
-import { labelQ } from '../../components/format.js';
+import { boolOpts, boolVal, labelQ, parseBool } from '../../components/format.js';
 import type { Task } from '../../schema.js';
 
 const PAIRS = (list: string[][]) => list.map(([v, l]) => [v, l] as readonly [string, string]);
+
+/** A repeat reads as words, not as the stored word for it. */
+const REPEAT_UNIT: Record<string, string> = { daily: 'day', weekly: 'week', monthly: 'month' };
 
 /** A fact on the page: read as words, edited only when he clicks it. */
 function Fact({ label, children, onEdit, editLabel, by }: { label: string; children: React.ReactNode; onEdit?: () => void; editLabel?: string; by?: string | null }) {
@@ -38,6 +41,7 @@ export function TaskPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
   const [descDraft, setDescDraft] = useState('');
+  const [endsError, setEndsError] = useState<string | null>(null);
 
   const index = data.tasks.findIndex((x) => x.id === id);
   const t: Task | undefined = index >= 0 ? data.tasks[index] : undefined;
@@ -65,6 +69,14 @@ export function TaskPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [prev, next, navigateTo]);
+
+  // Deleting from here removes the task under the page, so the page goes back
+  // to the board rather than turning into a dead end with a button on it.
+  const seen = useRef(false);
+  useEffect(() => {
+    if (t) seen.current = true;
+    else if (seen.current) navigateTo('/board');
+  }, [t, navigateTo]);
 
   if (!t) {
     return (
@@ -200,7 +212,19 @@ export function TaskPage() {
             aria-label="Gate"
           />
         ) : null}
-        <Fact label="Ranks">{q === 'none' ? 'Not ranked yet' : labelQ(q)}</Fact>
+        <Fact label="Importance" onEdit={() => setEditing('important')}>
+          {boolVal(t.important) === 'true' ? 'Yes' : 'No'}
+        </Fact>
+        {editing === 'important' ? (
+          <Select value={boolVal(t.important)} onChange={(v) => { patch({ important: parseBool(v) }); setEditing(null); }} options={boolOpts} aria-label="Importance" />
+        ) : null}
+        <Fact label="Urgency" onEdit={() => setEditing('urgent')}>
+          {boolVal(t.urgent) === 'true' ? 'Yes' : 'No'}
+        </Fact>
+        {editing === 'urgent' ? (
+          <Select value={boolVal(t.urgent)} onChange={(v) => { patch({ urgent: parseBool(v) }); setEditing(null); }} options={boolOpts} aria-label="Urgency" />
+        ) : null}
+        <Fact label="Reads as">{q === 'none' ? 'Not ranked yet' : labelQ(q)}</Fact>
         <Fact label="Expected" onEdit={() => setEditing('expected')} by={fieldWriterLabel(t, 'expectedDate')}>
           {planDateOf(t) || 'No date in the plan yet'}
         </Fact>
@@ -216,6 +240,72 @@ export function TaskPage() {
         </Fact>
         {editing === 'deadline' ? (
           <DatePicker value={t.deadline ?? ''} onChange={(v) => { patch({ deadline: v || null }); setEditing(null); }} aria-label="Deadline" />
+        ) : null}
+        <Fact label="Repeats" onEdit={() => setEditing('repeats')} by={fieldWriterLabel(t, 'recurrence')}>
+          {t.recurrence
+            ? `${t.recurrence.interval > 1 ? `Every ${t.recurrence.interval} ${REPEAT_UNIT[t.recurrence.freq]}s` : `Every ${REPEAT_UNIT[t.recurrence.freq]}`}${t.recurrence.endsOn ? `, until ${t.recurrence.endsOn}` : ''}`
+            : 'Does not repeat'}
+        </Fact>
+        {editing === 'repeats' ? (
+          <Select
+            value={t.recurrence?.freq ?? ''}
+            onChange={(v) => {
+              patch({
+                recurrence: v
+                  ? { freq: v as 'daily' | 'weekly' | 'monthly', interval: t.recurrence?.interval || 1, ...(t.recurrence?.endsOn ? { endsOn: t.recurrence.endsOn } : {}) }
+                  : null,
+              });
+              setEditing(null);
+            }}
+            options={[['', 'Never'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]}
+            aria-label="Repeats"
+          />
+        ) : null}
+        {t.recurrence ? (
+          <>
+            <Fact label="Repeat every" onEdit={() => setEditing('interval')}>
+              {`${t.recurrence.interval} ${t.recurrence.freq === 'daily' ? 'day' : t.recurrence.freq === 'weekly' ? 'week' : 'month'}${t.recurrence.interval === 1 ? '' : 's'}`}
+            </Fact>
+            {editing === 'interval' ? (
+              <TextInput
+                aria-label="Repeat every"
+                type="number"
+                value={String(t.recurrence.interval)}
+                autoFocus
+                onChange={(v) => {
+                  const n = Math.max(1, Math.min(365, parseInt(v, 10) || 1));
+                  if (n !== t.recurrence?.interval) patch({ recurrence: t.recurrence ? { ...t.recurrence, interval: n } : null });
+                }}
+              />
+            ) : null}
+            <Fact label="Repeat ends" onEdit={() => setEditing('ends')}>
+              {t.recurrence.endsOn || 'Never ends'}
+            </Fact>
+            {editing === 'ends' ? (
+              <DatePicker
+                value={t.recurrence.endsOn ?? ''}
+                aria-label="Repeat ends"
+                onChange={(v) => {
+                  const err = v ? validateRecurrenceEnd(t, v) : null;
+                  if (err) {
+                    // Rejected means not saved: the field keeps the typed value
+                    // and the error says why, the same contract as the drawer.
+                    setEndsError(err);
+                    return;
+                  }
+                  setEndsError(null);
+                  patch({ recurrence: t.recurrence ? { ...t.recurrence, ...(v ? { endsOn: v } : {}) } : null });
+                  if (!v) patch({ recurrence: t.recurrence ? { freq: t.recurrence.freq, interval: t.recurrence.interval } : null });
+                  setEditing(null);
+                }}
+              />
+            ) : null}
+            {endsError ? (
+              <span role="alert" className="error-text">
+                {endsError}
+              </span>
+            ) : null}
+          </>
         ) : null}
         <Fact label="Starts" onEdit={() => setEditing('start')}>
           {t.startDate ?? t.scheduled ?? 'Not set'}
@@ -246,6 +336,26 @@ export function TaskPage() {
             aria-label="Goal"
           />
         ) : null}
+      </section>
+
+      <section className="task-page-actions" aria-label="What you can do with this task">
+        <Button className="button primary" icon="check" onClick={() => move(t.id, t.status === 'done' ? 'todo' : 'done')}>
+          {t.status === 'done' ? 'Reopen' : 'Complete'}
+        </Button>
+        <Button
+          className="button"
+          icon="archive"
+          onClick={() => {
+            // Only leave the page when the edit applied; a refused patch keeps
+            // the task in front of him instead of hiding the failure.
+            if (patch({ archivedAt: stamp() }, 'Task archived')) navigateTo('/board');
+          }}
+        >
+          Archive
+        </Button>
+        <Button className="button danger" onClick={() => askDelete('task', t.id)}>
+          Delete
+        </Button>
       </section>
 
       <section className="task-page-work" aria-label="The work">

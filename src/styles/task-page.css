@@ -55,6 +55,11 @@
 .fact-note { display: block; color: var(--muted); font-size: 12.5px; }
 .task-page-work h2, .task-page-history h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
 .task-page-work { margin-bottom: 22px; }
+/* The three things he can do to a task, on one row under the facts: complete is
+   the everyday one, archive and delete stay plain and the destructive one keeps
+   its own colour. On a phone each is a full 44px target. */
+.task-page-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.task-page-actions .button { min-height: 44px; }
 .task-page-desc {
   display: block;
   width: 100%;
