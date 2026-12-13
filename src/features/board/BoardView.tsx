@@ -702,6 +702,13 @@ export function BoardView() {
             ) : null}
             <kbd aria-hidden="true">Ctrl K</kbd>
           </div>
+          <span className={`muted count-label${settledQuery ? ' searching' : ''}`} aria-live="polite">
+            {settledQuery
+              ? `${matrixTasks.length} ${matrixTasks.length === 1 ? 'result' : 'results'} for '${settledQuery}'`
+              : `${matrixTasks.length} ${matrixTasks.length === 1 ? 'task' : 'tasks'}`}
+          </span>
+        </div>
+        <div className={`toolbar-right${showActor ? ' has-lens' : ''}`}>
           <FilterPanel
             projects={ps.map((p) => ({ id: p.id, name: p.name }))}
             onAsk={(f) =>
@@ -719,13 +726,7 @@ export function BoardView() {
             onToggle={(key, value) => toggleDetail(String(key), value)}
             onClearAll={clearDetail}
           />
-          <span className={`muted count-label${settledQuery ? ' searching' : ''}`} aria-live="polite">
-            {settledQuery
-              ? `${matrixTasks.length} ${matrixTasks.length === 1 ? 'result' : 'results'} for '${settledQuery}'`
-              : `${matrixTasks.length} ${matrixTasks.length === 1 ? 'task' : 'tasks'}`}
-          </span>
-        </div>
-        <div className={`toolbar-right${showActor ? ' has-lens' : ''}`}>
+
           {/* D-133: on a phone the board shows one lane at a time. That
               picker used to sit alone on its own row above the columns,
               where it read as a stray control and cost a 44px line before

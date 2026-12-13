@@ -874,3 +874,18 @@
   .filter-row-question { flex-basis: 100%; }
   .filter-panel-body { position: static; margin-top: 6px; width: 100%; }
 }
+
+/* At 390 the bar was one line taller than it had room for: the first card moved
+   from 690 to 707 and the D-126 rule (first card above 700) failed. The detail
+   filters ride in the same row by tightening the row, not by hiding anything. */
+@media (max-width: 640px) {
+  .board-toolbar { gap: 6px; margin-bottom: 8px; }
+  .filter-panel-toggle { padding: 3px 7px; font-size: 12px; }
+  .filter-chips { padding-top: 2px; }
+}
+@media (max-width: 640px) {
+  /* Take the wrapper out of the layout so the button joins the existing row
+     instead of starting one: the bar had 3px too little room for a new box. */
+  .filter-panel { display: contents; }
+  .filter-panel-body { margin-top: 4px; }
+}
