@@ -841,18 +841,33 @@
    foot with no Apply. Not a side panel: he does not want a drawer anywhere. */
 .filter-panel { display: inline-flex; }
 .filter-panel-body {
-  position: absolute;
-  z-index: 20;
-  margin-top: 34px;
-  width: min(560px, calc(100vw - 32px));
-  padding: 12px 14px;
+  /* Under the bar and in the flow: it pushes the columns down rather than
+     covering a lane, which is the shape of complaint he made about drawers. */
+  margin: 0 0 12px;
+  width: 100%;
+  max-height: 44vh;
+  overflow-y: auto;
+  padding: 10px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 12%));
 }
 .filter-row { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; flex-wrap: wrap; }
-.filter-row-question { flex: 0 0 190px; font-size: 11.5px; color: var(--muted); letter-spacing: 0.02em; }
+.filter-row-question {
+  flex: 0 0 190px;
+  font-size: 11.5px;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.filter-row.is-open .filter-row-question { color: var(--text); }
+.filter-row-count { font-variant-numeric: tabular-nums; }
 .filter-row-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .filter-chip {
   display: inline-flex;

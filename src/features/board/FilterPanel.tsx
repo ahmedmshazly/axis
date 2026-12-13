@@ -22,11 +22,19 @@ interface Row {
 export const ROWS: Row[] = [
   { key: 'turn', question: 'Whose move', options: [['me', 'Mine'], ['agent', 'Agent'], ['outside', 'Outside'], ['unassigned', 'Unassigned'], ['blocked', 'Blocked'], ['check', 'To check']] },
   { key: 'oversight', question: 'How it is watched', options: [['watched', 'Watched'], ['gated', 'Gated'], ['alone', 'Alone']] },
-  { key: 'gate', question: 'What it cannot pass without you', options: [['money', 'Money'], ['people', 'Real people'], ['send', 'Sending'], ['account', 'Account'], ['safety', 'Safety']] },
+  { key: 'gate', question: 'What needs you first', options: [['money', 'Money'], ['people', 'Real people'], ['send', 'Sending'], ['account', 'Account'], ['safety', 'Safety']] },
   { key: 'status', question: 'Status', options: [['todo', 'To do'], ['progress', 'In progress'], ['waiting', 'Waiting'], ['backlog', 'Backlog'], ['done', 'Done']] },
   { key: 'date', question: 'Dates', options: [['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['none', 'No date'], ['any', 'Any date']] },
   { key: 'flag', question: 'What else it carries', options: [['pinned', 'Pinned'], ['checklist', 'Checklist'], ['links', 'Links'], ['recurring', 'Repeats'], ['no-goal', 'No goal'], ['inbox', 'Inbox']] },
 ];
+
+export function FilterPanelToggle({ open, onToggleOpen, openCount }: { open: boolean; onToggleOpen: () => void; openCount: number }) {
+  return (
+    <button type="button" className="button subtle filter-panel-toggle" aria-expanded={open} onClick={onToggleOpen}>
+      {openCount ? `More filters · ${openCount} on` : 'More filters'}
+    </button>
+  );
+}
 
 export function FilterPanel({
   state,
@@ -45,25 +53,27 @@ export function FilterPanel({
   projects?: Array<{ id: string; name: string }>;
   onAsk?: (filters: { turn: string[]; status: string[]; date: string[]; flag: string[]; project: string }) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openRows, setOpenRows] = useState<string[]>([]);
   const [ask, setAsk] = useState('');
   const [answer, setAnswer] = useState<null | { understood: boolean; unknown: string[]; ambiguous: Array<{ word: string; options: Array<{ id: string; label: string }> }> }>(null);
   const isOn = (key: keyof FilterState, value: string) => Array.isArray(state[key]) && (state[key] as string[]).includes(value);
   return (
-    <div className="filter-panel">
-      <Button
-        className="button subtle filter-panel-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        icon="filter"
-      >
-        {openCount ? `More filters · ${openCount} on` : 'More filters'}
-      </Button>
-      {open ? (
-        <section className="filter-panel-body" aria-label="More filters">
-          {ROWS.map((row) => (
-            <div className="filter-row" key={String(row.key)}>
-              <span className="filter-row-question">{row.question}</span>
+    <section className="filter-panel-body" aria-label="More filters">
+          {ROWS.map((row) => {
+            const selected = (state[row.key] as string[] | undefined) ?? [];
+            const isOpen = selected.length > 0 || openRows.includes(String(row.key));
+            return (
+            <div className={`filter-row${isOpen ? ' is-open' : ''}`} key={String(row.key)}>
+              <button
+                type="button"
+                className="filter-row-question"
+                aria-expanded={isOpen}
+                onClick={() => setOpenRows((prev) => (prev.includes(String(row.key)) ? prev.filter((k) => k !== String(row.key)) : [...prev, String(row.key)]))}
+              >
+                {row.question}
+                {selected.length ? <span className="filter-row-count">{` · ${selected.length}`}</span> : null}
+              </button>
+              {isOpen ? (
               <span className="filter-row-chips">
                 {row.options.map(([value, label]) => (
                   <button
@@ -77,8 +87,10 @@ export function FilterPanel({
                   </button>
                 ))}
               </span>
+              ) : null}
             </div>
-          ))}
+            );
+          })}
           <div className="filter-row filter-ask">
             <span className="filter-row-question">Ask for a slice</span>
             <span className="filter-row-chips">
@@ -120,9 +132,7 @@ export function FilterPanel({
               </Button>
             ) : null}
           </div>
-        </section>
-      ) : null}
-    </div>
+    </section>
   );
 }
 

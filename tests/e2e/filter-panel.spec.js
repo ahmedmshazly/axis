@@ -34,8 +34,11 @@ test('the panel opens from the bar and narrows the board without an Apply', asyn
   await page.getByRole('button', { name: /More filters/ }).click();
   const panel = page.getByRole('region', { name: 'More filters' });
   await expect(panel).toBeVisible();
+  // Rows collapse to their question until he opens one or it has a selection:
+  // a phone cannot afford six open rows above the first card.
   await expect(panel).toContainText('Whose move');
-  await expect(panel).toContainText('What it cannot pass without you');
+  await expect(panel).toContainText('What needs you first');
+  await panel.getByRole('button', { name: 'Whose move' }).click();
   await panel.getByRole('button', { name: 'Mine', exact: true }).click();
   await expect(panel).toContainText('2 tasks');
   await expect(page).toHaveURL(/turn=me/);
@@ -54,14 +57,17 @@ test('a filter that is on is a chip he can remove, and the URL says so', async (
   await expect(page.locator('.count-label')).toContainText('2 tasks');
 });
 
-test('the panel is not a side panel: it sits in the page flow under the bar', async ({ page }) => {
+test('the panel pushes the board down instead of covering a lane', async ({ page }) => {
   await open(page);
+  const before = await page.locator('.kanban-column').first().boundingBox();
   await page.getByRole('button', { name: /More filters/ }).click();
   const box = await page.getByRole('region', { name: 'More filters' }).boundingBox();
   const bar = await page.locator('.board-toolbar').boundingBox();
+  const after = await page.locator('.kanban-column').first().boundingBox();
   expect(box && bar && box.y >= bar.y).toBe(true);
-  // and it is a panel in the flow, not a full-height drawer down the side
-  expect(box && box.width < 620).toBe(true);
+  // In the flow: opening it moves the columns down rather than sitting over one.
+  expect(before && after && after.y > before.y).toBe(true);
+  // And it is not a full-height drawer down the side of the viewport.
   const viewport = page.viewportSize();
   expect(box && viewport && box.height < viewport.height * 0.7).toBe(true);
 });

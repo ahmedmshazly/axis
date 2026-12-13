@@ -34,7 +34,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, lensCounts, matchTask, quadrant, today, turnBucketOf, turnOf } from '../../domain.mjs';
 import { DEFAULT_FILTERS, describeFilters, matchEntity, parseFilters } from '../../state/filter-state.mjs';
-import { FilterChips, FilterPanel } from './FilterPanel.js';
+import { FilterChips, FilterPanel, FilterPanelToggle } from './FilterPanel.js';
 import { deriveChecklist } from '../../onboarding.mjs';
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
@@ -78,6 +78,7 @@ export function BoardView() {
   const [dropStatus, setDropStatus] = useState<string | null>(null);
   const [dropQuadrant, setDropQuadrant] = useState<string | null>(null);
   const [lensNotice, setLensNotice] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const dragIdRef = useRef<string | null>(null);
   const kanbanRef = useRef<HTMLDivElement | null>(null);
@@ -667,6 +668,7 @@ export function BoardView() {
       ) : null}
 
       <FilterChips chips={chips} onRemove={removeChip} />
+
       <div className="board-toolbar" role="group" aria-label="Filter board">
         <div className="toolbar-left">
           <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} aria-label="Filter projects" />
@@ -709,23 +711,7 @@ export function BoardView() {
           </span>
         </div>
         <div className={`toolbar-right${showActor ? ' has-lens' : ''}`}>
-          <FilterPanel
-            projects={ps.map((p) => ({ id: p.id, name: p.name }))}
-            onAsk={(f) =>
-              updateParams({
-                turn: f.turn.length ? f.turn.join(',') : null,
-                status: f.status.length ? f.status.join(',') : null,
-                date: f.date.length ? f.date.join(',') : null,
-                flag: f.flag.length ? f.flag.join(',') : null,
-                project: f.project !== 'all' ? f.project : null,
-              })
-            }
-            state={fs}
-            count={matrixTasks.length}
-            openCount={detailOn}
-            onToggle={(key, value) => toggleDetail(String(key), value)}
-            onClearAll={clearDetail}
-          />
+          <FilterPanelToggle open={panelOpen} onToggleOpen={() => setPanelOpen((v) => !v)} openCount={detailOn} />
 
           {/* D-133: on a phone the board shows one lane at a time. That
               picker used to sit alone on its own row above the columns,
@@ -809,6 +795,25 @@ export function BoardView() {
           ) : null}
         </div>
       </div>
+      {panelOpen ? (
+        <FilterPanel
+          projects={ps.map((p) => ({ id: p.id, name: p.name }))}
+          onAsk={(f) =>
+            updateParams({
+              turn: f.turn.length ? f.turn.join(',') : null,
+              status: f.status.length ? f.status.join(',') : null,
+              date: f.date.length ? f.date.join(',') : null,
+              flag: f.flag.length ? f.flag.join(',') : null,
+              project: f.project !== 'all' ? f.project : null,
+            })
+          }
+          state={fs}
+          count={matrixTasks.length}
+          openCount={detailOn}
+          onToggle={(key, value) => toggleDetail(String(key), value)}
+          onClearAll={clearDetail}
+        />
+      ) : null}
 
       {settledQuery && filtered.length === 0 ? (
         // §3.15 no-results state: the count above already says
