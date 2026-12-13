@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = path.join(root, 'dist');
 const port = Number(process.env.PORT || 4173);
+try { await fs.access(path.join(dist, 'index.html')); }
+catch { console.error('No built application. Run npm ci and npm run build in a compatible environment first.'); process.exit(1); }
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -31,7 +33,7 @@ http
       const u = new URL(req.url, 'http://127.0.0.1');
       const rel = decodeURIComponent(u.pathname);
       const candidate = path.join(dist, rel);
-      if (!candidate.startsWith(dist)) throw Error('Not found');
+      if (candidate !== dist && !candidate.startsWith(dist + path.sep)) throw Error('Not found');
       let file = candidate;
       try {
         const stat = await fs.stat(candidate);

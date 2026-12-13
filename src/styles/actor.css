@@ -10,20 +10,20 @@
   min-width: 0;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--type-meta);
   line-height: 1;
   color: var(--muted);
   white-space: nowrap;
   max-width: 100%;
 }
 .actor-mark .actor-word { overflow: hidden; text-overflow: ellipsis; }
-.actor-size-row { font-size: 12px; gap: 6px; }
-.actor-size-chip { font-size: 12px; gap: 6px; color: var(--text); }
+.actor-size-row { font-size: var(--type-label); gap: 6px; }
+.actor-size-chip { font-size: var(--type-label); gap: 6px; color: var(--text); }
 
 /* The ring is the mark's whole visual grammar: solid = you, ring = agent,
    ring+bar = gated, ring+dot = watched, two rings = paired, dashed = outside,
    empty dashed = unassigned. 11px outer, 2px strokes: legible at card size. */
-.actor-ring {
+.actor-mark > .actor-ring {
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -34,7 +34,6 @@
 }
 .actor-solid .actor-ring { background: var(--accent); border-color: var(--accent); }
 .actor-solid { color: var(--text); }
-.actor-ring, .actor-dashed .actor-ring { }
 .actor-gated .actor-ring::after {
   content: '';
   position: absolute;
@@ -77,7 +76,7 @@
   border-radius: 3px;
   background: var(--amber);
   color: var(--card);
-  font-size: 9px;
+  font-size: 0.64285714rem;
   font-weight: 600;
   line-height: 1;
 }
@@ -93,20 +92,20 @@
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 0.82142857rem;
   line-height: 1.2;
 }
 .contract-chip strong { color: var(--text); font-weight: 600; }
-.contract-summary { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+.contract-summary { color: var(--muted); font-size: 0.89285714rem; margin: 8px 0 0; }
 
 /* Drawer Ownership block: full width across the field grid, because three
    selects in a narrow column would truncate their own values. */
 .ownership { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
 .ownership-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.ownership-turn { font-size: 11.5px; color: var(--muted); }
+.ownership-turn { font-size: 0.82142857rem; color: var(--muted); }
 .ownership-turn[data-turn='me'] { color: var(--rose); font-weight: 600; }
 .ownership-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.ownership-foot { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.ownership-foot { margin: 10px 0 0; font-size: var(--type-label); color: var(--muted); }
 .ownership-foot strong { color: var(--text); }
 
 /* Turn lens columns (slice 2): the same lane geometry as the workflow
@@ -119,69 +118,76 @@
 .kanban-column.turn-check .status-dot { background: var(--amber); }
 .kanban-column.turn-check { background: var(--surface2); }
 .lens-switch { margin-left: 4px; }
-.lens-notice { margin: 0; min-height: 0; font-size: 12px; color: var(--muted); }
+.lens-notice { margin: 0; min-height: 0; font-size: var(--type-label); color: var(--muted); }
 .lens-notice:empty { display: none; }
 
 /* Decisions (slice 3): a queue, not a board. One row per question, the
    question is the primary action (opens the drawer), the options are the
    only buttons. Rose marks the queue because it is the one view whose
    whole content is "waiting on you". */
-.decisions-page { max-width: 980px; }
-.decisions-count { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
-.decisions-list { display: flex; flex-direction: column; gap: 10px; }
-.decision-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 18px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--rose);
-  border-radius: 10px;
-  background: var(--card);
-}
-.decision-row.decision-check { border-left-color: var(--amber); }
-.decision-row.decision-blocked { border-left-color: var(--status-danger); }
-.decision-main { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1 1 320px; }
-.decision-kind { font-size: 10px; letter-spacing: 0.08em; color: var(--muted); }
-.decision-question {
-  background: none;
-  border: 0;
-  padding: 0;
-  text-align: left;
-  font: inherit;
-  font-size: 15px;
-  color: var(--text);
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 3px;
-}
-.decision-question:hover { text-decoration-color: var(--border-strong); }
-.decision-meta { font-size: 12px; color: var(--muted); }
+.decisions-page { max-width: 1100px; }
+.decision-summary { border: 1px solid var(--border); background: var(--card); border-radius: 12px; padding: 18px; min-width: 0; }
+.decision-summary-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.decisions-count { margin: 0; color: var(--text); font-size: var(--type-subheading); font-weight: 650; }
+.decision-summary-head > span, .decision-explainer, .decision-notice { font-size: var(--type-label); color: var(--muted); overflow-wrap: anywhere; }
+.decision-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 16px; }
+.decision-metrics > div { display: grid; grid-template-columns: 9px minmax(0,1fr); align-items: center; gap: 3px 8px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+.decision-dot { width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 50%; color: var(--rose); background: currentColor; }
+.decision-dot-check { color: var(--amber); }.decision-dot-blocked { color: var(--status-danger); }.decision-dot-question { color: var(--muted); }
+.decision-metrics strong { font-size: var(--type-subheading); font-variant-numeric: tabular-nums; }
+.decision-metrics > div > span:last-child { grid-column: 1 / -1; color: var(--muted); font-size: var(--type-label); overflow-wrap: anywhere; }
+.decision-notice { margin: 8px 0; }.decision-notice:empty { margin: 0; }
+.decision-explainer { margin: 18px 0 12px; }
+.decisions-list { display: grid; gap: 12px; }
+.decision-row { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 16px 24px; align-items: start; padding: 18px; border: 1px solid var(--border); border-inline-start: 3px solid var(--rose); border-radius: 12px; background: var(--card); min-width: 0; }
+.decision-row.decision-check { border-inline-start-color: var(--amber); }.decision-row.decision-blocked { border-inline-start-color: var(--status-danger); }.decision-row.decision-question { border-inline-start-color: var(--border-strong); }
+.decision-main,.decision-response { min-width: 0; overflow-wrap: anywhere; }
+.decision-kind-line { display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; }
+.decision-kind { font-size: var(--type-label); font-weight: 650; color: var(--text); }
+.decision-gate-label,.decision-date,.decision-meta,.decision-task-title { font-size: var(--type-label); color: var(--muted); }
+.decision-question { font-size: var(--type-subheading); line-height: 1.45; margin: 8px 0; color: var(--text); font-weight: 600; }
+.decision-meta,.decision-task-title,.decision-reason { margin: 6px 0 0; line-height: 1.5; }
+.decision-reason { font-size: var(--type-label); color: var(--text); }
+.decision-response { border-inline-start: 1px solid var(--border); padding-inline-start: 18px; }
+.decision-response > p { margin: 0 0 10px; font-size: var(--type-label); color: var(--muted); line-height: 1.5; }
 .decision-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 620px) {
-  .decision-row { align-items: flex-start; }
-  .decision-actions { width: 100%; }
-  .decision-actions .button { flex: 1 1 auto; min-height: 44px; }
+.decisions-page .button { min-height: 44px; min-width: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; text-align: center; }
+.decision-more { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; font-size: var(--type-label); color: var(--muted); }
+@media (max-width: 760px) {
+ .decision-row { grid-template-columns: minmax(0,1fr); padding: 14px; gap: 12px; }
+ .decision-response { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--border); padding-top: 12px; }
+ .decision-actions .button { flex: 1 1 auto; }
+ .decision-summary { padding: 12px; }.decision-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 
-/* Control Tower (slice 4): four sections, each a plain list of rows. No
-   cards, no colour beyond the counts: this page is a ledger, and a ledger
-   that decorates itself is harder to read. */
-.tower-page { max-width: 940px; }
-.tower-section { margin: 0 0 30px; }
-.tower-section h2 { font-size: 15px; font-weight: 600; color: var(--text); margin: 0 0 10px; display: flex; align-items: baseline; gap: 8px; }
-.tower-count { font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tower-hint { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
-.tower-empty { margin: 0; font-size: 13px; color: var(--muted); }
-.tower-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.tower-row:last-child { border-bottom: 0; }
-.tower-title { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; color: var(--text); text-align: left; cursor: pointer; flex: 1 1 260px; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
-.tower-title:hover { text-decoration-color: var(--border-strong); }
-.tower-note { font-size: 12px; color: var(--muted); }
-@media (max-width: 620px) { .tower-row .button { min-height: 44px; } }
+/* Agent activity: task-record ledger, not telemetry. */
+.tower-page { max-width: 1040px; }
+.tower-summary,.tower-section { border: 1px solid var(--border); border-radius: var(--radius-md,10px); background: var(--surface); padding: 18px; min-width: 0; }
+.tower-summary { margin-bottom: 20px; }
+.tower-summary-head,.tower-section-head,.tower-more { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.tower-summary-head p { margin:0; font-weight:650; }
+.tower-summary-head > span,.tower-more { font-size:var(--type-label); color:var(--muted); }
+.tower-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:14px; }
+.tower-metrics a { display:flex; flex-direction:column; min-height:64px; padding:10px; border:1px solid var(--border); border-radius:var(--radius-sm,6px); color:var(--text); text-decoration:none; gap:4px; overflow-wrap:anywhere; }
+.tower-metrics a:hover { border-color:var(--border-strong); text-decoration:underline; }
+.tower-metrics strong { font-size:var(--type-heading,1.5rem); font-variant-numeric:tabular-nums; line-height:1.1; }
+.tower-metrics span { font-size:var(--type-label); }
+.tower-ledgers { display:grid; gap:14px; }
+.tower-section h2 { font-size:var(--type-subheading); margin:0 0 5px; color:var(--text); }
+.tower-section h2 { scroll-margin-top: 100px; }
+.tower-count { font-size:var(--type-label); color:var(--muted); font-weight:500; font-variant-numeric:tabular-nums; margin-inline-start:6px; }
+.tower-hint,.tower-empty,.tower-context,.tower-note,.tower-reason { margin:0; font-size:var(--type-label); color:var(--muted); line-height:1.5; overflow-wrap:anywhere; }
+.tower-empty { padding:16px 0 0; }
+.tower-list { list-style:none; margin:12px 0 0; padding:0; }
+.tower-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--line); min-width:0; }
+.tower-row-main { flex:1; min-width:0; }
+.tower-title { display:block; min-height:44px; min-width:44px; max-width:100%; background:none; border:0; padding:6px 0; font:inherit; font-weight:600; color:var(--text); text-align:start; cursor:pointer; overflow-wrap:anywhere; }
+.tower-title:hover { text-decoration:underline; }
+.tower-reason { color:var(--text); }
+.tower-page .button { min-height:44px; min-width:44px; max-width:100%; height:auto; white-space:normal; overflow-wrap:anywhere; }
+.tower-more { margin-top:12px; align-items:center; }
+.tower-notice { border:1px solid var(--border); padding:12px; border-radius:var(--radius-sm,6px); overflow-wrap:anywhere; }
+@media(max-width:660px){.tower-summary,.tower-section{padding:12px}.tower-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.tower-row{align-items:stretch;flex-direction:column;gap:8px}.tower-row .button{align-self:flex-start}.tower-section-head>div{min-width:0;max-width:100%}}
 
 /* Owners (ownership feature): who answers for it, beside who does it. The chip
    names the kind of owner in small text rather than by hue, so it survives
@@ -204,11 +210,11 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--text);
 }
-.owner-chip small { font-size: 10px; color: var(--muted); letter-spacing: 0.04em; }
-.owners-none { font-size: 12px; }
+.owner-chip small { font-size: var(--type-micro); color: var(--muted); letter-spacing: 0.04em; }
+.owners-none { font-size: var(--type-label); }
 /* Editing owners in place: the chips stay the same shape, each gains a small
    remove control, and the add row sits on its own line under them so a long
    list never pushes the input off the edge. */
@@ -238,10 +244,10 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--type-label);
 }
 .owner-error { flex-basis: 100%; }
-.owner-hint { flex-basis: 100%; font-size: 11.5px; line-height: 1.4; }
+.owner-hint { flex-basis: 100%; font-size: 0.82142857rem; line-height: 1.4; }
 
 /* The owners line on the card: its own line under the meta row, full width,
    wrapping rather than truncating. A card one line taller is cheaper than an
@@ -249,10 +255,10 @@
 .card-owners {
   display: block;
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 0.82142857rem;
   line-height: 1.35;
   color: var(--text);
   overflow-wrap: anywhere;
 }
-.card-owners small { color: var(--muted); font-size: 10.5px; }
+.card-owners small { color: var(--muted); font-size: 0.75rem; }
 .card-owners.is-inherited { color: var(--muted); }

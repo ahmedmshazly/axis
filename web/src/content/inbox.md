@@ -1,29 +1,25 @@
 ---
 route: /features/inbox
 title: The Inbox
-description: Capture a task in seconds with a title and nothing else. It waits in the Inbox until you decide where it belongs.
-h1: The Inbox
+description: A title is enough to capture a task. Review it later without creating a second copy.
+h1: Capture a thought before sorting it.
 ---
 
-Capture costs one line. Type a title, press Enter, and it is caught. No project, no date, no quadrant, no form.
+A title is enough to capture a task. Review it later without creating a second copy.
 
-## How it works
+## Capture without a form full of decisions
 
-Press N anywhere in the app, or use the capture button. What you typed lands in the Inbox. Later, when you are deciding things rather than catching them, you promote it: give it a project, a column, and its two matrix answers. Until then it sits in the Inbox, out of the way of the work you have already sorted.
+Use Add task. A title is enough; the capture dialog can also accept optional context when you already know it. The keyboard shortcut N works when the app is not handling text input or another modal.
 
-The Inbox holds tasks. Not notes, not documents, not links that are not attached to a task. It is a place for loose ends, not a second brain.
+## Review when you are ready
 
-## Why it matters
-
-The reason people stop using a task app is usually not the app. It is that capturing something costs four decisions, so they do not capture it, and it lives in their head instead, where it costs more.
-
-One field, one keystroke, one decision deferred to a moment when you have the attention for it. That is the whole design.
+Inbox is separate from the five workflow lanes. Promote a captured task into work, choosing a status and optionally a project, priority and dates. The task keeps its identity.
 
 ## What it does not do
 
-It does not guess a project or a due date from what you type, and it does not file anything for you. Nothing in the Inbox is prioritised automatically. When the Inbox is empty, it stays empty until you put something in it.
+No automatic filing, date guessing or note/document storage. A task can remain unclassified. The demo illustrates simplified capture and promotion, not the full editor.
 
 ## Actions
 
 - Try capture in the demo → `/demo`
-- Read how the board works → `/features/board`
+- Explore the board → `/features/board`

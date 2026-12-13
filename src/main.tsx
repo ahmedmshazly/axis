@@ -20,7 +20,7 @@ if (import.meta.env.VITE_AXIS_MODE === 'cloud') {
       // error string — the raw error can name env vars, project ids, or
       // Firebase internals, and it helps nobody on the screen. The
       // recovery (reload / check connection) is the actionable part.
-      root.render(<p role="alert">Cloud mode couldn&apos;t start. Check your connection and try again.</p>),
+      root.render(<main className="app-error" role="alert"><div className="app-error-card"><h1>Could not open the workspace</h1><p>Check your connection and retry. Avoid clearing browser data.</p><div className="button-row"><button className="button primary" type="button" onClick={() => window.location.reload()}>Retry</button></div></div></main>),
     );
 } else {
   root.render(

@@ -4,6 +4,7 @@
 // behaves rather than a decorative arrangement.
 import { circle, group, path, rect, text } from './svg.mjs';
 import { palette } from './palette.mjs';
+import {STATE_PLATES,statePlateBody} from './state-diagrams.mjs';
 import { MONO, SANS, arrow, card, check, figure, label, lane, lineOfText, panel, pointer, richText, rule } from './sketch.mjs';
 
 export const FIGURE = { width: 520, height: 340 };
@@ -28,7 +29,7 @@ const figures = {
       rect(191, 36, 1.8, 18, { fill: p.accent }),
       text('Enter to capture', W - 40, 51, { font: `400 9px ${MONO}`, fill: p.muted, 'text-anchor': 'end', 'letter-spacing': 0.6 }),
       label('Inbox', 24, 96, p),
-      text('4', 40, 96, { font: `400 9px ${MONO}`, fill: p.faint }),
+      text('4', 66, 96, { font: `400 9px ${MONO}`, fill: p.faint }),
       card(24, 110, W - 48, 38, p, { title: 'An idea for a herb bed', meta: 'no project', accent: true }),
       card(24, 156, W - 48, 38, p, { title: 'Tidy the garden shed', meta: 'no project' }),
       card(24, 202, W - 48, 38, p, { title: 'Find a book for next month', meta: 'Book Club' }),
@@ -95,7 +96,7 @@ const figures = {
       panel(0, 0, W, H, p),
       rect(cx, 40, cw, 104, { rx: 3, fill: p.paper, stroke: p.line, 'stroke-width': 1.2 }),
       check(cx + 22, 60, p, { done: true, accent: true }),
-      text('Refine the garden timeline layout', cx + 42, 70, { font: `500 14px ${SANS}`, fill: p.muted, 'text-decoration': 'line-through', style: 'text-decoration-thickness:2px;text-decoration-color:#7d8f83' }),
+      text('Refine the garden timeline layout', cx + 42, 70, { font: `500 14px ${SANS}`, fill: p.faint }),
       text('Done today · Garden Renovation', cx + 22, 104, { font: `400 10px ${MONO}`, fill: p.faint }),
       text('The next one is already picked.', cx + 22, 128, { font: `400 10.5px ${SANS}`, fill: p.muted }),
       arrow(cx + cw / 2, 156, cx + cw / 2, 194, p.border),
@@ -107,18 +108,17 @@ const figures = {
     ];
   },
 
-  // The board: four lanes, the fifth running off the edge, the way a real
-  // board does when the window is narrower than the work.
+  // The board: four visible working lanes, kept within the plate.
   board(p) {
     const lanes = [
-      ['Backlog', 2, [['Watering schedule', 'Garden'], ['Phrase list', 'Language']]],
-      ['To do', 3, [['Irrigation layout', 'Garden'], ['Discussion notes', 'Book Club']]],
-      ['In progress', 2, [['Timeline layout', 'Garden'], ['Workshop outline', 'Studio']]],
-      ['Waiting', 2, [['Book delivery', 'Book Club'], ['Workshop date', 'Studio']]],
+      ['Backlog', 2, [['Watering plan', 'Garden'], ['Phrase list', 'Language']]],
+      ['To do', 3, [['Irrigation', 'Garden'], ['Discussion', 'Book Club']]],
+      ['In progress', 2, [['Timeline', 'Garden'], ['Workshop', 'Studio']]],
+      ['Waiting', 2, [['Book order', 'Book Club'], ['Studio date', 'Studio']]],
     ];
-    const x0 = 20;
-    const lw = 140;
-    const gap = 10;
+    const x0 = 18;
+    const lw = 116;
+    const gap = 8;
     const parts = [panel(0, 0, W, H, p)];
     lanes.forEach(([title, count, items], i) => {
       const x = x0 + i * (lw + gap);
@@ -133,7 +133,7 @@ const figures = {
         }));
       });
     });
-    parts.push(text('Five lanes. Nothing moves on its own.', 20, 306, { font: `400 10px ${MONO}`, fill: p.muted }));
+    parts.push(text('Four lanes. Nothing moves on its own.', 20, 306, { font: `400 10px ${MONO}`, fill: p.muted }));
     return parts;
   },
 
@@ -216,7 +216,7 @@ const figures = {
       y += 22;
       rows.forEach(([t, done]) => {
         parts.push(check(26, y, p, { done }));
-        parts.push(text(t, 46, y + 9, { font: `500 ${done ? 12 : 11.5}px ${SANS}`, fill: done ? p.muted : p.ink, 'text-decoration': done ? 'line-through' : undefined, style: done ? 'text-decoration-thickness:2px;text-decoration-color:#7d8f83' : undefined }));
+        parts.push(text(t, 46, y + 9, { font: `500 ${done ? 12 : 11.5}px ${SANS}`, fill: done ? p.faint : p.ink }));
         y += 26;
       });
       y += 10;
@@ -233,7 +233,7 @@ const figures = {
       panel(0, 0, W, H, p),
       rect(cx, 34, cw, 74, { rx: 3, fill: p.paper, stroke: p.line, 'stroke-width': 1.2 }),
       check(cx + 18, 50, p, { done: true, accent: true }),
-      text('Water the seedlings', cx + 38, 60, { font: `500 13px ${SANS}`, fill: p.muted, 'text-decoration': 'line-through', style: 'text-decoration-thickness:2px;text-decoration-color:#7d8f83' }),
+      text('Water the seedlings', cx + 38, 60, { font: `500 13px ${SANS}`, fill: p.faint }),
       text('Every Monday · finished 8 Dec', cx + 18, 92, { font: `400 9.5px ${MONO}`, fill: p.faint }),
       arrow(cx + cw / 2, 116, cx + cw / 2, 152, p.border),
       text('spawns the next one', cx + cw / 2 + 12, 138, { font: `400 9px ${MONO}`, fill: p.muted }),
@@ -308,21 +308,23 @@ const figures = {
       ...[0, 1].map((i) => rect(44, 168 + i * 30, 200, 22, { rx: 2, fill: 'none', stroke: p.line, 'stroke-width': 1 })),
       rect(300, 96, 168, 130, { rx: 3, fill: p.card, stroke: p.border, 'stroke-width': 1.2 }),
       text('No account', 316, 122, { font: `500 11px ${SANS}`, fill: p.ink }),
-      text('Nothing leaves this machine.', 316, 142, { font: `400 9.5px ${MONO}`, fill: p.muted }),
-      circle(316 + 4, 168, 3, { fill: p.accent }),
-      text('Local mode, on by default.', 328, 172, { font: `400 9px ${MONO}`, fill: p.muted }),
-      text('Sign in only when you want it synced.', 316, 196, { font: `400 9px ${MONO}`, fill: p.muted }),
+      text('Nothing leaves', 316, 141, { font: `400 9px ${MONO}`, fill: p.muted }),
+      text('this machine.', 316, 154, { font: `400 9px ${MONO}`, fill: p.muted }),
+      circle(316 + 4, 176, 3, { fill: p.accent }),
+      text('Local mode, by default.', 328, 180, { font: `400 9px ${MONO}`, fill: p.muted }),
+      text('Sign in only when', 316, 199, { font: `400 9px ${MONO}`, fill: p.muted }),
+      text('you want it synced.', 316, 212, { font: `400 9px ${MONO}`, fill: p.muted }),
       text('Your first run needs no account at all.', 26, 300, { font: `400 10px ${MONO}`, fill: p.muted }),
     ];
     return parts;
   },
 };
 
-export const DIAGRAM_NAMES = Object.keys(figures);
+export const DIAGRAM_NAMES = Object.freeze([...Object.keys(figures),...Object.keys(STATE_PLATES)]);
 
 /** One figure as an inline SVG string. palette: 'css' follows the page theme. */
 export function diagram(name, { palette: mode = 'css', title, desc } = {}) {
-  const draw = figures[name];
+  const draw = Object.hasOwn(figures,name) ? figures[name] : Object.hasOwn(STATE_PLATES,name) ? p=>statePlateBody(name,p) : undefined;
   if (!draw) throw new Error(`art: no figure named ${name}`);
   const p = palette(mode);
   return figure({ width: W, height: H, title, desc, children: draw(p) });

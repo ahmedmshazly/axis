@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {milestoneWritable,sameMilestoneDraft,linkedWorkProjection,goalOwnerReach} from '../src/features/goals/goal-detail-contract.mjs';
+const base={id:'m1',goalId:'g1',title:'Review',definitionOfDone:'Accepted',targetDate:'2026-12-20',achievedAt:null,order:1024,updatedAt:'old'};
+test('milestone writes require an existing unarchived goal',()=>{assert.equal(milestoneWritable(null),false);assert.equal(milestoneWritable({archivedAt:'now'}),false);assert.equal(milestoneWritable({archivedAt:null}),true);});
+test('unrelated timestamp does not stale a milestone draft',()=>assert.equal(sameMilestoneDraft(base,{...base,updatedAt:'new'}),true));
+for(const [field,value] of [['title','Changed'],['definitionOfDone','Different'],['targetDate','2026-12-21'],['achievedAt','now'],['order',2048],['goalId','g2']])test(`milestone draft rejects changed ${field}`,()=>assert.equal(sameMilestoneDraft(base,{...base,[field]:value}),false));
+test('missing or replaced milestone rejects old draft',()=>{assert.equal(sameMilestoneDraft(base,null),false);assert.equal(sameMilestoneDraft(base,{...base,id:'m2'}),false);});
+test('work projection preserves eligible population, stable rank and source input',()=>{const source=[{id:'z',order:2},{id:'b',order:1},{id:'a',order:1}];const r=linkedWorkProjection(source,t=>t.id!=='b');assert.deepEqual(r.eligible.map(t=>t.id),['a','b','z']);assert.deepEqual(r.matching.map(t=>t.id),['a','z']);assert.deepEqual(source.map(t=>t.id),['z','b','a']);});
+test('ownership reach counts only eligible ownerless effective links',()=>{const data={projects:[{id:'p',goalId:'g'},{id:'owned',goalId:'g',owners:[{}]},{id:'archive',goalId:'g',status:'archived'}],goals:[],milestones:[],tasks:[{id:'1',projectId:'p',effective:'g'},{id:'2',projectId:'owned',effective:'g'},{id:'3',projectId:'archive',effective:'g'},{id:'4',effective:'g'},{id:'5',effective:'g',owners:[{}]},{id:'6',effective:'g',archivedAt:'now'},{id:'7',projectId:'p',effective:'other'}]};assert.deepEqual(goalOwnerReach(data,'g',t=>({goal:{id:t.effective}})),{projects:1,tasks:2});});

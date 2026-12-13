@@ -1,66 +1,63 @@
 ---
 route: /how-it-works
 title: How Axis works
-description: A web app you open in a tab. Capture, sort, focus. Here is the whole thing, honestly, including what it needs from you and what it will not do.
-h1: How it works
+description: Learn the six-step personal working loop, from opening a workspace and capture to Focus, recurrence and recovery.
+h1: Six steps, and then it repeats.
 ---
 
-Axis is a web app. You open it in a browser tab, the same way you open your email. There is nothing to install, nothing to configure first, and no second app that holds the real settings.
+Start with a thought. Decide where it belongs, choose a next action, and keep the context for tomorrow. Axis is a personal workspace in your browser.
 
-## One: open it
+## Open your workspace
 
-Two doors. Start free and sign in with Google or an email address, and your workspace is yours from the first capture, syncing to any other machine you sign in on. Or open local mode with no account at all, and the workspace stays in that browser.
+Choose how to keep your work.
 
-Both doors lead to the same board. Local mode is the honest choice if you want to try the thing without an account; cloud mode is the one you want if you use more than one machine.
+Local mode stores work in this browser without an account. An account enables a private cloud workspace when the service is available. Export a JSON backup before clearing browser storage or moving devices.
 
-## Two: capture
+## Capture a thought
 
-Press N. Type what is on your mind. Press Enter.
+Start with just a title.
 
-It goes to the Inbox with a title and nothing else. No project, no date, no priority. You have just moved something out of your head and into a list, which is the only part of this that has to be fast.
+Use Capture task (or N when the shortcut is available). New captures go to Inbox. Project, priority and dates can wait. Capture is separate from committing to the work.
 
-## Three: promote it
+## Move it into work
 
-When you have a minute to decide things, open the Inbox and promote what is there. Give it a project, a column, and two answers: is it important, is it urgent.
+Decide what belongs on the board.
 
-That is the whole filing system. Two yes-or-no questions and a column.
+Review the Inbox, assign a project or keep it Personal, and move it to To do. Classification is optional; Inbox is not a workflow column. Workflow has five lanes: Backlog, To do, In progress, Waiting and Done.
 
-## Four: sort what is left
+## Sort without moving it
 
-The board holds everything you have promoted, in five columns. The matrix holds the same tasks by importance and urgency, so you can see the shape of the week: too much in Do now, or a Plan quadrant that has been empty for a month.
+Two questions, four quadrants.
 
-## Five: do one thing
+Importance and urgency are independent. Matrix groups classified board tasks into Do now, Plan, Simplify and Reconsider. Unclassified tasks remain accessible in Workflow. A priority change does not change workflow status.
 
-Open Focus. Three tasks, in order, each with a reason it is there. Do the first one. Come back when it is done.
+## Choose a next action
 
-The reason matters more than the ranking. "Overdue by two days" tells you something about your week. A score out of a hundred tells you nothing you can act on.
+Read the recommendation and reason.
 
-## Six: the day after
+Focus recommends up to three actionable tasks. Waiting, Backlog and Inbox work stay out of recommendations. Date watch is separate: expected dates are plans; explicit deadlines are commitments. A recommendation is not an assignment or an automatic schedule.
 
-Finished tasks move to Done and stay visible for a while, then archive themselves after thirty days, or after whatever you choose on Pro. Archived work is not deleted: search finds it, and the Archive view restores it.
+## Close the loop
 
-Projects hold the work that belongs together. Recurring tasks bring themselves back. The Waiting column holds what is blocked, with the reason on the card.
+Finish, revisit or recover.
 
-## What it needs from you
+Done work remains available until archived. Free defaults to 30-day archive timing; eligible Pro settings can change it. Restore archived work in Archive. Projects and goals keep context; Waiting records dependencies.
 
-A browser. That is it. No extension, no desktop app, no account if you would rather not have one.
+Completing a repeating task creates its next instance if its rule allows it. Daily, weekly or monthly recurrence advances the expected date, not a new explicit deadline. An optional end date limits the series. Reopening and completing the same instance again can create another successor.
 
-If you want it on a phone, it runs in the mobile browser. Once it has loaded, it opens without a connection and keeps working, because the data is already on the device. It is not a native app, and it does not pretend to be.
+## A browser, not another install
 
-## What it costs
+Use a desktop or mobile browser. Local work depends on browser storage; offline access depends on the loaded application and available data. Fresh offline launches are not guaranteed. There is no native app.
 
-Free is $0, with 5 projects and 200 active tasks and the whole loop. Pro is $6 a month or $48 a year, with 100 projects, 500 tasks and a done-age setting you control. The trial is 14 days, no card, started from your account page.
+## Free for the working loop
 
-Export is free on every plan, forever. If you leave, your work leaves with you.
+Free includes 5 projects and 200 active tasks. Proposed Pro prices are $6/month or $48/year, with 100 projects and 500 active tasks. Billing is sandbox-only; live payments are not available. JSON and Markdown export are available on all plans.
 
 ## What it will not do
 
-It will not plan your day, share a board, remind you when the tab is closed, sync to your calendar, or run on a team. It will not guess what you meant. It is a board, a matrix and a focus list, and it is deliberately only those three things.
-
-If you need a project management platform, this is not one, and it would be a waste of your afternoon to find that out after signing up.
+No shared workspace, automatic scheduling, calendar time-blocking, native app or background reminders. Record responsibility and decisions; Axis does not run agents or decide for you.
 
 ## Actions
 
-- Start free → app sign-up (`APP_URL`)
-- Try the demo first → `/demo`
-- See the plans → `/pricing`
+- Try the demo → `/demo`
+- Start free → `APP_URL`

@@ -4,6 +4,7 @@
 // right; off = `border-strong` track, `surface2` fill, thumb left. A
 // switch MUST have a visible label (§3.6), so the label is rendered here
 // next to the control, never left to the caller.
+import { useId } from 'react';
 import type { ReactNode } from 'react';
 
 export interface SwitchProps {
@@ -15,6 +16,7 @@ export interface SwitchProps {
 }
 
 export function Switch({ checked, onChange, label, description, disabled }: SwitchProps) {
+  const descriptionId = useId();
   return (
     <span className="ui-switch-row">
       <button
@@ -22,16 +24,17 @@ export function Switch({ checked, onChange, label, description, disabled }: Swit
         role="switch"
         aria-checked={checked}
         aria-label={label}
+        aria-describedby={description ? descriptionId : undefined}
         className="ui-switch"
         data-on={checked ? 'true' : 'false'}
         disabled={disabled}
         onClick={() => onChange(!checked)}
       >
-        <span className="ui-switch-thumb" aria-hidden="true" />
+        <span className="ui-switch-track" aria-hidden="true"><span className="ui-switch-thumb" /></span>
       </button>
       <span className="ui-switch-text">
         <span className="ui-switch-label">{label}</span>
-        {description ? <span className="ui-switch-desc">{description}</span> : null}
+        {description ? <span id={descriptionId} className="ui-switch-desc">{description}</span> : null}
       </span>
     </span>
   );

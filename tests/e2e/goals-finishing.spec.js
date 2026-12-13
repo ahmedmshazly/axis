@@ -153,7 +153,7 @@ test('§7.2 reflow at 320px: overview, detail and modal fit with no page-level h
   // The modal fits: min(440px,100%) + 16px page padding.
   await page.goto('/goals');
   await expect(page.getByRole('heading', { name: 'Goals', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'New goal', exact: true }).click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   const box = await page.locator('.modal').boundingBox();
   expect(box).not.toBeNull();
@@ -234,8 +234,9 @@ test('§7.1 board toolbar at 390px: goal filter reachable without the sidebar, n
   }));
   await page.goto('/board');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  // The goal filter is a Radix Select: its trigger is a <button> with
-  // role="combobox", so the role query is combobox, not button.
+  // On narrow screens the toolbar filter selects sit inside the collapsible
+  // "Project, goal & priority" disclosure to keep the first card above the fold.
+  await page.getByRole('button', { name: /Project, goal & priority/ }).click();
   const filter = page.getByRole('combobox', { name: 'Filter goals' });
   await expect(filter).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBe(true);
@@ -248,7 +249,7 @@ test('§7.1 board toolbar at 390px: goal filter reachable without the sidebar, n
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto('/board');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  const search = page.locator('.board-search input');
+  const search = page.getByLabel('Search or describe tasks');
   const searchBox = await search.boundingBox();
   expect(searchBox.width).toBeGreaterThanOrEqual(100);
   expect(await noHorizontalOverflow(page)).toBe(true);
@@ -282,7 +283,7 @@ test('§10/D-5.8-1: one milestone achieved reads "All 1 milestone achieved", nev
   await expect(c).not.toContainText('All 1 milestones achieved');
   await expect(c.getByRole('button', { name: 'Mark goal achieved' })).toBeVisible();
   await openDetail(page);
-  await expect(page.locator('.goal-meta')).toContainText('All 1 milestone achieved');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('All 1 milestone achieved');
 });
 
 test('§10/D-5.8-2: archived goals are read-only for milestones — no "Add a milestone" on the shelf card or the detail page', async ({ page }) => {
@@ -316,7 +317,7 @@ test('§10: Focus Serves line carries the "Next: " label (exact catalogue copy)'
 
 // --- §8 accessibility ---------------------------------------------------------
 
-test('§8.1 tab order (overview): skip link first, Goals nav after Focus, New goal after the topbar, card menu before card link', async ({ page }) => {
+test('§8.1 tab order (overview): skip link first, Goals nav after Focus, Add goal after the topbar, card menu before card link', async ({ page }) => {
   await seed(page, workspace({ goals: [goal()] }));
   await openGoals(page);
   const stops = [];
@@ -328,15 +329,15 @@ test('§8.1 tab order (overview): skip link first, Goals nav after Focus, New go
       return `${el.tagName}:${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40)}`;
     });
     stops.push(stop);
-    if (stop.includes('New goal') && stops.some((s) => s.includes('Goal menu for'))) break;
+    if (stop.includes('Add goal') && stops.some((s) => s.includes('Goal menu for'))) break;
   }
   expect(stops[0]).toContain('Skip to main content');
   const focusIdx = stops.findIndex((s) => s.includes('Focus'));
   const goalsIdx = stops.findIndex((s) => s.endsWith(':Goals') || s.includes(':Goals'));
   expect(goalsIdx).toBeGreaterThan(focusIdx);
   expect(goalsIdx).toBeGreaterThan(0);
-  const newGoalIdx = stops.findIndex((s) => s.includes('New goal'));
-  const newTaskIdx = stops.findIndex((s) => s.includes('New task'));
+  const newGoalIdx = stops.findIndex((s) => s.includes('Add goal'));
+  const newTaskIdx = stops.findIndex((s) => s.includes('Add task'));
   expect(newGoalIdx).toBeGreaterThan(newTaskIdx);
   const menuIdx = stops.findIndex((s) => s.includes('Goal menu for'));
   const linkIdx = stops.findIndex((s) => s.includes('Ship the portfolio site') && !s.includes('Goal menu for'));
@@ -358,14 +359,14 @@ test('§8.1 navigating to a detail page moves focus to #main; the h1 is not focu
 test('§8.1 modal: focus moves in, Esc closes and restores focus to the opener', async ({ page }) => {
   await seed(page, workspace({ goals: [goal()] }));
   await openGoals(page);
-  const opener = page.getByRole('button', { name: 'New goal', exact: true });
+  const opener = page.getByRole('button', { name: 'Add goal', exact: true });
   await opener.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(await page.evaluate(() => document.activeElement?.getAttribute('placeholder'))).toBe('e.g. Ship the portfolio site');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toBe('New goal');
+  expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toBe('Add goal');
 });
 
 test('§8.1 achieving a milestone keeps focus on the complete-button (no re-sort, no focus yank)', async ({ page }) => {
@@ -377,7 +378,7 @@ test('§8.1 achieving a milestone keeps focus on the complete-button (no re-sort
   const btn = page.locator('#milestone-complete-m1');
   await btn.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Milestone achieved — 1 of 1 milestones');
+  await expect(page.locator('.toast')).toContainText('Milestone achieved');
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('milestone-complete-m1');
 });
 
@@ -496,14 +497,14 @@ test('§8.4 keyboard walkthrough: create a goal, add + achieve a milestone, hear
   await expect(page.getByRole('heading', { name: 'Goals', exact: true })).toBeVisible();
   // (1) Land on /goals, hear the h1 + subtitle.
   await expect(page.getByText('What are you working towards?')).toBeVisible();
-  // (2) New goal by keyboard: focus the button, Enter, type, Tab to
+  // (2) Add goal by keyboard: focus the button, Enter, type, Tab to
   // Create goal is exercised by keyboard activation of the primary.
-  // (Two "New goal" buttons exist on the empty state — the page action
+  // (Two "Add goal" buttons exist on the empty state — the page action
   // and the empty-state action — so the first is the page action.)
-  const opener = page.getByRole('button', { name: 'New goal', exact: true }).first();
+  const opener = page.getByRole('button', { name: 'Add goal', exact: true }).first();
   await opener.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog', { name: 'New goal' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add goal' })).toBeVisible();
   await page.keyboard.type('Ship the portfolio site');
   const create = page.getByRole('button', { name: 'Create goal' });
   await create.focus();
@@ -521,13 +522,13 @@ test('§8.4 keyboard walkthrough: create a goal, add + achieve a milestone, hear
   const complete = page.locator('.goal-milestone-row .complete-button').first();
   await complete.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Milestone achieved — 1 of 1 milestones');
+  await expect(page.locator('.toast')).toContainText('Milestone achieved');
   expect(errors).toEqual([]);
 });
 
 // --- §9 motion ----------------------------------------------------------------
 
-test('§9 track fill is 450ms (--motion-progress); modal-in is 200ms, translate only, no opacity fade', async ({ page }) => {
+test('Part 52 track fill is immediate; modal-in is 200ms, translate only, no opacity fade', async ({ page }) => {
   await seed(page, workspace({
     goals: [goal()],
     milestones: [milestone({ id: 'm1', title: 'One', order: 1024, achievedAt: STAMP }), milestone({ id: 'm2', title: 'Two', order: 2048 })],
@@ -541,8 +542,8 @@ test('§9 track fill is 450ms (--motion-progress); modal-in is 200ms, translate 
     const el = document.querySelector('.goal-card .progress-track > div');
     return getComputedStyle(el).transitionDuration;
   });
-  expect(track).toBe('0.45s');
-  await page.getByRole('button', { name: 'New goal', exact: true }).click();
+  expect(track).toBe('0s');
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   // Wait for the dialog to mount before reading its animation: Radix
   // mounts the portal asynchronously, so an immediate query can miss it.
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -570,7 +571,7 @@ test('§9 reduced motion: no track transition, no modal animation, achievement s
   const btn = page.locator('.goal-milestone-row .complete-button').first();
   await btn.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Milestone achieved — 1 of 1 milestones');
+  await expect(page.locator('.toast')).toContainText('Milestone achieved');
 });
 
 test('§9/§10 the only celebration in the feature is "Goal achieved — nice work."', async ({ page }) => {
@@ -595,7 +596,7 @@ test('G17: at 5/5 projects and 200/200 tasks, creating a goal is allowed and lin
   const tasks = Array.from({ length: 200 }, (_, i) => task({ id: `t${i + 1}`, title: `Task ${i + 1}`, projectId: 'p1', order: (i + 1) * 1024 }));
   await seed(page, workspace({ projects, tasks }));
   await openGoals(page);
-  await page.getByRole('button', { name: 'New goal', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).first().click();
   await page.getByLabel('Title').fill('Ship the portfolio site');
   await page.getByRole('button', { name: 'Create goal' }).click();
   await expect(page.locator('.toast')).toContainText('Goal created');

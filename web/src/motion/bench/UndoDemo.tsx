@@ -18,6 +18,8 @@ export function UndoDemo() {
   const deadline = useRef(0);
   const remaining = useRef(LIFE);
   const timer = useRef<number | null>(null);
+  const held = useRef({ hover: false, focus: false });
+  const [replay, setReplay] = useState(0);
 
   const clearTimer = () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -31,6 +33,8 @@ export function UndoDemo() {
   };
 
   const show = () => {
+    held.current = {hover:false, focus:false};
+    setReplay(v => v + 1);
     setShown('in');
     remaining.current = LIFE;
     setPaused(false);
@@ -38,17 +42,14 @@ export function UndoDemo() {
     setNote('Undo is available for six seconds. Hover or focus it and the countdown stops.');
   };
 
-  const pause = () => {
-    if (shown !== 'in' || paused) return;
-    remaining.current = Math.max(0, deadline.current - Date.now());
-    clearTimer();
-    setPaused(true);
-  };
-
-  const resume = () => {
-    if (shown !== 'in' || !paused) return;
-    setPaused(false);
-    start(remaining.current);
+  const hold = (kind: 'hover' | 'focus', value: boolean) => {
+    const wasHeld = held.current.hover || held.current.focus;
+    held.current[kind] = value;
+    const isHeld = held.current.hover || held.current.focus;
+    if (shown !== 'in' || isHeld === wasHeld) return;
+    if (isHeld) { remaining.current = Math.max(0, deadline.current - Date.now()); clearTimer(); }
+    else start(remaining.current);
+    setPaused(isHeld);
   };
 
   const undo = () => {
@@ -72,15 +73,15 @@ export function UndoDemo() {
           {shown === null ? 'Nothing to undo. Move a task to show the toast.' : 'A task moved to Done.'}
         </p>
         {shown ? (
-          <div
+          <div key={replay}
             className={shown === 'in' ? 'mu-toast m-enter' : 'mu-toast m-leave'}
-            onMouseEnter={pause}
-            onMouseLeave={resume}
-            onFocus={pause}
-            onBlur={resume}
+            onMouseEnter={() => hold('hover', true)}
+            onMouseLeave={() => hold('hover', false)}
+            onFocus={() => hold('focus', true)}
+            onBlur={event => {if (!event.currentTarget.contains(event.relatedTarget)) hold('focus', false);}}
           >
             <span>Task moved to Done.</span>
-            <button type="button" className="mu-undo" onClick={undo}>
+            <button type="button" className="mu-undo" onClick={undo} disabled={shown !== 'in'}>
               Undo
             </button>
             <span
@@ -95,7 +96,7 @@ export function UndoDemo() {
         <button type="button" className="motion-button" onClick={show}>
           Move a task
         </button>
-        <button type="button" className="motion-button" onClick={() => setShown(null)}>
+        <button type="button" className="motion-button" onClick={() => {clearTimer(); setShown(null); setNote('Specimen cleared.');}}>
           Clear
         </button>
       </div>

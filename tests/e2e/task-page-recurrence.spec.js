@@ -1,13 +1,11 @@
-// The recurrence editor, on the page rather than in the drawer (D-21).
-// Same three contracts the drawer proved: an end before the next occurrence is
-// refused with a reason and not saved, a valid end saves and survives a reload,
-// and no instance spawns past the end. Seeded with its own workspace so the
-// "next occurrence" is a date this file computes, not the demo seed's.
+// The recurrence editor on /task/:id (converged TaskWorkspace).
+// Verifies the three recurrence contracts directly on the full task page:
+// 1. An end before the next occurrence is refused with a reason and not saved.
+// 2. A valid end saves explicitly and survives a reload.
+// 3. Completing from the page spawns the next occurrence and stops at endsOn.
 import { test, expect } from '@playwright/test';
 import { emptyWorkspace, project as mkProject, task as mkTask } from '../../src/domain.mjs';
 
-// Cairo "today" as the app computes it (`dateOffset` in domain.mjs uses
-// Africa/Cairo); UTC date arithmetic, immune to DST shifts.
 function todayISO() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
@@ -38,20 +36,21 @@ async function openPage(page) {
   await expect(page.getByRole('heading', { name: 'Review the irrigation layout' })).toBeVisible();
 }
 
-async function setRepeatsDaily(page) {
-  await page.getByRole('button', { name: 'Change repeats' }).click();
-  await page.getByLabel('Repeats', { exact: true }).click();
+async function selectDaily(page) {
+  const datesGroup = page.locator('details[data-drawer-group="dates"]');
+  await datesGroup.getByLabel('Repeats', { exact: true }).click();
   await page.getByRole('option', { name: 'Daily', exact: true }).click();
-  await expect(page.locator('.task-page-facts')).toContainText('Every day');
+  await expect(datesGroup.getByRole('textbox', { name: 'Repeat ends', exact: true })).toBeVisible();
+  return datesGroup;
 }
 
 test('the page repeats a task, and the end control only appears once it does', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openPage(page);
-  await expect(page.getByRole('button', { name: 'Change repeat ends' })).toHaveCount(0);
-  await setRepeatsDaily(page);
-  await expect(page.getByRole('button', { name: 'Change repeat ends' })).toBeVisible();
+  const datesGroup = page.locator('details[data-drawer-group="dates"]');
+  await expect(datesGroup.getByRole('textbox', { name: 'Repeat ends', exact: true })).toHaveCount(0);
+  await selectDaily(page);
   expect(errors).toEqual([]);
 });
 
@@ -59,15 +58,11 @@ test('an end before the next occurrence is refused, with the reason on the page'
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openPage(page);
-  await setRepeatsDaily(page);
-  await page.getByRole('button', { name: 'Change repeat ends' }).click();
-  const ends = page.getByRole('textbox', { name: 'Repeat ends', exact: true });
-  // Due today and repeating daily, so the next occurrence is tomorrow: ending
-  // today is before it, and a refusal must not look like a save.
+  const datesGroup = await selectDaily(page);
+  const ends = datesGroup.getByRole('textbox', { name: 'Repeat ends', exact: true });
   await ends.fill(TODAY);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('alert')).toContainText(`End date must be on or after the next occurrence (${TOMORROW})`);
-  await expect(ends).toHaveValue(TODAY);
+  await expect(datesGroup.getByRole('alert')).toContainText(`End date must be on or after the next occurrence (${TOMORROW})`);
+  await expect(datesGroup.getByRole('button', { name: 'Save recurrence', exact: true })).toBeDisabled();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Review the irrigation layout' })).toBeVisible();
   const stored = await page.evaluate(() => {
@@ -82,17 +77,16 @@ test('a valid end saves and still reads back after a reload', async ({ page }) =
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openPage(page);
-  await setRepeatsDaily(page);
-  await page.getByRole('button', { name: 'Change repeat ends' }).click();
-  const ends = page.getByRole('textbox', { name: 'Repeat ends', exact: true });
+  const datesGroup = await selectDaily(page);
+  const ends = datesGroup.getByRole('textbox', { name: 'Repeat ends', exact: true });
   const end = addDays(TODAY, 7);
   await ends.fill(end);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.locator('.task-page-facts')).toContainText(end);
+  await expect(datesGroup.getByRole('alert')).toHaveCount(0);
+  await datesGroup.getByRole('button', { name: 'Save recurrence', exact: true }).click();
+  await expect(datesGroup.locator('summary')).toContainText('Daily');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Review the irrigation layout' })).toBeVisible();
-  await expect(page.locator('.task-page-facts')).toContainText(end);
+  await expect(page.locator('details[data-drawer-group="dates"] summary')).toContainText('Daily');
   const stored = await page.evaluate(() => {
     const w = JSON.parse(localStorage.getItem('axis.workspace.v1'));
     return w.tasks.find((t) => t.id === 't1').recurrence;
@@ -105,15 +99,12 @@ test('no instance spawns past the end, and Complete works from the page', async 
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openPage(page);
-  await setRepeatsDaily(page);
-  await page.getByRole('button', { name: 'Change repeat ends' }).click();
-  const ends = page.getByRole('textbox', { name: 'Repeat ends', exact: true });
+  const datesGroup = await selectDaily(page);
+  const ends = datesGroup.getByRole('textbox', { name: 'Repeat ends', exact: true });
   await ends.fill(TOMORROW);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  // Complete the original: the next occurrence is tomorrow, ON the end, so
-  // exactly one instance spawns.
-  await page.locator('.task-page-actions').getByRole('button', { name: 'Complete', exact: true }).click();
+  await expect(datesGroup.getByRole('alert')).toHaveCount(0);
+  await datesGroup.getByRole('button', { name: 'Save recurrence', exact: true }).click();
+  await page.locator('.task-page-execution').getByRole('button', { name: 'Complete', exact: true }).click();
   await expect(page.locator('.toast')).toContainText('Task completed');
   let copies = await page.evaluate(() => {
     const w = JSON.parse(localStorage.getItem('axis.workspace.v1'));
@@ -121,11 +112,9 @@ test('no instance spawns past the end, and Complete works from the page', async 
   });
   expect(copies).toHaveLength(2);
   expect(copies.map((t) => t.expectedDate ?? t.due).sort()).toEqual([TODAY, TOMORROW].sort());
-  // Complete the spawned instance too: its next occurrence would be past the
-  // end, so no third instance spawns.
   const spawned = copies.find((t) => (t.expectedDate ?? t.due) === TOMORROW);
   await page.goto(`/task/${spawned.id}`);
-  await page.locator('.task-page-actions').getByRole('button', { name: 'Complete', exact: true }).click();
+  await page.locator('.task-page-execution').getByRole('button', { name: 'Complete', exact: true }).click();
   await expect(page.locator('.toast')).toContainText('Task completed');
   copies = await page.evaluate(() => {
     const w = JSON.parse(localStorage.getItem('axis.workspace.v1'));

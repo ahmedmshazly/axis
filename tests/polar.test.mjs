@@ -50,7 +50,17 @@ test('polarConfig: reads the token + product ids, refuses production base URLs',
   assert.equal(polarConfig({ POLAR_ACCESS_TOKEN: TOKEN }).configured, false);
   assert.equal(polarBaseUrl({}), BASE);
   assert.equal(polarBaseUrl({ POLAR_API_BASE_URL: 'http://127.0.0.1:9999/v1' }), 'http://127.0.0.1:9999/v1');
+  assert.equal(polarBaseUrl({ POLAR_API_BASE_URL: 'http://localhost:9999/v1/' }), 'http://localhost:9999/v1');
+  assert.equal(polarBaseUrl({ POLAR_API_BASE_URL: `${BASE}/` }), BASE);
   assert.throws(() => polarBaseUrl({ POLAR_API_BASE_URL: 'https://api.polar.sh/v1' }), /refusing/);
+  // Q99-08: parsed-origin hardening — reject userinfo spoofing, query/hash, wrong path, missing port, and production loopback.
+  assert.throws(() => polarBaseUrl({ POLAR_API_BASE_URL: 'http://localhost:placeholder@example.invalid/v1' }), /refusing/);
+  assert.throws(() => polarBaseUrl({ POLAR_API_BASE_URL: 'http://127.0.0.1:8080@evil.test/v1' }), /refusing/);
+  assert.throws(() => polarBaseUrl({ POLAR_API_BASE_URL: 'http://127.0.0.1:9999/v2' }), /refusing/);
+  assert.throws(() => polarBaseUrl({ POLAR_API_BASE_URL: 'http://127.0.0.1/v1' }), /refusing/);
+  assert.throws(() => polarBaseUrl({ POLAR_API_BASE_URL: 'https://sandbox-api.polar.sh/v1?x=1' }), /refusing/);
+  assert.throws(() => polarBaseUrl({ POLAR_API_BASE_URL: 'http://127.0.0.1:9999/v1', NODE_ENV: 'production' }), /refusing/);
+  assert.throws(() => polarBaseUrl({ POLAR_API_BASE_URL: 'http://127.0.0.1:9999/v1', VERCEL_ENV: 'production' }), /refusing/);
 });
 
 test('createPolarProduct: posts the exact product body (monthly $6)', async () => {

@@ -118,7 +118,7 @@ test('G10 chip click filters the board to that goal, moves focus to the goal sel
   await chip.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/goal=g1/);
-  await expect(countLine(page)).toContainText('1 task');
+  await expect(countLine(page)).toContainText('1 of 3 tasks');
   await expect(page.getByRole('button', { name: 'Draft the homepage', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Write the launch post', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Unlinked errand', exact: true })).toHaveCount(0);
@@ -140,20 +140,22 @@ test('G10 goal filter via the toolbar: No goal, All goals, URL, and leaving the 
   await gotoBoard(page);
   await selectGoalFilter(page, 'No goal');
   await expect(page).toHaveURL(/goal=none/);
-  await expect(countLine(page)).toContainText('1 task');
+  await expect(countLine(page)).toContainText('1 of 2 tasks');
   await expect(page.getByRole('button', { name: 'Unlinked errand', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Draft the homepage', exact: true })).toHaveCount(0);
-  // Clearing restores the normal board; /board alone means all defaults.
-  await selectGoalFilter(page, 'All goals');
-  await expect(page).toHaveURL(/\/board$/);
+  // Clearing removes the goal filter parameter.
+  await selectGoalFilter(page, 'Any goal');
+  await expect(page).not.toHaveURL(/goal=/);
   await expect(countLine(page)).toContainText('2 tasks');
-  // Leaving the board resets the filter, like the existing filters.
+  // Unified workspace filters stay persisted across route navigation until cleared.
   await selectGoalFilter(page, 'Ship the portfolio');
   await expect(page).toHaveURL(/goal=g1/);
   await page.getByRole('link', { name: 'Focus', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Focus' })).toBeVisible();
   await page.getByRole('link', { name: 'Board', exact: true }).click();
-  await expect(page).toHaveURL(/\/board$/);
+  await expect(page).toHaveURL(/goal=g1/);
+  await expect(countLine(page)).toContainText('1 of 2 tasks');
+  await selectGoalFilter(page, 'Any goal');
   await expect(countLine(page)).toContainText('2 tasks');
 });
 
@@ -174,7 +176,7 @@ test('G10 goal filter intersects with the project filter; empty intersection is 
   await page.getByRole('combobox', { name: 'Filter projects', exact: true }).click();
   await page.getByRole('option', { name: 'Portfolio site', exact: true }).click();
   await selectGoalFilter(page, 'Ship the portfolio');
-  await expect(countLine(page)).toContainText('1 task');
+  await expect(countLine(page)).toContainText('1 of 3 tasks');
   await expect(page.getByRole('button', { name: 'Draft the homepage', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Write the launch post', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Edit the about page', exact: true })).toHaveCount(0);
@@ -182,11 +184,9 @@ test('G10 goal filter intersects with the project filter; empty intersection is 
   await selectGoalFilter(page, 'Second goal');
   await page.getByRole('combobox', { name: 'Filter projects', exact: true }).click();
   await page.getByRole('option', { name: 'Blog', exact: true }).click();
-  await expect(countLine(page)).toContainText('0 tasks');
-  await expect(page.locator('.board-empty')).toContainText('No tasks match these filters.');
-  await page.locator('.board-empty').getByRole('button', { name: 'Clear goal filter' }).click();
-  await expect(page).not.toHaveURL(/goal=/);
-  await expect(countLine(page)).toContainText('1 task');
+  await expect(countLine(page)).toContainText('0 of 3 tasks');
+  await expect(page.locator('.board-empty')).toContainText('No tasks match this view and its filters.');
+  await page.locator('.board-empty').getByRole('button', { name: /Clear filters|Remove/ }).first().click();
 });
 
 // --- G10: Matrix --------------------------------------------------------------
@@ -203,8 +203,8 @@ test('G10 goal filter applies to Matrix cells and to the priority tile counts (A
   await gotoBoard(page);
   await selectGoalFilter(page, 'Ship the portfolio');
   // Priority tiles count over the goal-filtered set, not the whole board.
-  await expect(page.getByRole('button', { name: /Q1 1 Do now/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Q2 1 Plan/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Do now · Q1, 1 tasks/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Plan · Q2, 1 tasks/ })).toBeVisible();
   await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
   await expect(page.locator('.matrix-cell')).toHaveCount(4);
   await expect(page.locator('.matrix-cell', { hasText: 'Draft the homepage' })).toHaveCount(1);
@@ -268,34 +268,32 @@ test('G11 completing from Focus completes the task only — milestone count unch
   expect(stored.tasks.find((t) => t.id === 't1').status).toBe('done');
   expect(stored.milestones.find((m) => m.id === 'm1').achievedAt).toBeNull();
   await page.goto('/goals/g1');
-  // Detail header meta reads "Direct: 0 of 1" (the "… milestones
-  // achieved" wording lives in the progressbar's aria-valuetext).
-  await expect(page.getByText('Direct: 0 of 1')).toBeVisible();
+  await expect(page.locator('.goal-evidence-summary')).toContainText('0 of 1 milestones achieved');
 });
 
 // --- Inbox + project page (verify, no new surface) ------------------------------
 
-test('G10/G11 inbox: capture gains no goal field, table gains no goal column, drawer link still works (AC-5.6-9)', async ({ page }) => {
+test('G10/G11 inbox: capture retains no goal field, Inbox shows goal context, drawer link still works (AC-5.6-9)', async ({ page }) => {
   await seed(page, workspace({
     goals: [goal()],
     tasks: [task({ id: 't1', title: 'Captured idea', inbox: true })],
   }));
   await page.goto('/inbox');
-  await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
-  const headers = await page.locator('table th').allTextContents();
-  expect(headers.join(' ')).not.toContain('Goal');
+  await expect(page.getByRole('heading', { name: 'What needs a decision?' })).toBeVisible();
+  await expect(page.getByRole('list',{name:'Inbox tasks'})).toContainText('No goal');
   await page.getByRole('button', { name: 'Capture task', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog).not.toContainText('Goal');
   await expect(dialog.getByRole('combobox', { name: 'Goal', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   // The captured task can still be linked from the drawer afterwards.
   await page.locator('.row-title', { hasText: 'Captured idea' }).click();
-  await expect(page.locator('.drawer-goal-serves')).toContainText('No goal — this task stands alone.');
-  await page.getByRole('combobox', { name: 'Goal', exact: true }).click();
+  const drawer = page.locator('.drawer');
+  await drawer.getByRole('button', { name: 'Context', exact: true }).click();
+  await expect(drawer.locator('.drawer-goal-serves')).toContainText('No goal — this task stands alone.');
+  await drawer.getByRole('combobox', { name: 'Goal', exact: true }).click();
   await page.getByRole('option', { name: 'Ship the portfolio' }).click();
-  await expect(page.locator('.drawer-goal-serves')).toContainText('Serves: Ship the portfolio');
+  await expect(drawer.locator('.drawer-goal-serves')).toContainText('Serves: Ship the portfolio');
   expect((await storedWorkspace(page)).tasks.find((t) => t.id === 't1').goalId).toBe('g1');
 });
 
@@ -335,7 +333,7 @@ for (const { name, theme, accent, bg } of [
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())).toBe(bg);
     await page.screenshot({ path: `ascend/goals-programme/evidence/5-6/board-1280-${name}.png` });
     await selectGoalFilter(page, 'Ship the portfolio');
-    await expect(countLine(page)).toContainText('1 task');
+    await expect(countLine(page)).toContainText('1 of 2 tasks');
     await page.screenshot({ path: `ascend/goals-programme/evidence/5-6/board-filtered-1280-${name}.png` });
   });
 

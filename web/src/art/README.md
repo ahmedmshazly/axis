@@ -14,7 +14,9 @@ out as SVG by `render.mjs`.
 | `mark.mjs` | The mark: bowl, stem, period. Two optical cuts, plus the tile for the tab. |
 | `hero.mjs` | The home plate: the day as hairlines gathering to one point. |
 | `sketch.mjs` | The drawing kit the figures are built from: panel, card, lane, check, arrow, label. |
-| `diagrams.mjs` | The twelve explanatory figures. |
+| `diagrams.mjs` | The fifteen explanatory figures (twelve inherited, three state plates). |
+| `state-diagrams.mjs` | Ten compact state drawings and the three new full plates. |
+| `board-study.mjs` | Three-card Workflow excerpt using app project glyph geometry; candidate for website approval. |
 | `sections.mjs` | The thirteen section marks, on a 24 grid at 24px. |
 | `motifs.mjs` | The motif engine: eighteen small diagrams, each one an argument, varied by seed. |
 | `covers.mjs` | Article covers, 800 by 600. |
@@ -45,8 +47,7 @@ As a file, when an `<img>` is the right answer:
 <img src="/art/hero-plate.svg" alt="A field of hairlines gathering to one point" width="1200" height="760" />
 ```
 
-The figures and covers carry a `<title>`, so give the `<img>` an `alt` that says
-what the figure explains, not what it looks like.
+Editorial figures used as external images require meaningful HTML `alt` or an equivalent caption. Inline figures can supply escaped title/description or remain decorative when adjacent HTML carries all meaning. Compact app drawings are decorative, intentionally hidden from assistive technology. Static dark variants live in `figures/dark/` and `states/dark/`; inline art follows CSS tokens.
 
 ## Regenerating
 
@@ -73,3 +74,11 @@ the default is not the right shape, and run it again.
 None needed. The typefaces (Inter, IBM Plex Mono) are already self hosted in this
 repository and both are open source. Everything drawn here was drawn for this
 site.
+
+## Shared brand exports (Operation Direction 08)
+
+The current bowl/stem/period geometry is shared by application sign-in, identity glyphs, tab/PWA icons and website social art. The earlier angular symbol remains in the archived Part 07 and original source packages, not the current brand entry points. See `docs/BRAND_ASSETS.md` for sizing and optical rules. `node scripts/brand-assets.mjs` regenerates app and mirrored brand SVGs; `python scripts/brand-wordmarks.py` outlines the shipped fonts; `python scripts/raster-brand.py` regenerates the native PNG derivatives using inline SVG and the shipped fonts in Chromium. Use the latter for final brand PNGs rather than the legacy image-element raster mode, which does not reliably propagate webfonts into external SVG images. The website layout is unchanged pending Part 61.
+
+## Part 51
+
+All five formerly exempted figures now regenerate from editable source. The `--check` command checks every planned output and fails on any difference. No overwrite override is needed. See `docs/TECHNICAL_FIGURES.md` for state mappings, reproduction and limitations. The homepage study is not a website implementation or design approval.

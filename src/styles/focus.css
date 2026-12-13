@@ -1,219 +1,39 @@
-/* Focus view — the three things worth moving today, then whatever else is
-   due. No hex literals here; every colour is a token or a mix of one.
-
-   Light-theme pass: the card had a generic surface fill and a 26px mono
-   numeral that out-shouted the task title, the description fell back to
-   the same sentence on every card, and the "Due soon" panel repeated the
-   three cards word for word. The card is now card-on-paper with the title
-   as the anchor, the numeral a quiet counter, and the note optional. */
-
-.focus-list {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.focus-detail {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: 18px 20px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  border-radius: var(--radius-xl);
-  transition: border-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
-}
-
-.focus-detail:hover {
-  border-color: var(--border-strong);
-  transform: translateY(-1px);
-}
-
-.focus-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.focus-body h2 {
-  margin-top: 3px;
-  font-size: 19px;
-  line-height: 1.3;
-  letter-spacing: -.45px;
-}
-
-/* The reason line is the one accent on the card: what makes this task
-   today's business. It is a sentence, not a shout, so it keeps its own
-   case instead of the all-caps eyebrow treatment. */
-.focus-detail .eyebrow {
-  text-transform: none;
-  font-size: 11.5px;
-  letter-spacing: .02em;
-}
-
-.focus-note {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 13px;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-.focus-project {
-  margin-top: 4px;
-  font: 500 10.5px/1.5 var(--font-mono);
-  letter-spacing: .07em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-/* Slice 5.6 (UX §5.7) + Slice 5.8 (§7.1, D-5.8-3): the one goal line
-   per Focus item — 12px muted. It WRAPS under the description (the
-   5.6 one-line truncation is gone: §7.1 and §12.5 say the line wraps,
-   it does not hide, and a truncated "Serves:" line would lie about
-   context on the device where it matters most). Long unbroken strings
-   wrap anywhere. The goal name is a link; the milestone title is
-   plain text. */
-.focus-serves {
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.focus-serves a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.focus-serves a:hover {
-  color: var(--text);
-}
-
-.focus-serves a:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-/* The counter is orientation, not decoration: small, tabular, out of the
-   way of the title. */
-.focus-number {
-  flex: none;
-  font: 500 13px/1 var(--font-mono);
-  letter-spacing: .06em;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-  padding-top: 2px;
-}
-
-/* The card's action is available, not loud: the title carries the card. */
-.focus-detail .focus-open {
-  flex: none;
-  background: transparent;
-  border-color: var(--border);
-  color: var(--muted);
-}
-
-.focus-detail .focus-open:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-  background: var(--surface2);
-}
-
-/* "Due soon" holds only what the three cards above do not already show. */
-.focus-due {
-  background: var(--card);
-  border-color: var(--line);
-}
-
-.focus-due-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: 4px;
-}
-
-.focus-due-head h2 {
-  font-size: 15px;
-}
-
-.focus-due-head .muted {
-  font: 500 11px/1.4 var(--font-mono);
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-}
-
-.focus-due .task-row {
-  min-height: 44px;
-}
-
-/* The date column keeps one width so the titles line up down the list. */
-.focus-due .date-meta {
-  flex: none;
-  min-width: 92px;
-  font-variant-numeric: tabular-nums;
-}
-
-.focus-due .row-title {
-  flex: 1;
-  min-width: 0;
-  text-align: start;
-  font-size: 13px;
-  font-weight: 550;
-  overflow-wrap: anywhere;
-}
-
-.focus-due .row-title small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.focus-due .row-title:hover {
-  color: var(--accent);
-}
-
-.focus-due .button {
-  flex: none;
-  min-height: 30px;
-  padding: 4px 10px;
-  font-size: 11.5px;
-  border-color: var(--border);
-  background: transparent;
-}
-
-.focus-due .button:hover {
-  border-color: var(--border-strong);
-  background: var(--surface2);
-}
-
-@media (max-width: 620px) {
-  .focus-detail {
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  .focus-body {
-    flex-basis: 100%;
-    order: 2;
-  }
-
-  .focus-detail .focus-open {
-    order: 3;
-    margin-left: auto;
-  }
-
-  .focus-number {
-    order: 1;
-  }
-
-  .focus-due .date-meta {
-    min-width: 0;
-  }
-}
+/* Focus: a deliberate ranked reading, followed by a separate review queue. */
+.page.focus-page{max-width:1080px;align-self:center;animation:none;display:flex;flex-direction:column;gap:var(--space-6)}
+.focus-page .page-title{margin-bottom:0}
+.focus-section{min-width:0;display:grid;gap:var(--space-3)}
+.focus-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;min-width:0}
+.focus-section-head>div{flex:1;min-width:0}
+.focus-section-head h2{font-size:var(--type-section);line-height:1.25;letter-spacing:-.025em}
+.focus-day,.focus-count{color:var(--muted);font-size:var(--type-label);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.focus-day{margin-bottom:var(--space-1)}
+.focus-explainer{color:var(--muted);font-size:var(--type-work);line-height:1.5;max-width:72ch;overflow-wrap:anywhere}
+.focus-list,.focus-watch-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2);min-width:0}
+.focus-page .focus-detail{display:grid;grid-template-columns:2.5rem minmax(0,1fr) auto;align-items:start;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--border);background:var(--card);border-radius:var(--radius-lg);min-width:0}
+.focus-page .focus-lead{border-inline-start:4px solid var(--accent);background:var(--card)}
+.focus-number{color:var(--faint);font:500 var(--type-label)/1.6 var(--font-mono);font-variant-numeric:tabular-nums;border-top:2px solid var(--line);padding-top:var(--space-1)}
+.focus-body,.focus-watch-content{min-width:0;overflow-wrap:anywhere}
+.focus-reason{color:var(--accent);font-size:var(--type-label);font-weight:650;line-height:1.45}
+.focus-body h3,.focus-watch-content h3{font-size:var(--type-subheading);line-height:1.3;font-weight:650;margin:3px 0;overflow-wrap:anywhere}
+.focus-lead h3{font-size:1.45rem;letter-spacing:-.025em}
+.focus-project,.focus-note,.focus-serves{font-size:var(--type-label);line-height:1.5;color:var(--muted);margin-top:var(--space-1);overflow-wrap:anywhere}
+.focus-note{font-size:var(--type-work);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.focus-serves a{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.focus-serves a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.focus-date-facts{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:var(--space-2);font-size:var(--type-label);line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.focus-date-facts>span{min-width:0;max-width:100%}
+.focus-date-facts time{font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
+.focus-date-facts .focus-deadline-overdue,.focus-deadline-overdue time{color:var(--status-danger)}
+.focus-page .focus-open{align-self:center;min-height:44px;max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.focus-due{padding-top:var(--space-4);border-top:1px solid var(--border)}
+.focus-due .focus-explainer{margin-top:var(--space-1)}
+.focus-watch-list{gap:0;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card);overflow:hidden}
+.focus-watch-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);min-width:0}
+.focus-watch-row+.focus-watch-row{border-top:1px solid var(--line)}
+.focus-watch-content h3{font-size:var(--type-work);margin:0}
+.focus-more{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap;color:var(--muted);font-size:var(--type-label)}
+.focus-more .button{min-height:44px}
+.focus-watch-empty{padding:var(--space-4);border:1px dashed var(--border);border-radius:var(--radius-lg);color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:620px){.page.focus-page{gap:var(--space-4)}.focus-page .focus-detail{grid-template-columns:1.8rem minmax(0,1fr);gap:var(--space-2);padding:var(--space-3)}.focus-page .focus-open{grid-column:2;justify-self:start}.focus-watch-row{grid-template-columns:minmax(0,1fr);padding:var(--space-3);gap:var(--space-2)}.focus-watch-row .focus-open{grid-column:1}.focus-lead h3{font-size:1.3rem}}
+@media(max-width:360px){.focus-page .focus-detail{grid-template-columns:minmax(0,1fr)}.focus-page .focus-detail .focus-open{grid-column:1}.focus-number{width:2rem}}
+@media(forced-colors:active){.focus-page .focus-lead{border-inline-start-color:Highlight}.focus-page .focus-open:focus-visible{outline:2px solid Highlight}}

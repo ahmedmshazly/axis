@@ -1,160 +1,54 @@
-// Control Tower (slice 4): the aggregate trust view. One page, four
-// sections, no new data — the board answers "whose move is it", this
-// answers "what have agents claimed that I have never checked".
-//
-// "Since you last looked" is device-local (localStorage), not a document
-// write: opening a page must not spend the 200-writes-a-day budget or dirty
-// the workspace.
-import { useEffect, useMemo, useState } from 'react';
-import type { Project, Task } from '../../schema.js';
-import { lastActivity } from '../../domain.mjs';
-import { useAxis } from '../../state/axis.js';
-import { Button } from '../../components/ui/index.js';
-import { EmptyState, PageTitle } from '../../components/rows.js';
-import { finishedSince, towerOf } from './tower.mjs';
-
-const SEEN_KEY = 'axis.towerSeen';
-
-function useSeen(): [string | null, () => void] {
-  const [seen, setSeen] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(SEEN_KEY);
-    } catch {
-      return null;
-    }
-  });
-  const mark = () => {
-    const now = new Date().toISOString();
-    try {
-      localStorage.setItem(SEEN_KEY, now);
-    } catch {
-      /* storage unavailable: the section simply does not show */
-    }
-    setSeen(now);
-  };
-  return [seen, mark];
+import { COPY } from '../../copy.mjs';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import type {ReactNode} from 'react';
+import type {Task,Project} from '../../schema.js';
+import {effectiveGoalForTask,effectiveOwners,ownersLabel,lastActivity} from '../../domain.mjs';
+import {useFilters} from '../filters/use-filters.js';
+import {useAxis} from '../../state/axis.js';
+import {Button} from '../../components/ui/index.js';
+import {EmptyState,PageTitle} from '../../components/rows.js';
+import {decisionsFor,applyDecision} from '../decisions/decisions.mjs';
+import {ACTIVITY_NAME,ACTIVITY_BATCH,readActivitySeen,writeActivitySeen,finishedSince,towerOf,activitySummary} from './tower.mjs';
+const day=(value?:string|null)=>value&&Number.isFinite(Date.parse(value))?value.slice(0,10):'unknown date';
+const LABEL={unverified:'Claims to check',waiting:'Waiting on you',stale:'Gone quiet',running:'With agents',finished:'Finished since your last mark'};
+type Section=keyof typeof LABEL;
+function Ledger({kind,tasks,description,empty,renderRow,extra}:{kind:Section;tasks:Task[];description:string;empty:string;renderRow:(t:Task)=>ReactNode;extra?:ReactNode}){
+ const [limit,setLimit]=useState(ACTIVITY_BATCH);
+ return <section className={`tower-section tower-${kind}`} aria-labelledby={`tower-${kind}`}><div className="tower-section-head"><div><h2 id={`tower-${kind}`}>{LABEL[kind]} <span className="tower-count">{tasks.length}<span className="ui-visually-hidden"> tasks</span></span></h2><p className="tower-hint">{description}</p></div>{extra}</div>{tasks.length?<ul className="tower-list">{tasks.slice(0,limit).map(t=><li className="tower-row" key={t.id}>{renderRow(t)}</li>)}</ul>:<p className="tower-empty">{empty}</p>}{tasks.length>limit?<div className="tower-more"><span>Showing {limit} of {tasks.length} tasks</span><Button onClick={()=>setLimit(n=>n+ACTIVITY_BATCH)}>Show {Math.min(ACTIVITY_BATCH,tasks.length-limit)} more</Button></div>:null}</section>;
 }
-
-function Row({ task, note, action }: { task: Task; note: string; action?: React.ReactNode }) {
-  const { openDetail } = useAxis();
-  return (
-    <div className="tower-row">
-      <button type="button" className="tower-title" onClick={() => openDetail(task.id)} dir="auto">
-        {task.title}
-      </button>
-      <span className="tower-note">{note}</span>
-      {action}
-    </div>
-  );
-}
-
-export function ControlTowerView() {
-  const { data, patchTask, navigateTo } = useAxis();
-  const showActor = data.settings?.actorModel === 'on';
-  const [seen, markSeen] = useSeen();
-  const projects = useMemo(() => new Map<string, Project>(data.projects.map((p) => [p.id, p])), [data.projects]);
-  const tower = useMemo(() => towerOf(data.tasks, projects, data.settings ?? {}, new Date()), [data.tasks, projects, data.settings]);
-  const finished = useMemo(() => finishedSince(data.tasks, seen), [data.tasks, seen]);
-
-  useEffect(() => {
-    if (!showActor) navigateTo('/board');
-  }, [showActor, navigateTo]);
-
-  if (!showActor) return null;
-
-  const day = (iso?: string | null) => (iso ? iso.slice(0, 10) : 'unknown');
-
-  return (
-    <div className="page tower-page">
-      <PageTitle title="Control Tower" sub="What agents are doing, what they claim, and what has gone quiet." />
-
-      <section className="tower-section" aria-labelledby="tower-running">
-        <h2 id="tower-running">Running now <span className="tower-count">{tower.running.length}</span></h2>
-        {tower.running.length === 0 ? (
-          <p className="tower-empty">No agent is working on anything right now.</p>
-        ) : (
-          tower.running.map((t) => {
-            const { at, byAgent } = lastActivity(t);
-            return <Row key={t.id} task={t} note={`${byAgent ? 'agent last touched it' : 'no agent activity since your edit'} ${day(at)}`} />;
-          })
-        )}
-      </section>
-
-      <section className="tower-section" aria-labelledby="tower-waiting">
-        <h2 id="tower-waiting">Waiting on you <span className="tower-count">{tower.waiting.length}</span></h2>
-        {tower.waiting.length === 0 ? (
-          <p className="tower-empty">Nothing is waiting on you.</p>
-        ) : (
-          <>
-            <p className="tower-hint">
-              <Button className="text-button" onClick={() => navigateTo('/decisions')}>
-                Open the Decisions queue
-              </Button>
-            </p>
-            {tower.waiting.slice(0, 8).map((t) => <Row key={t.id} task={t} note={`${t.projectId ? projects.get(t.projectId)?.name ?? 'Project' : 'Personal'} · last change ${day(t.updatedAt)}`} />)}
-          </>
-        )}
-      </section>
-
-      <section className="tower-section" aria-labelledby="tower-unverified">
-        <h2 id="tower-unverified">Claimed, not checked <span className="tower-count">{tower.unverified.length}</span></h2>
-        {tower.unverified.length === 0 ? (
-          <p className="tower-empty">Every finished task has been checked. This is the section to keep empty.</p>
-        ) : (
-          <>
-            <p className="tower-hint">An agent saying done is not the same as checked. Oldest first.</p>
-            {tower.unverified.map((t) => (
-              <Row
-                key={t.id}
-                task={t}
-                note={`claimed ${day(t.completedAt ?? t.updatedAt)}${t.agentName ? ` by ${t.agentName}` : ''}`}
-                action={
-                  <Button className="button" onClick={() => patchTask(t.id, { verification: 'verified' }, 'Marked as checked')}>
-                    I checked it
-                  </Button>
-                }
-              />
-            ))}
-          </>
-        )}
-      </section>
-
-      <section className="tower-section" aria-labelledby="tower-stale">
-        <h2 id="tower-stale">Gone quiet <span className="tower-count">{tower.stale.length}</span></h2>
-        {tower.stale.length === 0 ? (
-          <p className="tower-empty">No agent task has gone past the {data.settings?.staleAfterHours ?? 72}-hour threshold.</p>
-        ) : (
-          tower.stale.map((t) => {
-            const { at, byAgent } = lastActivity(t);
-            return (
-              <Row
-                key={t.id}
-                task={t}
-                note={`${byAgent ? 'no agent activity since' : 'no agent has reported; last edit'} ${day(at)}`}
-                action={
-                  <Button className="text-button" onClick={() => patchTask(t.id, { agentActivityAt: null }, 'Pinged the agent')}>
-                    Ping
-                  </Button>
-                }
-              />
-            );
-          })
-        )}
-      </section>
-
-      <section className="tower-section" aria-labelledby="tower-finished">
-        <h2 id="tower-finished">Finished since you last looked <span className="tower-count">{finished.length}</span></h2>
-        {finished.length === 0 ? (
-          <p className="tower-empty">{seen ? 'Nothing finished since your last visit.' : 'This is your first visit, so there is nothing to compare against yet.'}</p>
-        ) : (
-          finished.map((t) => <Row key={t.id} task={t} note={`${t.verification === 'verified' ? 'checked' : 'claimed'} ${day(t.completedAt)}`} />)
-        )}
-        <p className="tower-hint">
-          <Button className="text-button" onClick={markSeen}>
-            Mark this visit as seen
-          </Button>
-        </p>
-      </section>
-    </div>
-  );
+export function ControlTowerView(){
+ const filters=useFilters(),{data,commit,openDetail,navigateTo}=useAxis();
+ const showActor=data.settings?.actorModel==='on';
+ const [now,setNow]=useState(()=>new Date()),[seen,setSeen]=useState<string|null>(()=>{try{return readActivitySeen(localStorage,filters.scope)}catch{return null}}),[notice,setNotice]=useState('');
+ const summaryRef=useRef<HTMLParagraphElement>(null),focusAfter=useRef(false);
+ useEffect(()=>{if(!showActor){navigateTo('/board');return;}const tick=()=>setNow(new Date());const id=window.setInterval(tick,60000);window.addEventListener('focus',tick);return()=>{window.clearInterval(id);window.removeEventListener('focus',tick)}},[showActor,navigateTo]);
+ const projects=useMemo(()=>new Map<string,Project>(data.projects.map(p=>[p.id,p])),[data.projects]);
+ const all=useMemo(()=>towerOf(data.tasks,projects,data.settings??{},now,data.goals??[]),[data.tasks,projects,data.settings,now,data.goals]);
+ const decisions=useMemo(()=>new Map(decisionsFor(data.tasks,projects,data.goals??[]).map(d=>[d.task.id,d])),[data.tasks,projects,data.goals]);
+ const tower={running:all.running.filter((t:Task)=>filters.match(t)),waiting:all.waiting.filter((t:Task)=>filters.match(t)),unverified:all.unverified.filter((t:Task)=>filters.match(t)),stale:all.stale.filter((t:Task)=>filters.match(t))};
+ const finished=finishedSince(data.tasks,seen,now,projects).filter((t:Task)=>filters.match(t));
+ const counts=activitySummary(tower),total=activitySummary(all),filtered=filters.active.some(c=>!filters.unsupported.includes(c.key));
+ const signature=JSON.stringify(filters.active);
+ useEffect(()=>{if(focusAfter.current){focusAfter.current=false;summaryRef.current?.focus({preventScroll:true})}},[all]);
+ if(!showActor)return null;
+ const mark=()=>{if(filtered)return;const value=new Date().toISOString();let stored=false;try{stored=writeActivitySeen(localStorage,filters.scope,value)}catch{/* storage getter can also fail */}setSeen(value);setNow(new Date(value));setNotice(stored?'Visit marked for this workspace on this device. No workspace changes.':'Visit marked for this session only; workspace-scoped storage is unavailable.');};
+ const check=(t:Task)=>{const d=decisions.get(t.id);if(!d||d.kind!=='check')return;focusAfter.current=true;const ok=commit(w=>applyDecision(w,d,'I checked it'),'Marked as checked',true,true);if(!ok){focusAfter.current=false;setNotice('Not saved. The claim may have changed; review its current details.');}else setNotice('');};
+ const row=(kind:Section,t:Task,items:Task[])=>{
+  const p=projects.get(t.projectId??''),g=effectiveGoalForTask(t,data.projects,data.goals??[]).goal,owner=ownersLabel(effectiveOwners(t,p,g).owners),activity=lastActivity(t),d=decisions.get(t.id);
+  const note=kind==='unverified'?`Claim recorded ${day(t.completedAt??t.updatedAt)}`:kind==='finished'?`${t.verification==='claimed'?'Claimed':t.verification==='verified'?'Checked':'Completed'} ${day(t.completedAt)}`:kind==='waiting'?`${d?.kind==='gate'?'Approval':d?.kind==='blocked'?'Blocked':d?.kind==='question'?'Question':'Your next move'} · Updated ${day(t.updatedAt)}`:`${activity.byAgent?'Last agent report':'No agent report · Last record update'} ${day(activity.at)}`;
+  const open=()=>openDetail(t.id,items.map(x=>x.id),ACTIVITY_NAME);
+  return <><div className="tower-row-main"><button type="button" className="tower-title" onClick={open} dir="auto">{t.title}</button><p className="tower-context" dir="auto">{p?.name??(t.projectId?'Project unavailable':'Personal')}{p&&p.status!=='active'?` (${p.status})`:''}{g?` · Goal: ${g.title}`:''}{owner?` · Owned by: ${owner}`:''}{t.agentName?` · Agent: ${t.agentName}`:''}</p><p className="tower-note">{note}</p>{kind==='waiting'&&t.waitingReason?<p className="tower-reason" dir="auto">{t.waitingReason}</p>:null}</div>{kind==='unverified'?<Button ariaLabel={`I checked it: ${t.title}`} onClick={()=>check(t)}>I checked it</Button>:kind==='stale'?<Button className="button subtle" ariaLabel={`Review task: ${t.title}`} onClick={open}>Review task</Button>:null}</>;
+ };
+ return <div className="page tower-page"><PageTitle title={ACTIVITY_NAME} sub="Review agent assignments, requests, claims and quiet work. Based on task records, not live agent telemetry." />
+ <section className="tower-summary" aria-label="Agent activity summary"><div className="tower-summary-head"><p ref={summaryRef} tabIndex={-1} aria-live="polite">{counts.unique} distinct {counts.unique===1?'task':'tasks'}{filtered?` · ${total.unique} across workspace`:''}</p><span>Quiet work may also appear with agents.</span></div><div className="tower-metrics">{(['unverified','waiting','stale','running'] as const).map(k=><a key={k} href={`#tower-${k}`}><strong>{counts[k]}</strong><span>{LABEL[k]}</span></a>)}</div></section>
+ {notice?<p className="tower-notice" role="status">{notice}</p>:null}
+ {filtered&&counts.unique===0&&finished.length===0?<EmptyState figure="filtered" title="No matching activity" sub="Clear the applied filters to see all activity." action={<Button onClick={filters.clear}>{COPY.action.clearFilters}</Button>}/>:null}
+ {!filtered&&counts.unique===0&&finished.length===0?<EmptyState figure="activity" title={COPY.empty.activityTitle} sub={COPY.empty.activityBody} action={<Button onClick={()=>navigateTo('/board')}>{COPY.action.openBoard}</Button>}/>:null}
+ <div className="tower-ledgers" key={signature}>
+ <Ledger kind="unverified" tasks={tower.unverified} description="Agent claims are not verified results. Oldest claim first." empty="No unchecked claims in this view." renderRow={t=>row('unverified',t,tower.unverified)}/>
+ <Ledger kind="waiting" tasks={tower.waiting} description="Requests and agent-owned work whose next move is yours." empty="No requests or handoffs in this view." extra={<Button className="button subtle" onClick={()=>navigateTo('/decisions')}>Open Decisions</Button>} renderRow={t=>row('waiting',t,tower.waiting)}/>
+ <Ledger kind="stale" tasks={tower.stale} description={`No recorded activity for more than ${data.settings?.staleAfterHours??72} hours. Reviewing does not contact the agent.`} empty="No quiet assignments in this view." renderRow={t=>row('stale',t,tower.stale)}/>
+ <Ledger kind="running" tasks={tower.running} description="Assigned to agents and available to move; not proof of execution." empty="No active agent assignments in this view." renderRow={t=>row('running',t,tower.running)}/>
+ <Ledger kind="finished" tasks={finished} description={seen?`Since ${day(seen)} · device-local mark`:'Set a device-local baseline to compare future completions.'} empty={seen?'No new completions in this view.':'No baseline yet.'} extra={<Button className="button subtle" disabled={filtered} onClick={mark}>Mark all completions as seen</Button>} renderRow={t=>row('finished',t,finished)}/>{filtered?<p className="tower-hint">Clear filters before marking the visit so hidden completions are not dismissed.</p>:null}
+ </div></div>;
 }

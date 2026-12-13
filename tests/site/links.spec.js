@@ -11,19 +11,23 @@
 import { test, expect } from '@playwright/test';
 import { ROUTES } from '../../web/src/routes.mjs';
 
-const APP_ORIGIN = 'https://axis.ahmdmshazly.me';
+const APP_ORIGIN = 'https://app.axis.lenu.me';
 
 test('every internal link on every route resolves to a real page', async ({ page, request }) => {
   // This one walks 26 routes and fetches every distinct internal target, so it
   // is the slowest test in the suite by design. Its own budget, not a retry.
   test.setTimeout(120_000);
   const hrefs = new Set();
+  const localAnchors = [];
   for (const route of ROUTES) {
     await page.goto(route.path);
     const found = await page.evaluate(() =>
       [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')),
     );
-    for (const href of found) hrefs.add(href);
+    for (const href of found) {
+      hrefs.add(href);
+      if (href.startsWith('#')) localAnchors.push([route.path, href]);
+    }
   }
 
   expect(hrefs.size, 'the site shows links at all').toBeGreaterThan(20);
@@ -50,8 +54,8 @@ test('every internal link on every route resolves to a real page', async ({ page
 
   // In-page anchors (the skip link) point at an element that exists.
   expect(anchors).toContain('#main');
-  for (const href of anchors) {
-    await page.goto('/');
+  for (const [pathname, href] of localAnchors) {
+    await page.goto(pathname);
     await expect(page.locator(href)).toHaveCount(1);
   }
 
@@ -92,16 +96,16 @@ test('the footer carries the four real sections and no placeholder', async ({ pa
 test('the masthead menu opens, lists the real pages and closes', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  const menu = page.getByRole('button', { name: 'Open menu' });
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
   await expect(menu).toBeVisible();
   await menu.click();
-  const drawer = page.getByRole('navigation', { name: 'Menu' });
+  const drawer = page.getByRole('navigation', { name: 'Mobile primary' });
   await expect(drawer).toBeVisible();
-  for (const label of ['Demo', 'Questions', 'Changelog', 'Security']) {
+  for (const label of ['Features', 'How it works', 'Pricing', 'About', 'Demo', 'Solutions']) {
     await expect(drawer.getByRole('link', { name: label, exact: true })).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Close menu' }).click();
-  await expect(page.getByRole('navigation', { name: 'Menu' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(drawer).toBeHidden();
 });
 
 test('the contact page gives one address a person can write to', async ({ page }) => {

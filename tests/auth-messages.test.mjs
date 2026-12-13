@@ -9,21 +9,21 @@ import { authMessage } from '../src/auth-messages.mjs';
 
 test('authMessage maps sign-in codes to plain language, never raw', () => {
   assert.equal(authMessage({ code: 'auth/invalid-credential' }), 'Email or password is incorrect.');
-  assert.equal(authMessage({ code: 'auth/wrong-password' }), 'That password is incorrect.');
+  assert.equal(authMessage({ code: 'auth/wrong-password' }), 'Email or password is incorrect.');
   assert.equal(
     authMessage({ code: 'auth/user-not-found' }),
-    'No account with that email. Create one below, or sign in with Google.',
+    'Email or password is incorrect.',
   );
   assert.equal(authMessage({ code: 'auth/invalid-email' }), 'Enter a valid email address.');
   assert.equal(authMessage({ code: 'auth/missing-email' }), 'Enter a valid email address.');
   assert.equal(authMessage({ code: 'auth/weak-password' }), 'Password must be at least 6 characters.');
   assert.equal(
     authMessage({ code: 'auth/email-already-in-use' }),
-    'This email is already used by your Google sign-in. Sign in with Google, then add a password from Settings.',
+    'This email already has an account. Sign in using your existing method, or reset your password.',
   );
-  assert.equal(authMessage({ code: 'auth/too-many-requests' }), 'Too many attempts. Try again later.');
+  assert.equal(authMessage({ code: 'auth/too-many-requests' }), 'Too many attempts. Wait a few minutes, then try again.');
   assert.equal(authMessage({ code: 'auth/network-request-failed' }), 'Network error. Check your connection and try again.');
-  assert.equal(authMessage({ code: 'auth/user-disabled' }), 'This account has been disabled.');
+  assert.equal(authMessage({ code: 'auth/user-disabled' }), 'This account is disabled. Contact support if you need access.');
   assert.equal(authMessage({ code: 'auth/operation-not-allowed' }), 'Email sign-in is not available right now. Try again later.');
 });
 

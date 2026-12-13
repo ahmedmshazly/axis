@@ -1,6 +1,6 @@
 # Owners, on every task, project and goal
 
-Status: **design agreed, not built.** This is the operating summary for the
+Status: **source implementation refined in Operation Direction Part 36; mounted acceptance open.** The historical operating summary below describes the original decisions for the
 feature he asked for at 18:15 on 12 Dec: every task, project and goal shows who
 owns it, and a task or project or goal can have more than one owner.
 
@@ -157,3 +157,44 @@ therefore proposes owners from what each task already says:
 this app writes. A field whose last writer is not recorded reads "last writer
 unknown" in plain words, in the drawer. Half the value is real value: our writes
 are attributed, and a revert by us or by him becomes visible.
+
+
+## Operation Direction Part 36 — current editor contract
+
+This section supersedes the historical editor interaction and status above. All four
+existing consumers (task drawer, task page, project Context, goal Context) use the
+same entity-bound `OwnersEditor` and the same latest-record guarded commit. The
+read state exposes effective typed names, their inheritance source, and a compact
+Edit owners action. Editing is a local draft: Add to draft / Remove / Save owners /
+Cancel. A new explicit list replaces, not appends to, the inherited list. The
+optional **Use inherited names as explicit** action is a deliberate user choice,
+never automatic copying. Clearing the explicit list stores null and restores live
+inheritance; no separate forced-unassigned sentinel exists. Project and goal edits
+preserve all child records. Eight names, maximum 60 UTF-16 code units each; overlong
+names rejected instead of silently truncated, case-insensitive uniqueness per kind,
+trimmed and collapsed whitespace on new additions. Existing name-based identities
+remain compatible; names do not confer access.
+
+Draft preconditions include target identity, raw relationships, fallback source and
+names, current explicit owners and writer entry, archive state, explicit actor and
+actor capability. The provider's existing commit accepts a functional updater and
+rejects an unchanged snapshot; only owners and updatedAt are patched before writer
+stamping. A rejected or stale draft remains visible for reload/discard. Local
+acceptance is not cloud acknowledgement or remote compare-and-swap. Inherited facts
+are not falsely attributed to the child: the writer line describes the explicit
+owner field and says last writer unknown when absent. Dirty drafts install a browser
+unload warning; protection against every SPA navigation/drawer closure remains open.
+
+Standing accountability remains visible when actor mode is off. The actor-only
+controls and Next move lens remain capability-dependent. Owner changes do not write
+actor, oversight, gate, verification or override. Derived responsibility can change
+when no explicit actor is set. The task page and drawer constrain oversight/gate
+editing to the schema's explicit agent/paired actor rule; project actor defaults
+remain separate. The drawer warns that changing to a non-agent actor clears local
+oversight and gate under the existing actor-change command. No migration/backfill,
+permission change, new roster, server history, or external notification was performed.
+
+See `evidence/operation-direction/part-036/README.md` for visual and test evidence.
+Parts 39–40 consume this editor; 92–97 retain mounted accessibility, save, undo,
+account isolation, conflict and performance gates. Historical migration proposals
+above are not authority to run a production migration in this project.

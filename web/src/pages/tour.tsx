@@ -1,3 +1,5 @@
+// Historical Phase 4 module/barrel, retained for provenance. Not imported by the OD-61 route tree.
+// Current route source: App.tsx; current guide: pages/how-it-works.tsx. Do not wire legacy routes back in.
 // Guided tour (Phase 4, agent A). The capture → inbox → board → focus
 // loop as numbered steps, each with a small live fixture render and a link
 // to its feature page. No video, no autoplay.

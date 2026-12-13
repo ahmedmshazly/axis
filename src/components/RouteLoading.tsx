@@ -11,6 +11,10 @@
 // index.html follows. Heights are reserved so the footer under the page does
 // not jump when the real content arrives.
 export function RouteLoading({ label }: { label: string }) {
+  if(label==='Inbox') return <div className="page inbox-final inbox-loading" role="status" aria-live="polite">
+    <div className="page-title"><div><h1>What needs a decision?</h1><p className="subtitle">Inbox · Loading captured work…</p></div></div>
+    <div className="inbox-loading-list" aria-hidden="true">{[0,1,2].map(i=><div key={i}><span/><span/><span/></div>)}</div>
+  </div>;
   return (
     <div className="page route-loading" role="status" aria-live="polite">
       <div className="route-loading-head" aria-hidden="true">

@@ -8,7 +8,7 @@ test('Move to… keyboard path moves a task between columns (WCAG 2.5.7)', async
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   await expect(page.locator('.kanban-column.status-todo').getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'More actions for Review the irrigation layout' }).click();
+  await page.getByRole('button', { name: 'Task actions for Review the irrigation layout' }).click();
   await expect(page.getByRole('menuitem', { name: 'Move to In progress' })).toBeVisible();
   // Keyboard: arrow through the menu until "Move to In progress" is the
   // focused item (Radix moves focus into the menu on open; the starting
@@ -46,10 +46,10 @@ test('Move to… menu moves a task between quadrants in Matrix view', async ({ p
   await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
   await page.locator('.matrix-grid').waitFor();
   // 'Read the next chapter' is Q2 (important, not urgent).
-  await expect(page.getByRole('region', { name: /Plan: Important, not urgent. / }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'More actions for Read the next chapter' }).click();
-  await page.getByRole('menuitem', { name: 'Move to Do now' }).click();
-  await expect(page.getByRole('region', { name: /Do now: Important \+ urgent/ }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Plan · Q2.*Important, not urgent/ }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Task actions for Read the next chapter' }).click();
+  await page.getByRole('menuitem', { name: 'Set priority to Do now · Q1' }).click();
+  await expect(page.getByRole('region', { name: /Do now · Q1.*Important \+ urgent/ }).getByRole('button', { name: 'Read the next chapter', exact: true })).toBeVisible();
   await expect(page.getByText('Priority set to Do now')).toBeVisible();
 });
 
@@ -106,35 +106,26 @@ test('Matrix: Hide done hides done tasks from matrix cells (G-16)', async ({ pag
   await page.locator('.matrix-grid').waitFor();
   // 'Define the planting zones' is Q2 (important, not urgent); Q2 holds 7
   // tasks with done shown, 5 with done hidden (two are done).
-  const q2 = page.getByRole('region', { name: 'Plan: Important, not urgent. 7 tasks' });
+  const q2 = page.getByRole('region', { name: 'Plan · Q2 7 tasks Important, not urgent' });
   await expect(q2.getByRole('button', { name: 'Define the planting zones', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Hide done', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Plan: Important, not urgent. 5 tasks' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done: shown', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Plan · Q2 5 tasks Important, not urgent' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Define the planting zones', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show done', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Plan: Important, not urgent. 7 tasks' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done: hidden', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Plan · Q2 7 tasks Important, not urgent' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Define the planting zones', exact: true })).toBeVisible();
 });
 
-test('768px: Done column reachable by scrolling, affordance visible first (G-03)', async ({ page }) => {
+test('768px: Done lane reachable by direct selector; single-lane width capped', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 900 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  await expect(page.locator('.kanban-scroll-hint')).toBeVisible();
-  await expect(page.locator('.kanban-fade')).toBeVisible();
-  const scrolls = await page.evaluate(() => {
-    const k = document.querySelector('.kanban');
-    return k ? k.scrollWidth > k.clientWidth + 4 : false;
-  });
-  expect(scrolls).toBe(true);
-  await page.evaluate(() => {
-    const k = document.querySelector('.kanban');
-    if (k) k.scrollLeft = k.scrollWidth;
-  });
-  const doneBox = await page.locator('.kanban-column.status-done').boundingBox();
-  expect(doneBox).not.toBeNull();
-  expect(doneBox.x).toBeLessThan(768);
-  expect(doneBox.x + doneBox.width).toBeGreaterThan(0);
+  await expect(page.locator('.kanban-column.status-todo')).toBeVisible();
+  await page.getByRole('combobox', {name:'Lane'}).click();
+  await page.getByRole('option', {name:/^Done ·/}).click();
+  await expect(page.locator('.kanban-column.status-done')).toBeVisible();
+  await expect(page.locator('.kanban-column.status-todo')).not.toBeVisible();
+  expect((await page.locator('.kanban').boundingBox()).width).toBeLessThanOrEqual(640);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
 });
 
@@ -162,7 +153,7 @@ test('touch targets at 390px are all >= 44px (G-05)', async ({ page }) => {
       }
       return false;
     };
-    const els = document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [tabindex]');
+    const els = document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])');
     for (const el of els) {
       if (hiddenOnPurpose(el)) continue;
       const r = el.getBoundingClientRect();
@@ -232,7 +223,7 @@ test('500-task board: windowed render, Show all, Move to… still works', async 
   // Move-to at scale: Task 1 (To do) → In progress. The move appends it
   // at the end of the In progress list, past the 40-card window, so the
   // column must be expanded before the moved card is visible.
-  await page.getByRole('button', { name: 'More actions for Task 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Task actions for Task 1', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Move to In progress' }).click();
   await expect(page.getByText('Moved to In progress')).toBeVisible();
   await page.getByRole('button', { name: 'Show all 101 tasks in In progress' }).click();

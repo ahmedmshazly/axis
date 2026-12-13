@@ -74,7 +74,7 @@ to the wrong place. The app's page region is animated; the shell is not.
 
 ## 3. Durations
 
-Five steps. Nothing is slower than 450ms. The numbers are the app's existing
+Five duration tokens. Ordinary movement is capped at 320ms; the undo lifetime indicator is separate. The numbers are the app's existing
 motion tokens, named for what they are for so nobody has to guess.
 
 | token | ms | what it is for | example |
@@ -84,7 +84,6 @@ motion tokens, named for what they are for so nobody has to guess.
 | `--m-move` | 220 | something changing place | a task moving between lanes, a list re-sorting |
 | `--m-move-max` | 320 | the far end of a move | a card crossing the whole board |
 | `--m-surface` | 300 | a surface opening or closing | the drawer, a sheet, a dialog |
-| `--m-count` | 450 | a number changing | priority counts, project progress |
 
 The bench uses these names and nothing else. A primitive that needs a sixth
 duration is wrong.
@@ -110,8 +109,7 @@ Two curves, plus linear for one case.
   `--ease` token and it is the default for everything.
 - **leave** `cubic-bezier(.6, 0, .9, .4)`: only for something going away,
   where accelerating out of the way is the honest read.
-- **linear**: only the count tick, where a curve would make the number
-  stutter.
+- **linear**: the undo lifetime indicator and the text-free scrim.
 
 No spring, bounce, elastic, back, anticipation, or overshoot. Not in one
 place, not for one "delightful" moment. A paper card placed on a desk does not
@@ -170,8 +168,8 @@ or entering the screen, and scale never goes above 1.
 | a focus session starting | the three cards settle in 60ms apart |
 | a focus session ending | the finished card leaves, the next one arrives with the same 8px rise |
 | a list loading | a still skeleton. No shimmer. |
-| a count changing | 450ms to the exact final value, announced once, at the end, to a screen reader |
-| a filter or sort changing | the list re-sorts in place, 220ms. The filter itself responds in the same frame. |
+| a count changing | immediate exact value; no interpolation, with one polite live region where needed |
+| a filter or sort changing | immediate results and counts; existing purposeful reorder travel is allowed, never replay entrances on filtered items |
 
 ### When a person interrupts
 
@@ -202,8 +200,7 @@ Both switches produce the same result: `prefers-reduced-motion: reduce` and
 `html[data-motion="reduced"]`, which the app already carries in its settings.
 
 Under either switch: no rise, no travel, no fade, no stagger, no count
-animation. Every primitive reads the switch once per event and applies the
-final state directly. Nothing is shortened to 1ms as a compromise; nothing
+animation. Every primitive reads the switch per event; owned Web Animations are cancelled if either preference changes while moving. CSS reduced rules apply immediately. Nothing is shortened to 1ms as a compromise; nothing
 moves at all.
 
 ## 9. Performance
@@ -236,6 +233,9 @@ the compositor is not holding layers for the whole session.
 - A path that replaces the board wholesale (undo, draft restore, import) calls
   `captureNow()` before it commits, so a card that comes back travels instead of
   appearing in place. `tests/e2e/motion.spec.js` is the guard.
-- A number that changes uses `Count`, never a hand-rolled ticker: it carries
-  tabular figures and announces only the final value.
+- A number that changes may use `Count` or existing plain text with tabular figures; it renders the exact current value without a ticker. Avoid nested live regions.
 - No em dashes in any text this language writes, including the bench.
+
+## 11. Approved decision (Part 52, 2026-12-13)
+
+Filter counts update immediately, without animation. Existing application count text and project progress remain immediate; the obsolete count ticker and its token are removed from the shared motion bench. Purposeful FLIP, overlay entrances, hover lift and the undo lifetime indicator remain. App pages rest on mount; website PageEnter remains route-driven. Do not introduce additional filter movement where current surfaces already deliberately update at rest. See Part 52 evidence for actual verification scope.

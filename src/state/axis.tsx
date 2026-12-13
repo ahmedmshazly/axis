@@ -1,3 +1,8 @@
+import { COPY } from '../copy.mjs';
+import {archiveToken} from '../features/archive/archive-contract.mjs';
+import {subtaskFields,taskDeletionIds,projectDeletionImpact} from '../task-hierarchy.mjs';
+import {taskSource as makeTaskSource} from '../features/tasks/task-navigation.mjs';
+import type {TaskSource} from '../features/tasks/task-navigation.mjs';
 // App state (Slice 7). This is the direct translation of the one class in
 // `src/app.mjs` into hooks + context — same state fields, same transitions,
 // same side effects (localStorage writes, remote saves, reminders, focus
@@ -20,8 +25,14 @@ export type SaveFailure = {
   action: string;
   actionLabel: string;
 };
-import { useNavigate } from 'react-router-dom';
-import { activeProjectCount, activeTaskCount, stampFieldWriters, applyDoneAgePolicy, canCreateProject, canCreateTask, completeTask, deleteProject, deleteTask, dueGroups, emptyWorkspace, fixtureWorkspace, moveSection as moveSectionDomain, moveTask, normalizeWorkspace, pickRestorableCopy, planCaps, project as makeProject, removeSection, setQuadrant as setQuadrantDomain, stamp, task as makeTask, today, turnLabel, validateWorkspace } from '../domain.mjs';
+import { captureTaskFields } from '../features/capture/capture-contract.mjs';
+import type { CaptureDraft } from '../features/capture/capture-contract.mjs';
+import { projectPatchMatches } from '../features/projects/project-detail-contract.mjs';
+import { promotionBlock } from '../features/inbox/inbox-contract.mjs';
+import { changeTurnOverride } from '../features/board/next-move.mjs';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { shellCaptureContext, shellShortcut, restoreShellFocus } from '../shell-navigation.mjs';
+import { activeProjectCount, activeTaskCount, stampFieldWriters, applyDoneAgePolicy, canCreateProject, canCreateTask, completeTask, deleteProject, deleteTask, dueGroups, emptyWorkspace, fixtureWorkspace, moveSection as moveSectionDomain, moveTask, reorderWorkflow, patchWorkflowTask, normalizeWorkspace, pickRestorableCopy, planCaps, project as makeProject, removeSection, setQuadrant as setQuadrantDomain, stamp, task as makeTask, today, turnLabel, validateWorkspace } from '../domain.mjs';
 // Slice 5.2 (§6.5): the provider needs the goal-link repair helpers on
 // the save path (commit and load), so the pure goals module is imported
 // here. Only the pure functions enter the entry chunk — the Goals UI
@@ -52,7 +63,7 @@ function markFirstRunSeen() {
   }
 }
 
-function readLocal(): { data: Workspace; corrupt: { key: string; raw: string | null } | null; dangling?: Array<{ kind: string; id: string; field: string; missingId: string }> } {
+function readLocal(): { data: Workspace; corrupt: { key: string | null; raw: string | null } | null; dangling?: Array<{ kind: string; id: string; field: string; missingId: string }> } {
   let s: string | null = null;
   try {
     s = localStorage.getItem(storageKey);
@@ -99,7 +110,7 @@ function readLocal(): { data: Workspace; corrupt: { key: string; raw: string | n
         // still shows (same as the class).
       }
     }
-    return { data: emptyWorkspace(), corrupt: key ? { key, raw: s } : null };
+    return { data: emptyWorkspace(), corrupt: { key, raw: s } };
   }
 }
 
@@ -153,9 +164,12 @@ export interface ModalState {
   kind?: 'task' | 'project';
   detail?: string;
   acknowledged?: boolean;
+  deletionSignature?: string;
+  archiveToken?: string;
 }
 
 export interface AxisProps {
+  filterScope?: string;
   initial?: Workspace;
   revision?: number;
   remote?: WorkspaceAdapter;
@@ -197,7 +211,7 @@ export interface AxisContextValue {
   // local mode — no server there).
   adminApi?: AdminApi;
   data: Workspace;
-  corrupt: { key: string; raw: string | null } | null;
+  corrupt: { key: string | null; raw: string | null } | null;
   restoreError: string | null;
   theme: string;
   resolvedTheme: string;
@@ -231,7 +245,7 @@ export interface AxisContextValue {
   // (D-48): a cloud save is never refused for being "in flight" any more
   // — the adapter queues it into the next batch, so `commit` always
   // applies locally and returns true when the workspace validates.
-  commit: (updater: Workspace | ((w: Workspace) => Workspace), message?: string | null, undo?: boolean) => boolean;
+  commit: (updater: Workspace | ((w: Workspace) => Workspace), message?: string | null, undo?: boolean, rejectUnchanged?: boolean) => boolean;
   firstRun: boolean;
   dismissFirstRun: () => void;
   notify: (message: string, undo?: (() => void) | null) => void;
@@ -240,14 +254,15 @@ export interface AxisContextValue {
   // close UI on a save can keep the draft open instead (G-04). Slice 18
   // (D-48): a cloud save can no longer make this false — it queues.
   patchTask: (id: string, patch: Partial<Task>, message?: string) => boolean;
-  patchProject: (id: string, patch: Partial<Project>, message?: string) => boolean;
-  move: (id: string, status: Status, before?: string | null) => void;
+  patchProject: (id: string, patch: Partial<Project>, message?: string, expected?: Partial<Project>) => boolean;
+  move: (id: string, status: Status, before?: string | null) => boolean;
+  promoteInbox: (id: string) => boolean;
   // Slice 9 — within-column reorder only: re-ranks a task without the
   // `move` done-path (which would complete the task and spawn a recurrence
   // instance when the column is Done). Silent: no toast, no undo entry.
-  reorder: (id: string, status: Status, before?: string | null) => void;
-  setQuadrant: (id: string, q: string) => void;
-  setTurn: (id: string, turn: string) => void;
+  reorder: (id: string, status: Status, before?: string | null) => boolean;
+  setQuadrant: (id: string, q: string) => boolean;
+  setTurn: (id: string, turn: string | null) => boolean;
   moveSection: (projectId: string, sectionId: string, dir: number) => void;
   navigateTo: (path: string) => void;
   openModal: (modal: ModalState) => void;
@@ -260,13 +275,16 @@ export interface AxisContextValue {
   // inline with an upgrade hint and keeps the draft (no data loss, never
   // a silent drop). `{ok: false}` with no message means the save itself
   // was rejected (invalid workspace, G-04) — the modal stays open.
-  createTask: () => { ok: boolean; message?: string };
+  createTask: (draft: CaptureDraft) => { ok: boolean; message?: string };
   createProject: () => { ok: boolean; message?: string };
-  openDetail: (id: string) => void;
+  openDetail: (id: string, ids?: string[], label?: string) => void;
+  taskSource: TaskSource | null;
+  openTaskPage: (id: string, fromDrawer?: boolean) => void;
+  createSubtask: (id:string,title:string) => boolean;
   closeDetail: () => void;
   toggleMenu: (kind: 'task' | 'project', id: string) => void;
   closeMenu: () => void;
-  askDelete: (kind: 'task' | 'project', id: string) => void;
+  askDelete: (kind: 'task' | 'project', id: string, expectedArchive?: string) => void;
   confirmDelete: () => void;
   setMenu: (open: boolean) => void;
   toggleTheme: () => void;
@@ -303,9 +321,15 @@ export function useAxis(): AxisContextValue {
 
 export function AxisProvider({ initial, revision: revisionProp = 0, remote, signOut, authInfo, linkEmail, firstRunSeen, onMarkFirstRunSeen, plan: planProp, trialEndsAt: trialEndsAtProp, usage: usageProp, accountApi, adminApi, children }: AxisProps & { children: ReactNode }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const {pathname,search} = location;
+  const sourceScope=useRef(crypto.randomUUID());
+  const detailSource=useRef<TaskSource|null>(null);
+  const taskSource:TaskSource|null=location.state?.axisTaskScope===sourceScope.current?location.state.taskSource??null:null;
   const [stored] = useState(() => (initial ? { data: initial, corrupt: null } : readLocal()));
   const [data, setData] = useState<Workspace>(() => normalizeWorkspace(stored.data));
   const [corrupt, setCorrupt] = useState(stored.corrupt);
+  const recoveryWrite = useRef(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   // Stored theme preference ('dark' | 'light' | 'system', D-18 local-only).
   // `theme` is the stored value; `resolvedTheme` is what the stylesheet
@@ -344,7 +368,9 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const [menuFor, setMenuFor] = useState<{ kind: 'task' | 'project'; id: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(null);
+  const [initialDraft] = useState(() => remote?.draftScope ? readDraft(remote.draftScope) : null);
+  const recoveryPending = useRef(!!initialDraft && !sameWorkspace(initialDraft.workspace, data));
+  const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(() => recoveryPending.current ? DRAFT_FAILURE : null);
   // Slice 5.2 (§6.5): dangling goal links found on load (from the local
   // read's dangling-only path, or from the initial workspace in cloud
   // mode). The banner names the count; repairing strips the broken links
@@ -541,15 +567,25 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   }, []);
 
   const commit = useCallback(
-    (updater: Workspace | ((w: Workspace) => Workspace), message: string | null = '', undo = false): boolean => {
+    (updater: Workspace | ((w: Workspace) => Workspace), message: string | null = '', undo = false, rejectUnchanged = false): boolean => {
       // Slice 18 (D-48): the Slice 10/17 save hold is retired — an edit
       // made while a save is in flight is queued into the next batch by
       // the cloud adapter, never refused, so `commit` always applies the
       // edit locally. (The old hold refused with "A cloud write is
       // pending. Try again shortly." and kept the draft; the queue option
       // is what the Slice 17 acceptance allows.)
+      if (corrupt && !recoveryWrite.current) {
+        setError('Resolve the saved-data problem before editing.');
+        return false;
+      }
+      if (recoveryPending.current) {
+        setError('Resolve the saved recovery copy before editing.');
+        return false;
+      }
       const before = dataRef.current;
       const raw = typeof updater === 'function' ? updater(before) : updater;
+      // Explicit preconditioned callers can return the original snapshot to reject.
+      if (rejectUnchanged && raw === before) return false;
       // Every save stamps the fields it changed with who changed them, so a
       // field the other writer touched shows their name instead of looking like
       // his own work (docs/OWNERSHIP.md, the writer map).
@@ -595,7 +631,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         try {
           localStorage.setItem(storageKey, JSON.stringify(candidate));
         } catch (e) {
-          setError(e instanceof Error ? e.message : String(e));
+          setError('This browser could not save the change. The previous workspace is unchanged. Check storage access and try again.');
           return false;
         }
       }
@@ -612,7 +648,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
           captureNow();
           commit(before, 'Change undone');
         }
-        else notify('Undo expired after another edit');
+        else notify(COPY.notice.undoReplaced);
       };
       if (remote) {
         savingRef.current = true;
@@ -623,7 +659,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             revisionRef.current = result.revision;
             savingRef.current = false;
             setSaving(false);
-            setSaveFailure(null);
+            setSaveFailure(result.notice?.queued ? describeSaveFailure({status:429,draftSaved:result.notice.draftSaved}) : null);
             applySaveRepairs(result);
             // Slice 18 (D-48): a 429 notice replaces the edit toast — the
             // save is deferred, not done, and the notice says so in plain
@@ -639,7 +675,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             // here, silently dropping edits a retry could have saved.)
             savingRef.current = false;
             setSaving(false);
-            setError(e instanceof Error ? e.message : String(e));
+            setError(null);
             setSaveFailure(describeSaveFailure(e));
             // Slice 5.2 (B1): a failed retry can still carry repairs —
             // the adapter attaches them to the error. Apply them here
@@ -654,22 +690,22 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       }
       return true;
     },
-    [remote, notify, applySaveRepairs],
+    [remote, notify, applySaveRepairs, corrupt],
   );
 
   const patchTask = useCallback(
-    (id: string, patch: Partial<Task>, message = ''): boolean =>
-      commit(
-        (w) => ({ ...w, tasks: w.tasks.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: stamp() } : t)) }),
-        message,
-        !!message,
-      ),
-    [commit],
+    (id: string, patch: Partial<Task>, message = ''): boolean => {
+      const w = dataRef.current;
+      const tasks = patchWorkflowTask(w.tasks, id, patch);
+      return tasks !== w.tasks && commit({ ...w, tasks }, message, !!message);
+    }, [commit],
   );
 
   const patchProject = useCallback(
-    (id: string, patch: Partial<Project>, message = ''): boolean =>
-      commit(
+    (id: string, patch: Partial<Project>, message = '', expected?: Partial<Project>): boolean => {
+      const current = dataRef.current.projects.find(p=>p.id===id);
+      if(!current || (expected && !projectPatchMatches(current,expected))) return false;
+      return commit(
         (w) => {
           const at = stamp();
           return {
@@ -689,22 +725,36 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         },
         message,
         !!message,
-      ),
+      );
+    },
     [commit],
   );
 
   const move = useCallback(
-    (id: string, status: Status, before: string | null = null) =>
-      status === 'done'
-        ? commit((w) => ({ ...w, tasks: completeTask(w.tasks, id) }), 'Task completed', true)
-        : commit((w) => ({ ...w, tasks: moveTask(w.tasks, id, status, before) }), `Moved to ${statusLabel(status)}`, true),
-    [commit],
+    (id: string, status: Status, before: string | null = null): boolean => {
+      const w = dataRef.current;
+      const original = w.tasks.find(t => t.id === id);
+      if (!original || original.archivedAt || (!original.inbox && original.status === status)) return false;
+      const tasks = status === 'done' ? completeTask(w.tasks, id, today(), before) : moveTask(w.tasks, id, status, before);
+      if (tasks === w.tasks) return false;
+      return commit({ ...w, tasks }, status === 'done' ? 'Task completed' : original.status === 'done' ? `Reopened in ${statusLabel(status)}` : `Moved to ${statusLabel(status)}`, true);
+    }, [commit],
   );
 
+  const promoteInbox = useCallback((id: string): boolean => {
+    const w = dataRef.current;
+    const blocked = promotionBlock(w.tasks.find(t => t.id === id), w.projects);
+    if (blocked) { notify(blocked); return false; }
+    const tasks = moveTask(w.tasks, id, 'todo');
+    return tasks !== w.tasks && commit({ ...w, tasks }, 'Moved to To do', true);
+  }, [commit, notify]);
+
   const reorder = useCallback(
-    (id: string, status: Status, before: string | null = null) =>
-      commit((w) => ({ ...w, tasks: moveTask(w.tasks, id, status, before) }), '', false),
-    [commit],
+    (id: string, status: Status, before: string | null = null): boolean => {
+      const w = dataRef.current;
+      const tasks = reorderWorkflow(w.tasks, id, status, before);
+      return tasks !== w.tasks && commit({ ...w, tasks }, '', false);
+    }, [commit],
   );
 
   const setQuadrant = useCallback(
@@ -716,15 +766,11 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   // Actor & autonomy (slice 2): moving a card between turn columns is a
   // statement about whose move it is, so it writes the override — the
   // derivation cannot silently take it back. Undoable like every other move.
-  const setTurn = useCallback(
-    (id: string, turn: string) =>
-      commit(
-        (w) => ({ ...w, tasks: w.tasks.map((t) => (t.id === id ? { ...t, turnOverride: turn as Task['turnOverride'], updatedAt: stamp() } : t)) }),
-        `Moved to ${turnLabel(turn)}`,
-        true,
-      ),
-    [commit],
-  );
+  const setTurn = useCallback((id: string, turn: string | null) => {
+    const w=dataRef.current;
+    const tasks=changeTurnOverride(w.tasks,id,turn,stamp());
+    return tasks!==w.tasks && commit({...w,tasks},turn===null?'Next move follows actor':'Next move set to '+turnLabel(turn),true);
+  },[commit]);
 
   const moveSection = useCallback(
     (projectId: string, sectionId: string, dir: number) =>
@@ -752,7 +798,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     // drawer become interactive again first. (The Radix Dialog's own
     // unmount restore has the same deferral in `DialogImpl.tsx`.)
     const el = lastFocusRef.current;
-    window.setTimeout(() => (el as HTMLElement | null)?.focus?.(), 0);
+    window.setTimeout(() => restoreShellFocus(el), 0);
   }, []);
 
   const openModal = useCallback((m: ModalState) => {
@@ -779,9 +825,10 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     modalRef.current = modal;
   });
 
-  const createTask = useCallback((): { ok: boolean; message?: string } => {
-    const m = modalRef.current;
-    if (!m || !m.title?.trim()) return { ok: false };
+  const createTask = useCallback((draft: CaptureDraft): { ok: boolean; message?: string } => {
+    if (modalRef.current?.type !== 'capture') return { ok: false, message: 'Capture is no longer open.' };
+    const fields = captureTaskFields(draft, dataRef.current, stamp());
+    if (!fields) return { ok: false, message: 'The task could not be created. Review its fields and current relationships.' };
     // Phase 5 (D-84): client cap gate against the plan from context. The
     // server enforces the same cap; this is the UX copy of it, so the
     // user is told before the save is attempted — and the draft is kept.
@@ -795,25 +842,16 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             : `You've reached the ${planProp} plan limit of ${cap} active tasks. Archive or delete a task to make room.`,
       };
     }
-    const t = makeTask({
-      title: m.title.trim(),
-      // Slice 17 (F-09/G-15): the inbox rule is enforced here as well as
-      // in the modal — an inbox task is always Backlog, whatever the
-      // modal state holds. The modal displays the same rule.
-      status: m.inbox ? 'backlog' : (m.status ?? 'todo'),
-      projectId: m.projectId ?? null,
-      sectionId: m.sectionId ?? null,
-      inbox: m.inbox ?? true,
-      completedAt: m.status === 'done' ? stamp() : null,
-    });
+    const t = makeTask(fields);
     // Slice 17 (G-04): only close when the edit applied — an invalid
     // workspace leaves the modal open with the title intact. (Slice 18,
     // D-48: cloud saves queue in the background; they no longer hold.)
-    if (commit((w) => ({ ...w, tasks: [...w.tasks, t] }), 'Task captured', true)) {
+    if (commit((w) => ({ ...w, tasks: [...w.tasks, t] }), draft.inbox ? 'Task captured in Inbox' : 'Task created', true)) {
+      modalRef.current = null;
       closeModal();
       return { ok: true };
     }
-    return { ok: false };
+    return { ok: false, message: 'Task not created. Your draft is still here.' };
   }, [commit, closeModal, planProp]);
 
   const createProject = useCallback((): { ok: boolean; message?: string } => {
@@ -848,10 +886,20 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   // drawer links to it, but flipping this line turns ~150 e2e references to the
   // drawer red at once. It flips in the commit that ports them, on its own
   // branch (feat/page-flip), so no commit here is ever a red suite.
-  const openDetail = useCallback((id: string) => {
+  const openDetail = useCallback((id: string, ids?:string[], label?:string) => {
     lastTaskFocusRef.current = document.activeElement;
+    detailSource.current=makeTaskSource(pathname+search,ids??[id],id,label??'Source view');
     setDetail(id);
-  }, []);
+  }, [pathname,search]);
+  const openTaskPage=useCallback((id:string,fromDrawer=false)=>{
+    const source=fromDrawer?detailSource.current:taskSource;
+    setDetail(null);setMenuFor(null);setMenu(false);
+    navigate(`/task/${encodeURIComponent(id)}`,{state:{axisTaskScope:sourceScope.current,taskSource:source}});
+  },[navigate,taskSource]);
+  const createSubtask=useCallback((id:string,title:string)=>commit(w=>{
+    const fields=subtaskFields(w,id,title);if(!fields||!canCreateTask(w,planProp??'free'))return w;
+    return {...w,tasks:[...w.tasks,makeTask(fields)]};
+  },'Subtask created',true,true),[commit,planProp]);
 
   // Focus the drawer close button once the drawer mounts (the class did
   // this in its setState callback).
@@ -877,50 +925,61 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   );
 
   const askDelete = useCallback(
-    (kind: 'task' | 'project', id: string) => {
+    (kind: 'task' | 'project', id: string, expectedArchive?: string) => {
+      if(expectedArchive!==undefined && archiveToken(dataRef.current,kind,id)!==expectedArchive){notify('The archived record changed. Review it before deleting.');return;}
       if (kind === 'task') {
         const t = dataRef.current.tasks.find((x) => x.id === id);
         if (!t) return;
         openModal({
           type: 'confirm-delete',
+          archiveToken:expectedArchive,
           kind,
           id,
           name: t.title,
-          detail: 'The task, its checklist and its links will be permanently deleted.',
+          deletionSignature:JSON.stringify(taskDeletionIds(dataRef.current.tasks,id)),
+          detail: `The task, its checklist, links and ${taskDeletionIds(dataRef.current.tasks,id).length-1} subtasks (including archived subtasks) will be permanently deleted.`,
         });
       } else {
         const p = dataRef.current.projects.find((x) => x.id === id);
         if (!p) return;
-        const n = dataRef.current.tasks.filter((t) => t.projectId === id && !t.archivedAt).length;
+        const impact=projectDeletionImpact(dataRef.current.tasks,id);const n=impact.removed.length;
         openModal({
           type: 'confirm-delete',
+          archiveToken:expectedArchive,
           kind,
           id,
           name: p.name,
-          detail: `The project and its ${n} task${n === 1 ? '' : 's'} will be permanently deleted.`,
+          deletionSignature:JSON.stringify(impact),
+          detail: `The project and its ${n} tasks will be permanently deleted. ${impact.detached.length} subtasks in other projects will become top-level tasks.`,
         });
       }
     },
-    [openModal],
+    [openModal, notify],
   );
 
   const confirmDelete = useCallback(() => {
     const m = modalRef.current;
     if (!m || m.type !== 'confirm-delete') return;
+    if(m.archiveToken!==undefined && (!m.kind || !m.id || archiveToken(dataRef.current,m.kind,m.id)!==m.archiveToken)){closeModal();notify('The archived record changed. Review it before deleting.');return;}
     // Slice 17 (G-04): only navigate/close when the delete actually
     // applied — an invalid workspace leaves the confirmation open with
     // the task/project (and its drawer) intact for a retry.
     // A delete is the one edit with no other way back: there is no trash,
     // so the toast carries the undo and says the task is gone.
     if (m.kind === 'task') {
+      if(JSON.stringify(taskDeletionIds(dataRef.current.tasks,m.id as string))!==m.deletionSignature){closeModal();notify('The affected tasks changed. Open Delete again to review them.');return;}
       if (commit((w) => deleteTask(w, m.id as string), 'Task deleted', true)) {
         if (detail === m.id) closeDetail();
+        if (window.location.pathname === `/task/${encodeURIComponent(m.id as string)}` || window.location.pathname === `/task/${m.id}`) {
+          navigateTo(taskSource?.path ?? '/board');
+        }
         closeModal();
       }
     } else {
       // Deleting a project takes its tasks with it, so the undo matters
       // more here, not less: one click puts the project and every task
       // back in the same place.
+      if(JSON.stringify(projectDeletionImpact(dataRef.current.tasks,m.id as string))!==m.deletionSignature){closeModal();notify('The affected tasks changed. Open Delete again to review them.');return;}
       if (commit((w) => deleteProject(w, m.id as string), 'Project deleted', true)) {
         // Project delete reads the current project from the route: the class
         // compared `this.state.projectId`; the router equivalent is the
@@ -933,7 +992,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         closeModal();
       }
     }
-  }, [commit, closeDetail, detail, navigateTo, closeModal]);
+  }, [commit, closeDetail, detail, navigateTo, closeModal, notify, taskSource]);
 
   // Theme: resolve the stored preference and follow the OS live while it
   // is 'system' (matchMedia listener, §1.10 — not load-only).
@@ -1024,13 +1083,13 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     a.download = markdownFilename();
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify('Workspace exported as Markdown');
+    notify(COPY.notice.exportMarkdown);
   }, [notify]);
 
   const deleteLocalData = useCallback(() => {
     // Phase 5 (portal, local mode): "Delete local data". Cloud mode has
     // an account to delete instead — this is a no-op there.
-    if (remote) return;
+    if (remote || corrupt) return;
     try {
       // The empty workspace is stored, not removed: removing the key
       // would make the next load re-seed the sample workspace.
@@ -1044,39 +1103,55 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         }
       }
     } catch {
-      // private mode: the in-memory workspace is still cleared below.
+      setError('Local data could not be deleted. Check storage access and try again.');
+      return;
     }
     dataRef.current = emptyWorkspace();
     setData(emptyWorkspace());
     setCorrupt(null);
     setFirstRun(false);
-    notify('Local data deleted');
-  }, [remote, notify]);
+    notify(COPY.notice.deletedLocal);
+  }, [remote, notify, corrupt]);
 
   const restoreCorrupt = useCallback(() => {
+    if (!corrupt?.key) return;
+    try {
+      if (localStorage.getItem(storageKey) !== corrupt.raw || localStorage.getItem(corrupt.key) !== corrupt.raw) {setRestoreError('The saved data changed. Reload before recovering it.');return;}
+    } catch {setRestoreError('Browser storage is unavailable. Reload when access returns.');return;}
     const found = pickRestorableCopy(corruptEntries());
     if (!found) {
       setRestoreError('That saved copy could not be read either. It has been kept. You can start fresh below.');
       return;
     }
-    if (commit(found.data, 'Workspace restored', true)) {
+    recoveryWrite.current = true;
+    const restored = commit(found.data, 'Workspace restored', true);
+    recoveryWrite.current = false;
+    if (restored) {
       // The restored workspace is the user's own data, not the fixture.
       markFirstRunSeen();
       setFirstRun(false);
       setCorrupt(null);
       setRestoreError(null);
     }
-  }, [commit]);
+  }, [commit, corrupt]);
 
   const startFresh = useCallback(() => {
-    if (commit(emptyWorkspace(), 'Started with an empty workspace')) {
+    if (!corrupt?.key) return;
+    try {
+      if (localStorage.getItem(storageKey) !== corrupt.raw || localStorage.getItem(corrupt.key) !== corrupt.raw) {setRestoreError('The saved data changed. Reload before recovering it.');return;}
+    } catch {setRestoreError('Browser storage is unavailable. Reload when access returns.');return;}
+    // The original remains under the backup key before any replacement.
+    recoveryWrite.current = true;
+    const started = commit(emptyWorkspace(), 'Started with an empty workspace');
+    recoveryWrite.current = false;
+    if (started) {
       // An empty workspace is a real empty state, not a first run.
       markFirstRunSeen();
       setFirstRun(false);
       setCorrupt(null);
       setRestoreError(null);
     }
-  }, [commit]);
+  }, [commit, corrupt]);
 
   const importData = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1089,14 +1164,14 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
           // here, by name, rather than restored as a shorter board.
           const completeness = verifyExportMeta(parsed);
           if (!completeness.ok) {
-            notify(completeness.message ?? 'This file is incomplete.');
+            notify(completeness.message ?? COPY.notice.incompleteBackup);
             return;
           }
           // Slice 5.2: a backup from a newer version of Axis is refused
           // with its own words, not a generic format error — importing
           // it would silently drop fields this version does not know.
           if (isNewerVersionWorkspace(parsed)) {
-            notify('This backup was made by a newer version of Axis');
+            notify(COPY.notice.newerBackup);
             return;
           }
           // Phase 7 review F2: validate whole, then normalise BEFORE
@@ -1113,7 +1188,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
           const parsedData = prepareWorkspaceImport(stripExportMeta(parsed));
           openModal({ type: 'replace', data: parsedData, label: 'Replace workspace with this backup?' });
         })
-        .catch((err: unknown) => notify(err instanceof Error ? err.message : String(err)));
+        .catch(() => notify(COPY.notice.invalidBackup));
       e.target.value = '';
     },
     [notify, openModal],
@@ -1141,7 +1216,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   useEffect(() => {
     if (corrupt) {
       (document.querySelector('.corrupt-error h1') as HTMLElement | null)?.focus?.();
-    } else {
+    } else if (!recoveryPending.current) {
       const aged = applyDoneAgePolicy(dataRef.current);
       if (aged !== dataRef.current) {
         const n =
@@ -1167,15 +1242,20 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   // (The class's `keys` handler, unchanged in behaviour.)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const target = e.target instanceof Element ? e.target : document.activeElement;
+      const editing = !!target?.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]');
+      const shortcut = shellShortcut(e,editing);
+      if (shortcut === 'search' && !modal && !detail && !menu) {
         e.preventDefault();
         openModal({ type: 'search', query: '' });
+        return;
       }
-      if (e.key === 'Tab' && (modal || detail)) {
-        const panel = document.querySelector(modal ? '.modal' : '.drawer');
+      if (e.key === 'Tab' && !modal && detail) {
+        const panel = document.querySelector('.drawer');
         if (!panel) return;
-        const nodes = [...panel.querySelectorAll('button,input,select,textarea,a[href]')].filter(
-          (n) => !(n as HTMLButtonElement).disabled && n.getClientRects().length,
+        const nodes = [...panel.querySelectorAll('button,input,select,textarea,a[href],summary,[tabindex]:not([tabindex="-1"])')].filter(
+          (n) => !(n as HTMLButtonElement).disabled && !n.closest('[inert]') && n.getClientRects().length,
         ) as HTMLElement[];
         const first = nodes[0];
         const last = nodes[nodes.length - 1];
@@ -1188,27 +1268,22 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         }
       }
       if (e.key === 'Escape') {
-        if (modal) closeModal();
-        else if (detail) closeDetail();
+        // Mounted Radix layers own Escape (including their nested popovers).
+        // The provider only handles lazy-loading fallback or non-Radix menus.
+        if (modal) { if (!document.querySelector('.modal')) closeModal(); }
+        else if (detail) { if (!document.querySelector('.drawer')) closeDetail(); }
         else if (menuFor) closeMenu();
-        else setMenu(false);
+        else if (menu) setMenu(false);
       }
-      if (
-        e.key.toLowerCase() === 'n' &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName ?? '') &&
-        !modal &&
-        !detail
-      ) {
+      if (shortcut === 'capture' && !modal && !detail && !menu && !menuFor) {
         e.preventDefault();
-        openCapture();
+        const {projectId,inbox} = shellCaptureContext(pathname,dataRef.current.projects);
+        openCapture('todo',projectId,null,inbox);
       }
     };
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
-  }, [modal, detail, menuFor, openModal, closeModal, closeDetail, closeMenu, openCapture]);
+  }, [modal, detail, menu, menuFor, pathname, openModal, closeModal, closeDetail, closeMenu, openCapture]);
 
   // Phase 5 (D-84): plan + usage for the context. Cloud mode uses the
   // workspace GET snapshot (server counts); local mode uses the free plan
@@ -1230,7 +1305,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   // queues the current state and flushes, the same path a normal edit
   // takes, so a retry cannot invent a state the app would not save.
   const retrySave = useCallback(() => {
-    if (!remote) return;
+    if (!remote || recoveryPending.current || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     remote
@@ -1239,11 +1314,11 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
         revisionRef.current = result.revision;
         savingRef.current = false;
         setSaving(false);
-        setSaveFailure(null);
+        setSaveFailure(result.notice?.queued ? describeSaveFailure({status:429,draftSaved:result.notice.draftSaved}) : null);
         setError(null);
         applySaveRepairs(result);
         if (result.notice) notify(result.notice.message);
-        else notify('Saved');
+        else notify(COPY.notice.savedCloud);
       })
       .catch((e: unknown) => {
         savingRef.current = false;
@@ -1262,22 +1337,32 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   // device. Putting it back re-applies it and saves it through the same path
   // as any other edit; dismissing it throws that copy away on purpose.
   const restoreDraft = useCallback(() => {
-    const draft = readDraft();
-    if (!draft) {
-      setSaveFailure(null);
+    if (!remote?.draftScope || !recoveryPending.current) return;
+    const draft = readDraft(remote.draftScope);
+    if (!draft || !sameWorkspace(draft.workspace, initialDraft?.workspace)) {
+      setError('The recovery copy changed in another tab. Reload to review it.');
       return;
     }
-    // Measured before the restore, so a task the draft brings back travels
-    // from where the board has it instead of appearing in place
-    // (docs/MOTION.md section 10, the restore rule).
+    if (!window.confirm('Replace the current workspace with the saved recovery copy? Changes made elsewhere may be replaced. Cancel to export the current workspace first.')) return;
     captureNow();
-    if (commit(draft.workspace, 'Change put back')) clearDraft();
-  }, [commit]);
+    recoveryPending.current = false;
+    // The adapter keeps its own copy until server acknowledgement.
+    if (!commit(draft.workspace, 'Change put back')) recoveryPending.current = true;
+  }, [commit, remote, initialDraft]);
 
   const dismissSaveFailure = useCallback(() => {
-    if (saveFailureRef.current?.action === 'restore') clearDraft();
+    if (recoveryPending.current) {
+      if (!remote?.draftScope || !window.confirm('Discard this saved recovery copy? The current workspace will stay unchanged.')) return;
+      const current = readDraft(remote.draftScope);
+      if (!current || !sameWorkspace(current.workspace, initialDraft?.workspace) || !clearDraft(remote.draftScope, current.workspace)) {
+        setError('The recovery copy could not be discarded safely. Reload to review it.');
+        return;
+      }
+      recoveryPending.current = false;
+    }
     setSaveFailure(null);
-  }, []);
+    setError(null);
+  }, [remote, initialDraft]);
 
   // Slice 5.2 (§6.5): the repair banner's actions. Repair all strips the
   // broken task/project goal links and saves the result; links that
@@ -1320,7 +1405,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
       if (!saveFailureRef.current) return;
       setSaveFailure(null);
       setError(null);
-      notify('Saved');
+      notify(COPY.notice.savedCloud);
     });
   }, [remote, notify]);
 
@@ -1329,15 +1414,10 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   // letting the reload quietly drop it. A copy that matches what is already
   // here is stale and is removed without saying anything.
   useEffect(() => {
-    if (!remote) return;
-    const draft = readDraft();
-    if (!draft) return;
-    if (sameWorkspace(draft.workspace, dataRef.current)) {
-      clearDraft();
-      return;
-    }
-    setSaveFailure(DRAFT_FAILURE);
-  }, [remote]);
+    if (!remote?.draftScope || !initialDraft || recoveryPending.current) return;
+    const current = readDraft(remote.draftScope);
+    if (current && sameWorkspace(current.workspace, initialDraft.workspace) && sameWorkspace(current.workspace, dataRef.current)) clearDraft(remote.draftScope, current.workspace);
+  }, [remote, initialDraft]);
 
   const value: AxisContextValue = {
     remote: !!remote,
@@ -1375,6 +1455,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     patchTask,
     patchProject,
     move,
+    promoteInbox,
     reorder,
     setQuadrant,
     setTurn,
@@ -1387,6 +1468,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
     createTask,
     createProject,
     openDetail,
+    taskSource,openTaskPage,createSubtask,
     closeDetail,
     toggleMenu,
     closeMenu,

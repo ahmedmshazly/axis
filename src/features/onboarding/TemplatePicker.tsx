@@ -9,23 +9,24 @@
 // bundle (D-32/D-35) — the entry chunk carries only this button.
 // `onApplied` lets the caller navigate (Projects view); the panel passes
 // none and stays on the board.
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import type { Project } from '../../schema.js';
 
 const TemplateList = lazy(() => import('./TemplateList.js').then((m) => ({ default: m.TemplateList })));
 
 export function TemplatePicker({ onApplied }: { onApplied?: (project: Project) => void }) {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
 
   return (
     <div className="template-picker">
-      <button type="button" className="button subtle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="button subtle" aria-expanded={open} aria-controls={open?panelId:undefined} onClick={() => setOpen((o) => !o)}>
         {open ? 'Hide templates' : 'Start from a template'}
       </button>
       {open ? (
-        <Suspense fallback={<p className="muted">Loading templates…</p>}>
+        <div id={panelId}><Suspense fallback={<p className="muted" role="status">Loading templates…</p>}>
           <TemplateList onApplied={onApplied} onClose={() => setOpen(false)} />
-        </Suspense>
+        </Suspense></div>
       ) : null}
     </div>
   );

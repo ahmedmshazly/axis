@@ -1,3 +1,4 @@
+import { COPY } from './copy.mjs';
 // Auth error mapping (Slice 15). Pure module — no Firebase import — so
 // `npm test` can cover it without a backend.
 //
@@ -19,22 +20,22 @@ export function authMessage(e, context = 'signin') {
     case 'auth/invalid-credential':
       return 'Email or password is incorrect.';
     case 'auth/user-not-found':
-      return 'No account with that email. Create one below, or sign in with Google.';
+      return 'Email or password is incorrect.';
     case 'auth/wrong-password':
-      return 'That password is incorrect.';
+      return 'Email or password is incorrect.';
     case 'auth/invalid-email':
     case 'auth/missing-email':
       return 'Enter a valid email address.';
     case 'auth/weak-password':
       return 'Password must be at least 6 characters.';
     case 'auth/email-already-in-use':
-      return 'This email is already used by your Google sign-in. Sign in with Google, then add a password from Settings.';
+      return 'This email already has an account. Sign in using your existing method, or reset your password.';
     case 'auth/too-many-requests':
-      return 'Too many attempts. Try again later.';
+      return COPY.error.tooMany;
     case 'auth/network-request-failed':
       return 'Network error. Check your connection and try again.';
     case 'auth/user-disabled':
-      return 'This account has been disabled.';
+      return COPY.error.disabledAccount;
     case 'auth/requires-recent-login':
       // Phase 5 (portal password/email change; same guidance Settings
       // already uses for linkEmail): no re-auth flow is built — the user
@@ -51,6 +52,10 @@ export function authMessage(e, context = 'signin') {
     case 'auth/invalid-action-code':
     case 'auth/expired-action-code':
       return 'This link has expired or was already used. Request a new one.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the sign-in window. Allow popups for Axis or continue with email.';
+    case 'auth/account-exists-with-different-credential':
+      return 'Sign in with the method you used before for this account.';
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
       return null;

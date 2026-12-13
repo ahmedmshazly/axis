@@ -34,7 +34,7 @@ test('work with no owner gets its own lane, its own count, and is not counted as
 
   // The lane header carries the count, and the sidebar Mine badge counts only
   // the one task that is actually his.
-  await expect(unassigned.locator('.column-count')).toHaveText('1');
-  await expect(page.locator('.nav-item').filter({ hasText: 'Board' }).locator('small')).toHaveText('1');
+  await expect(unassigned.locator('.column-count')).toHaveText('1 tasks');
+  await expect(page.locator('.nav-item').filter({ hasText: 'Board' }).locator('small')).toHaveText('1 tasks for you to move');
   expect(errors).toEqual([]);
 });

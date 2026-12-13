@@ -2,7 +2,7 @@
 // figure is composed by hand, and these are the marks a pen would make. All of
 // it is hairlines and type, so a figure reads as a drawing of a screen rather
 // than a screenshot of one.
-import { attrs, circle, expandFont, group, line, path, rect, text } from './svg.mjs';
+import { attrs, circle, escapeText, expandFont, group, line, path, rect, text } from './svg.mjs';
 
 export const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
 export const MONO = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
@@ -97,13 +97,13 @@ export function arrow(x1, y1, x2, y2, colour, { dash, width = 1.2, head = 4.2 } 
 
 /** A framed figure with its own viewBox and a title for assistive technology. */
 export function figure({ width, height, children, title, desc }) {
-  return `<svg${attrs({ xmlns: 'http://www.w3.org/2000/svg', width, height, viewBox: `0 0 ${width} ${height}`, role: title ? 'img' : 'presentation', 'aria-label': title || undefined, 'aria-hidden': title ? undefined : 'true', focusable: 'false' })}>${title ? `<title>${title}</title>` : ''}${desc ? `<desc>${desc}</desc>` : ''}${[].concat(children).join('')}</svg>`;
+  return `<svg${attrs({ xmlns: 'http://www.w3.org/2000/svg', width, height, viewBox: `0 0 ${width} ${height}`, role: title ? 'img' : 'presentation', 'aria-label': title || undefined, 'aria-hidden': title ? undefined : 'true', focusable: 'false' })}>${title ? `<title>${escapeText(title)}</title>` : ''}${desc ? `<desc>${escapeText(desc)}</desc>` : ''}${[].concat(children).join('')}</svg>`;
 }
 
 /** Text with one run picked out in another colour, laid out by the browser. */
 export function richText(runs, x, y, { font, fill, anchor = 'start', decoration } = {}) {
   const body = runs
-    .map(([value, colour]) => `<tspan${colour ? ` fill="${colour}"` : ''}>${value}</tspan>`)
+    .map(([value, colour]) => `<tspan${colour ? ` fill="${colour}"` : ''}>${escapeText(value)}</tspan>`)
     .join('');
   return `<text${attrs(expandFont({ x, y, font, fill, 'text-anchor': anchor, 'text-decoration': decoration }))}>${body}</text>`;
 }

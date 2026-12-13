@@ -20,8 +20,7 @@
      speed and reads as placed rather than thrown. See docs/MOTION.md §3. */
   --m-move-max: 320ms;
   --m-surface: var(--motion-slow, 300ms);
-  --m-count: var(--motion-progress, 450ms);
-  /* Easing. Two curves and a linear tick. Nothing else. */
+  /* Easing. Two curves and a linear timer. Nothing else. */
   --m-settle: var(--ease, cubic-bezier(.2, .75, .2, 1));
   --m-leave: cubic-bezier(.6, 0, .9, .4);
   /* Distance. */
@@ -184,8 +183,7 @@
   animation-play-state: paused;
 }
 
-/* Text a screen reader hears and nobody sees. Used by the count, which shows
-   a number that is still moving and announces only where it lands. */
+/* Visually hidden accessible text. */
 .m-sr-only {
   position: absolute;
   width: 1px;
@@ -198,8 +196,7 @@
   border: 0;
 }
 
-/* A number that changes. Tabular figures so the digits do not shift the
-   layout under a tick. */
+/* A current number, rendered immediately. Tabular figures stabilize digit widths. */
 .m-count {
   font-variant-numeric: tabular-nums;
 }
@@ -243,3 +240,9 @@ html[data-motion="reduced"] .m-lift {
   transition: none !important;
   transform: none !important;
 }
+
+/* Suppress hover motion and CSS entrances on the website as well as app. */
+@media (prefers-reduced-motion: reduce) {
+  .m-travel { z-index:auto; }
+}
+html[data-motion="reduced"] .m-travel { z-index:auto; }

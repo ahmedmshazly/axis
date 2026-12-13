@@ -9,11 +9,12 @@
 // no flags — so progress survives reloads by construction: whatever the
 // workspace holds, the checklist shows. Steps:
 //   (a) capture your first task      — any task exists
-//   (b) organise it                  — any task has a project or a due date
+//   (b) organise it                  — any task has a project or a planning date or deadline
 //   (c) complete a task              — any task is done
 // A step is done exactly when its condition holds of the current tasks;
 // nothing is ever marked done from a separate record.
 
+import { recordedPlanDate } from './date-model.mjs';
 /** @typedef {import('./schema.js').Task} Task */
 
 /**
@@ -39,7 +40,7 @@ export function deriveChecklist(tasks) {
   const list = Array.isArray(tasks) ? tasks : [];
   return [
     { id: 'capture', label: 'Capture your first task', done: list.length > 0 },
-    { id: 'organise', label: 'Organise it: give it a project or a due date', done: list.some((t) => !!t.projectId || !!t.due) },
+    { id: 'organise', label: 'Organise it: give it a project or a planning date or deadline', done: list.some((t) => !!t.projectId || !!recordedPlanDate(t) || !!t.deadline) },
     { id: 'complete', label: 'Complete a task', done: list.some((t) => t.status === 'done') },
   ];
 }

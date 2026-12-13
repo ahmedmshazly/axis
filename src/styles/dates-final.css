@@ -1,0 +1,39 @@
+/* Shared date fields and calendar, scoped to the planning editor/picker. */
+.planning-dates-final { min-width:0; width:100%; padding:14px; border:1px solid var(--border); border-radius:var(--radius-lg); background:var(--surface); display:grid; gap:12px; }
+.planning-date-head {display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.planning-date-head h3 {margin:0;font-size:var(--type-work);font-weight:650;}
+.planning-date-head p,.planning-date-field p,.planning-date-draft p {margin:4px 0 0;overflow-wrap:anywhere;}
+.planning-date-read {margin:0;display:grid;gap:0;}
+.planning-date-read>div {display:grid;grid-template-columns:minmax(85px,1fr) minmax(0,1.2fr);gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--border);}
+.planning-date-read dt {font-size:var(--type-label);color:var(--muted);}
+.planning-date-read dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.planning-date-read small {display:block;color:var(--muted);font-size:var(--type-meta);}
+.planning-date-draft {display:grid;gap:12px;min-width:0;}
+.planning-date-field {display:grid;gap:4px;min-width:0;}
+.planning-date-label {font-weight:600;font-size:var(--type-label);}
+.planning-date-source {font-size:var(--type-label);color:var(--muted);overflow-wrap:anywhere;}
+.planning-date-error,.planning-deadline-passed {color:var(--status-danger);overflow-wrap:anywhere;}
+.planning-date-actions {display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:10px;}
+.planning-dates-final button {min-height:32px;min-width:32px;white-space:normal;}
+.date-picker-final {min-width:0;width:100%;}
+.date-picker-final .ui-datepicker-row {gap:6px;min-width:0;}
+.date-picker-final input {width:0;min-width:0;flex:1 1 0;min-height:36px;font-variant-numeric:tabular-nums;}
+.date-picker-final .icon-button {flex:none;width:36px;height:36px;border:1px solid var(--control-edge);border-radius:var(--radius-md);background:var(--surface);color:var(--text);}
+.date-calendar-popover {width:310px;max-width:calc(100vw - 4px);max-height:var(--radix-popover-content-available-height,calc(100dvh - 8px));overflow:auto;padding:4px;z-index:70;}
+.date-calendar-final {min-width:0;width:100%;}
+.date-calendar-final .ui-calendar-head {gap:4px;}
+.date-calendar-final .ui-calendar-head strong {text-align:center;overflow-wrap:anywhere;}
+.date-calendar-final .ui-calendar-head .icon-button {min-width:32px;min-height:32px;flex:none;}
+.date-calendar-final .ui-calendar-grid {table-layout:fixed;}
+.date-calendar-final .ui-calendar-grid th {color:var(--muted);font-size:var(--type-meta);overflow-wrap:anywhere;}
+.date-calendar-final .ui-calendar-grid td {padding:0;}
+.date-calendar-final .ui-calendar-day {min-height:36px;border-radius:4px;font-variant-numeric:tabular-nums;}
+.date-calendar-final .ui-calendar-day.today:not(.selected) {outline:1px solid var(--accent);outline-offset:-2px;}
+.date-calendar-final .ui-calendar-day:focus-visible {outline:2px solid var(--focus);outline-offset:-2px;}
+.date-calendar-footer {display:flex;justify-content:space-between;gap:4px;margin-top:8px;border-top:1px solid var(--border);padding-top:6px;}
+.date-calendar-footer button {min-height:32px;min-width:32px;white-space:normal;}
+.date-calendar-zone {margin:4px 0 0;font-size:var(--type-meta);color:var(--muted);text-align:center;}
+@media(max-width:900px),(pointer:coarse){.planning-dates-final button,.date-picker-final input,.date-picker-final .icon-button {min-height:44px;min-width:44px;}.date-picker-final input{min-width:0}.date-calendar-popover {width:316px;padding:2px;}.date-calendar-final .ui-calendar-day,.date-calendar-final .ui-calendar-head .icon-button,.date-calendar-footer button{min-height:44px;min-width:44px;}.date-calendar-final .ui-calendar-day{width:100%;}}
+
+.drawer-planning-dates {grid-column:1/-1;min-width:0;}
+.goal-card-bottom {flex-wrap:wrap;gap:6px;}

@@ -1,3 +1,6 @@
+import { AuthFrame } from './features/auth/AuthFrame.js';
+import { verificationSeconds, mayResend, resetIsIndistinguishable, matchesSession } from './features/auth/auth-flow.mjs';
+import { resolveTheme } from './theme.mjs';
 // Cloud shell (Slice 7; auth rebuilt Slice 15). Typed conversion of
 // `src/cloud.js` — same flows, same copy, same plain-language error
 // mapping. Slice 15 adds the flows that did not exist yet (V-04/V-05):
@@ -125,7 +128,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   const auth = getAuth(initializeApp(config));
 
   // The auth shell honours the stored theme (same key the app uses) so the
-  // v2 logomark variant matches the shell's colours; dark is the default.
+  // v2 logomark variant matches the shell's colours; light is the default.
   // 'system' resolves against the OS here, as in the app (Slice 14).
   let storedTheme: string | null = null;
   try {
@@ -133,35 +136,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   } catch {
     /* private mode: keep the default theme */
   }
-  const authTheme =
-    storedTheme === 'dark' || (storedTheme === 'system' && !window.matchMedia?.('(prefers-color-scheme: light)').matches) ? 'dark' : 'light';
+  const authTheme = resolveTheme(storedTheme, window.matchMedia?.('(prefers-color-scheme: light)').matches ?? true);
   document.documentElement.dataset.theme = authTheme;
-  // The sign-in card has no wordmark, so it carries the mark: the art lane's
-  // small cut, inlined so it takes the card's text colour in both themes.
-  // Drawn on a 24 unit grid with its stroke widths in the paths, so no CSS
-  // stroke and no scaling of the large cut. 32px is the size it is drawn
-  // for; the old 64px box belonged to the previous glyph.
-  const mark = (
-    <svg className="auth-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" aria-label="Axis" focusable="false">
-      <g transform="translate(-0.675 -0.5)">
-        <circle cx="9.1" cy="12.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2.9" />
-        <line x1="14.6" y1="7" x2="14.6" y2="18" stroke="currentColor" strokeWidth="2.9" strokeLinecap="round" />
-        <circle cx="20.3" cy="15.1" r="2.9" fill="currentColor" />
-      </g>
-    </svg>
-  );
-
   const card = (title: string, text: string | null, children?: React.ReactNode) =>
-    root.render(
-      <main className="auth-shell">
-        <div className="auth-card">
-          {mark}
-          <h1>{title}</h1>
-          {text ? <p>{text}</p> : null}
-          {children}
-        </div>
-      </main>,
-    );
+    root.render(<AuthFrame title={title} text={text}>{children}</AuthFrame>);
 
   // Focus the error summary after a failed submit (§3.38: error announced,
   // focus moves to it). Only called on a fresh failure, never on an
@@ -284,7 +262,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     // of reverting it on the next save (Phase 7 review F1).
     type SaveResult = {
       revision: number;
-      notice?: { message: string };
+      notice?: { message: string; queued?: boolean; draftSaved?: boolean };
       // A same-entity collision kept the replaced version on this device.
       // The success path must not clear that copy just because the retry
       // landed: the copy IS the point.
@@ -308,7 +286,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     const markFirstRunSeen = () => {
       if (firstRunSeenPosted) return;
       firstRunSeenPosted = true;
-      requestRaw(user, 'POST', '/api/v1/workspace/first-run-seen', {}).catch(() => {});
+      requestRaw(user, 'POST', '/api/v1/workspace/first-run-seen', {}).then(r => { if (r.status < 200 || r.status >= 300) firstRunSeenPosted = false; }, () => { firstRunSeenPosted = false; });
     };
 
     const retryAfterOf = (r: { headers: Headers }) => {
@@ -408,7 +386,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // server), so it replaces it.
       let keptCollisionCopy = false;
       if (collisions.length > 0) {
-        if (rememberDraft(losingCopy(pending, fresh.json.workspace, collisions))) {
+        if (rememberDraft(losingCopy(pending, fresh.json.workspace, collisions), Date.now(), user.uid)) {
           keptCollisionCopy = true;
           collisionNotice =
             collisions.length === 1
@@ -463,6 +441,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       const sent = pending;
       const changes = diffWorkspaces(lastSynced, sent);
       if (isEmptyDelta(changes)) {
+        clearDraft(user.uid, pending);
         resolveAll({ revision: lastRevision });
         return;
       }
@@ -485,9 +464,9 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         // longer the only place the change exists — but only if nothing
         // newer is still waiting. An eager draft written by a later save
         // must survive a success that does not include it.
-        if (!result.keepDraft && isEmptyDelta(diffWorkspaces(lastSynced, pending))) clearDraft();
+        if (!result.keepDraft && isEmptyDelta(diffWorkspaces(lastSynced, pending))) clearDraft(user.uid, pending);
         resolveAll({ revision: result.revision, notice: result.repairNotice ? { message: result.repairNotice } : undefined, repairs: result.repairs, syncedWorkspace: result.syncedWorkspace, rebaseBase: result.rebaseBase });
-        syncedListeners.forEach((fn) => fn());
+        if (isEmptyDelta(diffWorkspaces(lastSynced, pending))) syncedListeners.forEach((fn) => fn());
         markFirstRunSeen();
         // Edits that arrived while this batch was in flight go out as
         // the next batch immediately (D-48: queued, never refused).
@@ -506,7 +485,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           budgetBlockedUntil = Date.now() + e.retryAfterSeconds * 1000;
           scheduleFlush(e.retryAfterSeconds * 1000);
           const adoption = e as { repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace; rebaseBase?: Workspace };
-          resolveAll({ revision: lastRevision, notice: { message: budgetNotice(e.retryAfterSeconds) }, repairs: adoption.repairs, syncedWorkspace: adoption.syncedWorkspace, rebaseBase: adoption.rebaseBase });
+          resolveAll({ revision: lastRevision, notice: { message: budgetNotice(e.retryAfterSeconds), queued: true, draftSaved: rememberDraft(pending, Date.now(), user.uid) }, repairs: adoption.repairs, syncedWorkspace: adoption.syncedWorkspace, rebaseBase: adoption.rebaseBase });
           return;
         }
         // Keep a copy on this device before telling the app: a reload, a
@@ -515,7 +494,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         // this browser could not write. The copy is the newest unsaved
         // state, not just the failed batch: edits that arrived while the
         // batch was in flight are unsaved too.
-        const draftSaved = rememberDraft(pending);
+        const draftSaved = rememberDraft(pending, Date.now(), user.uid);
         if (e !== null && typeof e === 'object') (e as { draftSaved?: boolean }).draftSaved = draftSaved;
         rejectAll(e);
       }
@@ -536,7 +515,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // pagehide, so the copy is written here too, synchronously.
       // Coming back flushes what is queued.
       if (document.hidden) {
-        if (!isEmptyDelta(diffWorkspaces(lastSynced, pending))) rememberDraft(pending);
+        if (!isEmptyDelta(diffWorkspaces(lastSynced, pending))) rememberDraft(pending, Date.now(), user.uid);
       } else {
         kick();
       }
@@ -555,7 +534,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     const onPageHide = () => {
       const delta = diffWorkspaces(lastSynced, pending);
       if (isEmptyDelta(delta)) return;
-      rememberDraft(pending);
+      rememberDraft(pending, Date.now(), user.uid);
       if (flushTimer !== null) {
         clearTimeout(flushTimer);
         flushTimer = null;
@@ -591,7 +570,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         // banner offers it back if the save never landed. localStorage
         // writes are synchronous, so this cannot be interrupted by the
         // tab closing.
-        rememberDraft(ws);
+        rememberDraft(ws, Date.now(), user.uid);
         const promise = new Promise<SaveResult>((resolve, reject) => {
           deferreds.push({ resolve, reject });
         });
@@ -621,6 +600,8 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   let error: string | null = null;
   let info: string | null = null;
   let busy = false;
+  let signingUp = false;
+  let verificationUid: string | null = null;
   // Notice set when the verification email send after sign-up fails; the
   // verification card shows it once, then clears it.
   let verifyNotice: string | null = null;
@@ -638,14 +619,14 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   };
 
   const updateCooldownDom = () => {
-    const remaining = Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000));
+    const remaining = verificationSeconds(resendAvailableAt);
     // The Resend button keeps a stable accessible name ("Resend
     // verification email") while its visible label counts down, so this
     // is the timer's hook into it.
     const button = document.querySelector<HTMLButtonElement>('.auth-card button[aria-label="Resend verification email"]');
     const countdown = document.querySelector<HTMLElement>('[data-resend-countdown]');
     if (button) {
-      button.disabled = remaining > 0;
+      button.disabled = busy || remaining > 0;
       button.textContent = remaining > 0 ? `Resend verification email (${remaining}s)` : 'Resend verification email';
     }
     if (countdown) {
@@ -664,11 +645,22 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     cooldownTimer = setInterval(updateCooldownDom, 1000);
   };
 
-  const googleLogin = () =>
-    signInWithPopup(auth, new GoogleAuthProvider()).catch((e: unknown) => {
+  const googleLogin = async () => {
+    if (busy) return;
+    busy = true;
+    error = null;
+    info = null;
+    showSignIn();
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+      // Successful access is handled by the auth-state listener.
+    } catch (e: unknown) {
+      busy = false;
+      if (auth.currentUser) return;
       const message = authMessage(e);
-      if (message) showSignIn(message, { focusError: true });
-    });
+      showSignIn(message, { focusError: !!message });
+    }
+  };
 
   const emailLogin = async (formEmail: string | null, formPassword: string | null) => {
     if (busy) return;
@@ -680,8 +672,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     // copies in case an onChange was ever missed.
     const loginEmail = (formEmail ?? email).trim();
     const loginPassword = formPassword ?? password;
+    email = loginEmail; password = loginPassword;
     try {
       if (mode === 'signup') {
+        signingUp = true;
         const cred = await createUserWithEmailAndPassword(auth, loginEmail, loginPassword);
         // Verification email goes out at sign-up; the verification card
         // (shown by onAuthStateChanged) is the resend path if it never
@@ -689,18 +683,21 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         // shows the notice and offers Resend.
         try {
           await sendEmailVerification(cred.user);
+          if (!matchesSession(auth.currentUser, cred.user)) return;
           // The first verification email is already on its way, so the
           // 60 s resend cooldown starts now; the verification card (shown
           // by onAuthStateChanged) reads it, whenever it renders.
           startCooldown();
         } catch (e: unknown) {
+          if (!matchesSession(auth.currentUser, cred.user)) return;
           verifyNotice = authMessage(e, 'verify');
         }
         // Show the verification card explicitly: onAuthStateChanged may
         // already have rendered it before the send above settled, in
         // which case a failed send's notice would otherwise never appear.
         // (The listener re-renders the same card when it fires.)
-        if (!cred.user.emailVerified) {
+        signingUp = false;
+        if (matchesSession(auth.currentUser, cred.user) && !cred.user.emailVerified) {
           busy = false;
           showVerify(cred.user);
         }
@@ -709,7 +706,9 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       }
       // Success: onAuthStateChanged takes over from here.
     } catch (e: unknown) {
+      signingUp = false;
       busy = false;
+      if (auth.currentUser) return;
       showSignIn(authMessage(e), { focusError: true });
     }
   };
@@ -720,32 +719,58 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     error = null;
     showForgot();
     const resetEmail = (formEmail ?? email).trim();
+    email = resetEmail;
     try {
       await sendPasswordResetEmail(auth, resetEmail);
+      if (auth.currentUser) return;
       busy = false;
       email = resetEmail;
       view = 'forgot-sent';
       showForgotSent();
     } catch (e: unknown) {
       busy = false;
+      if (auth.currentUser) return;
+      if (resetIsIndistinguishable(e)) { email = resetEmail; showForgotSent(); return; }
       showForgot(authMessage(e, 'reset'), { focusError: true });
     }
   };
 
   const sendVerification = async (user: User) => {
-    if (busy) return;
+    if (!mayResend(busy, resendAvailableAt) || !matchesSession(auth.currentUser, user)) return;
     busy = true;
-    error = null;
+    error = null; info = null;
     showVerify(user);
     try {
       await sendEmailVerification(user);
+      if (!matchesSession(auth.currentUser, user)) return;
       busy = false;
       info = `Verification email sent to ${user.email ?? 'your email'}. Check your inbox (and spam folder).`;
       startCooldown();
       showVerify(user);
     } catch (e: unknown) {
+      if (!matchesSession(auth.currentUser, user)) return;
       busy = false;
       showVerify(user, authMessage(e, 'verify'), { focusError: true });
+    }
+  };
+
+  const checkVerification = async (user: User) => {
+    if (busy || !matchesSession(auth.currentUser, user)) return;
+    busy = true; error = null; info = null; showVerify(user);
+    try {
+      await user.reload();
+      if (!matchesSession(auth.currentUser, user)) return;
+      if (user.emailVerified) {
+        await user.getIdToken(true);
+        if (matchesSession(auth.currentUser, user)) window.location.reload();
+        return;
+      }
+      busy = false;
+      info = 'Your email is not verified yet. Open the link in your inbox, then check again.';
+      showVerify(user);
+    } catch {
+      if (!matchesSession(auth.currentUser, user)) return;
+      busy = false; showVerify(user, 'Could not check verification. Try again.', {focusError:true});
     }
   };
 
@@ -756,6 +781,8 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         name="email"
         defaultValue={defaultValue}
         autoComplete="email"
+        required
+        readOnly={busy}
         onChange={(e) => {
           email = e.target.value;
         }}
@@ -780,6 +807,9 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           name="password"
           defaultValue={password}
           autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+          required
+          minLength={mode === 'signup' ? 6 : undefined}
+          readOnly={busy}
           aria-label="Password"
           aria-describedby={mode === 'signup' ? 'password-rules' : undefined}
           onChange={(e) => {
@@ -791,6 +821,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           type="button"
           aria-label={showPassword ? 'Hide password' : 'Show password'}
           aria-pressed={showPassword}
+          disabled={busy}
           onClick={() => {
             showPassword = !showPassword;
             showSignIn();
@@ -823,15 +854,15 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     if (message !== undefined) error = message;
     view = 'auth';
     clearCooldown();
-    card('Work with direction.', 'Sign in to your private Axis workspace.', [
-      <Button key="google" className="button primary" onClick={googleLogin}>
+    card(mode === 'signup' ? 'Create your account.' : 'Work with direction.', mode === 'signup' ? 'Start with an empty workspace of your own.' : 'Sign in to your private Axis workspace.', [
+      <Button key="google" className="button auth-provider" disabled={busy} onClick={googleLogin}>
         Continue with Google
       </Button>,
-      <p key="or" className="muted" style={{ marginTop: 18 }}>
-        or sign in with email
+      <p key="or" className="auth-divider">
+        or continue with email
       </p>,
       <form
-        key="email-form"
+        key={mode}
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.target as HTMLFormElement);
@@ -851,8 +882,11 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         <button
           className="text-button"
           type="button"
+          disabled={busy}
           onClick={() => {
+            if (busy) return;
             mode = mode === 'signin' ? 'signup' : 'signin';
+            password = ''; showPassword = false;
             error = null;
             info = null;
             showSignIn();
@@ -866,7 +900,9 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
           <button
             className="text-button"
             type="button"
+            disabled={busy}
             onClick={() => {
+              password = ""; showPassword = false;
               error = null;
               info = null;
               showForgot();
@@ -903,9 +939,11 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         <button
           className="text-button"
           type="button"
+          disabled={busy}
           onClick={() => {
             error = null;
             info = null;
+            mode = "signin";
             showSignIn();
           }}
         >
@@ -924,9 +962,11 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         <button
           className="text-button"
           type="button"
+          disabled={busy}
           onClick={() => {
             error = null;
             info = null;
+            mode = "signin";
             showSignIn();
           }}
         >
@@ -939,22 +979,29 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   const showVerify = (user: User, message?: string | null, opts?: { focusError?: boolean }) => {
     if (message !== undefined) error = message;
     if (verifyNotice) {
-      info = verifyNotice;
+      error = verifyNotice;
       verifyNotice = null;
     }
     view = 'verify';
-    const remaining = Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000));
+    if (verificationUid !== user.uid) {
+      // A previous account must not impose its cooldown on this one.
+      if (verificationUid !== null) { clearCooldown(); resendAvailableAt = 0; }
+      verificationUid = user.uid;
+    }
+    const remaining = verificationSeconds(resendAvailableAt);
     card('Verify your email.', `You signed in as ${user.email ?? 'your email'}, but that address is not verified yet. Check your inbox for the verification email. Your workspace opens once it is verified.`, [
       infoBlock(),
       errorBlock(),
+      busy ? <p key="working" role="status" className="auth-help">Please wait…</p> : null,
       <p key="cooldown" className="auth-help" data-resend-countdown>
         {remaining > 0
           ? `Resend is on a 60-second cooldown. You can resend again in ${remaining} seconds.`
           : 'You can resend the verification email once every 60 seconds.'}
       </p>,
+      <Button key="check" className="button primary" disabled={busy} onClick={() => checkVerification(user)}>Check verification</Button>,
       <Button
         key="resend"
-        className="button primary"
+        className="button"
         ariaLabel="Resend verification email"
         disabled={busy || remaining > 0}
         onClick={() => sendVerification(user)}
@@ -965,9 +1012,12 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         <button
           className="text-button"
           type="button"
-          onClick={() => {
-            clearCooldown();
-            signOut(auth);
+          disabled={busy}
+          onClick={async () => {
+            if (busy) return;
+            busy = true; showVerify(user);
+            try { await signOut(auth); }
+            catch { if (matchesSession(auth.currentUser,user)) { busy = false; showVerify(user,'Could not sign out. Try again.',{focusError:true}); } }
           }}
         >
           Sign out
@@ -985,7 +1035,8 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
   onAuthStateChanged(auth, async (user) => {
     const g = ++generation;
     if (!user) {
-      busy = false;
+      busy = false; signingUp = false; password = ""; showPassword = false; error = null; info = null; verifyNotice = null; verificationUid = null; resendAvailableAt = 0;
+      mode = "signin";
       showSignIn();
       return;
     }
@@ -995,10 +1046,12 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
     // does not change the existing Google sign-in path.
     const hasPasswordProvider = user.providerData.some((p) => p.providerId === 'password');
     if (!user.emailVerified && hasPasswordProvider) {
-      busy = false;
+      if (!signingUp && verificationUid !== user.uid) busy = false;
+      password = ""; showPassword = false;
       showVerify(user);
       return;
     }
+    password = ''; showPassword = false; clearCooldown();
     card('Opening workspace', 'Checking access…');
     try {
       // Phase 5 (D-84): the workspace GET carries the additive plan +
@@ -1079,9 +1132,10 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
         <AppError>
           <App
             key={user.uid}
+          filterScope={`cloud:${user.uid}`}
           initial={normalized}
           revision={revision}
-          remote={{ save: (ws, rev) => adapter.save(ws, rev), onSynced: (cb) => adapter.onSynced(cb) }}
+          remote={{ draftScope: user.uid, save: (ws, rev) => adapter.save(ws, rev), onSynced: (cb) => adapter.onSynced(cb) }}
           firstRunSeen={firstRunSeen === true}
           onMarkFirstRunSeen={() => adapter.markFirstRunSeen()}
           signOut={() => signOut(auth)}
@@ -1135,7 +1189,7 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // own. Regression: tests/e2e/auth.spec.js "a rejected session (401)
       // on boot offers sign-in".
       if ((e as { status?: number }).status === 401) {
-        card('Your sign-in ended', 'Sign in again to open your workspace. Your work is saved on the server.', (
+        card('Your sign-in ended', 'Sign in again to open your workspace. Previously synced work remains on the server.', (
           <button className="button primary" type="button" onClick={() => signOut(auth)}>
             Sign in again
           </button>
@@ -1151,9 +1205,9 @@ export async function mountCloud(root: Root, App: ComponentType<AxisProps>) {
       // choice, and says what it does to the work (nothing).
       card(
         'Axis could not reach your workspace',
-        'Nothing is lost. Your work is saved on the server, and this screen opens as soon as the connection is back.',
+        'Axis could not load your workspace. Previously synced work remains on the server; retry when your connection is available.',
         <>
-          <p className="muted">Trying again asks the server once more. Signing out leaves your work where it is.</p>
+          <p className="muted">Trying again asks the server once more. Signing out does not delete server data.</p>
           <div className="button-row">
             <button className="button primary" type="button" onClick={() => window.location.reload()}>
               Try again

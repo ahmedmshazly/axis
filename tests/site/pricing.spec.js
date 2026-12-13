@@ -2,6 +2,7 @@
 // tests read the numbers off the page and check them against each other, so a
 // typo in the table or a plan row that disappears is a failure.
 import { test, expect } from '@playwright/test';
+import { resolveAppUrl } from '../../web/scripts/site-url.mjs';
 
 test('the two plans are both named, with their prices, in the table', async ({ page }) => {
   await page.goto('/pricing');
@@ -12,15 +13,15 @@ test('the two plans are both named, with their prices, in the table', async ({ p
 
   // Every row that carries a promise, with the value for each plan.
   const rows = {
-    Price: ['$0', '$6 a month or $48 a year'],
+    Price: ['$0', '$6 monthly / $48 yearly (proposed)'],
     Projects: ['5', '100'],
     'Active tasks': ['200', '500'],
-    'Capture, Inbox, board, matrix, Focus': ['Included', 'Included'],
-    'Recurrence, Waiting, search, archive': ['Included', 'Included'],
-    'Export as JSON and Markdown': ['Included', 'Included'],
-    'When finished tasks leave the board': ['30 days', 'Your choice: 7, 14, 30, 90 days, or never'],
-    'Card required': ['No', 'No card for the trial'],
-    'Ads, sale of your data': ['None', 'None'],
+    'Capture, Inbox, Board, Matrix, Focus': ['Included', 'Included'],
+    'Projects, goals, recurrence, Waiting, search, archive': ['Included', 'Included'],
+    'JSON and Markdown export': ['Included', 'Included'],
+    'Finished tasks leave the board': ['30 days (default)', '7, 14, 30, 90 days, or never'],
+    'Card required': ['No', 'No card for trial'],
+    'Ads or sale of data': ['None under current policy', 'None under current policy'],
   };
   for (const [label, cells] of Object.entries(rows)) {
     const row = table.locator('tbody tr').filter({ has: page.getByRole('rowheader', { name: label, exact: true }) });
@@ -30,16 +31,17 @@ test('the two plans are both named, with their prices, in the table', async ({ p
   }
 });
 
-test('the page states the prices a person would be charged, consistently', async ({ page }) => {
+test('the page states proposed prices and sandbox status consistently', async ({ page }) => {
   await page.goto('/pricing');
   const body = await page.locator('main').innerText();
+  expect(body).toContain('Live payments are not available.');
   // Both plans are priced on the page, monthly and yearly, and the yearly
   // saving is stated with the arithmetic it claims.
   for (const figure of ['$0', '$6', '$48', '$4 a month', '$24 less']) {
     expect(body, `pricing page must state ${figure}`).toContain(figure);
   }
   // The trial is named with its length.
-  expect(body).toMatch(/14 day trial/i);
+  expect(body).toMatch(/14[- ]day trial/i);
   // Pro is described as more room, not as more features behind a wall.
   expect(body).toMatch(/more room/i);
 });
@@ -57,10 +59,10 @@ test('there is no checkout on the site: the call to action is the app', async ({
   }
   const cta = main.getByRole('link', { name: /start free|try it|open axis/i }).first();
   await expect(cta).toBeVisible();
-  await expect(cta).toHaveAttribute('href', /^https:\/\/axis\.ahmdmshazly\.me/);
+  await expect(cta).toHaveAttribute('href', resolveAppUrl());
 });
 
-test('the FAQ and the pricing page do not contradict each other', async ({ page }) => {
+test('the FAQ and pricing page agree on proposed amounts and trial duration', async ({ page }) => {
   await page.goto('/pricing');
   const pricing = await page.locator('main').innerText();
   await page.goto('/faq');
@@ -71,6 +73,16 @@ test('the FAQ and the pricing page do not contradict each other', async ({ page 
     expect(text).toContain('$48');
   }
   // And the same trial length.
-  expect(pricing).toMatch(/14 day trial/i);
-  expect(faq).toMatch(/14 day/i);
+  expect(pricing).toMatch(/14[- ]day trial/i);
+  expect(faq).toMatch(/14[- ]day/i);
+  expect(faq).toContain('sandbox-only');
+});
+
+// Native trial disclosure link, not a checkout or trial activation.
+test('the trial link reveals the in-page explanation', async ({ page }) => {
+  await page.goto('/pricing');
+  await page.getByRole('link', { name: 'Read about the trial' }).click();
+  await expect(page).toHaveURL(/#trial$/);
+  await expect(page.locator('#trial')).toBeInViewport();
+  await expect(page.locator('#trial')).toContainText('when eligible');
 });

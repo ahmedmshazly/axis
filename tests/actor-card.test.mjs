@@ -80,6 +80,8 @@ test('the comparator notices every compared prop', () => {
     goalId: 'g',
     goalLabel: 'Goal',
     showActor: false,
+    nextMove: 'agent',
+    onChangeNextMove: () => true,
   };
   for (const [key, value] of Object.entries(changes)) {
     assert.equal(taskCardEqual(base, {...base, [key]: value}), false, `a change to ${key} must repaint the card`);
@@ -107,6 +109,18 @@ test('every card prop is classified for the memo comparator', () => {
   const classified = [...COMPARED_PROPS, ...Object.keys(COMPARED_PARTIAL_PROPS), ...IGNORED_PROPS].sort();
   assert.deepEqual(classified, props, 'a card prop is not classified for the memo comparator');
   assert.equal(new Set(classified).size, classified.length, 'no prop may be classified twice');
-  assert.deepEqual([...COMPARED_PROPS].sort(), ['dragging', 'dropTarget', 'goalId', 'goalLabel', 'highlight', 'project', 'showActor', 'task', 'view']);
-  assert.deepEqual(Object.keys(COMPARED_PARTIAL_PROPS), ['drag']);
+  assert.deepEqual([...COMPARED_PROPS].sort(), ['askDelete','day','dragging','dropTarget','goal','goalId','goalLabel','highlight','move','nextMove','onChangeNextMove','onGoalFilter','onOwnerFilter','openDetail','project','setQuadrant','showActor','subtasks','task','view']);
+  assert.deepEqual(Object.keys(COMPARED_PARTIAL_PROPS), ['drag', 'projectIdentity', 'goalIdentity']);
+});
+
+
+test('identity changes repaint cards; equal identity values do not', () => {
+  const identity = {object:'tag',modifier:'arrow',hue:'blue',tone:'soft',short:'HEIP',goal:false};
+  const base = {task:{id:'t'},projectIdentity:identity,goalIdentity:{...identity,goal:true}};
+  assert.equal(taskCardEqual(base,{...base,projectIdentity:{...identity}}),true);
+  for (const key of ['projectIdentity','goalIdentity']) {
+    for (const field of COMPARED_PARTIAL_PROPS[key]) {
+      assert.equal(taskCardEqual(base,{...base,[key]:{...base[key],[field]:null}}),false);
+    }
+  }
 });

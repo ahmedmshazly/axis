@@ -18,25 +18,25 @@ import { ROUTES } from '../../web/src/routes.mjs';
 // copy edits pass and a page that loses a section (or renders only its shell)
 // fails.
 const EXPECTED = {
-  '/': { h1: 'A list holds everything and decides nothing.', minChars: 2500 },
-  '/about': { h1: 'Built by one person, for his own day.', minChars: 1580 },
-  '/changelog': { h1: 'Changelog', minChars: 3200 },
+  '/': { h1: 'Know what to do next.', minChars: 1500 },
+  '/about': { h1: 'A place to decide what comes next.', minChars: 1105 },
+  '/changelog': { h1: 'Changes, with a record.', minChars: 3381 },
   '/contact': { h1: 'One address, one reader.', minChars: 850 },
-  '/demo': { h1: 'The board, with nothing at stake.', minChars: 860 },
-  '/faq': { h1: 'Questions, answered plainly.', minChars: 2950 },
-  '/features': { h1: 'Nine parts, one loop.', minChars: 1410 },
-  '/features/board': { h1: 'The board', minChars: 1080 },
-  '/features/export': { h1: 'Export', minChars: 900 },
-  '/features/goals': { h1: 'Goals', minChars: 1000 },
-  '/features/inbox': { h1: 'The Inbox', minChars: 875 },
-  '/features/local-mode': { h1: 'Local mode', minChars: 1230 },
-  '/features/matrix-focus': { h1: 'Matrix and Focus', minChars: 1530 },
-  '/features/projects': { h1: 'Projects', minChars: 1030 },
-  '/features/recurrence': { h1: 'Recurrence', minChars: 820 },
-  '/features/search': { h1: 'Search', minChars: 760 },
+  '/demo': { h1: 'Try the working loop.', minChars: 860 },
+  '/faq': { h1: 'Questions, answered plainly.', minChars: 2504 },
+  '/features': { h1: 'Nine parts. One working loop.', minChars: 2516 },
+  '/features/board': { h1: 'See where work stands.', minChars: 1049 },
+  '/features/export': { h1: 'Take a copy of your work.', minChars: 983 },
+  '/features/goals': { h1: 'Give the work a reason.', minChars: 1094 },
+  '/features/inbox': { h1: 'Capture a thought before sorting it.', minChars: 916 },
+  '/features/local-mode': { h1: 'Start without an account.', minChars: 1264 },
+  '/features/matrix-focus': { h1: 'Separate priority from progress.', minChars: 1229 },
+  '/features/projects': { h1: 'Keep related work together.', minChars: 1116 },
+  '/features/recurrence': { h1: 'Repeat the work, not the setup.', minChars: 1093 },
+  '/features/search': { h1: 'Find work across your workspace.', minChars: 1052 },
   '/how-it-works': { h1: 'Six steps, and then it repeats.', minChars: 2400 },
-  '/motion': { h1: 'The motion language', minChars: 4000 },
-  '/pricing': { h1: 'Free, and Pro when you need more room.', minChars: 1800 },
+  '/motion': { h1: 'State first. Motion second.', minChars: 4000 },
+  '/pricing': { h1: 'Free to work. Pro for more room.', minChars: 1800 },
   '/privacy': { h1: 'Privacy', minChars: 3450 },
   '/security': { h1: 'Security', minChars: 2490 },
   '/solutions': { h1: 'One person, three kinds of week.', minChars: 950 },
@@ -44,7 +44,7 @@ const EXPECTED = {
   '/solutions/solo': { h1: "For one person's own work.", minChars: 945 },
   '/solutions/students': { h1: 'For study.', minChars: 1050 },
   '/terms': { h1: 'Terms', minChars: 2890 },
-  '/writing': { h1: 'Notes from the same territory.', minChars: 740 },
+  '/writing': { h1: 'Notes on dependable systems.', minChars: 693 },
 };
 
 test('the route table, the expected map and the sitemap agree', async ({ request }) => {
@@ -100,7 +100,7 @@ for (const route of ROUTES) {
     // back to the app.
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     await expect(page.locator('.ed-footer')).toBeVisible();
-    await expect(page.locator('.masthead-start')).toHaveAttribute('href', /^https:\/\/axis\.ahmdmshazly\.me/);
+    await expect(page.locator('.masthead-start')).toHaveAttribute('href', /^https:\/\/app\.axis\.lenu\.me/);
 
     expect(pageErrors, `${route.path} page errors`).toEqual([]);
     expect(consoleErrors, `${route.path} console errors`).toEqual([]);
@@ -121,7 +121,7 @@ test('client-side navigation moves between pages without a reload', async ({ pag
   await page.goto('/');
   await page.evaluate(() => { window.__navMarker = 'kept'; });
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link').first().click();
-  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('A list holds everything and decides nothing.');
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Know what to do next.');
   // No reload: a value set on window survives.
   expect(await page.evaluate(() => window.__navMarker)).toBe('kept');
 });

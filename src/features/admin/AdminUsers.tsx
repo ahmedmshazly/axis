@@ -13,12 +13,13 @@
 // is most-destructive: it also requires the explicit "I understand"
 // acknowledgement before the verb-labelled confirm enables. The drawer
 // becomes inert while a confirmation sits above it (§3.8).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog, Drawer, Field, Select, SortableTable, TextInput } from '../../components/ui/index.js';
 import type { TableColumn } from '../../components/ui/index.js';
 import { useAxis } from '../../state/axis.js';
 import { today } from '../../domain.mjs';
 import type { AdminApi, AdminUserDetail, AdminUserRow, Plan } from '../../schema.js';
+import { adminConfirmationMatches } from '../settings/settings-contract.mjs';
 import { PLAN_LABELS, auditActionLabel, formatDate, formatDateTime } from './admin-format.js';
 
 type PlanFilter = 'all' | Plan;
@@ -65,6 +66,8 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
   const [ack, setAck] = useState(false);
   const [newPlan, setNewPlan] = useState<Plan>('pro');
   const [actionBusy, setActionBusy] = useState(false);
+  const detailRequest = useRef(0);
+  const actionLock = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const loadPage = async (cursor: string | null, index: number) => {
@@ -109,21 +112,25 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
   }, [users, query, planFilter, statusFilter]);
 
   const openDetail = async (uid: string) => {
+    if (actionLock.current) return;
+    const request = ++detailRequest.current;
     setDetailUid(uid);
     setDetail(null);
     setDetailError(null);
     setActionError(null);
     setDetailLoading(true);
     try {
-      setDetail(await adminApi.getUser(uid));
+      const result = await adminApi.getUser(uid);
+      if (request === detailRequest.current) setDetail(result);
     } catch (e: unknown) {
-      setDetailError(e instanceof Error ? e.message : 'Could not load this user.');
+      if (request === detailRequest.current) setDetailError(e instanceof Error ? e.message : 'Could not load this user.');
     } finally {
-      setDetailLoading(false);
+      if (request === detailRequest.current) setDetailLoading(false);
     }
   };
 
   const closeDetail = () => {
+    ++detailRequest.current;
     setDetailUid(null);
     setDetail(null);
     setDetailError(null);
@@ -141,7 +148,8 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
   };
 
   const runAction = async (fn: () => Promise<void>, doneMsg: string, closeAfter: boolean) => {
-    if (actionBusy) return;
+    if (actionLock.current) return;
+    actionLock.current = true;
     setActionBusy(true);
     setActionError(null);
     try {
@@ -159,35 +167,45 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
     } catch (e: unknown) {
       setActionError(e instanceof Error ? e.message : 'That did not work. Try again.');
     } finally {
+      actionLock.current = false;
       setActionBusy(false);
     }
   };
 
   const confirmAction = () => {
-    if (!confirm || !detail) return;
+    if (!confirm || !detail || detail.uid !== confirm.uid || (confirmNeedsAck && !ack)) return;
+    const guarded = async (fn: () => Promise<unknown>) => {
+      const latest = await adminApi.getUser(confirm.uid);
+      if (!adminConfirmationMatches(confirm, latest)) {
+        setDetail(latest); setConfirm(null); setAck(false);
+        throw new Error('Account details changed. Review the latest details before confirming again.');
+      }
+      await fn();
+    };
     const label = userLabel(detail);
     switch (confirm.kind) {
       case 'suspend':
-        return runAction(() => adminApi.suspendUser(confirm.uid).then(() => undefined), `Suspended ${label}. Sign-in is blocked.`, false);
+        return runAction(() => guarded(() => adminApi.suspendUser(confirm.uid)), `Suspended ${label}. Sign-in is blocked.`, false);
       case 'restore':
-        return runAction(() => adminApi.restoreUser(confirm.uid).then(() => undefined), `Restored ${label}. Sign-in works again.`, false);
+        return runAction(() => guarded(() => adminApi.restoreUser(confirm.uid)), `Restored ${label}. Sign-in works again.`, false);
       case 'plan':
         return runAction(
-          () => adminApi.changePlan(confirm.uid, confirm.plan ?? 'pro').then(() => undefined),
+          () => guarded(() => adminApi.changePlan(confirm.uid, confirm.plan ?? 'pro')),
           `Plan for ${label} changed to ${PLAN_LABELS[confirm.plan ?? 'pro']}.`,
           false,
         );
       case 'delete-workspace':
-        return runAction(() => adminApi.deleteWorkspace(confirm.uid).then(() => undefined), `Workspace for ${label} deleted.`, false);
+        return runAction(() => guarded(() => adminApi.deleteWorkspace(confirm.uid)), `Workspace for ${label} deleted.`, false);
       case 'delete-account':
-        return runAction(() => adminApi.deleteAccount(confirm.uid).then(() => undefined), `Account ${label} deleted.`, true);
+        return runAction(() => guarded(() => adminApi.deleteAccount(confirm.uid)), `Account ${label} deleted.`, true);
       default:
         return undefined;
     }
   };
 
   const exportDetail = async () => {
-    if (!detail || actionBusy) return;
+    if (!detail || actionLock.current) return;
+    actionLock.current = true;
     setActionBusy(true);
     setActionError(null);
     try {
@@ -203,6 +221,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
     } catch (e: unknown) {
       setActionError(e instanceof Error ? e.message : 'Export did not work. Try again.');
     } finally {
+      actionLock.current = false;
       setActionBusy(false);
     }
   };
@@ -274,7 +293,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
         return (
           <div>
             <p id="admin-confirm-desc" className="muted">
-              Delete the workspace for {label}? This permanently deletes {confirm.tasks ?? detail.usage.activeTasks} active tasks and{' '}
+              Delete the workspace for {label}? This permanently deletes the entire workspace, including archived data. Current recorded usage: {confirm.tasks ?? detail.usage.activeTasks} active tasks and{' '}
               {confirm.projects ?? detail.usage.projects} projects. The account itself stays. They can sign in to an empty workspace.
             </p>
             <label className="check-row">
@@ -286,7 +305,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
         return (
           <div>
             <p id="admin-confirm-desc" className="muted">
-              Delete the account for {label}? This permanently deletes the account, its workspace ({confirm.tasks ?? detail.usage.activeTasks}{' '}
+              Delete the account for {label}? This permanently deletes the account, its entire workspace including archived data ({confirm.tasks ?? detail.usage.activeTasks}{' '}
               active tasks, {confirm.projects ?? detail.usage.projects} projects), and signs them out everywhere. There is no recovery afterwards.
             </p>
             <label className="check-row">
@@ -359,10 +378,12 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
           {listError}
         </p>
       ) : null}
+      {listError && <Button disabled={loading} onClick={() => void refreshCurrentPage()}>Retry users</Button>}
       {loading && !current ? (
         <p className="muted">Loading users…</p>
-      ) : (
+      ) : listError && !current ? null : (
         <>
+          <p className="muted admin-table-hint">Scroll the table horizontally on narrow screens. Filters apply to this page only.</p>
           <SortableTable caption="Admin users" columns={columns} rows={filtered} rowKey={(r) => r.uid} />
           <p className="muted">
             Showing {filtered.length} of {users.length} users on this page
@@ -382,7 +403,8 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
         </>
       )}
       {detailUid ? (
-        <Drawer title={detail ? `User ${userLabel(detail)}` : 'User'} inert={confirm !== null} onClose={closeDetail}>
+        <Drawer title={detail ? `User ${userLabel(detail)}` : 'User'} inert={confirm !== null} onClose={() => { if (!actionLock.current) closeDetail(); }}>
+          <div className="drawer-body">
           {detailLoading ? (
             <p className="muted">Loading this user…</p>
           ) : detailError ? (
@@ -556,6 +578,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
               )}
             </div>
           ) : null}
+          </div>
         </Drawer>
       ) : null}
       {confirm && detail ? (
@@ -565,6 +588,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
           describedBy="admin-confirm-desc"
           initialFocus="cancel"
           onClose={() => {
+            if (actionLock.current) return;
             setConfirm(null);
             setAck(false);
           }}
@@ -584,6 +608,7 @@ export function AdminUsers({ adminApi }: { adminApi: AdminApi }) {
               {actionBusy ? 'Please wait…' : confirmSubmit()}
             </Button>
             <Button
+              disabled={actionBusy}
               onClick={() => {
                 setConfirm(null);
                 setAck(false);

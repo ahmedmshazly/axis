@@ -154,14 +154,14 @@ test('P3: parent 1/2 direct, child 2/3 — "Direct:" + "Including subgoals:", no
   }));
   await openGoals(page);
   const c = card(page);
-  await expect(c).toContainText('Direct: 1 of 2 milestones achieved');
-  await expect(c).toContainText('Including subgoals: 3 of 5 milestones achieved');
+  await expect(c.locator('.goal-milestone-line')).toHaveText('1 of 2 milestones achieved');
+  await expect(c.locator('.goal-rollup')).toContainText('3 of 5 milestones achieved');
   await expect(c).not.toContainText('4 of 5');
   await openDetail(page);
-  const meta = page.locator('.goal-meta');
-  await expect(meta).toContainText('Direct: 1 of 2 milestones achieved');
-  await expect(meta).toContainText('Including subgoals: 3 of 5 milestones achieved');
-  await expect(page.locator('.goal-section-scope', { hasText: 'This goal' })).toBeVisible();
+  const summary = page.locator('.goal-evidence-summary');
+  await expect(summary).toContainText('1 of 2 milestones achieved');
+  await expect(summary).toContainText('3 of 5 milestones achieved');
+  await expect(page.locator('.goal-section-scope', { hasText: 'Direct' })).toBeVisible();
 });
 
 test('P4: no milestones, no work, target passed — "No progress recorded" + "Target passed", no 0%', async ({ page }) => {
@@ -169,13 +169,13 @@ test('P4: no milestones, no work, target passed — "No progress recorded" + "Ta
   await openGoals(page);
   const c = card(page);
   await expect(c).toContainText('No progress recorded');
-  await expect(c).toContainText('Target passed · Dec 1');
+  await expect(c).toContainText('Expected · Dec 1 · plan date passed');
   await expect(c).not.toContainText('No progress recorded;');
   await expect(page.locator('.goals-page')).not.toContainText('%');
   await expect(page.locator('.goals-page')).not.toContainText('0 of 0');
   await openDetail(page);
-  await expect(page.locator('.goal-meta')).toContainText('No progress recorded');
-  await expect(page.locator('.goal-meta-target')).toContainText('Target passed · Dec 1');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('No progress recorded');
+  await expect(page.locator('.goal-meta-target')).toContainText('Expected date passed · Dec 1');
 });
 
 test('P5: all milestones achieved, goal stays Active until the owner marks it', async ({ page }) => {
@@ -192,11 +192,11 @@ test('P5: all milestones achieved, goal stays Active until the owner marks it', 
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'MILESTONES' }) });
   await section.getByRole('button', { name: 'Mark achieved Publish' }).click();
   await expect(section).toContainText('4 of 4 achieved');
-  // The goal is NOT auto-achieved: no Achieved pill, lifecycle still active.
-  await expect(page.locator('.goal-hero .state-pill')).toHaveCount(0);
+  // The goal is NOT auto-achieved: still Active, no Achieved pill.
+  await expect(page.locator('.goal-hero .state-pill')).toHaveText(['Active']);
   expect((await storedWorkspace(page)).goals[0].lifecycle).toBe('active');
   // The hero now offers the decision, as an inline action.
-  await expect(page.locator('.goal-meta')).toContainText('All 4 milestones achieved');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('All 4 milestones achieved');
   await expect(page.getByRole('button', { name: 'Mark goal achieved' }).first()).toBeVisible();
   await openGoals(page);
   const c = card(page);
@@ -229,10 +229,10 @@ test('P6: a milestone reopens — count drops by one, tasks unchanged, toast + U
   await openDetail(page);
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'MILESTONES' }) });
   await expect(section).toContainText('1 of 4 achieved');
-  await expect(page.locator('.goal-meta')).toContainText('1 of 2 tasks done');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('1 of 2 tasks done');
   await section.getByRole('button', { name: 'Reopen Pick the stack' }).click();
   await expect(section).toContainText('0 of 4 achieved');
-  await expect(page.locator('.goal-meta')).toContainText('1 of 2 tasks done');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('1 of 2 tasks done');
   await expect(page.locator('.toast')).toContainText('Milestone reopened');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(section).toContainText('1 of 4 achieved');
@@ -262,7 +262,7 @@ test('P7: milestone added after achievements — denominator changes, prior achi
   // with their dates — nothing implies they were lost.
   await expect(section.getByRole('button', { name: 'Mark achieved Publish the case study' })).toBeVisible();
   await expect(section.getByText('Achieved Dec 1, 2026')).toHaveCount(2);
-  await expect(page.locator('.goal-meta')).toContainText('Direct: 2 of 4 milestones achieved');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('2 of 4 milestones achieved');
 });
 
 test('P8: paused and dropped goals keep their history with dates', async ({ page }) => {
@@ -309,7 +309,7 @@ test('§4.2: achieved goal with no milestones — declared outcome + criterion b
   await expect(c).toContainText('The site is live and linked from the homepage.');
   await expect(c.locator('.state-pill', { hasText: 'Achieved' })).toBeVisible();
   await openDetail(page);
-  await expect(page.locator('.goal-meta')).toContainText('Achieved — no milestones were set');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('Achieved — no milestones were set');
   await expect(page.getByText('The site is live and linked from the homepage.')).toBeVisible();
 });
 
@@ -323,12 +323,12 @@ test('§4.2: archived shelf shows counts in muted text, excluded from the active
     tasks: [task({ id: 't1', title: 'Linked done', goalId: 'g1', status: 'done' })],
   }));
   await openGoals(page);
-  await expect(page.getByRole('heading', { name: 'No active goals' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No unarchived goals' })).toBeVisible();
   await page.locator('.goals-archived summary').click();
   const archivedCard = page.locator('.goals-archived .goal-card');
   await expect(archivedCard).toContainText('1 of 2 milestones achieved');
   await expect(archivedCard).toContainText('1 of 1 tasks done');
-  const labelIsMuted = await archivedCard.locator('.project-progress-label').first().evaluate((el) => {
+  const labelIsMuted = await archivedCard.locator('.goal-milestone-line').first().evaluate((el) => {
     const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
     const hex = muted.replace('#', '');
     const rgb = `rgb(${parseInt(hex.slice(0, 2), 16)}, ${parseInt(hex.slice(2, 4), 16)}, ${parseInt(hex.slice(4, 6), 16)})`;
@@ -352,8 +352,9 @@ test('§4.3: a paused subgoal is excluded from the combined line and named', asy
     ],
   }));
   await openGoals(page);
-  await expect(card(page)).toContainText('Including subgoals: 1 of 2 milestones achieved (1 paused subgoal not counted)');
-  await expect(card(page)).toContainText('Direct: 1 of 2 milestones achieved');
+  await expect(card(page).locator('.goal-rollup')).toContainText('1 of 2 milestones achieved');
+  await expect(card(page).locator('.goal-excluded')).toContainText('Not counted: 1 paused subgoal');
+  await expect(card(page).locator('.goal-milestone-line')).toHaveText('1 of 2 milestones achieved');
 });
 
 test('§4.3: next checkpoint from a subgoal is labelled "from <subgoal>"', async ({ page }) => {
@@ -369,7 +370,7 @@ test('§4.3: next checkpoint from a subgoal is labelled "from <subgoal>"', async
     ],
   }));
   await openGoals(page);
-  await expect(card(page)).toContainText('Next: Draft the post (from Write the launch post)');
+  await expect(card(page).locator('.goal-checkpoint')).toContainText('Draft the post (from Write the launch post)');
 });
 
 test('§4.3: a direct task whose project serves another goal says so on its row', async ({ page }) => {
@@ -400,14 +401,14 @@ test('§4.2: card "Add a milestone" opens the detail add form', async ({ page })
   await section.getByLabel('Milestone title').fill('Pick the stack');
   await section.getByRole('button', { name: 'Add milestone' }).click();
   await expect(section).toContainText('0 of 1 achieved');
-  await expect(page.locator('.goal-meta')).toContainText('Direct: 0 of 1 milestones achieved');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('0 of 1 milestones achieved');
 });
 
 test('§4.2: hero "Add a milestone" opens the inline form on the detail page', async ({ page }) => {
   await seed(page, workspace({ goals: [goal()] }));
   await openDetail(page);
-  await expect(page.locator('.goal-meta')).toContainText('No milestones set');
-  await page.locator('.goal-meta').getByRole('button', { name: 'Add a milestone' }).click();
+  await expect(page.locator('.goal-evidence-summary')).toContainText('No milestones set');
+  await page.locator('.goal-evidence-summary').getByRole('button', { name: 'Add a milestone' }).click();
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'MILESTONES' }) });
   await expect(section.getByLabel('Milestone title')).toBeVisible();
 });
@@ -461,19 +462,19 @@ test('§5.11: reload shows the same counts on overview and detail', async ({ pag
     tasks: [task({ id: 't1', title: 'Direct done', goalId: 'g1', status: 'done' })],
   }));
   await openGoals(page);
-  await expect(card(page)).toContainText('Direct: 1 of 2 milestones achieved');
-  await expect(card(page)).toContainText('Including subgoals: 3 of 5 milestones achieved');
+  await expect(card(page).locator('.goal-milestone-line')).toHaveText('1 of 2 milestones achieved');
+  await expect(card(page).locator('.goal-rollup')).toContainText('3 of 5 milestones achieved');
   await expect(card(page)).toContainText('1 of 1 tasks done');
   await page.reload();
-  await expect(card(page)).toContainText('Direct: 1 of 2 milestones achieved');
-  await expect(card(page)).toContainText('Including subgoals: 3 of 5 milestones achieved');
+  await expect(card(page).locator('.goal-milestone-line')).toHaveText('1 of 2 milestones achieved');
+  await expect(card(page).locator('.goal-rollup')).toContainText('3 of 5 milestones achieved');
   await expect(card(page)).toContainText('1 of 1 tasks done');
   await openDetail(page);
-  await expect(page.locator('.goal-meta')).toContainText('Direct: 1 of 2 milestones achieved');
-  await expect(page.locator('.goal-meta')).toContainText('Including subgoals: 3 of 5 milestones achieved');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('1 of 2 milestones achieved');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('3 of 5 milestones achieved');
   await page.reload();
-  await expect(page.locator('.goal-meta')).toContainText('Direct: 1 of 2 milestones achieved');
-  await expect(page.locator('.goal-meta')).toContainText('Including subgoals: 3 of 5 milestones achieved');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('1 of 2 milestones achieved');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('3 of 5 milestones achieved');
 });
 
 // --- Screenshots (evidence/5-7, visually checked) --------------------------------

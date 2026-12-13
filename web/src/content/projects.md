@@ -1,29 +1,29 @@
 ---
 route: /features/projects
 title: Projects
-description: Projects group related tasks, with sections inside each one, a description, an objective, links, and progress counted from the tasks themselves.
-h1: Projects
+description: Organise tasks with project context, sections and counted progress.
+h1: Keep related work together.
 ---
 
-A project is one area of work: a client, a course, a move, a book. It holds the tasks that belong together, so the board can show that project alone instead of everything you have ever agreed to do.
+Organise tasks with project context, sections and counted progress.
 
-## How it works
+## A place for the surrounding work
 
-Every task belongs to at most one project, or to none. Inside a project, sections split the work into smaller groups, and a task can sit in a section or outside one.
+A task belongs to at most one project and may have a section. A project holds a description, objective, target and links. Board filters can show one project or all work. Targets are planning dates, not task deadlines.
 
-A project carries its own context: a description, an objective, a target date, and links, which is where the reference material lives instead of in a separate notes app. Progress is counted, not estimated: tasks done over tasks total, archived ones excluded.
+## Count progress; keep finished work
 
-When a project is finished, you archive it. It leaves the board, it stays restorable, and it stops using one of your project slots. Deleting is the other thing: permanent, behind a confirmation, and it takes the project's tasks with it.
+Progress counts completed tasks against eligible non-archived tasks. Archive keeps a project recoverable and releases an active project slot. Permanent project deletion is a separate confirmed action that removes its tasks.
 
-## Start from a shape
+## Start from a template
 
-Three templates exist for the projects most people have: a weekly review, a job search with sections from To apply to Interviews, and a study plan. Applying one creates the project and its tasks, and you edit from there. They are starting points, not a system.
+Weekly review, job search and study plan templates are editable starting points. A template creates real project and task records subject to capacity.
 
 ## What it does not do
 
-No shared projects, no members, no invitations. A project has no deadline of its own beyond the target date you write on it, no dependencies between tasks, and no Gantt chart. Free covers 5 projects and Pro covers 100.
+No shared projects, dependencies or Gantt chart. Free supports five active projects; trial and Pro support 100. The demo illustrates assignment and filtering, not project editing or templates.
 
 ## Actions
 
-- Try projects in the demo → `/demo`
-- See the plans → `/pricing`
+- Filter example work by project → `/demo`
+- Compare plans → `/pricing`

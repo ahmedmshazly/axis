@@ -1,11 +1,10 @@
 # The words
 
-Status: **design, ready to build.** The rules, then every control in the app
-with its replacement text.
+Status: **Part 54 source checkpoint delivered; acceptance open.** The original proposal below is retained as historical evidence. The current resolution in section 8 governs where it differs.
 
 Written 12 Dec 2026 from the code on `main` (`09c0e57`): the strings below are
 quoted from the files that render them, so each "before" can be found with a
-grep. Nothing here is implemented yet.
+grep. This was the original pre-implementation baseline, not the status of the current application.
 
 ---
 
@@ -202,7 +201,7 @@ right and stays.
 | dates | `Due`, `Scheduled` | `Due`, `Planned` (a plan date is not a promise; the dates work names it `expectedDate`) |
 | waiting | `Wait reason` | `Waiting on` |
 | ownership block | `WHO DOES THIS` / `Next move: Agent` / `What may not pass without you` | — (this block is the model for the whole app) |
-| owners editor | `Add an owner` | `Add who answers for this` |
+| owners editor | `Edit owners` / `Owner name` / `Add to draft` / `Save owners` / `Cancel` | `Add who answers for this` |
 | links | `Resources` | `Links` |
 | delete | `Delete` | `Delete task` |
 | close (aria) | `Close dialog` | `Close task` |
@@ -332,27 +331,29 @@ in §1. Left alone except for the two flat sentences in §4.8.
 marketing site. The product needs rules plus a table, not a tone essay: he reads
 the screen, not the manual.
 
-## 5. The task page, as it stands today
 
-Six defects from the first read of the live-shaped page. They are listed here so
-the copy pass starts from them. None is fixed yet.
+**Part 43 naming resolution (2026-12-13):** Control Tower → Agent activity explicitly approved and implemented in current source. The old route `/tower` and device-local key `axis.towerSeen` stay intact. The final page copy and section semantics are specified in `AGENT_ACTIVITY.md`; earlier rows above are historical proposal context.
 
-1. **Repeats is said three times.** The fact reads "Every day, until
-   2026-12-27", then the editor adds "REPEAT EVERY 1 day" and "REPEAT ENDS
-   2026-12-27" underneath. One fact, one place: show the sentence, and show the
-   two raw fields only while he is editing them.
-2. **"IMPORTANCE No" and "URGENCY No".** A boolean leaking into a sentence. They
-   are answers to a question, so render them as the answer ("Important",
-   "Not important") or as a control he can see, not as a label beside "No". A
-   fact he can click must not look like one he cannot.
-3. **"STATUS todo".** The stored word. It reads "To do" everywhere else in the
-   app, and the page should not be the one place that shows the database.
-4. **"STARTS" is a label with no value.** An empty fact row is worse than no
-   row: give it a value ("Not scheduled") or do not draw it.
-5. **The description appears twice**, once as the sentence under the title and
-   again under "THE WORK". Pick one. The sentence is the promise; the work is
-   the detail, so the work section should hold the full text and the sentence
-   should be its first line only if the two ever differ.
-6. **"EXPECTED 2026-12-20" is a raw ISO date** beside prose everywhere else.
-   Dates he reads should read as dates ("20 December", or "in 7 days" when the
-   distance is the useful part).
+
+## 8. Part 54 — current governing language system
+
+### Source of truth and boundaries
+
+`src/copy.mjs` is the shared English dictionary, with the requested `src/copy.ts` entry point. It is deliberately dependency-free for the filter grammar, title map and isolated tests. `priorityName` renders a complete label; `visibilityLabel` expresses current state. Shared action, filter, empty-state, save and error phrases are reused in feature source. User-written task/project/goal text, schema values, command-parser aliases, URLs, the `/tower` compatibility route and persistence keys are not rewritten. The marketing content guide remains separate and the website layout/design approval gate is intact.
+
+| Issue | Current decision |
+|---|---|
+| Creation | Add task / Add project / Add goal; capture into Inbox unless context explicitly chooses Board. |
+| Responsibility | Who does this = performing actor; Owned by = named accountability; Next move = responsibility reading. Preserve actual distinct blocked, waiting and To check states. |
+| Filter scope | Any project / Any goal / Any priority; keep the existing matching/denominator count and Matrix context, update immediately (Part 52 approval). |
+| Priority | Words before code in labels, menus and headings. Compact Matrix navigation retains the adjacent small code as a visual index, with both words and code in the accessible name. Unclassified = priority not yet classified; Not set = unset nullable answer. |
+| Dates | Start, Expected, Deadline retain Part 37 definitions; expected is not overdue and no date is invented. Do not revive the older Due/Planned proposal. |
+| Agent activity | Approved name used in the page, shell, document title and lookup; no implication of live telemetry or execution. |
+| Empty states | Board/Inbox offer capture; projects/goals offer creation; filtered collections clear filters; Focus, Decisions and Agent activity offer Board; Archive offers Board or a filter change; archived-only goals reveal their recovery shelf; project links offer Add link or Archive for read-only projects. |
+| Recovery | Cloud acknowledgement only reports a cloud save; queued and failed changes retain recovery wording. Invalid or newer backups explicitly report no import; render failures do not guarantee unsaved work is safe. |
+| Deletion | Clear local workspace is a replace-with-empty operation with short undo, not sample-only removal; account-local deletion is a different irreversible action. Restore task/project and Delete task/project distinguish their target. |
+| Localisation | Shared English dictionary and source inventory support later translation; no claim of completed Arabic localisation. |
+
+### Enforcement and evidence
+
+`npm run check` invokes `scripts/check-copy.mjs` after the existing syntax and token checks. It uses TypeScript syntax trees, checks prohibited literal terms, qualified priority codes, named navigation actions, explicit EmptyState actions, short literal notices and simple bare count spans. The project navigation count is an intentional contextual exception (adjacent PROJECTS label); other compact counts carry visually hidden nouns where needed. Unit fixtures prove acceptance and rejection cases. This is a bounded source gate, not proof of semantic correctness of arbitrary computed prose, all toast call chains, runtime accessibility, or every conditional action. Review the inventory in `evidence/operation-direction/part-054/copy-inventory.json` alongside the surface specs. Screen-specific contextual prose remains colocated where it depends on domain state; completing a full translation extraction and reviewing every dynamic sentence is an open acceptance item, not claimed done. Old evidence and selectors are retained or migrated as appropriate. Actual mounted keyboard, screen reader and mobile validation remain open under the known dependency blockers.

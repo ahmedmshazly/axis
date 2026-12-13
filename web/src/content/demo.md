@@ -1,8 +1,8 @@
 ---
 route: /demo
 title: Demo
-description: Try Axis in this page. A fictional workspace, example tasks, no account, and nothing you type leaves your browser.
-h1: The board, with nothing at stake.
+description: Try the Axis working loop in a fictional Inbox, Workflow, Matrix and Focus workspace. No account or saved task data.
+h1: Try the working loop.
 ---
 
-This is a working board, not a video. Add a task, sort it, complete it. It runs on a fictional workspace and it keeps everything in this page: no account, nothing saved, nothing sent anywhere.
+Capture an idea, move it into work, set a priority and decide what to do next. No account required; example data stays in this page and disappears when you leave or reload.

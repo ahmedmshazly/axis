@@ -14,7 +14,7 @@
 }
 
 .settings-panel p {
-  font-size:13px;
+  font-size:var(--type-work);
   margin-bottom:8px;
 }
 
@@ -30,7 +30,7 @@
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  font-size: 13px;
+  font-size: var(--type-work);
 }
 
 .account-row dt {

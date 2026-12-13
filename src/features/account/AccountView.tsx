@@ -13,7 +13,9 @@
 // the same setting Settings owns (single source, same storage).
 import { useEffect, useState } from 'react';
 import { useAxis } from '../../state/axis.js';
-import { Button, Field, Switch, TextInput } from '../../components/ui/index.js';
+import { Button, Field, TextInput } from '../../components/ui/index.js';
+import { SectionLinks, WorkspaceReminders } from '../settings/PreferenceSections.js';
+import { usagePercent } from '../settings/settings-contract.mjs';
 import { PageTitle } from '../../components/rows.js';
 import { authMessage } from '../../auth-messages.mjs';
 import { today } from '../../domain.mjs';
@@ -47,7 +49,7 @@ function trialDaysLeft(trialEndsAt: string | null): number | null {
 }
 
 function UsageBar({ label, used, cap }: { label: string; used: number; cap: number | null }) {
-  const pct = cap !== null && cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+  const pct = usagePercent(used, cap);
   return (
     <div>
       <div className="account-row">
@@ -56,18 +58,19 @@ function UsageBar({ label, used, cap }: { label: string; used: number; cap: numb
           {cap === null ? `${used} · Unlimited` : `${used} of ${cap}`}
         </span>
       </div>
-      <div className="usage-bar" role="img" aria-label={cap === null ? `${label}: ${used} used, unlimited` : `${label}: ${used} of ${cap} used`}>
+      {pct !== null && <div className="usage-bar" role="img" aria-label={`${label}: ${used} of ${cap} used`}>
         <div className="usage-fill" style={{ width: `${pct}%` }} />
-      </div>
+      </div>}
     </div>
   );
 }
 
 export function AccountView() {
-  const { data, remote, signOut, authInfo, accountApi, plan, trialEndsAt, usage, commit, notify, deleteLocalData } = useAxis();
+  const { data, remote, signOut, authInfo, accountApi, plan, trialEndsAt, usage, notify, deleteLocalData } = useAxis();
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [session, setSession] = useState<AccountSession | null>(null);
-  const [accountLoading, setAccountLoading] = useState(false);
+  const [accountLoading, setAccountLoading] = useState(Boolean(accountApi));
+  const [accountAttempt, setAccountAttempt] = useState(0);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [trialBusy, setTrialBusy] = useState(false);
   const [trialMsg, setTrialMsg] = useState<string | null>(null);
@@ -92,7 +95,7 @@ export function AccountView() {
   // the server answers; the section below renders the honest state for
   // each case (not configured / no subscription / subscription live).
   const [billing, setBilling] = useState<BillingStatus | null>(null);
-  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingLoading, setBillingLoading] = useState(Boolean(accountApi));
   const [billingError, setBillingError] = useState<string | null>(null);
   const [billingBusy, setBillingBusy] = useState(false);
   const billingSuccess = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('billing') === 'success';
@@ -104,6 +107,7 @@ export function AccountView() {
     if (!accountApi) return;
     let cancelled = false;
     setAccountLoading(true);
+    setAccountError(null);
     Promise.all([accountApi.getAccount(), accountApi.getSession()])
       .then(([a, s]) => {
         if (cancelled) return;
@@ -119,10 +123,11 @@ export function AccountView() {
     return () => {
       cancelled = true;
     };
-  }, [accountApi]);
+  }, [accountApi, accountAttempt]);
 
   const refreshAccount = async () => {
     if (!accountApi) return;
+    setAccountError(null);
     try {
       setAccount(await accountApi.getAccount());
     } catch (e: unknown) {
@@ -137,6 +142,7 @@ export function AccountView() {
     if (!accountApi) return;
     let cancelled = false;
     setBillingLoading(true);
+    setBillingError(null);
     accountApi
       .getBillingStatus()
       .then((b) => {
@@ -157,11 +163,12 @@ export function AccountView() {
   const refreshBilling = async () => {
     if (!accountApi) return;
     setBillingError(null);
+    setBillingLoading(true);
     try {
       setBilling(await accountApi.getBillingStatus());
     } catch (e: unknown) {
       setBillingError(e instanceof Error ? e.message : 'Could not load billing status.');
-    }
+    } finally { setBillingLoading(false); }
   };
 
   const subscribe = async (interval: 'monthly' | 'annual') => {
@@ -274,7 +281,8 @@ export function AccountView() {
     setRevokeBusy(true);
     setRevokeError(null);
     try {
-      await accountApi.revokeSessions();
+      const result = await accountApi.revokeSessions();
+      if (result?.revoked !== true) throw new Error("Session revocation was not confirmed by the server.");
     } catch {
       // The local sign-out below still ends this session; a failed
       // revoke is not a reason to leave the user signed in here. The
@@ -292,6 +300,7 @@ export function AccountView() {
   const exportAccount = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
+      accountDetailsStatus: !remote ? "not-applicable" : account ? "included" : "unavailable",
       account: account
         ? {
             email: account.email,
@@ -312,7 +321,7 @@ export function AccountView() {
     a.download = `axis-account-${today()}.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify('Account exported');
+    notify(remote && !account ? 'Workspace exported; account details unavailable.' : 'Export downloaded.');
   };
 
   const deleteCloudAccount = async () => {
@@ -320,7 +329,8 @@ export function AccountView() {
     setDeleteBusy(true);
     setDeleteError(null);
     try {
-      await accountApi.deleteAccount();
+      const result = await accountApi.deleteAccount();
+      if (result?.deleted !== true) throw new Error("Deletion was not confirmed by the server.");
       // The account is gone server-side, so this session is dead
       // whatever happens next. The confirmation stays on screen with
       // its own Sign out button: signing out here would unmount the
@@ -340,14 +350,9 @@ export function AccountView() {
     setLocalDeleted(true);
   };
 
-  const setReminders = (on: boolean) => {
-    if (on && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
-    commit((w) => ({ ...w, settings: { ...w.settings, remindersEnabled: on } }), 'Reminders ' + (on ? 'on' : 'off'), true);
-  };
-
   if (deleted) {
     return (
-      <div className="page narrow">
+      <div className="page narrow preference-page">
         <PageTitle k="07 / ACCOUNT" title="Account deleted" sub="Your account and workspace have been deleted." />
         <section className="settings-panel">
           <p>Your account is gone. Sign out to finish. This session no longer has an account behind it.</p>
@@ -363,7 +368,7 @@ export function AccountView() {
 
   if (localDeleted) {
     return (
-      <div className="page narrow">
+      <div className="page narrow preference-page">
         <PageTitle k="07 / ACCOUNT" title="Local data deleted" sub="Your local workspace and local data have been deleted." />
         <section className="settings-panel">
           <p>The workspace is empty. There was no account to delete. Local data lives only in this browser.</p>
@@ -381,13 +386,10 @@ export function AccountView() {
   const email = account?.email ?? authInfo?.email;
 
   return (
-    <div className="page narrow">
+    <div className="page narrow preference-page">
       <PageTitle k="07 / ACCOUNT" title="Account" sub="Your account, plan and data." />
-      {accountError ? (
-        <p className="error-text" role="alert">
-          {accountError}
-        </p>
-      ) : null}
+      <SectionLinks items={[["account-overview-h", "Overview"], ["account-plan-h", "Plan & usage"], ["account-security-h", "Security"], ["account-notifications-h", "Notifications"], ["account-data-h", "Data"], ["account-billing-h", "Billing"], ["account-support-h", "Support"]]} />
+      {accountError ? <div className="preference-note"><p className="error-text" role="alert">{accountError}</p><Button disabled={accountLoading} onClick={() => setAccountAttempt(n => n + 1)}>Retry account details</Button></div> : null}
 
       <section className="settings-panel" aria-labelledby="account-overview-h">
         <h2 id="account-overview-h">Overview</h2>
@@ -401,6 +403,8 @@ export function AccountView() {
                 <dd>{email ?? 'Not recorded'}</dd>
               </div>
               <div className="account-row">
+                <dt>Email verification</dt><dd>{account ? (account.emailVerified ? "Verified" : "Not verified") : "Not available"}</dd>
+              </div><div className="account-row">
                 <dt>Sign-in methods</dt>
                 <dd>{providers.length ? providers.map((p) => PROVIDER_LABELS[p] ?? p).join(', ') : 'Not recorded'}</dd>
               </div>
@@ -494,7 +498,7 @@ export function AccountView() {
                 </Field>
                 <p className="muted">Password must be at least 6 characters.</p>
                 {pwMsg ? <p className="error-text">{pwMsg}</p> : null}
-                <Button onClick={changePassword} disabled={pwBusy || newPassword.length === 0}>
+                <Button onClick={changePassword} disabled={!accountApi || pwBusy || newPassword.length === 0}>
                   {pwBusy ? 'Please wait…' : 'Change password'}
                 </Button>
               </div>
@@ -510,7 +514,7 @@ export function AccountView() {
               </Field>
               <p className="muted">A verification email goes to the new address. Your email changes once you open the link in it.</p>
               {emailMsg ? <p className="error-text">{emailMsg}</p> : null}
-              <Button onClick={changeEmail} disabled={emailBusy || newEmail.trim().length === 0}>
+              <Button onClick={changeEmail} disabled={!accountApi || emailBusy || newEmail.trim().length === 0}>
                 {emailBusy ? 'Please wait…' : 'Change email'}
               </Button>
             </div>
@@ -538,7 +542,7 @@ export function AccountView() {
             <div className="button-row">
               {revokeArmed ? (
                 <>
-                  <Button className="button danger" onClick={signOutEverywhere} disabled={revokeBusy}>
+                  <Button className="button danger" onClick={signOutEverywhere} disabled={!accountApi || revokeBusy}>
                     {revokeBusy ? 'Please wait…' : 'Yes, sign out everywhere'}
                   </Button>
                   <Button
@@ -572,30 +576,20 @@ export function AccountView() {
         )}
         <h3>Two-factor authentication</h3>
         <p>
-          Two-factor authentication is not available on the current plan. It needs the Identity Platform upgrade, which limits sign-ins to 3,000 a
-          day on the free plan, a founder decision.
+          Two-factor authentication is not available in Axis yet. There is no setting to enable it here.
         </p>
       </section>
 
       <section className="settings-panel" aria-labelledby="account-notifications-h">
         <h2 id="account-notifications-h">Notifications</h2>
-        <Switch
-          checked={data.settings?.remindersEnabled ?? false}
-          onChange={setReminders}
-          label="Browser notifications while the app is open"
-          description="The same reminders setting as in Settings. One setting, shown in both places."
-        />
-        <p className="muted">
-          Email notifications do not exist yet. Reminders only work while the app is open in a tab. No push service sends you email about your
-          tasks.
-        </p>
+        <WorkspaceReminders />
       </section>
 
       <section className="settings-panel" aria-labelledby="account-data-h">
         <h2 id="account-data-h">Data</h2>
         <p className="muted">
           {remote
-            ? 'Export downloads one file with your account details and your full workspace.'
+            ? account ? 'Export downloads your account details and full workspace.' : 'Export downloads the workspace. Account details are currently unavailable and will be marked as such.'
             : 'Export downloads one file with your full workspace. There is no account in local mode, so no account details are included.'}
         </p>
         <div className="button-row">
@@ -644,7 +638,7 @@ export function AccountView() {
             <div className="button-row">
               <Button
                 className="button danger"
-                disabled={!deleteAck || deleteBusy}
+                disabled={!deleteAck || deleteBusy || (remote && !accountApi)}
                 onClick={() => (remote ? void deleteCloudAccount() : deleteLocal())}
               >
                 {deleteBusy ? 'Please wait…' : remote ? 'Delete my account' : 'Delete my local data'}
@@ -688,7 +682,7 @@ export function AccountView() {
           <>
             {billingSuccess && (
               <p>
-                Checkout complete. Polar is confirming the payment. Your Pro access activates once Polar confirms it; the plan
+                Returned from checkout. Payment status is not confirmed by this redirect. Sandbox Pro access activates only once Polar confirms the test subscription; the plan
                 changes from a verified webhook, not from this redirect.
               </p>
             )}
@@ -698,9 +692,9 @@ export function AccountView() {
               {billing.subscription.currentPeriodEnd ? `, current period ends ${formatDate(billing.subscription.currentPeriodEnd)}` : ''}.
               {billing.subscription.cancelAtPeriodEnd ? ' It ends at the current period and will not renew.' : ''}
             </p>
-            <p className="muted">Sandbox test mode: no real payment is taken. Pro is $6 a month or $48 a year.</p>
+            <p className="muted">Sandbox test mode: no real payment is taken. Proposed Pro pricing is $6 a month or $48 a year.</p>
             <Button onClick={() => void openPortal()} disabled={billingBusy}>
-              Manage subscription
+              Manage test subscription
             </Button>
             {billingError && <p role="alert">{billingError}</p>}
           </>
@@ -708,20 +702,19 @@ export function AccountView() {
           <>
             {billingSuccess && (
               <p>
-                Checkout complete. Polar is confirming the payment. Your Pro access activates once Polar confirms it; the plan
+                Returned from checkout. Payment status is not confirmed by this redirect. Sandbox Pro access activates only once Polar confirms the test subscription; the plan
                 changes from a verified webhook, not from this redirect.
               </p>
             )}
             <p>
-              Axis Pro costs $6 a month or $48 a year, after a free 14-day trial. Sandbox test mode: no real payment is taken and
-              no payment method is stored.
+              Proposed Pro pricing is $6 a month or $48 a year. A free 14-day trial is available once per eligible account. Sandbox test mode: no real payment is taken.
             </p>
             <div className="row-actions">
               <Button onClick={() => void subscribe('monthly')} disabled={billingBusy}>
-                Subscribe for $6 a month
+                Test monthly subscription ($6)
               </Button>
               <Button onClick={() => void subscribe('annual')} disabled={billingBusy}>
-                Subscribe for $48 a year
+                Test annual subscription ($48)
               </Button>
             </div>
             {billingError && <p role="alert">{billingError}</p>}

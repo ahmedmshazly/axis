@@ -1,27 +1,25 @@
 ---
 route: /features/export
 title: Export
-description: Take the whole workspace out as JSON or Markdown, at any time, on any plan. Export is never gated and never costs anything.
-h1: Export
+description: Download a JSON workspace snapshot or a readable Markdown report on any plan.
+h1: Take a copy of your work.
 ---
 
-Your work leaves in a file you can read. Markdown for a person, JSON for a program, and the whole workspace either way.
+Download a JSON workspace snapshot or a readable Markdown report on any plan.
 
-## How it works
+## Export on any plan
 
-Markdown export writes projects as headings, tasks as checklist lines, with due dates where they exist. JSON export writes the same workspace as structured data. What you get is the workspace as it stands at the moment you export it.
+Settings offers JSON and Markdown export. JSON captures the current workspace including archived records, with metadata used to check snapshot completeness. Markdown is a readable report, not a lossless restoration format.
 
-Import is the other direction, and it is guarded: the file is validated against the same schema the server uses, and it asks before it replaces anything. A bad file is refused with a reason rather than half-applied.
+## Restore with care
 
-## Why it is not a feature tier
-
-Export is how you keep a copy of your own work, move it somewhere else, or read it in ten years when this app is a folder on a hard drive. It is free on every plan, it works after a trial ends, it works after you cancel, and it works when a workspace is over its limits. A tool that holds your data hostage has told you what it thinks of you.
+JSON import validates and normalises the file before offering a confirmed workspace replacement. Back up current work first. Newer or incomplete snapshots can be refused. A local commit is not a guarantee of cloud acknowledgement.
 
 ## What it does not do
 
-An export is a snapshot, not a backup: it does not update itself, and it does not restore your account on its own. It does not include anything that was not in the workspace. There is no scheduled export and no cloud backup service.
+No scheduled export or automatic external backup. A file is a snapshot of workspace data, not an account, billing or identity recovery mechanism. The public demo does not export files.
 
 ## Actions
 
-- Try an export in the demo → `/demo`
-- Read the plans → `/pricing`
+- Learn about local storage and backups → `/features/local-mode`
+- Compare plans → `/pricing`

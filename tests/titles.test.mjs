@@ -1,7 +1,7 @@
 // D-127: one title per route, and the project route names the project.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { routeTitle } from '../src/titles.mjs';
+import { routeTitle, routeContext } from '../src/titles.mjs';
 
 const projects = [{ id: 'p1', name: 'Garden Renovation' }];
 const goals = [{ id: 'g1', title: 'Ship the portfolio' }];
@@ -43,4 +43,14 @@ test('root and unknown paths fall back to the board title', () => {
   assert.equal(routeTitle('/', projects), 'Board · axis.');
   assert.equal(routeTitle('', projects), 'Board · axis.');
   assert.equal(routeTitle('/nonsense', projects), 'Board · axis.');
+});
+
+
+test('decisions, agent activity and task pages have distinct names', () => {
+  assert.equal(routeTitle('/decisions', projects), 'Decisions · axis.');
+  assert.equal(routeTitle('/tower', projects), 'Agent activity · axis.');
+  assert.equal(routeTitle('/task/t1', projects, goals, [{id:'t1', title:'Prepare the next review'}]), 'Prepare the next review · axis.');
+  assert.equal(routeTitle('/task/missing', projects), 'Task · axis.');
+  assert.equal(routeContext('/goals/g1', projects, goals), 'Ship the portfolio');
+  assert.equal(routeContext('/constructor', projects), 'Board');
 });

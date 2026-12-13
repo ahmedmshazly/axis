@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { safeUrl } from '../domain.mjs';
 import type { Resource } from '../schema.js';
-import { useAxis } from '../state/axis.js';
+import { StateFigure, type StateFigureName } from './StateFigure.js';
 import { Icon } from './icons.js';
 import { Button } from './ui/index.js';
 
@@ -27,11 +27,10 @@ export function LinkRow({ link, onRemove }: { link: Resource; onRemove?: () => v
   );
 }
 
-export function EmptyState({ title, sub, action }: { title: string; sub: string; action?: ReactNode }) {
-  const { resolvedTheme } = useAxis();
+export function EmptyState({ title, sub, action, figure }: { title: string; sub: string; action: ReactNode; figure?: StateFigureName }) {
   return (
     <div className="empty-state">
-      <img src={'/brand/empty-orbit' + (resolvedTheme === 'light' ? '-light' : '') + '.svg'} alt="" />
+      {figure ? <StateFigure name={figure}/> : null}
       <h2>{title}</h2>
       <p>{sub}</p>
       {action ? <div className="empty-state-action">{action}</div> : null}
@@ -44,11 +43,11 @@ export function EmptyState({ title, sub, action }: { title: string; sub: string;
 // title one line above it and the number carried nothing a person could act on,
 // so the title and one line of context are the whole heading now. `k` stays in
 // the signature so call sites keep compiling; nothing renders it.
-export function PageTitle({ title, sub, actions }: { k?: string; title: string; sub: string; actions?: ReactNode }) {
+export function PageTitle({ title, sub, actions, headingId }: { k?: string; title: string; sub: string; actions?: ReactNode; headingId?: string }) {
   return (
     <div className="page-title">
       <div>
-        <h1>{title}</h1>
+        <h1 id={headingId} tabIndex={headingId ? -1 : undefined}>{title}</h1>
         <p className="subtitle">{sub}</p>
       </div>
       {actions ? <div className="page-actions">{actions}</div> : null}

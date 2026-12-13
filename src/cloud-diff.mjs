@@ -82,9 +82,8 @@ export function isEmptyDelta(changes) {
 // client sends upserts without those keys, and a whole-entity replace
 // would silently strip a goal link the server already holds. A key that
 // is present, even with an explicit `null`, replaces the stored value.
-// This rule exists ONLY for goal links, and only because v1 clients
-// cannot send them. Goal and milestone upserts are whole entities, so
-// they replace wholesale.
+// Identity metadata follows the same omission rule on projects and goals.
+// Explicit null is reset. Milestone upserts still replace wholesale.
 export function applyDelta(workspace, changes) {
   const upsertById = (list, upserts) => {
     const byId = new Map(upserts.map((e) => [e.id, e]));
@@ -120,15 +119,15 @@ export function applyDelta(workspace, changes) {
   };
   const next = {
     ...workspace,
-    tasks: upsertByIdPreserving(removeById(workspace.tasks || [], changes.deleteTaskIds), changes.upsertTasks, ['goalId', 'milestoneId', 'goalOptOut']),
-    projects: upsertByIdPreserving(removeById(workspace.projects || [], changes.deleteProjectIds), changes.upsertProjects, ['goalId']),
+    tasks: upsertByIdPreserving(removeById(workspace.tasks || [], changes.deleteTaskIds), changes.upsertTasks, ['goalId', 'milestoneId', 'goalOptOut', 'parentId', 'subtaskOrder']),
+    projects: upsertByIdPreserving(removeById(workspace.projects || [], changes.deleteProjectIds), changes.upsertProjects, ['goalId', 'identity']),
   };
   // A v1 workspace has no goal collections, and a delta that does not
   // touch goals must not invent them — the round-trip must be
   // shape-identical, not just value-identical. Goal keys appear only
   // when the input had them or the delta carries goal data.
   if ('goals' in workspace || (changes.upsertGoals || []).length > 0 || (changes.deleteGoalIds || []).length > 0) {
-    next.goals = upsertById(removeById(workspace.goals || [], changes.deleteGoalIds), changes.upsertGoals || []);
+    next.goals = upsertByIdPreserving(removeById(workspace.goals || [], changes.deleteGoalIds), changes.upsertGoals || [], ['identity']);
   }
   if ('milestones' in workspace || (changes.upsertMilestones || []).length > 0 || (changes.deleteMilestoneIds || []).length > 0) {
     next.milestones = upsertById(removeById(workspace.milestones || [], changes.deleteMilestoneIds), changes.upsertMilestones || []);
@@ -147,4 +146,30 @@ export function deltaEntityCount(changes) {
     (changes.upsertGoals || []).length + (changes.deleteGoalIds || []).length +
     (changes.upsertMilestones || []).length + (changes.deleteMilestoneIds || []).length
   );
+}
+
+// Full PUT is a replacement, unlike PATCH. An older client must not
+// silently erase a saved identity by omitting its field on a retained entity.
+// Explicit null from a current client or confirmed import is intentional.
+export function omitsSavedIdentity(incoming, stored) {
+  for (const key of ['projects','goals']) {
+    const old = new Map((stored[key] || []).map(e => [e.id,e]));
+    for (const entity of incoming[key] || []) {
+      if (!('identity' in entity) && old.get(entity.id)?.identity != null) return true;
+    }
+  }
+  return false;
+}
+
+// Same protection for 1-level subtask hierarchy on full PUT: an older client
+// that does not know about `parentId` must not silently flatten subtasks.
+// Explicit `parentId: null` from a current client or confirmed import is allowed.
+export function omitsSavedHierarchy(incoming, stored) {
+  const old = new Map((stored.tasks || []).map((t) => [t.id, t]));
+  for (const task of incoming.tasks || []) {
+    const prev = old.get(task.id);
+    if (!prev) continue;
+    if (!('parentId' in task) && prev.parentId != null) return true;
+  }
+  return false;
 }

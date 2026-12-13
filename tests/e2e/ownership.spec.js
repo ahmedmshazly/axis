@@ -33,11 +33,11 @@ test('the card names the owners, and says when they came from the project', asyn
   // Owners get their own line on the card, full width, because the mark's row
   // had room for two letters of the name.
   const inherited = page.locator('.task-card').filter({ hasText: 'Inherit the owners' });
-  await expect(inherited.locator('.card-owners')).toContainText('Owned by Muse');
+  await expect(inherited.locator('.card-owners')).toContainText('Muse');
   await expect(inherited.locator('.card-owners')).toContainText('from Lenu');
   await expect(inherited.locator('.card-owners')).toHaveClass(/is-inherited/);
   const own = page.locator('.task-card').filter({ hasText: 'Owned by Ahmed' });
-  await expect(own.locator('.card-owners')).toContainText('Owned by Ahmed + Atlas');
+  await expect(own.locator('.card-owners')).toContainText('Ahmed + Atlas');
   await expect(own.locator('.card-owners')).not.toHaveClass(/is-inherited/);
   const clipped = await own.locator('.card-owners').evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(clipped).toBeLessThanOrEqual(1);
@@ -49,11 +49,11 @@ test('the drawer lists the owners as named chips, with the source when inherited
   await page.getByRole('button', { name: 'Inherit the owners', exact: true }).click();
   await expect(page.locator('.drawer')).toBeVisible();
   const row = page.locator('.owners-row');
-  await expect(row).toContainText('OWNED BY');
+  await expect(row).toContainText('Owned by');
   await expect(row.locator('.owner-chip')).toHaveCount(1);
   await expect(row.locator('.owner-chip')).toContainText('Muse');
-  await expect(row.locator('.owner-chip')).toContainText('agent');
-  await expect(row).toContainText('inherited from Lenu');
+  await expect(row.locator('.owner-chip')).toContainText('Agent');
+  await expect(row).toContainText('Inherited from project: Lenu');
 });
 
 test('a task with no owners anywhere says nobody is named, not nothing', async ({ page }) => {
@@ -75,7 +75,7 @@ test('at 390 the owner name is still whole: the line wraps instead of truncating
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, '/board?lens=turn');
   const card = page.locator('.task-card').filter({ hasText: 'Owned by Ahmed' }).first();
-  await expect(card.locator('.card-owners')).toContainText('Owned by Ahmed + Atlas');
+  await expect(card.locator('.card-owners')).toContainText('Ahmed + Atlas');
   const clipped = await card.locator('.card-owners').evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(clipped).toBeLessThanOrEqual(1);
   // And the lane picker is never blank: a phone shows one lane, and it must be

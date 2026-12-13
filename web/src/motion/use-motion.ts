@@ -26,6 +26,40 @@ export function motionAllowed(): boolean {
   return document.documentElement.getAttribute(MOTION_ATTR) !== MOTION_REDUCED;
 }
 
+// Only animations owned by this module are cancelled. A single observer is
+// active while any owned animation runs; CSS transitions have their own rules.
+const activeMotion = new Set<Animation>();
+let stopWatching: (() => void) | undefined;
+
+export function cancelOwnedMotion(element: Element) {
+  for (const animation of activeMotion) {
+    if ((animation.effect as KeyframeEffect | null)?.target === element) animation.cancel();
+  }
+}
+
+export function ownMotion(animation: Animation, cleanup?: () => void): Animation {
+  activeMotion.add(animation);
+  const done = () => {
+    if (!activeMotion.delete(animation)) return;
+    cleanup?.();
+    if (!activeMotion.size) { stopWatching?.(); stopWatching = undefined; }
+  };
+  animation.addEventListener('finish', done, { once: true });
+  animation.addEventListener('cancel', done, { once: true });
+  if (!stopWatching) {
+    const check = () => {
+      if (!motionAllowed()) for (const running of activeMotion) running.cancel();
+    };
+    const mq = window.matchMedia?.(REDUCED_QUERY);
+    const observer = typeof MutationObserver === 'function' ? new MutationObserver(check) : null;
+    observer?.observe(document.documentElement, { attributes: true, attributeFilter: [MOTION_ATTR] });
+    mq?.addEventListener('change', check);
+    stopWatching = () => { observer?.disconnect(); mq?.removeEventListener('change', check); };
+  }
+  if (!motionAllowed()) animation.cancel();
+  return animation;
+}
+
 /** Layout effect that does not warn when a page is rendered without a DOM. */
 export const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -89,6 +123,7 @@ export type RiseOptions = {
  * has nothing to clean up: the element is already at rest in CSS.
  */
 export function rise(element: Element, options: RiseOptions = {}): Animation | null {
+  cancelOwnedMotion(element);
   if (!motionAllowed()) return null;
   if (typeof (element as HTMLElement).animate !== 'function') return null;
 
@@ -96,7 +131,7 @@ export function rise(element: Element, options: RiseOptions = {}): Animation | n
   const duration = options.duration ?? readDuration('--m-arrive', 200);
   // fill: 'backwards' holds the displaced state through the delay, so a
   // staggered item does not sit at rest and then jump down to start.
-  return element.animate(
+  return ownMotion(element.animate(
     [{ transform: `translateY(${distance}px)` }, { transform: 'translateY(0px)' }],
     {
       duration,
@@ -104,7 +139,7 @@ export function rise(element: Element, options: RiseOptions = {}): Animation | n
       easing: readEasing(),
       fill: 'backwards',
     },
-  );
+  ));
 }
 
 /** True when the element is on screen now, or close enough that animating it

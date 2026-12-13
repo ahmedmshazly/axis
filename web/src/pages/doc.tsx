@@ -1,17 +1,15 @@
-// DocPage: renders one markdown file from web/src/content as a page.
-//
-// The sections are numbered automatically in the order they appear, which is
-// what gives the site its spine: a hairline, a numeral in the margin, and the
-// heading. Pages stay thin files because the words live in the content folder.
-import type { ReactNode } from 'react';
-import { EdPage } from './ed.js';
-import { APP_URL } from '../brand.js';
+// OD-61 trust documents: accessible, visible policy sections and in-page navigation.
+import { Link } from 'react-router-dom';
+import { Seo } from '../Seo.js';
 import { parseDoc, inline, type Block } from '../md.js';
-import { markSrc } from './section-mark.js';
+import { APP_URL, CONTACT_EMAIL, CONTACT_LISTED } from '../brand.js';
+import { InfoHero, InfoClose } from './editorial-info.js';
+import '../styles/trust.css';
 
 function resolveHref(href: string) {
-  return href === 'APP_URL' ? APP_URL : href;
+  return href === 'APP_URL' ? APP_URL : href.startsWith('mailto:') ? `mailto:${CONTACT_EMAIL}` : href;
 }
+const slug = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 function Blocks({ blocks }: { blocks: Block[] }) {
   return (
@@ -87,91 +85,36 @@ function Blocks({ blocks }: { blocks: Block[] }) {
   );
 }
 
-export function DocPage({ raw, eyebrow }: { raw: string; eyebrow?: string }) {
+export function DocPage({ raw, eyebrow, contact = false }: { raw: string; eyebrow?: string; contact?: boolean }) {
   const { meta, blocks } = parseDoc(raw);
-  const actions = blocks.find((b) => b.kind === 'actions') as
-    | { kind: 'actions'; items: Array<{ label: string; href: string | null; external: boolean }> }
-    | undefined;
-
-  const body = blocks.filter((b) => b.kind !== 'actions');
-  const firstP = body.findIndex((b) => b.kind === 'p');
-  const lede = firstP >= 0 ? (body[firstP] as { kind: 'p'; text: string }) : null;
-  const rest = firstP >= 0 ? [...body.slice(0, firstP), ...body.slice(firstP + 1)] : body;
-
-  // Group the remaining blocks into numbered sections, each starting at an h2.
-  const sections: Array<{ heading: string | null; blocks: Block[] }> = [];
-  for (const b of rest) {
-    if (b.kind === 'h2') sections.push({ heading: b.text, blocks: [] });
-    else if (sections.length === 0) sections.push({ heading: null, blocks: [b] });
-    else sections[sections.length - 1].blocks.push(b);
+  const actions = blocks.find((b) => b.kind === 'actions');
+  const sections: { heading: string; blocks: Block[] }[] = [];
+  const intro: Block[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'h2') sections.push({ heading: block.text, blocks: [] });
+    else if (block.kind !== 'actions') (sections.at(-1)?.blocks ?? intro).push(block);
   }
-
-  let counter = 0;
-  return (
-    <EdPage
-      title={meta.title ?? 'Axis'}
-      description={meta.description ?? ''}
-      eyebrow={eyebrow ?? meta.title ?? ''}
-      heading={meta.h1 ?? meta.title ?? ''}
-      lede={lede ? inline(lede.text, 'lede') : undefined}
-    >
-      {sections.map((s, i) => {
-        if (s.heading === null) {
-          return (
-            <div className="ed-wrap" key={i}>
-              <div className="ed-body ed-lede-body">
-                <Blocks blocks={s.blocks} />
-              </div>
-            </div>
-          );
-        }
-        counter += 1;
-        return (
-          <section className="ed-section" key={i}>
-            <div className="ed-wrap">
-              <div className="ed-section-head">
-                <p className="ed-num">
-                  <img className="ed-mark" src={markSrc(s.heading)} alt="" width={22} height={22} aria-hidden="true" />
-                  {String(counter).padStart(2, '0')}
-                </p>
-                <div className="ed-section-body">
-                  <h2 className="ed-h2">{inline(s.heading, `h2-${i}`)}</h2>
-                  <div className="ed-body">
-                    <Blocks blocks={s.blocks} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        );
-      })}
-
-      {actions && actions.items.length ? (
-        <section className="ed-close">
-          <div className="ed-wrap">
-            <div className="ed-actions">
-              {actions.items.map((a, i) =>
-                a.href ? (
-                  a.external ? (
-                    <a
-                      key={i}
-                      className={i === 0 ? 'ed-button ed-button--solid' : 'ed-text-link'}
-                      href={resolveHref(a.href)}
-                      rel="noreferrer"
-                    >
-                      {a.label}
-                    </a>
-                  ) : (
-                    <a key={i} className={i === 0 ? 'ed-button ed-button--solid' : 'ed-text-link'} href={resolveHref(a.href)}>
-                      {a.label}
-                    </a>
-                  )
-                ) : null,
-              )}
-            </div>
-          </div>
-        </section>
-      ) : null}
-    </EdPage>
-  );
+  const lede = intro[0]?.kind === 'p' ? intro[0].text : '';
+  const remainingIntro = lede ? intro.slice(1) : intro;
+  return <div className={`axis-info axis-trust${contact ? ' axis-contact' : ''}`}>
+    <Seo title={meta.title ?? 'Axis'} description={meta.description ?? ''}/>
+    <InfoHero label={`${eyebrow ?? meta.title} / ${contact ? 'get in touch' : 'trust and terms'}`} heading={meta.h1 ?? meta.title ?? ''} lede={lede} aside={
+      contact ? <div className="trust-contact-card">
+        <p className="info-kicker">Direct email</p>
+        {CONTACT_LISTED ? <><a className="trust-address" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a><p>Opens your email client. Nothing is sent automatically.</p></> : <p>Contact delivery is not currently confirmed.</p>}
+        <Link className="ed-button" to="/faq">Read the FAQ</Link>
+      </div> : <div className="trust-summary"><p className="info-kicker">Read alongside</p><nav aria-label="Related policies">{['privacy','security','terms'].filter(route => `/${route}` !== meta.route).map(route => <Link key={route} to={`/${route}`}>{route[0].toUpperCase()+route.slice(1)}</Link>)}<Link to="/contact">Contact</Link></nav></div>
+    }/>
+    <div className="ed-wrap trust-reading">
+      <nav className="trust-index info-jumps" aria-label="On this page"><p className="info-kicker">On this page</p>{sections.map((section,i) => <a key={section.heading} href={`#${slug(section.heading)}`}><span><span className="trust-number" aria-hidden="true">{String(i+1).padStart(2,'0')}</span>{section.heading}</span><span aria-hidden="true">↓</span></a>)}</nav>
+      <div className="trust-body">
+        {remainingIntro.length > 0 && <div className="trust-date"><Blocks blocks={remainingIntro}/></div>}
+        {sections.map((section,i) => {const id=slug(section.heading);return <section className="trust-section" key={id} id={id} tabIndex={-1} aria-labelledby={`${id}-heading`}><p className="info-kicker" aria-hidden="true">{String(i+1).padStart(2,'0')}</p><h2 id={`${id}-heading`}>{section.heading}</h2><div className="trust-prose"><Blocks blocks={section.blocks}/></div></section>})}
+      </div>
+    </div>
+    {actions?.kind === 'actions' && <InfoClose heading={contact ? 'Continue with Axis' : 'Questions about this policy?'}>{actions.items.filter(a => a.href && (!a.href.startsWith('mailto:') || CONTACT_LISTED)).map(a => {
+      const href=resolveHref(a.href!);
+      return href.startsWith('/') ? <Link className="ed-button" key={href} to={href}>{a.label}</Link> : <a className="ed-button" key={href} href={href}>{a.label}</a>;
+    })}</InfoClose>}
+  </div>;
 }

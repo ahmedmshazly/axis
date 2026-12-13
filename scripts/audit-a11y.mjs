@@ -43,27 +43,39 @@ async function runAxe(view) {
 }
 
 const results = [];
+// Converged Axis defaults to light theme; explicitly test dark first, then light.
 await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
+await page.evaluate(() => localStorage.setItem('axis.theme', 'dark'));
+await page.reload({ waitUntil: 'networkidle' });
 await page.getByRole('heading', { name: 'Your board' }).waitFor({ timeout: 10000 });
 results.push(await runAxe('board-dark'));
 await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
 await page.locator('.matrix-grid').waitFor();
 results.push(await runAxe('matrix-dark'));
 await page.locator('.view-switch').getByRole('button', { name: 'Board view', exact: true }).click();
+await page.locator('.nav-item').filter({ hasText: 'Inbox' }).click();
+await page.getByRole('heading', { name: 'What needs a decision?' }).waitFor();
+results.push(await runAxe('inbox-dark'));
 await page.locator('.nav-item').filter({ hasText: 'Projects' }).click();
 await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
 results.push(await runAxe('projects-dark'));
-await page.locator('.project-card').filter({ hasText: 'Garden Renovation' }).click();
+await page.getByRole('link', { name: /Garden Renovation/ }).first().click();
 await page.getByRole('heading', { name: 'Garden Renovation', exact: true }).waitFor();
 results.push(await runAxe('project-dark'));
 // Task drawer
-await page.locator('.task-row .row-title').first().click();
+await page.locator('.task-row .row-title, .detail-task .row-title').first().click();
 await page.locator('.drawer').waitFor();
 results.push(await runAxe('drawer-dark'));
-await page.keyboard.press('Escape');
+// Full task page
+await page.getByRole('button', { name: 'Open full page', exact: true }).click();
+await page.locator('.task-page-final').waitFor();
+results.push(await runAxe('task-page-dark'));
 await page.locator('.nav-item').filter({ hasText: 'Focus' }).click();
 await page.getByRole('heading', { name: 'Focus', exact: true }).waitFor();
 results.push(await runAxe('focus-dark'));
+await page.locator('.nav-item').filter({ hasText: 'Archive' }).click();
+await page.getByRole('heading', { name: 'Archive', exact: true }).waitFor();
+results.push(await runAxe('archive-dark'));
 await page.locator('.nav-item').filter({ hasText: 'Settings' }).click();
 await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
 results.push(await runAxe('settings-dark'));
@@ -77,7 +89,7 @@ await page.goto('http://127.0.0.1:4173/admin');
 await page.getByRole('heading', { name: 'Admin', exact: true }).waitFor();
 results.push(await runAxe('admin-dark'));
 // Capture modal
-await page.getByRole('button', { name: 'New task', exact: true }).click();
+await page.locator('.topbar').getByRole('button', { name: 'Add task', exact: true }).click();
 await page.locator('.modal').waitFor();
 results.push(await runAxe('capture-modal-dark'));
 await page.keyboard.press('Escape');
@@ -157,8 +169,8 @@ for (const theme of ['light', 'dark']) {
   results.push(await runAxe(`goals-detail-${theme}`));
   await page.goto('http://127.0.0.1:4173/goals');
   await page.getByRole('heading', { name: 'Goals', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'New goal', exact: true }).click();
-  await page.getByRole('dialog', { name: 'New goal' }).waitFor();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Add goal' }).waitFor();
   results.push(await runAxe(`goals-modal-${theme}`));
   await page.keyboard.press('Escape');
   await page.goto('http://127.0.0.1:4173/board?goal=g1');

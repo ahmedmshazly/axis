@@ -16,7 +16,7 @@ import { renderToString } from 'react-dom/server';
 const src = readFileSync(new URL('../src/components/AppError.tsx', import.meta.url), 'utf8');
 
 async function loadComponent() {
-  const out = transformSync(src, { loader: 'tsx', format: 'esm', jsx: 'automatic', target: 'node18' });
+  const out = transformSync(src.replace('../copy.mjs', new URL('../src/copy.mjs', import.meta.url).href), { loader: 'tsx', format: 'esm', jsx: 'automatic', target: 'node18' });
   // Inside node_modules so the transformed file can resolve react the same
   // way the app does, and so nothing temporary ever lands in the repo.
   const dir = new URL('../node_modules/.cache/axis-app-error/', import.meta.url);
@@ -37,9 +37,9 @@ async function renderFallback(loadError) {
 
 test('the recovery screen says the work is safe and offers a way back', async () => {
   const html = await renderFallback();
-  assert.match(html, /Something went wrong on this screen/);
-  assert.match(html, /still on this device/);
-  assert.match(html, /nothing you saved was lost/i);
+  assert.match(html, /This screen could not be drawn./);
+  assert.match(html, /does not itself delete saved work/);
+  assert.match(html, /unsaved changes may need recovery/i);
   assert.match(html, /Try again/);
   assert.match(html, /Reload/);
   assert.match(html, /role="alert"/);

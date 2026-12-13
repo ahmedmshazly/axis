@@ -1,4 +1,4 @@
-// The Control Tower: four sections, all derived, none stored. The page must
+// The Agent activity: four sections, all derived, none stored. The page must
 // never write, so everything here is a pure function of (tasks, settings,
 // now) — which also makes it testable.
 import {test} from 'node:test';
@@ -9,7 +9,8 @@ import {task, project} from '../src/domain.mjs';
 const P = project({id: 'p', name: 'EGSTATS', actor: 'agent', oversight: 'alone', cadence: 'exceptions'});
 const projects = new Map([[P.id, P]]);
 const now = new Date('2026-12-12T12:00:00.000Z');
-const t = (over = {}) => task({id: 't', title: 'Task', projectId: 'p', ...over});
+let sequence=0;
+const t = (over = {}) => task({id: `t${++sequence}`, title: 'Task', projectId: 'p', ...over});
 
 test('running: agent-owned, unfinished, and the agent has the move', () => {
   const tower = towerOf([t({status: 'progress'}), t({status: 'waiting'}), t({status: 'done', verification: 'claimed', completedAt: '2026-12-01T00:00:00.000Z'})], projects, {}, now);

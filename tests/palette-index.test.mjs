@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {foldPalette,indexPalette,searchPalette,recentKey,resolveRecents,rememberRecent,selectionKey,moveSelection} from '../src/features/search/palette-index.mjs';
+const rows=indexPalette([{key:'action:a',label:'Go to Board',group:'Actions',alias:'kanban'},{key:'task:1',label:'Café review',group:'Tasks',haystack:'project timeline'},{key:'task:2',label:'Review',group:'Tasks'},{key:'project:1',label:'Research',group:'Projects',alias:'Lab'},{key:'goal:1',label:'Publish Research',group:'Goals'},{key:'task:3',label:'مُراجَعة',group:'Tasks'}]);
+const keys=r=>r.groups.flatMap(g=>g.items.map(x=>x.key));
+test('fold diacritics and whitespace including Arabic marks',()=>{assert.equal(foldPalette(' CAFÉ   Review '),'cafe review');assert.equal(foldPalette('مُراجَعة'),'مراجعة')});
+test('exact before substring within group',()=>assert.deepEqual(keys(searchPalette(rows,'review')),['task:2','task:1']));
+test('exact project group precedes partial goal group',()=>assert.deepEqual(keys(searchPalette(rows,'research')),['project:1','goal:1']));
+test('alias and metadata are searchable',()=>{assert.deepEqual(keys(searchPalette(rows,'lab')),['project:1']);assert.deepEqual(keys(searchPalette(rows,'timeline')),['task:1'])});
+test('all words must match',()=>{assert.deepEqual(keys(searchPalette(rows,'timeline cafe')),['task:1']);assert.equal(searchPalette(rows,'timeline missing').total,0)});
+test('empty query preserves action order only',()=>assert.deepEqual(keys(searchPalette(rows,'')),['action:a']));
+test('query change never uses previous results',()=>{assert.equal(searchPalette(rows,'review').total,2);assert.equal(searchPalette(rows,'zz').total,0);assert.deepEqual(keys(searchPalette(rows,'kanban')),['action:a'])});
+test('counts include undisplayed results and expansion preserves all',()=>{const many=indexPalette(Array.from({length:500},(_,i)=>({key:`task:${i}`,label:`Review ${i}`,group:'Tasks'})));assert.equal(searchPalette(many,'review').total,500);assert.equal(searchPalette(many,'review').shown,12);assert.equal(searchPalette(many,'review',true).shown,500)});
+test('ties deterministic across input order',()=>{const tied=[{key:'task:b',label:'Same',group:'Tasks'},{key:'task:a',label:'Same',group:'Tasks'}];assert.deepEqual(keys(searchPalette(indexPalette(tied),'same')),keys(searchPalette(indexPalette([...tied].reverse()),'same')))});
+test('scoped recents cannot use shared legacy key',()=>{assert.notEqual(recentKey('local'),recentKey('cloud:a'));assert.notEqual(recentKey('cloud:a'),recentKey('cloud:b'));assert.equal(recentKey(null),null)});
+test('recent resolution removes stale duplicates and untrusted labels',()=>assert.deepEqual(resolveRecents(JSON.stringify(['task:missing','task:1','task:1',{kind:'task',label:'private'},'action:a','goal:1']),rows),['task:1','goal:1']));
+test('recent ordering updates and keeps only identifiers',()=>assert.deepEqual(rememberRecent('goal:1',['task:1','goal:1','project:1'],rows),['goal:1','task:1','project:1']));
+test('keyboard selection valid even when old results disappear',()=>{const items=[{key:'a'},{key:'b'},{key:'c'}];assert.equal(selectionKey(items,'gone'),'a');assert.equal(moveSelection(items,'a',-1),'a');assert.equal(moveSelection(items,'a',1),'b');assert.equal(moveSelection(items,'c',1),'c');assert.equal(selectionKey([],null),null)});

@@ -83,7 +83,7 @@ async function storedWorkspace(page) {
 test('empty state: eyebrow, heading, empty copy, nav link (AC-5.3-3)', async ({ page }) => {
   await seed(page, workspace());
   await openGoals(page);
-  await expect(page.locator('.goals-page .eyebrow')).toHaveText('09 / OUTCOMES');
+  await expect(page.getByRole('region', { name: 'Matching goals direct totals' })).toBeVisible();
   await expect(page.getByText('What are you working towards?')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'No goals yet' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Goals', exact: true })).toBeVisible();
@@ -144,22 +144,22 @@ test('overview counts: direct + combined + work + next, no percentages (AC-5.3-1
   }));
   await openGoals(page);
   const card = page.locator('.goal-card').first();
-  await expect(card).toContainText('Direct: 2 of 4 milestones achieved');
-  await expect(card).toContainText('Including subgoals: 3 of 6 milestones achieved');
-  await expect(card).toContainText('Direct: 1 of 3 tasks done');
-  await expect(card).toContainText('Including subgoals: 2 of 4 tasks done');
-  await expect(card).toContainText('Next: Draft the pricing page');
-  await expect(card).toContainText('1 subgoal · 3 tasks');
+  await expect(card.locator('.goal-milestone-line')).toHaveText('2 of 4 milestones achieved');
+  await expect(card.locator('.goal-rollup')).toContainText('3 of 6 milestones achieved');
+  await expect(card.locator('.goal-work-line')).toHaveText('1 of 3 tasks done');
+  await expect(card.locator('.goal-rollup')).toContainText('2 of 4 tasks done');
+  await expect(card.locator('.goal-checkpoint')).toContainText('Draft the pricing page');
+  await expect(card.locator('.goal-children')).toContainText('Matching subgoals · 1 of 1');
   await expect(page.locator('.goals-page')).not.toContainText('%');
-  // Cards are top-level goals only: the subgoal has no card of its own.
-  await expect(page.getByText('Write the launch post', { exact: true })).toHaveCount(0);
+  // Top-level card retains a direct link to its matching child.
+  await expect(card.locator('[data-child-goal-id=g2]')).toBeVisible();
 });
 
 test('create title-only with Enter lands on the detail page (AC-5.3-4, AC-5.3-5)', async ({ page }) => {
   await seed(page, workspace());
   await openGoals(page);
-  await page.getByRole('button', { name: 'New goal', exact: true }).first().click();
-  await expect(page.getByRole('dialog', { name: 'New goal' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Add goal' })).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill('Learn to sail');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/goals\/[^/]+$/);
@@ -178,12 +178,12 @@ test('create title-only with Enter lands on the detail page (AC-5.3-4, AC-5.3-5)
 test('create with Show more saves reason, criterion and target date (AC-5.3-4)', async ({ page }) => {
   await seed(page, workspace());
   await openGoals(page);
-  await page.getByRole('button', { name: 'New goal', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).first().click();
   await page.getByRole('button', { name: 'Show more options' }).click();
   await page.getByLabel('Title', { exact: true }).fill('Run a marathon');
   await page.getByLabel('Why does this matter?').fill('Prove I can finish one.');
   await page.getByLabel('How will you know it is done?').fill('Cross the finish line in under four hours.');
-  await page.getByRole('textbox', { name: 'Target date' }).fill('2027-06-30');
+  await page.getByRole('textbox', { name: 'Expected date' }).fill('2027-06-30');
   await page.getByRole('button', { name: 'Create goal' }).click();
   await expect(page).toHaveURL(/\/goals\/[^/]+$/);
   await page.getByRole('button', { name: 'All goals' }).click();
@@ -195,10 +195,10 @@ test('create with Show more saves reason, criterion and target date (AC-5.3-4)',
 test('create with an empty title shows the error and creates nothing (AC-5.3-4)', async ({ page }) => {
   await seed(page, workspace());
   await openGoals(page);
-  await page.getByRole('button', { name: 'New goal', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).first().click();
   await page.getByRole('button', { name: 'Create goal' }).click();
   await expect(page.getByText('Enter a name. A goal needs one.')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'New goal' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add goal' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('heading', { name: 'No goals yet' })).toBeVisible();
   expect((await storedWorkspace(page)).goals).toEqual([]);
@@ -207,7 +207,7 @@ test('create with an empty title shows the error and creates nothing (AC-5.3-4)'
 test('cancel leaves no record (AC-5.3-4)', async ({ page }) => {
   await seed(page, workspace());
   await openGoals(page);
-  await page.getByRole('button', { name: 'New goal', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).first().click();
   await page.getByLabel('Title', { exact: true }).fill('A goal I abandoned');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('heading', { name: 'No goals yet' })).toBeVisible();
@@ -222,7 +222,7 @@ test('parent options offer top-level goals only, never a subgoal (AC-5.3-6)', as
     ],
   }));
   await openGoals(page);
-  await page.getByRole('button', { name: 'New goal', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).first().click();
   await page.getByRole('button', { name: 'Show more options' }).click();
   // The Parent goal select is Radix, not a native <select>: its options
   // exist only while the dropdown is open (account.spec.js pattern).
@@ -264,7 +264,7 @@ test('menu pause/resume, archive/restore via the shelf (AC-5.3-7, AC-5.3-8)', as
   await menuFor(page, 'Ship the portfolio site').click();
   await page.getByRole('menuitem', { name: 'Archive' }).click();
   await expect(page.getByText('Goal archived')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'No active goals' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No unarchived goals' })).toBeVisible();
   await expect(page.locator('.goals-archived summary')).toContainText('Archived (1)');
   await page.locator('.goals-archived summary').click();
   await expect(page.locator('.goals-archived .goal-card')).toContainText('Ship the portfolio site');
@@ -277,8 +277,8 @@ test('menu pause/resume, archive/restore via the shelf (AC-5.3-7, AC-5.3-8)', as
 test('all-archived seed shows the all-archived empty state (AC-5.3-3)', async ({ page }) => {
   await seed(page, workspace({ goals: [goal({ archivedAt: STAMP })] }));
   await openGoals(page);
-  await expect(page.getByRole('heading', { name: 'No active goals' })).toBeVisible();
-  await expect(page.getByText('Your archived goals are below.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No unarchived goals' })).toBeVisible();
+  await expect(page.getByText('Your archived goals remain on the shelf below.')).toBeVisible();
   await expect(page.locator('.goals-archived summary')).toContainText('Archived (1)');
 });
 
@@ -335,7 +335,7 @@ test('goals consume no cap: create at 5/5 projects (AC-5.3-10)', async ({ page }
   const projects = Array.from({ length: 5 }, (_, i) => project({ id: `p${i + 1}`, name: `Project ${i + 1}` }));
   await seed(page, workspace({ projects }));
   await openGoals(page);
-  await page.getByRole('button', { name: 'New goal', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).first().click();
   await page.getByLabel('Title', { exact: true }).fill('A goal at the project cap');
   await page.getByRole('button', { name: 'Create goal' }).click();
   await expect(page).toHaveURL(/\/goals\/[^/]+$/);
@@ -346,7 +346,7 @@ test('goals consume no cap: create at 200/200 tasks (AC-5.3-10)', async ({ page 
   const tasks = Array.from({ length: 200 }, (_, i) => task({ id: `t${i + 1}`, title: `Task ${i + 1}`, order: (i + 1) * 1024 }));
   await seed(page, workspace({ tasks }));
   await openGoals(page);
-  await page.getByRole('button', { name: 'New goal', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).first().click();
   await page.getByLabel('Title', { exact: true }).fill('A goal at the task cap');
   await page.getByRole('button', { name: 'Create goal' }).click();
   await expect(page).toHaveURL(/\/goals\/[^/]+$/);
@@ -363,7 +363,7 @@ test('detail: unknown id is "Goal not found", never a redirect (AC-5.3-5)', asyn
   await expect(page.getByRole('heading', { name: 'Goals', exact: true })).toBeVisible();
 });
 
-test('keyboard: Tab to New goal, Enter opens, Esc closes and focus returns (AC-5.3-14)', async ({ page }) => {
+test('keyboard: Tab to Add goal, Enter opens, Esc closes and focus returns (AC-5.3-14)', async ({ page }) => {
   await seed(page, workspace());
   await openGoals(page);
   // Tab from the top of the page until the opener is focused, waiting
@@ -371,16 +371,16 @@ test('keyboard: Tab to New goal, Enter opens, Esc closes and focus returns (AC-5
   // under parallel-suite load is not instantaneous).
   for (let i = 0; i < 30; i++) {
     const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
-    if (focused === 'New goal') break;
+    if (focused === 'Add goal') break;
     await page.keyboard.press('Tab');
     await page.waitForFunction((prev) => document.activeElement?.textContent?.trim() !== prev, focused, { timeout: 1000 }).catch(() => {});
   }
-  expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toBe('New goal');
+  expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toBe('Add goal');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog', { name: 'New goal' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add goal' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'New goal' })).toHaveCount(0);
-  expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toBe('New goal');
+  await expect(page.getByRole('dialog', { name: 'Add goal' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toBe('Add goal');
   // And the full keyboard-only create: open, type, Enter submits.
   await page.keyboard.press('Enter');
   await page.getByLabel('Title', { exact: true }).fill('Keyboard-created goal');

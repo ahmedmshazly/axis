@@ -484,7 +484,7 @@ test('cloud admin: workspace deletion needs the acknowledgement and states the c
   await drawer.getByRole('button', { name: 'Delete workspace', exact: true }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Delete this workspace?' });
   await expect(dialog).toContainText('Delete the workspace for ada@example.test?');
-  await expect(dialog).toContainText('This permanently deletes 5 active tasks and 1 projects');
+  await expect(dialog).toContainText('Current recorded usage: 5 active tasks and 1 projects');
   const confirm = dialog.getByRole('button', { name: 'Delete workspace', exact: true });
   await expect(confirm).toBeDisabled();
   await dialog.getByRole('checkbox', { name: /I understand this can't be undone/ }).check();

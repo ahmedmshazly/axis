@@ -15,19 +15,25 @@
 // only closes when its save actually applied (`commit`/`patch*` return
 // false while a cloud save is in flight — G-04).
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { COLORS, STATUSES, emptyWorkspace, matchTask, quadrant, removeSection, safeUrl, uid } from '../domain.mjs';
-import type { Status } from '../schema.js';
+import { COLORS, emptyWorkspace, today, removeSection, safeUrl, uid } from '../domain.mjs';
 import { useAxis } from '../state/axis.js';
 import { Button, Dialog, Field, Select, TextArea, TextInput } from './ui/index.js';
-import { dateLabel, labelQ, pretty } from './format.js';
-import { validateTaskTitle } from '../features/tasks/validate-drawer.mjs';
+import { pretty } from './format.js';
+import { useFilters } from '../features/filters/use-filters.js';
+import { filterURL, patchFilters } from '../features/filters/filter-state.mjs';
+import { useLocation } from 'react-router-dom';
+import { shellCaptureContext } from '../shell-navigation.mjs';
+import { workspacePalette } from '../features/search/workspace-index.mjs';
+import { CaptureDialog } from '../features/capture/CaptureDialog.js';
 import { validateLinkUrl, validateShortName } from '../features/forms/validate-forms.mjs';
 
 const CommandPalette = lazy(() => import('./ui/CommandPalette.js').then((m) => ({ default: m.CommandPalette })));
 
 export function Modals() {
-  const { modal, modalPatch, closeModal, createTask, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, openCapture, toggleTheme, data, dismissFirstRun } =
+  const { modal, modalPatch, closeModal, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, openCapture, toggleTheme, data, dismissFirstRun } =
     useAxis();
+  const {scope,state:filterState}=useFilters();
+  const {pathname}=useLocation();
   // Slice 17 (F-13/G-04): inline form errors, keyed by field ('title' |
   // 'name' | 'url'). Local to this component — the modal stays mounted
   // across opens, so the errors reset whenever a different modal opens.
@@ -68,69 +74,7 @@ export function Modals() {
   let submitDisabled = false;
 
   switch (m.type) {
-    case 'capture': {
-      title = 'Capture a task';
-      submit = 'Create task';
-      const inboxChecked = m.inbox ?? true;
-      // Slice 17 (F-09/G-15, §3.7): an inbox task always starts in
-      // Backlog — the rule is explicit, not hidden. While Inbox is
-      // checked the Status field shows Backlog, disabled, with the helper
-      // text; unchecking makes it editable again. `createTask` enforces
-      // the same rule as a backstop.
-      const statusValue = inboxChecked ? 'backlog' : (m.status ?? 'todo');
-      body = (
-        <div>
-          <Field label="Task title" error={errors.title ?? null}>
-            <TextInput
-              value={m.title ?? ''}
-              onChange={(v) => {
-                set({ title: v });
-                clearError('title');
-              }}
-              placeholder="What needs doing?"
-              required
-            />
-          </Field>
-          <Field label="Project">
-            <Select
-              value={m.projectId || ''}
-              onChange={(v) => set({ projectId: v || null, sectionId: null })}
-              options={[
-                ['', 'Personal'],
-                ...data.projects.filter((p) => p.status !== 'archived').map((p) => [p.id, p.name] as readonly [string, string]),
-              ]}
-            />
-          </Field>
-          <Field label="Task status" hint={inboxChecked ? 'Inbox tasks start in Backlog' : null}>
-            <Select value={statusValue} onChange={(v) => set({ status: v as Status })} options={STATUSES} disabled={inboxChecked} />
-          </Field>
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={inboxChecked}
-              onChange={(e) => set({ inbox: e.target.checked, ...(e.target.checked ? { status: 'backlog' } : {}) })}
-            />
-            Capture into Inbox
-          </label>
-        </div>
-      );
-      action = () => {
-        // Slice 17 (F-13/G-04): an empty title shows an inline error and
-        // keeps the modal (and the typed text) open — the old silent
-        // return is gone. `createTask` still guards, as a backstop.
-        const err = validateTaskTitle(m.title ?? '');
-        if (err) {
-          setErrors({ title: err });
-          focusFirstInvalid();
-          return;
-        }
-        // Phase 5 (D-84): over the plan cap, `createTask` returns the
-        // message and the modal stays open with the title intact.
-        const result = createTask();
-        if (!result.ok && result.message) setCapError(result.message);
-      };
-      break;
-    }
+    case 'capture': return <CaptureDialog seed={m}/>;
     case 'project':
     case 'editProject':
       title = m.type === 'project' ? 'Create a project' : 'Edit project';
@@ -156,11 +100,7 @@ export function Modals() {
               <TextArea value={m.objective || ''} onChange={(v) => set({ objective: v })} rows={2} />
             </Field>
           ) : null}
-          {m.type === 'editProject' ? (
-            <Field label="Target date">
-              <TextInput value={m.target || ''} onChange={(v) => set({ target: v })} type="date" />
-            </Field>
-          ) : null}
+          {m.type === 'editProject' ? <p className="muted">Planning dates are edited in the project's Context tab.</p> : null}
           <Field label="Accent">
             <Select value={m.color ?? 'mint'} onChange={(v) => set({ color: v as typeof m.color })} options={COLORS.map((c) => [c, pretty(c)] as readonly [string, string])} />
           </Field>
@@ -197,7 +137,7 @@ export function Modals() {
               if (
                 patchProject(
                   m.id as string,
-                  { name, description: m.description || '', objective: m.objective || '', target: m.target || '', color: m.color || 'mint' },
+                  { name, description: m.description || '', objective: m.objective || '', color: m.color || 'mint' },
                   'Project updated',
                 )
               )
@@ -339,15 +279,18 @@ export function Modals() {
             actions={[
               {
                 id: 'new-task',
-                label: 'New task',
+                label: 'Add task',
+                icon: 'plus', aliases:'new task capture',
                 run: () => {
+                  const {projectId,inbox}=shellCaptureContext(pathname,data.projects);
                   closeModal();
-                  openCapture();
+                  openCapture('todo',projectId,null,inbox);
                 },
               },
               {
                 id: 'toggle-theme',
                 label: 'Toggle theme',
+                icon: 'sun', aliases:'light dark appearance',
                 run: () => {
                   closeModal();
                   toggleTheme();
@@ -356,6 +299,10 @@ export function Modals() {
               ...(
                 [
                   ['board', 'Go to Board', '/board'],
+                  ['matrix', 'Go to Matrix', '/board?view=matrix'],
+                  ['goals', 'Go to Goals', '/goals'],
+                  ...(data.settings?.actorModel==='on' ? [['decisions','Go to Decisions','/decisions'],['tower','Go to Agent activity','/tower']] : []),
+                  ['account','Go to Account','/account'],
                   ['inbox', 'Go to Inbox', '/inbox'],
                   ['focus', 'Go to Focus', '/focus'],
                   ['projects', 'Go to Projects', '/projects'],
@@ -365,52 +312,23 @@ export function Modals() {
               ).map(([id, label, path]) => ({
                 id,
                 label,
+                icon: ({board:'board',matrix:'grid',goals:'goal',decisions:'decisions',tower:'grid',inbox:'inbox',focus:'target',projects:'folder',archive:'archive',settings:'settings'} as Record<string,string>)[id]||'arrow',
                 run: () => {
                   closeModal();
-                  navigateTo(path);
+                  navigateTo(id==='board'||id==='matrix'?`/board?${filterURL('',patchFilters(filterState,{view:id==='matrix'?'matrix':'board'}))}`:path);
                 },
               })),
             ]}
-            tasks={data.tasks
-              .filter((t) => !t.archivedAt)
-              .map((t) => {
-                // Same searchable fields as `matchTask` in the domain
-                // (title, description, project fields, section, link
-                // titles/URLs, checklist titles).
-                const p = data.projects.find((x) => x.id === t.projectId);
-                const section = p?.sections.find((s) => s.id === t.sectionId);
-                const q = quadrant(t);
-                return {
-                  id: t.id,
-                  title: t.title,
-                  haystack: [
-                    t.description,
-                    p?.name,
-                    p?.description,
-                    p?.objective,
-                    p?.notes,
-                    section?.name,
-                    ...t.links.map((l) => l.title),
-                    ...t.links.map((l) => l.url),
-                    ...t.checklist.map((c) => c.title),
-                  ]
-                    .filter(Boolean)
-                    .join(' '),
-                  // §3.12 Axis variant: results show the task's project +
-                  // priority pill + due date.
-                  meta: p?.name,
-                  priority: q === 'none' ? undefined : { code: q, label: `${q.toUpperCase()} · ${labelQ(q) ?? ''}` },
-                  due: t.due ? dateLabel(t.due) : undefined,
-                };
-              })}
-            projects={data.projects.filter((p) => p.status !== 'archived').map((p) => ({ id: p.id, name: p.name }))}
+            {...workspacePalette(data,today())}
+            scope={scope}
+            onSelectGoal={(id) => {closeModal();navigateTo(`/goals/${encodeURIComponent(id)}`);}}
             onSelectTask={(id) => {
               closeModal();
               openDetail(id);
             }}
             onSelectProject={(id) => {
               closeModal();
-              navigateTo(`/projects/${id}`);
+              navigateTo(`/projects/${encodeURIComponent(id)}`);
             }}
             onCreateTask={(title) => {
               // §3.12 no-results state: Enter creates the task with the
@@ -431,13 +349,13 @@ export function Modals() {
       // enables. Initial focus is Cancel (Dialog `alert` + `initialFocus`).
       // Slice 17: "demo data" is renamed "sample data" with the fixture
       // (F-04/G-13) — the button, title and toast all use the new name.
-      title = 'Clear this workspace?';
-      submit = 'Clear workspace';
+      title = 'Clear this local workspace?';
+      submit = 'Clear local workspace';
       submitDisabled = !m.acknowledged;
       body = (
         <div>
           <p id="confirm-clear-desc" className="muted">
-            This deletes every task and project in this workspace, including anything you typed. Undo is in the message that appears next, for a
+            This clears all tasks, projects, goals and settings in this local workspace. Undo is in the message that appears next, for a
             few seconds. Export your data first if you want a copy that lasts.
           </p>
           <label className="check-row">
@@ -470,6 +388,9 @@ export function Modals() {
       action = confirmDelete;
       break;
   }
+
+  // Search is not a form; its combobox owns Enter and its modal owns focus.
+  if (m.type === 'search') return <Dialog key="search" title={title} onClose={closeModal}>{body}</Dialog>;
 
   const isConfirm = m.type === 'confirm-delete' || m.type === 'confirm-clear-demo';
   const confirmDescId = m.type === 'confirm-clear-demo' ? 'confirm-clear-desc' : 'confirm-delete-desc';

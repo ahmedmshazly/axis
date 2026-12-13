@@ -1,23 +1,36 @@
 ---
 route: /writing
 title: Writing
-description: Ahmed Elshazlly writes about data systems, defaults, and the places where software fails quietly. The full archive is on his own site.
-h1: Writing
+description: Selected writing by Ahmed Elshazlly on uncertainty, date rules and dependable data publication, with links to the original articles.
+h1: Notes on dependable systems.
 ---
+Three pieces from Ahmed’s journal that connect to Axis: making uncertainty visible, taking dates seriously and keeping recovery possible. Read each at its original source.
 
-Ahmed writes about data systems and the places where they fail quietly: defaults that outlive their readers, NULLs that mean unknown, caches that answer faster than the truth, migrations that refuse to run at the worst moment. Most pieces start from a real incident and end with the check that would have caught it.
+## The Third Answer
 
-The full archive lives on his own site, where it is published and kept up to date: **https://ahmdmshazly.me/writing**
+Essay · November 2026 · 12 min
 
-A few to start with:
+Why a rules engine preserves unknown outcomes instead of silently treating them as negative answers.
 
-- **The Third Answer** (Essay, November 2026). SQL answers "unknown" and then throws the answer away. Notes on a rules engine that is forbidden to do that. https://ahmdmshazly.me/writing/the-third-answer
-- **DuckDB Runs Your Query Twice** (Method, December 2026). What the query planner does behind a result you thought was one pass. https://ahmdmshazly.me/writing/duckdb-runs-your-query-twice
-- **A Month Is Not a Number** (Case law, November 2026). On the arithmetic of dates, and the assumptions that break when a month is treated as a unit. https://ahmdmshazly.me/writing/a-month-is-not-a-number
+[Read the essay](https://ahmdmshazly.me/writing/the-third-answer)
 
-Everything there is his own work, published on his own site. This page points at it rather than copying it.
+## A Month Is Not a Number
+
+Case law · November 2026 · 11 min
+
+Six examples of date arithmetic in eligibility rules, and why seemingly simple calendar calculations need explicit decisions.
+
+[Read the cases](https://ahmdmshazly.me/writing/a-month-is-not-a-number)
+
+## The Smallest Trustworthy Thing Is a Rename
+
+Design note · November 2026 · 7 min
+
+A publication design that keeps an older complete version available until a replacement has passed its checks.
+
+[Read the design note](https://ahmdmshazly.me/writing/the-smallest-trustworthy-thing-is-a-rename)
 
 ## Actions
 
-- Read the archive → https://ahmdmshazly.me/writing
-- Back to the product → `/`
+- Browse the full journal → https://ahmdmshazly.me/writing
+- Back to Axis → `/`

@@ -23,7 +23,7 @@ export const SAVE_FAILURE_KINDS = ['offline', 'session', 'suspended', 'limit', '
 const COPY = {
   offline: {
     title: 'Your change is still on this screen',
-    body: 'You are offline, so it has not reached the server. It saves by itself as soon as the connection is back.',
+    body: 'Axis could not reach the server. It will try again when the connection returns or you come back to this tab.',
     action: 'retry',
     actionLabel: 'Try now',
   },
@@ -31,7 +31,7 @@ const COPY = {
     title: 'Your change is still on this screen',
     body: 'Your sign-in ended, so it did not reach the server. A copy is kept on this device, and signing in again offers it back.',
     bodyNoCopy:
-      'Your sign-in ended, so it did not reach the server, and this browser had no room to keep a copy. Sign in again, then make the change once more.',
+      'Your sign-in ended, so it did not reach the server, and this browser had no room to keep a copy.',
     action: 'signin',
     actionLabel: 'Sign in again',
   },
@@ -47,7 +47,7 @@ const COPY = {
   },
   limit: {
     title: 'Saves are paused for now',
-    body: 'Your change is still on this screen. Saving resumes when the daily limit resets.',
+    body: 'Your change is still on this screen. Axis will try again when the save limit resets.',
     action: 'retry',
     actionLabel: 'Try now',
   },
@@ -55,7 +55,7 @@ const COPY = {
     title: 'Your change is still on this screen',
     body: 'Another tab or device saved first, so it did not reach the server. A copy is kept on this device: reload to see the latest, then put it back.',
     bodyNoCopy:
-      'Another tab or device saved first, so it did not reach the server, and this browser had no room to keep a copy. Note what you changed, then reload and do it again.',
+      'Another tab or device saved first, so it did not reach the server, and this browser had no room to keep a copy.',
     action: 'reload',
     actionLabel: 'Reload',
   },
@@ -64,7 +64,7 @@ const COPY = {
   // — the fix is to reload so the app updates, then try again.
   outdated: {
     title: 'This version of Axis is out of date',
-    body: 'Your change is still on this screen. Reload to update, then try again. Nothing was lost.',
+    body: 'Your change is still on this screen. Reload to update, then check whether your change needs to be restored.',
     action: 'reload',
     actionLabel: 'Reload',
   },
@@ -137,7 +137,10 @@ export function describeSaveFailure(error) {
   // stop claiming something that did not happen.
   const noCopy = error !== null && typeof error === 'object' && error.draftSaved === false;
   const { bodyNoCopy, ...rest } = copy;
-  return { kind, ...rest, body: noCopy && bodyNoCopy ? bodyNoCopy : copy.body };
+  if (noCopy && ['session', 'suspended', 'conflict', 'outdated'].includes(kind)) {
+    return { kind, ...rest, action: 'export', actionLabel: 'Export', body: (bodyNoCopy ?? 'Your change is still on this screen, but the browser could not keep a copy.') + ' Export before leaving this screen.' };
+  }
+  return { kind, ...rest, body: noCopy ? (bodyNoCopy ?? copy.body + ' The browser could not keep a recovery copy. Keep this tab open and export your workspace before leaving.') : copy.body };
 }
 
 
@@ -147,9 +150,14 @@ export function describeSaveFailure(error) {
 // lands; the app offers the copy back on the next load.
 export const PENDING_DRAFT_KEY = 'axis.pending-draft.v1';
 
-export function rememberDraft(workspace, at = Date.now()) {
+// Legacy unscoped records are retained, never automatically attributed to a signed-in user.
+export function draftKey(scope) {
+  return scope ? `${PENDING_DRAFT_KEY}:${encodeURIComponent(scope)}` : PENDING_DRAFT_KEY;
+}
+
+export function rememberDraft(workspace, at = Date.now(), scope) {
   try {
-    localStorage.setItem(PENDING_DRAFT_KEY, JSON.stringify({ at, workspace }));
+    localStorage.setItem(draftKey(scope), JSON.stringify({ at, workspace }));
     return true;
   } catch {
     // A full browser is one of the failures this copy is for. The banner
@@ -158,24 +166,28 @@ export function rememberDraft(workspace, at = Date.now()) {
   }
 }
 
-export function readDraft() {
+export function readDraft(scope) {
   try {
-    const raw = localStorage.getItem(PENDING_DRAFT_KEY);
+    const raw = localStorage.getItem(draftKey(scope));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !parsed.workspace) return null;
+    if (!parsed || typeof parsed !== 'object' || !parsed.workspace || !Array.isArray(parsed.workspace.tasks) || !Array.isArray(parsed.workspace.projects)) return null;
     return { at: typeof parsed.at === 'number' ? parsed.at : 0, workspace: parsed.workspace };
   } catch {
     return null;
   }
 }
 
-export function clearDraft() {
+export function clearDraft(scope, expected) {
   try {
-    localStorage.removeItem(PENDING_DRAFT_KEY);
+    if (expected !== undefined) {
+      const current = readDraft(scope);
+      if (!current || !sameWorkspace(current.workspace, expected)) return false;
+    }
+    localStorage.removeItem(draftKey(scope));
+    return true;
   } catch {
-    // Nothing to do: a browser that cannot remove the key cannot read it
-    // back either.
+    return false;
   }
 }
 
@@ -212,7 +224,7 @@ export function sameWorkspace(a, b) {
 export const DRAFT_FAILURE = {
   kind: 'draft',
   title: 'A change did not reach the server',
-  body: 'Work you did here earlier never saved. It is still on this device. Put it back to keep it, or dismiss this to throw it away.',
+  body: 'A saved recovery copy is still on this device. Put it back to keep it, or discard the copy. Restoring replaces the current workspace snapshot; export the current workspace first if needed.',
   action: 'restore',
   actionLabel: 'Put it back',
 };

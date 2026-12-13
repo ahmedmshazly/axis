@@ -1,27 +1,25 @@
 ---
 route: /features/search
 title: Search
-description: Ctrl or Cmd K opens one field that reaches every task, checklist item, link, project and section in your workspace.
-h1: Search
+description: Open the command palette with Ctrl or Cmd K, or use the app control.
+h1: Find work across your workspace.
 ---
 
-One field, from anywhere in the app. Ctrl or Cmd K, type, and the thing you half-remember is in front of you.
+Open the command palette with Ctrl or Cmd K, or use the app control.
 
-## How it works
+## Look across the workspace
 
-Search looks through task titles and descriptions, project names and descriptions, section names, checklist items, and the titles and addresses of links attached to tasks. It ignores accents, so resume finds résumé.
+The global locator ignores current board filters. It finds non-archived tasks, projects and goals, including task descriptions, checklist titles, attached link titles and addresses, section names and project context. Accent folding and multiple search terms help find work.
 
-The command palette also lists what you touched recently, and it is where the app's actions live, so you do not have to remember which screen a control is on.
+## Use the command palette
 
-## Why it matters
-
-A board works because it hides things: you see five columns, not five hundred tasks. Hiding only works if finding is instant. Search is the price of a clean screen, and it is the reason archiving is safe: nothing is really gone.
+Ctrl or Cmd K opens the locator when available; you can also use its visible control. Results include safe navigation and capture actions. Recent selections are scoped to the workspace. Archive is the separate route for archived work.
 
 ## What it does not do
 
-It searches your workspace and nothing else. No notes, no documents, no email, no web. There are no saved searches and no saved views; each search starts fresh. Results are tasks and projects, not a ranked list of everything you have ever written.
+No document, email or web search. Ask filters the current working set instead of being a global locator. The public demo offers simplified task-title search, not the command palette.
 
 ## Actions
 
-- Try search in the demo → `/demo`
-- Read how export works → `/features/export`
+- Find a fictional task in the demo → `/demo`
+- Explore export → `/features/export`

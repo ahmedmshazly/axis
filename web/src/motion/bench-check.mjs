@@ -206,7 +206,7 @@ await reel.waitForTimeout(900);
 // The page change.
 await reel.locator('.motion-frame-inner').first().scrollIntoViewIfNeeded();
 await reel.waitForTimeout(200);
-await reel.getByRole('button', { name: 'Replay the page change' }).click();
+await reel.getByRole('button', { name: 'Switch page specimen' }).click();
 await reel.waitForTimeout(900);
 // The states.
 await reel.locator('.motion-overlay-frame').scrollIntoViewIfNeeded();

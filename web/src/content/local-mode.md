@@ -1,37 +1,30 @@
 ---
 route: /features/local-mode
 title: Local mode
-description: Use Axis with no account at all. The workspace stays in your browser, and nothing is sent anywhere.
-h1: Local mode
+description: Keep workspace data in this browser, or choose a private cloud account.
+h1: Start without an account.
 ---
 
-There are two ways into Axis. Local mode needs no account: the workspace lives in the browser on the device you are using, and nothing leaves it.
+Keep workspace data in this browser, or choose a private cloud account.
 
-## How it works
+## Use the browser you are in
 
-Open the app and start. The workspace is stored in that browser, on that machine. Capture, sort, focus, export, all of it works. The free plan's limits apply here too, because they are the product's limits, not a billing trick.
+Local mode stores workspace data in the current browser on the current device. Free limits apply. Work already loaded may be available without connectivity, but fresh offline launches are not guaranteed. Browser clearing, private browsing or storage failures can remove or prevent access to data.
 
-Once the app has loaded, it opens without a connection and keeps working, because the data is already on the device.
+## Choose cloud when you need an account
 
-The catch is the same as the benefit: that browser is the only copy. Clearing its stored data removes the workspace. Export is how you keep a copy, and it is one click.
+Google or email sign-in provides a private workspace. Email verification and password recovery are available. Data access and sync depend on account and service availability. Signing in does not make a browser-only workspace a guaranteed cloud backup.
 
-## Cloud mode
+## Keep a recovery copy
 
-Sign in with Google, or with an email address and a password, and the same workspace syncs to your own private space. It is then the same on every machine you sign in on.
-
-Email sign-in verifies the address before the account works, and a password reset is available if you forget yours. Account recovery is by email only: if you lose access to that address, there is no other way back in.
-
-Each account holds one workspace. Signing in as someone else shows their workspace, never yours.
-
-## The limits worth knowing
-
-Cloud writes are capped at 200 a day per account. Past that the app tells you, with the time the count resets, and keeps your change rather than dropping it. There is no background sync of edits made offline, so a save made with no connection waits until there is one.
+Export JSON before moving devices or clearing browser storage. Cloud save failures can retain an account-scoped pending draft; restoring it requires confirmation and does not merge concurrent changes automatically.
 
 ## What it does not do
 
-No shared accounts, no handing a workspace to someone else, no single sign-on, no passkeys. No native app in an app store: this is a web app in a tab, on a phone as well as a desktop.
+No shared accounts or native mobile app. The fictional demo resets and is not persistent local mode. This page describes workspace storage, not a blanket claim that the website makes no network requests.
 
 ## Actions
 
-- Start free → app sign-up (`APP_URL`)
-- Try the demo, no account needed → `/demo`
+- Start free → `APP_URL`
+- Try the temporary demo → `/demo`
+- Read about security → `/security`

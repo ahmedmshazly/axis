@@ -1,33 +1,33 @@
 ---
 route: /solutions
 title: Who Axis is for
-description: Axis is a task board for one person. Here is what it looks like in three working lives, and who should not use it.
+description: Three practical examples of a personal Axis workspace for independent work, freelancing and study, with clear limits on collaboration and automation.
 h1: One person, three kinds of week.
 ---
 
-Axis is a board for one person. Not a small team, not a department, not a family. That constraint is what makes the rest of it possible: no permissions, no roles, no notifications to anyone else, no one to consult before you move a card.
-
-The same board fits very different work. Three examples follow, and they differ in what they put in projects, not in what the app does.
-
-## Solo work
-
-Engineers, designers, writers, researchers, anyone whose work is theirs to organise. [How it fits solo work](/solutions/solo)
+Different work, the same working loop. Capture what arrives, separate what matters from what is urgent, and keep a record of what is moving or waiting. Axis is designed for the person responsible for organising their own work.
 
 ## Freelancers
 
-One project per client, a Waiting column for the replies you are blocked on, and a record of everything at the end. [How it fits freelancing](/solutions/freelancers)
+Keep client briefs, revision tasks and replies you are waiting for in view. Use a project for each active engagement, and retain a copy of your workspace when the engagement ends.
+
+## Solo work
+
+Collect interruptions without abandoning the current task. Bring the important work into Focus when you are ready to choose, instead of maintaining a second priority list.
 
 ## Study
 
-A course per project, a term's worth of deadlines, and the difference between what is due and what is worth learning. [How it fits study](/solutions/students)
+Keep course work together while distinguishing the day you intend to practise from the deadline for an assessment. Repeat practice when you complete it.
 
-## Who it is not for
+## A good fit
 
-Teams. There is no sharing, no assignment, no roles and no team billing, so a shared board is not a thing you can build here. Anyone who needs a client to log in and see progress. Anyone who needs their calendar planned for them, or who wants work scheduled automatically. Anyone who needs an app in a store rather than a tab.
+You organise your own work, even when other people are involved. You want to choose the next action yourself, record dependencies and keep a readable history. The same personal workspace can hold work across several projects.
 
-If you are one of those, Axis is the wrong tool, and it is cheaper to learn that from this page than from a week of trying to make it fit.
+## Choose something else if
+
+You need shared editing, client portals, team permissions, group assignments, automatic calendar scheduling or invoicing. Axis records next-move context and requests; it does not contact or execute work for other people. It is a web application, not a native app-store product.
 
 ## Actions
 
-- Start free → app sign-up (`APP_URL`)
-- See the plans → `/pricing`
+- Try the demo → `/demo`
+- Compare plans → `/pricing`

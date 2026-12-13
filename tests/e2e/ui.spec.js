@@ -103,7 +103,7 @@ test('Calendar: month navigation, arrow-key walk, Enter selects, invalid date re
   // Invalid date: rejected, input keeps the text, picked value unchanged.
   await input.fill('2026-02-30');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('alert')).toContainText('Invalid date');
+  await expect(page.locator('.ui-datepicker').filter({has:input}).getByRole('alert')).toContainText('Invalid date');
   await expect(input).toHaveValue('2026-02-30');
   await expect(page.getByTestId('harness-date-picked')).toContainText('Picked: 2026-12-20');
   // A valid typed date is accepted.
@@ -193,10 +193,6 @@ test('Drag and drop: pointer drag moves the row', async ({ page }) => {
   // and the scroll-into-view + drag gesture races. Dragging from the first
   // row's label into the last row's label is the same user gesture,
   // deterministic: drop on the last row moves the first row to position 3.
-  // Deterministic under load: scroll both rows into view first, then drag with
-  // explicit steps so the gesture is not a single instantaneous jump that a
-  // busy page can miss. It failed twice in three-worker runs and passed alone;
-  // the fix is to remove the race, not to retry.
   await first.scrollIntoViewIfNeeded();
   await last.scrollIntoViewIfNeeded();
   const source = await first.boundingBox();
@@ -228,9 +224,118 @@ test('Sortable table: click to sort ascending, descending, and back', async ({ p
 
 test('G-18: Task status and Project status are distinct, no bare Status', async ({ page }) => {
   await page.goto('/projects/garden');
+  await page.getByRole('tab',{name:'Context',exact:true}).click();
+  await expect(page.getByRole('combobox', {name:'Project status',exact:true})).toHaveCount(1);
+  await page.getByRole('tab',{name:'Work',exact:true}).click();
   await page.locator('.row-title').filter({ hasText: 'Review the irrigation layout' }).click();
   await expect(page.locator('.drawer')).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Task status', exact: true })).toHaveCount(1);
-  await expect(page.getByRole('combobox', { name: 'Project status', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('combobox', { name: 'Project status', exact: true, includeHidden:true })).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Status', exact: true })).toHaveCount(0);
+});
+
+test('shared controls: errors, descriptions and independent radio groups', async ({ page }) => {
+  const title=page.getByRole('textbox',{name:'Example title'});
+  await expect(title).toHaveAttribute('aria-invalid','true');
+  await expect(title).toHaveAccessibleDescription('Enter a title.');
+  await title.fill('A valid title');
+  await expect(title).toHaveAttribute('aria-invalid','false');
+  const a=page.getByTestId('harness-radio-a'), b=page.getByTestId('harness-radio-b');
+  await expect(a.getByRole('radio',{name:'First'})).toBeChecked();
+  await expect(b.getByRole('radio',{name:'Second'})).toBeChecked();
+  await a.getByRole('radio',{name:'Second'}).check();
+  await expect(b.getByRole('radio',{name:'Second'})).toBeChecked();
+  const toggle=page.getByRole('switch',{name:'Example switch'});
+  await expect(toggle).toHaveAccessibleDescription('Changes the local harness only.');
+  await toggle.press('Space');
+  await expect(toggle).toHaveAttribute('aria-checked','true');
+});
+
+test('shared controls: supplemental tooltip on focus and Escape', async ({page})=>{
+  const button=page.getByRole('button',{name:'More information'});
+  await button.focus();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await expect(button).toHaveAccessibleDescription('Supplementary information for this example.');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+test('combobox description and closed active-descendant cleanup',async ({page})=>{
+  const combo=page.getByRole('combobox',{name:'Harness project',exact:true});
+  await expect(combo).toHaveAccessibleDescription('Choose a project from the list.');
+  await combo.focus();
+  await expect(combo).toHaveAttribute('aria-expanded','true');
+  await combo.press('Escape');
+  await expect(combo).toHaveAttribute('aria-expanded','false');
+  expect(await combo.getAttribute('aria-activedescendant')).toBeNull();
+});
+
+test('disabled select and menu options expose their disabled state',async ({page})=>{
+  await page.getByRole('combobox',{name:'Harness select',exact:true}).click();
+  await expect(page.getByRole('option',{name:'Content studio',exact:true})).toHaveAttribute('aria-disabled','true');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'More actions for harness item'}).click();
+  await expect(page.getByRole('menuitem',{name:'Unavailable action'})).toHaveAttribute('aria-disabled','true');
+});
+
+test('Calendar keeps a single active day across month and year keyboard changes', async ({page})=>{
+ const input=page.getByRole('textbox',{name:'Harness date',exact:true});
+ await input.fill('2024-01-31');await input.press('Enter');
+ await page.getByRole('button',{name:'Choose harness date'}).click();
+ await expect(page.locator('[data-day="2024-01-31"]')).toBeFocused();
+ await page.keyboard.press('PageDown');await expect(page.locator('[data-day="2024-02-29"]')).toBeFocused();
+ await page.keyboard.press('Shift+PageDown');await expect(page.locator('[data-day="2025-02-28"]')).toBeFocused();
+ await expect(page.locator('[data-day][tabindex="0"]')).toHaveCount(1);
+ await page.keyboard.press('Home');await expect(page.locator('[data-day="2025-02-23"]')).toBeFocused();
+ await page.keyboard.press('Enter');await expect(input).toHaveValue('2025-02-23');
+ await page.getByRole('button',{name:'Choose harness date'}).click();await page.getByRole('button',{name:'Clear date',exact:true}).click();await expect(input).toHaveValue('');
+});
+
+test('bench: disabled examples, empty records and reset remain local',async({page})=>{
+  await expect(page.getByRole('textbox',{name:'Disabled input'})).toBeDisabled();
+  await expect(page.getByRole('textbox',{name:'Read-only reference'})).not.toBeEditable();
+  await expect(page.getByRole('combobox',{name:'Unavailable selection'})).toBeDisabled();
+  await expect(page.getByRole('switch',{name:'Unavailable preference'})).toBeDisabled();
+  await page.getByRole('switch',{name:'Empty records'}).click();
+  await expect(page.getByRole('cell',{name:'No records.'})).toBeVisible();
+  await page.getByRole('switch',{name:'Lock reordering'}).click();
+  await expect(page.getByRole('button',{name:'Reorder Write launch notes'})).toBeDisabled();
+  await expect(page.locator('.ui-drag-item').first()).toHaveAttribute('draggable','false');
+  await page.getByRole('textbox',{name:'Example title'}).fill('Changed specimen');
+  await page.getByRole('button',{name:'Reset examples'}).click();
+  await expect(page.getByRole('textbox',{name:'Example title'})).toHaveValue('');
+  await expect(page.getByRole('switch',{name:'Empty records'})).toHaveAttribute('aria-checked','false');
+  await expect(page.locator('.ui-table tbody tr')).toHaveCount(3);
+});
+
+test('bench: cancel-safe confirmation, undo and dismiss',async({page})=>{
+  await page.getByRole('button',{name:'Open confirmation'}).click();
+  const dialog=page.getByRole('alertdialog',{name:'Archive the example?'});
+  await expect(dialog.getByRole('button',{name:'Cancel',exact:true})).toBeFocused();
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button',{name:'Archive sample',exact:true}).click();
+  await dialog.getByRole('button',{name:'Confirm archive'}).click();
+  await expect(page.locator('.bench-feedback')).toContainText('Example archived.');
+  await page.getByRole('button',{name:'Undo example'}).click();
+  await expect(page.getByRole('button',{name:'Archive sample',exact:true})).toBeEnabled();
+});
+
+test('bench: standalone popover and drawer with nested confirmation',async({page})=>{
+  await page.getByRole('button',{name:'Open popover'}).click();
+  await expect(page.getByText('Example context',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Close popover'}).click();
+  await expect(page.getByText('Example context',{exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Open drawer'}).click();
+  const drawer=page.getByRole('dialog',{name:'Example details'});
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('button',{name:'Confirm from drawer'}).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expect(page.locator('.drawer')).toHaveJSProperty('inert',true);
+  await page.getByRole('alertdialog').getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(page.locator('.drawer')).toHaveJSProperty('inert',false);
+  await expect(drawer.getByRole('button',{name:'Confirm from drawer'})).toBeFocused();
+  await drawer.getByRole('button',{name:'Close example details'}).click();
+  await expect(drawer).toHaveCount(0);
 });

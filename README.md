@@ -1,62 +1,73 @@
-# Axis · work with direction.
+# Axis — Work with direction.
 
-**Start here.** A functional personal productivity prototype and production-oriented ERN/Firebase handoff, built for Ahmed. The board is where work happens; projects are where work is organized. Importance and urgency never replace workflow status.
+Personal and agent-aware productivity workspace (`https://app.axis.lenu.me/`) paired with its public website workspace (`web/`). The board is where work happens; projects organize work; goals give outcomes; importance and urgency stay independent from workflow status.
 
-## Run immediately (no npm install)
+## Requirements
 
-Requires Node.js 22 for the local server.
+- **Node.js 24 LTS** (`24.x`; enforced via `.nvmrc`, `package.json` `engines.node`, CI, and `npm ci --engine-strict`).
+- **Java 21+** only if running the isolated Firebase Auth + Firestore emulator suites (`npm run test:isolation`, etc.).
+
+## Quick Start
+
+### Preview the built app locally (no install required if `dist/` exists)
 
 ```bash
 npm run preview
 ```
 
-Open http://127.0.0.1:4173 in your browser. This is local-only, binds to loopback and uses localStorage. First launch contains fictional sample data (Garden Renovation, Book Club, Language Practice, Home Studio — no real products or people). Settings → Clear sample data gives you an empty workspace. Export JSON before clearing or importing. Prefer the localhost server for durable use.
+Opens `http://127.0.0.1:4173` in local mode (loopback only, persisted in `localStorage` with fictional sample data — Garden Renovation, Book Club, Language Practice, Home Studio). Use **Settings → Clear sample data** for a blank workspace, and export JSON before clearing or importing.
 
-## Normal modern development
+### Development & Verification
 
 ```bash
-npm install
-npm run dev
-npm test
-npm run check
+npm ci --engine-strict
+npm run dev                     # Vite dev server for the app
+npm --workspace web run dev     # Vite dev server for the public site
+
+npm run check                   # Syntax, design-token/copy gates, brand assets
+node scripts/brand-assets.mjs --check
+npm --workspace web run check
+npm --workspace web run check:seo
 npm run typecheck
-npm run build
+npm --workspace web run typecheck
+npm test                        # Node unit & contract tests (950+ tests)
+node --test web/scripts/site-contract.test.mjs
+
+npm run build                   # Production app bundle + service worker
+npm --workspace web run build   # Prerendered 27-route public website
+
+npm run test:e2e:app            # Playwright app end-to-end suite
+npm run test:e2e:site           # Playwright public website suite
+npm run test:e2e:prerender      # Prerendered static-route suite
 ```
 
-The frontend is React 18 + Vite + TypeScript (strict) throughout, with Radix UI Primitives for the overlay components and hand-built DatePicker/Table/drag-and-drop/ComboBox/command palette (`src/components/ui/`). `npm run typecheck` covers `src/`; `npm run check` enforces the design-system grep rules (no hex colour outside `tokens.css`, among others).
+### Firebase Emulator Suites (Backend & Security)
 
-## Cloud configuration
+```bash
+npm run test:isolation          # Multi-user isolation & ownership enforcement
+npm run test:backup-restore     # Backup, restore, and v1→v2 migration
+npm run test:account            # Account lifecycle & export/delete contracts
+npm run test:admin              # Admin endpoints & authorization gates
+npm run test:billing            # Sandbox-only Polar billing & entitlements
+```
 
-Read `docs/DEPLOYMENT.md` before setting `.env`. The cloud path is Google Sign-In via Firebase Auth (email verification + password reset included), an Express API with ID-token verification and per-user ownership (any verified UID owns exactly its own document — no allow-list), and Firestore via Admin SDK behind that API. The client never writes to Firestore directly (ownership-scoped rules: read own, writes denied). Cloud writes are debounced, coalesced delta PATCHes with idempotency keys (plus a snapshot PUT for restore/import), under a per-user 200 writes/day budget (HTTP 429 + `Retry-After`). Local mode is the default when no cloud config is present; production runs in cloud mode. See `docs/DELIVERY.md` for the deployment record and `ascend/` (Project Ascend) for the commercial-transformation work.
+## Architecture & Capabilities
 
-## Features in the local build
+- **Frontend (`src/`)**: React 18 + Vite + strict TypeScript, Radix UI primitives (`Dialog`, `Popover`, `DropdownMenu`, `Select`), hand-built accessible `DatePicker`, `ComboBox`, `SortableTable`, keyboard/pointer drag-and-drop, and `Ctrl/⌘K` command palette.
+- **Core Workflows**:
+  - Unified 5-column Kanban board + Eisenhower priority matrix + compact/comfortable density + deterministic drag-and-drop.
+  - Unified filter system with structured filters and natural-language `AskBox` across Board, Matrix, Inbox, Focus, Projects, Goals, and Archive.
+  - Full-page Task workspace (`/task/:id`) with one-level subtasks, date roll-ups, checklists, recurrence, links, accountability owners, and keyboard prev/next stepping — alongside the quick-inspect `TaskDrawer`.
+  - Capture, Inbox triage, Focus, Goals & Milestones, Projects & Templates, Archive & Undo, Decisions & Agent Activity (`/decisions`, `/tower`), JSON & Markdown export, Light/Dark/System themes, and reduced-motion support.
+- **Backend (`api/`)**: Express 5 + Firebase Admin SDK serverless API (`api/_app.mjs`), verified ID tokens, per-user Firestore ownership, coalesced delta `PATCH` + snapshot `PUT` with idempotency keys, concurrent rebase & hierarchy protection, and per-user daily write budgets.
+- **Billing Posture**: Pro entitlements ($6/mo or $48/yr proposed, 14-day trial once per eligible account) are wired strictly to **Polar sandbox** (`https://sandbox-api.polar.sh/v1`) with strict URL/TLS validation. Live payments are disabled.
+- **Public Website (`web/`)**: 27 prerendered static routes (`/` through feature pages, interactive `/demo`, `/pricing`, `/how-it-works`, `/security`, `/privacy`, `/terms`, `/changelog`, `/about`, `/contact`), deterministic SVG editorial illustrations, and strict CSP hashes.
 
-- Five-column unified board with HTML drag/drop and persisted ordering, task completion and guarded one-step undo.
-- Four independent priority quadrants, priority filters, project filter and alternate matrix view (edit quadrant in task details).
-- Project portfolio, individual project workspaces, sections, project resources, notes, progress, target dates and status.
-- Task detail drawer: project/section, status, priority, due/scheduled dates, checklist, links, wait reason, focus pin.
-- Capture, Inbox, promotion to board, deterministic Focus, global search, archive/restore, JSON export/import, light/dark and compact density, mobile column switcher.
-- Original SVG/PNG brand assets, responsive CSS and reduced-motion support.
+## Cloud Configuration
 
-## Where to look
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/CONVERGENCE_AUDIT.md](docs/CONVERGENCE_AUDIT.md), and [.env.example](.env.example) before configuring cloud deployment. Local mode is the default when `VITE_AXIS_MODE` is unset; production deploys in cloud mode (`https://app.axis.lenu.me/`).
 
-- `prompts/MUSE_MASTER_PROMPT.md`: give Muse this prompt with the entire ZIP.
-- `docs/SRS.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/DEPLOYMENT.md`, `docs/QA_AND_GAPS.md`: product and engineering direction.
-- `src/`: actual React UI, pure domain logic, design tokens, Firebase adapter, TypeScript contracts.
-- `api/`: Express/Firebase Admin integration starter.
-- `public/brand/`: v2 brand assets (Phase 2 identity, dot at (32,27)); `media/`: captured application screenshots and visual references.
-- `tests/`: runnable domain tests; `scripts/browser-smoke.py`: browser checks against the inline preview (Python Playwright + Chromium).
+## Documentation
 
-## Status
-
-Working local prototype, not a verified production release. See QA report for exact test evidence, constraints and next steps. Do not deploy until the production gates are met. Trace's public case study and repository informed the visual principles; colors and assets here are independently designed approximations, not copied or verified against the exact Trace design-token source.
-
-**2026-12-09 delivery update:** the production Vite build renders in local
-mode and in cloud mode (see `docs/DELIVERY.md` for the full record, test
-evidence and limits). Deployed to Vercel as the `axis` project with the
-Express API as serverless functions; Firebase project `axis-ahmdmshazly`
-(Spark, Firestore `europe-west1`) holds the live workspace, and
-`axis.ahmdmshazly.me` is the live custom domain. Cloud sync is implemented
-and emulator-tested (multi-user isolation 47/47, backup/restore + migration
-21/21); the commercial transformation (Project Ascend) is in progress on
-branch `ascend/phase-3` and production stays frozen until it lands.
+- [docs/CONVERGENCE_AUDIT.md](docs/CONVERGENCE_AUDIT.md) — Operation Convergence comparative audit, convergence matrix, verification evidence, migration & rollback procedures.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/SRS.md](docs/SRS.md) — Product, visual, and engineering specifications.

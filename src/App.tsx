@@ -7,6 +7,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { routeLoader } from './lazy-route.mjs';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { FilterProvider } from './features/filters/use-filters.js';
+import { RetainedFilters } from './features/filters/FilterControls.js';
 import { AxisProvider, useAxis } from './state/axis.js';
 import type { AxisProps } from './state/axis.js';
 import { CorruptError, Sidebar, Topbar } from './components/Shell.js';
@@ -14,6 +16,7 @@ import { Button } from './components/ui/index.js';
 import { Icon } from './components/icons.js';
 import { Modals } from './components/Modals.js';
 import { RouteLoading } from './components/RouteLoading.js';
+import { RecoveryBanner } from './components/RecoveryBanner.js';
 import { TaskDrawer } from './features/tasks/TaskDrawer.js';
 import { BoardView } from './features/board/BoardView.js';
 import { ProjectsView } from './features/projects/ProjectsView.js';
@@ -102,6 +105,32 @@ function Shell() {
       window.removeEventListener('resize', measure);
     };
   }, []);
+  // Drawer actions can wrap or grow when a discard confirmation appears.
+  // Observe the lazy-mounted footer and lift the mobile/tablet toast above it.
+  useEffect(() => {
+    if (!detail) return;
+    let observed: Element | null = null;
+    const measure = () => {
+      if (!observed) return;
+      const value = `${Math.ceil(observed.getBoundingClientRect().height + 10)}px`;
+      if (document.documentElement.style.getPropertyValue('--drawer-toast-lift') !== value)
+        document.documentElement.style.setProperty('--drawer-toast-lift', value);
+    };
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    const connect = () => {
+      const footer = document.querySelector('.drawer-final-footer');
+      if (footer !== observed) { resize?.disconnect(); observed = footer; if (footer) resize?.observe(footer); }
+      measure();
+    };
+    const mutations = new MutationObserver(connect);
+    mutations.observe(document.body, { childList: true, subtree: true });
+    connect();
+    window.addEventListener('resize', connect);
+    return () => {
+      mutations.disconnect(); resize?.disconnect(); window.removeEventListener('resize', connect);
+      document.documentElement.style.removeProperty('--drawer-toast-lift');
+    };
+  }, [detail]);
   // Slice 13 (F-11, §3.17): the footer is derived from the live workspace
   // state — active-task and archived-item counts that update on every
   // commit. The pre-rebuild footer was static text claiming "demo data on
@@ -143,20 +172,9 @@ function Shell() {
       <Sidebar />
       <main id="main" tabIndex={-1} className="main">
         <Topbar />
+        <RetainedFilters />
         {saveFailure ? (
-          <div className="error-banner" role="alert" data-failure={saveFailure.kind}>
-            <span className="error-banner-text">
-              <strong>{saveFailure.title}.</strong> {saveFailure.body}
-            </span>
-            <span className="error-banner-actions">
-              <Button className="text-button" onClick={onSaveFailureAction}>
-                {saveFailure.actionLabel}
-              </Button>
-              <Button className="text-button" onClick={dismissSaveFailure}>
-                Dismiss
-              </Button>
-            </span>
-          </div>
+          <RecoveryBanner failure={saveFailure} saving={saving} error={error} onAction={onSaveFailureAction} onExport={exportData} onDismiss={dismissSaveFailure} />
         ) : error ? (
           <div className="error-banner" role="alert">
             <span className="error-banner-text">{error}</span>
@@ -207,7 +225,7 @@ function Shell() {
             <Route
               path="/tower"
               element={
-                <Suspense fallback={<RouteLoading label="Control Tower" />}>
+                <Suspense fallback={<RouteLoading label="Agent activity" />}>
                   <ControlTowerView />
                 </Suspense>
               }
@@ -302,12 +320,12 @@ function Shell() {
           style={detail || footerLift === null ? undefined : { bottom: footerLift }}
           role="status"
           onMouseEnter={pauseToast}
-          onMouseLeave={resumeToast}
+          onMouseLeave={(e) => { if (!e.currentTarget.contains(document.activeElement)) resumeToast(); }}
           onFocus={pauseToast}
-          onBlur={resumeToast}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(':hover')) resumeToast(); }}
         >
           <Icon name="check" />
-          <span>{toast.message}</span>
+          <span className="toast-message">{toast.message}</span>
           {toast.undo ? (
             <Button
               className="text-button"
@@ -331,11 +349,11 @@ function Shell() {
   );
 }
 
-export default function App(props: AxisProps) {
+export default function App(props: AxisProps & { filterScope?: string }) {
   return (
     <BrowserRouter>
       <AxisProvider {...props}>
-        <Shell />
+        <FilterProvider key={props.filterScope??(props.remote?'cloud-session':'local')} scope={props.filterScope??(props.remote?null:'local')}><Shell /></FilterProvider>
       </AxisProvider>
     </BrowserRouter>
   );

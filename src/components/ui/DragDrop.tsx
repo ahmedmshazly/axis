@@ -16,7 +16,7 @@
 // Handlers read through refs (`itemsRef` etc.) so they stay fresh AND
 // stable: a memoised card keeps the same handle callbacks across renders
 // while the list underneath it changes.
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { reorderList } from './dnd-utils.mjs';
 import { Icon } from '../icons.js';
@@ -31,6 +31,8 @@ export interface DragItem {
 // owned here: `handleProps` carries the pickup/drop/cancel handlers.
 export interface DragRenderApi {
   active: boolean;
+  moveEarlier?: () => void;
+  moveLater?: () => void;
   dropTarget: boolean;
   handleProps: {
     onClick: () => void;
@@ -42,7 +44,10 @@ export interface DragRenderApi {
 
 export interface DragListProps {
   items: DragItem[];
-  onReorder: (next: DragItem[]) => void;
+  onReorder: (next: DragItem[], movedId: string) => boolean | void;
+  reorderDisabled?: boolean;
+  interactionScope?: string;
+  revision?: unknown;
   label: string;
   // Extra class on the wrapper (the board neutralises the row styling —
   // the card supplies its own box — via `.board-drag-list`).
@@ -63,7 +68,7 @@ export interface DragListProps {
 
 const HANDLE_INSTRUCTIONS = 'Press Enter to pick up, arrow keys to reorder, Enter to drop, Escape to cancel.';
 
-export function DragList({ items, onReorder, label, className, compact, renderItem, onDragChange }: DragListProps) {
+export function DragList({ items, onReorder, label, className, compact, renderItem, onDragChange, reorderDisabled = false, interactionScope, revision }: DragListProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -73,6 +78,17 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
   // Refs mirror the state the handlers read, so the callbacks below are
   // stable (useCallback with no deps) yet never stale.
   const itemsRef = useRef(items);
+  const snapshotRef = useRef<string[] | null>(null);
+  const contextRef = useRef({interactionScope,revision});
+  contextRef.current={interactionScope,revision};
+  const snapshotContextRef=useRef<{interactionScope?:string;revision?:unknown}|null>(null);
+  const reorderRef = useRef(onReorder);
+  reorderRef.current = onReorder;
+  const disabledRef = useRef(reorderDisabled);
+  disabledRef.current = reorderDisabled;
+  const dragChangeRef = useRef(onDragChange);
+  dragChangeRef.current = onDragChange;
+  const currentSnapshot = () => { const snapshot=snapshotRef.current; return !!snapshot && snapshotContextRef.current?.interactionScope===contextRef.current.interactionScope && snapshotContextRef.current?.revision===contextRef.current.revision && snapshot.length===itemsRef.current.length && snapshot.every((id,i)=>id===itemsRef.current[i].id); };
   itemsRef.current = items;
   const activeIdRef = useRef<string | null>(null);
   const dropIndexRef = useRef<number | null>(null);
@@ -87,6 +103,9 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
 
   const pickUp = useCallback((item: DragItem) => {
     const i = itemsRef.current.findIndex((x) => x.id === item.id);
+    if (disabledRef.current || i < 0) return;
+    snapshotRef.current = itemsRef.current.map(x=>x.id);
+    snapshotContextRef.current=contextRef.current;
     setActive(item.id);
     setDrop(i);
     setAnnouncement(`Picked up ${item.label}. ${HANDLE_INSTRUCTIONS}`);
@@ -95,7 +114,7 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
   const moveDrop = useCallback((delta: number) => {
     const active = activeIdRef.current;
     const at = dropIndexRef.current;
-    if (active == null || at == null) return;
+    if (active == null || at == null || !currentSnapshot()) return;
     const list = itemsRef.current;
     const next = Math.min(list.length - 1, Math.max(0, at + delta));
     setDrop(next);
@@ -106,7 +125,7 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
   const drop = useCallback(() => {
     const active = activeIdRef.current;
     const at = dropIndexRef.current;
-    if (active == null || at == null) return;
+    if (active == null || at == null || disabledRef.current || !currentSnapshot()) return;
     const list = itemsRef.current;
     const fromIndex = list.findIndex((x) => x.id === active);
     if (fromIndex < 0) return;
@@ -115,17 +134,31 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
     setActive(null);
     setDrop(null);
     dragIdRef.current = null;
-    onReorder(next);
-    setAnnouncement(`Moved ${item.label} to position ${at + 1} of ${list.length}.`);
-  }, [onReorder]);
+    snapshotRef.current = null;
+    const result = reorderRef.current(next, item.id);
+    setAnnouncement(result === false ? `No order change for ${item.label}.` : `Moved ${item.label} to position ${at + 1} of ${list.length}.`);
+  }, []);
 
   const cancel = useCallback(() => {
     setActive(null);
     setDrop(null);
     dragIdRef.current = null;
+    snapshotRef.current = null;
+    dragChangeRef.current?.(null);
     setAnnouncement('Reorder cancelled.');
   }, []);
 
+  // A filter or remote mutation changing the original sequence invalidates the gesture.
+  useEffect(() => {
+    if (snapshotRef.current && (!currentSnapshot() || (reorderDisabled && !dragIdRef.current) || (reorderDisabled && !onDragChange))) cancel();
+  }, [items, interactionScope, revision, reorderDisabled, onDragChange, cancel]);
+  const discreteMove = useCallback((id: string, delta: number) => {
+    if (disabledRef.current || activeIdRef.current) return;
+    const list=itemsRef.current, from=list.findIndex(x=>x.id===id), to=from+delta;
+    if(from<0 || to<0 || to>=list.length)return;
+    const result=reorderRef.current(reorderList(list,from,to),id);
+    setAnnouncement(result===false?`No order change for ${list[from].label}.`:`Moved ${list[from].label} to position ${to+1} of ${list.length}.`);
+  }, []);
   const handleKeyDown = useCallback(
     (item: DragItem) => (e: ReactKeyboardEvent) => {
       const active = activeIdRef.current;
@@ -168,7 +201,7 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
     <div className={`ui-drag-list${className ? ` ${className}` : ''}`}>
       {compact ? null : (
         <p className="muted" id={instructionsId}>
-          Drag a row, or focus its handle and press Enter to pick it up, arrow keys to move, Enter to drop, Escape to cancel.
+          {reorderDisabled ? 'Reordering is unavailable in this view.' : 'Drag a row, or focus its handle and press Enter to pick it up, arrow keys to move, Enter to drop, Escape to cancel.'}
         </p>
       )}
       <ul aria-label={label}>
@@ -181,13 +214,17 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
             'aria-label': compact ? `Drag ${item.label}. ${HANDLE_INSTRUCTIONS}` : `Reorder ${item.label}`,
             ...(compact ? {} : { 'aria-describedby': instructionsId }),
           };
-          const dragApi: DragRenderApi = { active: isActive, dropTarget: isDropTarget, handleProps };
+          const dragApi: DragRenderApi = { active: isActive, dropTarget: isDropTarget, handleProps, moveEarlier: !reorderDisabled && i>0 ? ()=>discreteMove(item.id,-1) : undefined, moveLater: !reorderDisabled && i<items.length-1 ? ()=>discreteMove(item.id,1) : undefined };
           return (
             <li
               key={item.id}
               className={`ui-drag-item${isActive ? ' dragging' : ''}${isDropTarget ? ' drop-target' : ''}`}
-              draggable
+              draggable={!reorderDisabled || !!onDragChange}
               onDragStart={(e) => {
+                // A board can disallow within-list reorder but still permit cross-list drag.
+                if (disabledRef.current && !dragChangeRef.current) { e.preventDefault(); return; }
+                snapshotRef.current = itemsRef.current.map(x=>x.id);
+    snapshotContextRef.current=contextRef.current;
                 dragIdRef.current = item.id;
                 e.dataTransfer.setData('text/plain', item.id);
                 e.dataTransfer.effectAllowed = 'move';
@@ -202,6 +239,7 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
                 dragIdRef.current = null;
                 setActive(null);
                 setDrop(null);
+                snapshotRef.current = null;
                 onDragChange?.(null);
               }}
               onDragOver={(e) => {
@@ -211,17 +249,19 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
               onDrop={(e) => {
                 e.preventDefault();
                 const id = dragIdRef.current;
-                if (!id || id === item.id) return;
+                if (!id || id === item.id || disabledRef.current || !currentSnapshot()) return;
                 const list = itemsRef.current;
                 const from = list.findIndex((x) => x.id === id);
-                if (from < 0) return;
-                const next = reorderList(list, from, i);
+                const target = list.findIndex(x=>x.id===item.id);
+                if (from < 0 || target < 0) return;
+                const next = reorderList(list, from, target);
                 dragIdRef.current = null;
                 setActive(null);
                 setDrop(null);
-                onReorder(next);
+                snapshotRef.current = null;
+                const result = reorderRef.current(next, id);
                 onDragChange?.(null);
-                setAnnouncement(`Moved ${list[from].label} to position ${i + 1} of ${list.length}.`);
+                setAnnouncement(result===false?`No order change for ${list[from].label}.`:`Moved ${list[from].label} to position ${target + 1} of ${list.length}.`);
               }}
             >
               {renderItem ? (
@@ -231,6 +271,7 @@ export function DragList({ items, onReorder, label, className, compact, renderIt
                   <button
                     type="button"
                     className="icon-button ui-drag-handle"
+                    disabled={reorderDisabled}
                     aria-label={handleProps['aria-label']}
                     aria-describedby={handleProps['aria-describedby']}
                     title={handleProps['aria-label']}

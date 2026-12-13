@@ -17,7 +17,7 @@ import { dateOffset, project as makeProject, task as makeTask, uid } from './dom
 
 /** @typedef {import('./schema.js').Project} Project */
 /** @typedef {import('./schema.js').Task} Task */
-/** @typedef {{ id: string, name: string, description: string, build: () => { project: Project, tasks: Task[] } }} Template */
+/** @typedef {{ id: string, name: string, description: string, taskCount: number, build: () => { project: Project, tasks: Task[] } }} Template */
 
 function sectionId(projectId, slug) {
   return `${projectId}-${slug}`;
@@ -45,6 +45,7 @@ export const TEMPLATES = [
   {
     id: 'weekly-review',
     name: 'Weekly review',
+    taskCount: 4,
     description: 'A short weekly check-in: what got done, what is stuck, what is next.',
     build() {
       const p = makeProject({
@@ -68,6 +69,7 @@ export const TEMPLATES = [
   {
     id: 'job-applications',
     name: 'Job applications',
+    taskCount: 5,
     description: 'Track applications from first look to offer.',
     build() {
       const p = makeProject({
@@ -96,6 +98,7 @@ export const TEMPLATES = [
   {
     id: 'study-plan',
     name: 'Study plan',
+    taskCount: 4,
     description: 'A steady plan for learning one subject.',
     build() {
       const p = makeProject({

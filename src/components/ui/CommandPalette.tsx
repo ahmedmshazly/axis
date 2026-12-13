@@ -1,333 +1,51 @@
-// Hand-built command palette (Slice 8, D-26 — Radix ships none). Search
-// input + grouped results (Actions / Tasks / Projects) in the Axis Dialog
-// shell; the palette itself is only the body — `Modals.tsx` (search) and
-// the `/ui` harness provide the Dialog.
-//
-// Contract (DESIGN_SYSTEM.md §3.12, spike §3/§5):
-// - `Ctrl/Cmd+K` opens (owned by the global key handler in `state/axis.tsx`);
-//   Arrow Up/Down + Enter, Esc closes, focus returns to the trigger.
-// - Results have `role="option"` + `aria-selected`; the result count is
-//   `aria-live="polite"` on settle (150 ms debounce after the query stops
-//   changing — not announced on every keystroke).
-// - No spinner for fast local filtering.
-// - Empty query shows Actions ("Create task" first) + Recent selections;
-//   Tasks/Projects appear only once there is a query.
-// - No results: "No results for '…' — press Enter to create a task
-//   called '…'" — Enter runs `onCreateTask` when provided.
-// - Recent selections are stored locally (localStorage, never the
-//   server) and are clearable. Task rows show the project, priority
-//   pill and due date (§3.12 Axis variant).
-// - The palette takes typed props only — no app state, router, or domain
-//   imports (D-22 shareability). Its search folding is a local copy of
-//   `foldSearch` in the domain for that reason.
-import { useEffect, useMemo, useRef, useState } from 'react';
-
-export interface PaletteAction {
-  id: string;
-  label: string;
-  run: () => void;
-}
-
-export interface PaletteTask {
-  id: string;
-  title: string;
-  /** Extra searchable text (description, project, links, checklist) — the
-   * same field list as `matchTask` in the domain. Matched, never shown. */
-  haystack?: string;
-  /** Project name, shown under the title. */
-  meta?: string;
-  /** Priority pill: code is the quadrant (`q1`–`q4`/`none`), label is
-   * the human text (e.g. "Q1 · Do now"). */
-  priority?: { code: string; label: string };
-  /** Due date, already formatted for display (e.g. "12 Dec"). */
-  due?: string;
-}
-
-export interface PaletteProject {
-  id: string;
-  name: string;
-}
-
-export interface CommandPaletteProps {
-  actions: PaletteAction[];
-  tasks: PaletteTask[];
-  projects: PaletteProject[];
-  onSelectTask: (id: string) => void;
-  onSelectProject: (id: string) => void;
-  onClose: () => void;
-  /** Called with the trimmed query when Enter is pressed with no results. */
-  onCreateTask?: (title: string) => void;
-}
-
-interface FlatItem {
-  key: string;
-  group: string;
-  label: string;
-  meta?: string;
-  priority?: { code: string; label: string };
-  due?: string;
-  run: () => void;
-}
-
-interface RecentItem {
-  kind: 'task' | 'project';
-  id: string;
-  label: string;
-}
-
-const RECENT_KEY = 'axis.palette.recent.v1';
-const RECENT_MAX = 5;
-
-function fold(s: string): string {
-  return (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
-}
-
-function loadRecents(): RecentItem[] {
-  try {
-    const raw = window.localStorage.getItem(RECENT_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (x): x is RecentItem =>
-          !!x && typeof x === 'object' && (x.kind === 'task' || x.kind === 'project') && typeof x.id === 'string' && typeof x.label === 'string',
-      )
-      .slice(0, RECENT_MAX);
-  } catch {
-    return [];
-  }
-}
-
-export function CommandPalette({ actions, tasks, projects, onSelectTask, onSelectProject, onClose, onCreateTask }: CommandPaletteProps) {
-  const [query, setQuery] = useState('');
-  const [settled, setSettled] = useState('');
-  const [activeKey, setActiveKey] = useState<string | null>(null);
-  const [announced, setAnnounced] = useState('');
-  const [recents, setRecents] = useState<RecentItem[]>(loadRecents);
-  const listboxId = useRef(`palette-list-${Math.random().toString(36).slice(2, 8)}`).current;
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  // Slice 19: focus the input on mount. The palette loads lazily inside a
-  // Suspense boundary, so the Radix Dialog's auto-focus can run before the
-  // input exists and never re-run — the user's first keystrokes would then
-  // go nowhere. Focusing here is deterministic; the input is inside the
-  // dialog's focus trap, so this agrees with it.
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-
-  // Debounce ≤150 ms: filtering and the count announcement settle after
-  // the query stops changing.
-  useEffect(() => {
-    const t = window.setTimeout(() => setSettled(query), 150);
-    return () => window.clearTimeout(t);
-  }, [query]);
-
-  const recordRecent = (item: RecentItem) => {
-    setRecents((prev) => {
-      const next = [item, ...prev.filter((x) => !(x.kind === item.kind && x.id === item.id))].slice(0, RECENT_MAX);
-      try {
-        window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-      } catch {
-        // Private mode / full storage: recents are a convenience, not data.
-      }
-      return next;
-    });
-  };
-
-  const clearRecents = () => {
-    setRecents([]);
-    try {
-      window.localStorage.removeItem(RECENT_KEY);
-    } catch {
-      // See above.
-    }
-  };
-
-  const groups = useMemo(() => {
-    const q = fold(settled).trim();
-    const match = (s: string) => !q || fold(s).includes(q);
-    const actionItems = actions.map(
-      (x) => ({ key: `action:${x.id}`, group: 'Actions', label: x.label, run: x.run }) as FlatItem,
-    );
-    if (!q) {
-      // Empty query (§3.12): actions first ("Create task" is the first
-      // action the caller passes) + recent selections. Tasks/Projects
-      // stay hidden until there is something to match.
-      const recentItems = recents.map(
-        (r) =>
-          ({
-            key: `recent:${r.kind}:${r.id}`,
-            group: 'Recent',
-            label: r.label,
-            run: () => {
-              if (r.kind === 'task') onSelectTask(r.id);
-              else onSelectProject(r.id);
-            },
-          }) as FlatItem,
-      );
-      return [
-        { heading: 'Actions', items: actionItems },
-        { heading: 'Recent', items: recentItems },
-      ].filter((g) => g.items.length > 0);
-    }
-    const t = tasks
-      .filter((x) => match(`${x.title} ${x.haystack ?? ''}`))
-      .slice(0, 12)
-      .map(
-        (x) =>
-          ({
-            key: `task:${x.id}`,
-            group: 'Tasks',
-            label: x.title,
-            meta: x.meta,
-            priority: x.priority,
-            due: x.due,
-            run: () => {
-              recordRecent({ kind: 'task', id: x.id, label: x.title });
-              onSelectTask(x.id);
-            },
-          }) as FlatItem,
-      );
-    const p = projects
-      .filter((x) => match(x.name))
-      .slice(0, 5)
-      .map(
-        (x) =>
-          ({
-            key: `project:${x.id}`,
-            group: 'Projects',
-            label: x.name,
-            run: () => {
-              recordRecent({ kind: 'project', id: x.id, label: x.name });
-              onSelectProject(x.id);
-            },
-          }) as FlatItem,
-      );
-    return [
-      { heading: 'Actions', items: actionItems.filter((x) => match(x.label)) },
-      { heading: 'Tasks', items: t },
-      { heading: 'Projects', items: p },
-    ].filter((g) => g.items.length > 0);
-    // `recordRecent` closes over the stable setState setter only, so it
-    // is intentionally not a memo dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actions, tasks, projects, settled, recents, onSelectTask, onSelectProject]);
-
-  const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
-
-  useEffect(() => {
-    setAnnounced(flat.length === 1 ? '1 result' : `${flat.length} results`);
-    setActiveKey((a) => (a && flat.some((x) => x.key === a) ? a : (flat[0]?.key ?? null)));
-  }, [flat]);
-
-  const moveActive = (delta: number) => {
-    if (!flat.length) return;
-    const i = flat.findIndex((x) => x.key === activeKey);
-    const next = i < 0 ? (delta > 0 ? 0 : flat.length - 1) : Math.min(flat.length - 1, Math.max(0, i + delta));
-    setActiveKey(flat[next].key);
-  };
-
-  const runActive = () => {
-    const item = flat.find((x) => x.key === activeKey) ?? flat[0];
-    if (item) {
-      item.run();
-      return;
-    }
-    // No results (§3.12): Enter creates a task with the query as title.
-    const title = settled.trim();
-    if (title && onCreateTask) onCreateTask(title);
-  };
-
-  const settledQuery = settled.trim();
-  const noResults = settledQuery !== '' && flat.length === 0;
-
-  return (
-    <div className="ui-palette">
-      <input
-        ref={inputRef}
-        type="text"
-        role="combobox"
-        value={query}
-        placeholder="Find a task or project, or run an action…"
-        autoComplete="off"
-        aria-label="Search workspace"
-        aria-expanded="true"
-        aria-controls={listboxId}
-        aria-activedescendant={activeKey ? `${listboxId}-option-${activeKey}` : undefined}
-        aria-autocomplete="list"
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            moveActive(1);
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            moveActive(-1);
-          } else if (e.key === 'Enter') {
-            e.preventDefault();
-            runActive();
-          } else if (e.key === 'Escape') {
-            e.preventDefault();
-            onClose();
-          }
-        }}
-      />
-      <div className="ui-palette-results" role="listbox" id={listboxId} aria-label="Results">
-        {groups.map((g) => (
-          <div key={g.heading} role="group" aria-label={g.heading}>
-            <p className="eyebrow">
-              {g.heading}
-              {g.heading === 'Recent' ? (
-                <button type="button" className="text-button palette-clear-recents" onClick={clearRecents}>
-                  Clear
-                </button>
-              ) : null}
-            </p>
-            {g.items.map((item) => (
-              <div
-                key={item.key}
-                id={`${listboxId}-option-${item.key}`}
-                role="option"
-                tabIndex={-1}
-                aria-selected={item.key === activeKey}
-                className={`search-result${item.key === activeKey ? ' active' : ''}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => item.run()}
-              >
-                <span className="palette-row-title">{item.label}</span>
-                {item.meta || item.due || item.priority ? (
-                  <span className="palette-meta">
-                    {item.meta ? <span>{item.meta}</span> : null}
-                    {item.priority ? (
-                      <span className={`priority-pill ${item.priority.code}`}>
-                        <span className="tiny-dot" />
-                        {item.priority.label}
-                      </span>
-                    ) : null}
-                    {item.due ? <span>Due {item.due}</span> : null}
-                  </span>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        ))}
-        {noResults ? (
-          <p className="muted palette-no-results">
-            {onCreateTask
-              ? `No results for '${settledQuery}'. Press Enter to create a task called '${settledQuery}'.`
-              : `No results for '${settledQuery}'.`}
-          </p>
-        ) : null}
-        {!flat.length && !noResults ? <p className="muted">No matches.</p> : null}
-      </div>
-      <p className="ui-palette-footer" aria-hidden="true">
-        ↑↓ to navigate · ↵ to select · esc to close
-      </p>
-      <div aria-live="polite" className="ui-visually-hidden">
-        {announced}
-      </div>
-    </div>
-  );
+// Shared global locator and explicit commands; independent from Ask filtering.
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
+import type {KeyboardEvent} from 'react';
+import {Icon} from '../icons.js';
+import {IdentityGlyph} from '../Identity.js';
+import type {Identity} from '../Identity.js';
+import {indexPalette,searchPalette,recentKey,resolveRecents,rememberRecent,selectionKey,moveSelection} from '../../features/search/palette-index.mjs';
+export interface PaletteAction {id:string;label:string;run:()=>void;icon?:string;aliases?:string;}
+interface ResultMeta {haystack?:string;alias?:string;meta?:string;identity?:Identity;priority?:{code:string;label:string};date?:string;due?:string;}
+export interface PaletteTask extends ResultMeta {id:string;title:string;}
+export interface PaletteProject extends ResultMeta {id:string;name:string;}
+export interface CommandPaletteProps {actions:PaletteAction[];tasks:PaletteTask[];projects:PaletteProject[];goals?:PaletteProject[];scope?:string|null;onSelectTask:(id:string)=>void;onSelectProject:(id:string)=>void;onSelectGoal?:(id:string)=>void;onClose:()=>void;onCreateTask?:(title:string)=>void;}
+interface Row extends ResultMeta {key:string;group:string;label:string;icon?:string;run:()=>void;}
+const read=(key:string|null)=>{try{return key?localStorage.getItem(key):null}catch{return null}};
+const write=(key:string|null,values:string[])=>{try{if(key){if(values.length)localStorage.setItem(key,JSON.stringify(values));else localStorage.removeItem(key)}}catch{/* optional storage */}};
+export function CommandPalette({actions,tasks,projects,goals=[],scope=null,onSelectTask,onSelectProject,onSelectGoal,onClose,onCreateTask}:CommandPaletteProps){
+ const [query,setQuery]=useState(''),[expanded,setExpanded]=useState(false),[active,setActive]=useState<string|null>(null),[announced,setAnnounced]=useState('');
+ const key=recentKey(scope),[recentState,setRecentState]=useState(()=>({key,raw:read(key)}));
+ const listboxId=useId(),input=useRef<HTMLInputElement>(null),list=useRef<HTMLDivElement>(null);
+ const index=useMemo(()=>indexPalette([
+  ...actions.map(a=>({key:`action:${a.id}`,group:'Actions',label:a.label,icon:a.icon||'arrow',alias:a.aliases,run:a.run})),
+  ...tasks.map(t=>({...t,key:`task:${t.id}`,group:'Tasks',label:t.title,icon:'list',run:()=>onSelectTask(t.id)})),
+  ...projects.map(p=>({...p,key:`project:${p.id}`,group:'Projects',label:p.name,icon:'folder',run:()=>onSelectProject(p.id)})),
+  ...(onSelectGoal?goals.map(g=>({...g,key:`goal:${g.id}`,group:'Goals',label:g.name,icon:'goal',run:()=>onSelectGoal(g.id)})):[]),
+ ] as Row[]),[actions,tasks,projects,goals,onSelectTask,onSelectProject,onSelectGoal]);
+ const recent=resolveRecents(recentState.key===key?recentState.raw:read(key),index);
+ const search=useMemo(()=>searchPalette(index,query,expanded),[index,query,expanded]);
+ const groups:{heading:string;total:number;items:Row[]}[]=search.groups;
+ const shownGroups=!query.trim()&&recent.length?groups.flatMap(g=>g.heading==='Actions'?[{heading:'Actions',total:Math.min(2,g.total),items:g.items.slice(0,2)},{heading:'Recent',total:recent.length,items:recent.map((k:string)=>index.find((r:Row)=>r.key===k)!)},...(g.items.length>2?[{heading:'More actions',total:g.total-2,items:g.items.slice(2)}]:[])]:[g]):groups;
+ const noResults=!!query.trim()&&search.total===0;
+ const create:Row|null=noResults&&onCreateTask?{key:'capture:query',group:'Capture',label:`Capture “${query.trim()}”`,icon:'plus',run:()=>onCreateTask(query.trim())}:null;
+ const flat=[...shownGroups.flatMap(g=>g.items),...(create?[create]:[])];
+ const activeKey=selectionKey(flat,active),summary=query.trim()?`${search.total} result${search.total===1?'':'s'}${search.shown<search.total?` · showing ${search.shown}`:''}`:`${flat.length} option${flat.length===1?'':'s'}`;
+ useEffect(()=>{input.current?.focus()},[]);
+ useEffect(()=>{const timer=window.setTimeout(()=>setAnnounced(summary),150);return()=>window.clearTimeout(timer)},[summary]);
+ useEffect(()=>{if(activeKey){const el=document.getElementById(`${listboxId}-${activeKey}`);if(el&&list.current){const r=el.getBoundingClientRect(),p=list.current.getBoundingClientRect();if(r.bottom>p.bottom)list.current.scrollTop+=r.bottom-p.bottom;else if(r.top<p.top)list.current.scrollTop-=p.top-r.top;}}},[activeKey,listboxId]);
+ function run(row:Row){if(row.group!=='Actions'&&row.group!=='Capture'){const next=rememberRecent(row.key,recent,index);setRecentState({key,raw:JSON.stringify(next)});write(key,next)}row.run();}
+ function handle(e:KeyboardEvent<HTMLInputElement>){if(e.nativeEvent.isComposing||e.keyCode===229)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();setActive(moveSelection(flat,activeKey,e.key==='ArrowDown'?1:-1))}
+  else if(e.key==='Enter'){e.preventDefault();if(e.repeat)return;const row=flat.find(r=>r.key===activeKey);if(row)run(row)}
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose()}}
+ const row=(item:Row)=><div key={item.key} id={`${listboxId}-${item.key}`} role="option" aria-selected={item.key===activeKey} className={`search-result palette-result${item.key===activeKey?' active':''}`} onMouseDown={e=>e.preventDefault()} onClick={()=>run(item)}>
+  <span className="palette-result-glyph">{item.identity?<IdentityGlyph identity={item.identity} size={22}/>:<Icon name={item.icon||'arrow'} size={18}/>}</span>
+  <span className="palette-result-body"><span className="palette-row-title" dir="auto">{item.label}</span>{item.meta||item.priority||item.date||item.due?<span className="palette-meta">{item.meta?<span dir="auto">{item.meta}</span>:null}{item.priority?<span className={`priority-pill ${item.priority.code}`}>{item.priority.label}</span>:null}{item.date||item.due?<span>{item.date||`Expected ${item.due}`}</span>:null}</span>:null}</span><span className="palette-result-arrow"><Icon name="arrow" size={14}/></span></div>;
+ return <div className="ui-palette"><div className="palette-query"><Icon name="search" size={20}/><input ref={input} type="text" role="combobox" value={query} placeholder="Find tasks, projects, goals or actions…" autoComplete="off" aria-label="Search workspace" aria-expanded="true" aria-controls={listboxId} aria-activedescendant={activeKey?`${listboxId}-${activeKey}`:undefined} aria-autocomplete="list" onChange={e=>{setQuery(e.target.value);setExpanded(false);setActive(null)}} onKeyDown={handle}/>{query?<button type="button" className="icon-button" aria-label="Clear search query" onClick={()=>{setQuery('');setExpanded(false);setActive(null);input.current?.focus()}}><Icon name="x"/></button>:null}</div>
+ <div className="palette-summary"><span>{query.trim()?summary:'Find work or jump to a view'}</span>{!query.trim()&&recent.length?<button type="button" className="text-button palette-clear-recents" onClick={()=>{write(key,[]);setRecentState({key,raw:'[]'});input.current?.focus()}}>Clear recent</button>:null}</div>
+ {noResults?<p className="muted palette-no-results" dir="auto">No results for ‘{query.trim()}’. {create?'Open a capture draft if this is new work.':'Try a different search.'}</p>:null}
+ <div className="ui-palette-results" ref={list} role="listbox" id={listboxId} aria-label="Results">{shownGroups.map(g=><div key={g.heading} role="group" aria-label={g.heading}><p className="eyebrow">{g.heading}<span className="palette-group-count">{g.total}<span className="ui-visually-hidden"> results</span></span></p>{g.items.map(row)}</div>)}{create?<div role="group" aria-label="Capture"><p className="eyebrow">Capture draft</p>{row(create)}</div>:null}</div>
+ {search.shown<search.total?<button type="button" className="text-button palette-show-all" onClick={()=>{setExpanded(true);input.current?.focus()}}>Show all {search.total} results</button>:null}
+ <div className="ui-palette-footer"><span>Search workspace · ignores active filters</span><span aria-hidden="true">↑↓ Navigate · Enter Open · Esc Close</span></div><div aria-live="polite" className="ui-visually-hidden">{announced}</div></div>;
 }

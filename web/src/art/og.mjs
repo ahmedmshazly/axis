@@ -45,7 +45,7 @@ export function ogSvg(card, { palette: mode = 'light' } = {}) {
   ];
 
   // the mark, and the name beside it
-  parts.push(markGroup({ x: 70, y: 60, size: 34, tone: 'ink', palette: mode }));
+  parts.push(markGroup({ x: 70, y: 71, size: 34, tone: 'ink', palette: mode }));
   parts.push(richText([['axis', p.ink], ['.', p.accent]], 126, 98, { font: `600 25px ${SANS}`, fill: p.ink }));
   if (false) parts.push(circle(0, 0, 0, { fill: p.accent }));
 

@@ -611,3 +611,21 @@
     right: 16px;
   }
 }
+
+.motion-filter-demo {display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:18px;margin:24px 0;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.motion-filter-demo>div:first-child {flex:1 1 230px;min-width:0}
+.motion-filter-value {display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap;font-size:.875rem;color:var(--muted)}
+.motion-filter-value .m-count {min-inline-size:2ch;text-align:end;color:var(--text);font-size:1.5rem;font-weight:600}
+/* OD-61: readable controls, stable specimen layout and truthful readouts. */
+.motion-page { max-width: 100%; overflow-wrap: anywhere; }
+.motion-page .motion-button, .motion-page .mu-undo { min-height: 44px; min-width: 44px; white-space: normal; max-width: 100%; }
+.motion-table { table-layout: fixed; }
+.motion-table code, .motion-table .motion-ms { white-space: normal; overflow-wrap: anywhere; }
+.motion-toolbar-label,.motion-table th,.motion-table td::before { color: var(--muted); }
+.motion-actions > * { max-width: 100%; }
+.motion-rule { grid-template-columns: minmax(2rem,3.5rem) minmax(0,1fr); }
+.motion-page .motion-filter-demo { padding: clamp(12px,2vw,18px); }
+@media (max-width: 800px) { .motion-table { table-layout: auto; } }
+
+.site-main--motion { max-width: 1080px; }
+.motion-page > header h1 { font-family: var(--font-editorial); font-size: clamp(2.4rem, 4.2vw, 4rem); font-weight: 500; line-height: 1.05; }

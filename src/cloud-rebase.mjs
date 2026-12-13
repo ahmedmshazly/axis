@@ -116,6 +116,37 @@ function stripLocallyDeletedGoalRefs(target, deletedGoalIds, deletedMilestoneIds
   };
 }
 
+// Detach subtasks whose parent task was deleted concurrently (in either
+// session) or became a subtask itself, so rebased deltas never fail
+// server-side 1-level `hierarchyError` validation with HTTP 400.
+function repairTaskHierarchyRefs(target) {
+  const taskById = new Map((target.tasks || []).map((t) => [t.id, t]));
+  const repairs = [];
+  const tasks = (target.tasks || []).map((t) => {
+    if (t.parentId == null) return t;
+    const parent = taskById.get(t.parentId);
+    if (!parent || parent.id === t.id || parent.parentId != null) {
+      repairs.push({
+        kind: 'task-parent',
+        id: t.id,
+        field: 'parentId',
+        missingId: t.parentId,
+        reason: !parent
+          ? 'its parent task was deleted in another session'
+          : 'its parent task can no longer hold subtasks',
+      });
+      const next = { ...t, parentId: null };
+      delete next.subtaskOrder;
+      return next;
+    }
+    return t;
+  });
+  return {
+    workspace: repairs.length ? { ...target, tasks } : target,
+    repairs,
+  };
+}
+
 // Field-level merge for same-entity concurrent edits.
 //
 // The retry sends this session's own delta, which carries whole entities. That
@@ -180,7 +211,8 @@ export function rebaseOntoFresh(lastSynced, pending, fresh) {
     new Set(mergedDelta.deleteGoalIds),
     new Set(mergedDelta.deleteMilestoneIds),
   );
-  const syncedWorkspace = stripped.workspace;
+  const hierarchyFixed = repairTaskHierarchyRefs(stripped.workspace);
+  const syncedWorkspace = hierarchyFixed.workspace;
   // Diffing fresh → syncedWorkspace yields exactly localDelta plus the
   // strip fixes: syncedWorkspace is derived from fresh, so entities the
   // other session changed and this session did not touch are identical
@@ -190,7 +222,7 @@ export function rebaseOntoFresh(lastSynced, pending, fresh) {
     delta,
     syncedWorkspace,
     repairedPending: repaired.workspace,
-    repairs: [...repaired.repairs, ...stripped.repairs],
+    repairs: [...repaired.repairs, ...stripped.repairs, ...hierarchyFixed.repairs],
   };
 }
 

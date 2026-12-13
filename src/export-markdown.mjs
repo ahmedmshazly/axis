@@ -1,10 +1,12 @@
+import {childProgress,taskPlan} from './task-hierarchy.mjs';
+import { workspacePlans } from './features/dates/date-contract.mjs';
 // Markdown export (Slice 14, D-24). Pure functions: a workspace object in,
 // a Markdown document out. The document mirrors the workspace — every
 // project (with its sections), every task (with status, priority, due date,
 // description, checklist and links), plus archived tasks in their own
 // section — so a reader can check the export against the board line by line.
 // JSON export is untouched; this is the second format D-10 requires.
-import { QUADRANTS, STATUSES, actorIsInherited, actorLabel, effectiveActor, effectiveOversight, effectiveOwners, oversightLabel, ownersLabel, ownersSourceLabel, quadrant, today } from './domain.mjs';
+import { QUADRANTS, STATUSES, actorIsInherited, actorLabel, effectiveActor, effectiveGoalForTask, effectiveOversight, effectiveOwners, oversightLabel, ownersLabel, ownersSourceLabel, quadrant, planDateOf, today, turnBucketOf, turnLabel } from './domain.mjs';
 
 const STATUS_LABEL = Object.fromEntries(STATUSES);
 const QUADRANT_LABEL = Object.fromEntries(QUADRANTS.map(([value, label]) => [value, label]));
@@ -24,11 +26,12 @@ function taskMeta(t, project, showActor, goal) {
   // The export is a record someone checks line by line, so an inherited
   // value says so rather than passing itself off as a choice.
   if (showActor) {
-    const actor = effectiveActor(t, project);
+    const actor = effectiveActor(t, project,goal);
     if (actor) {
-      const oversight = effectiveOversight(t, project);
+      const oversight = effectiveOversight(t, project,goal);
       parts.push(`Who: ${actorLabel(actor)}${oversight ? ` (${oversightLabel(oversight).toLowerCase()})` : ''}${actorIsInherited(t, project) ? ' — from project' : ''}`);
     }
+    parts.push(`Next move: ${turnLabel(turnBucketOf(t,project,goal) ?? (t.status==='backlog'?'Not started':'none'))}`);
     if (t.gate) parts.push(`Gate: ${t.gate}`);
     // Owners are a different question from the actor: who answers for it.
     // Inherited owners say where they came from, like the actor line does.
@@ -37,15 +40,19 @@ function taskMeta(t, project, showActor, goal) {
     if (names) parts.push(`Owned by ${names}${owned.from === 'task' ? '' : ` (${ownersSourceLabel(owned.from, project, goal) ?? 'inherited'})`}`);
     if (t.verification) parts.push(t.verification === 'verified' ? 'Checked' : 'Claimed, not checked');
   }
-  if (t.due) parts.push(`Due ${t.due}`);
-  if (t.scheduled) parts.push(`Scheduled ${t.scheduled}`);
+  if (planDateOf(t)) parts.push(`Expected ${planDateOf(t)}`);
+  if (t.deadline) parts.push(`Deadline ${t.deadline}`);
+  if (t.startDate||t.scheduled) parts.push(`Start ${t.startDate||t.scheduled}`);
   if (t.pinned) parts.push('Pinned');
   if (t.waitingReason) parts.push(`Waiting: ${mdText(t.waitingReason)}`);
   return parts.join(' · ');
 }
 
-function taskLines(t, indent, project, showActor) {
-  const lines = [`${indent}- [${t.status === 'done' ? 'x' : ' '}] ${mdText(t.title)}: ${taskMeta(t, project, showActor)}`];
+function taskLines(t, indent, project, showActor, goal, tasks=[]) {
+  const lines = [`${indent}- [${t.status === 'done' ? 'x' : ' '}] ${mdText(t.title)}: ${taskMeta(t, project, showActor,goal)}`];
+  const parent=tasks.find(p=>p.id===t.parentId);if(t.parentId)lines.push(`${indent}  - Parent task: ${mdText(parent?.title??t.parentId)}`);
+  const children=childProgress(tasks,t.id);if(children.total||children.archived)lines.push(`${indent}  - Subtasks: ${children.done} of ${children.total} done${children.archived?` · ${children.archived} archived`:""}`);
+  const plan=taskPlan(t,tasks);if(plan.from==='children')lines.push(`${indent}  - Expected: ${plan.date} (computed from ${plan.count} ${plan.count===1?'subtask':'subtasks'})`);
   if (t.description) lines.push(`${indent}  - ${mdText(t.description)}`);
   for (const item of t.checklist ?? []) lines.push(`${indent}  - [${item.done ? 'x' : ' '}] ${mdText(item.title)}`);
   for (const link of t.links ?? []) lines.push(`${indent}  - [${mdText(link.title)}](${link.url})`);
@@ -62,6 +69,7 @@ export function workspaceToMarkdown(ws, date = today()) {
   const projects = ws.projects ?? [];
   const goals = ws.goals ?? [];
   const milestones = ws.milestones ?? [];
+  const plans=workspacePlans(ws);
   const active = tasks.filter((t) => !t.archivedAt);
   const archived = tasks.filter((t) => t.archivedAt);
   const lines = [
@@ -85,6 +93,7 @@ export function workspaceToMarkdown(ws, date = today()) {
   for (const p of [...projects].sort((a, b) => a.name.localeCompare(b.name))) {
     const ts = projectTasks(p.id);
     lines.push(`## ${mdText(p.name)}`, '');
+    const plan=plans.projects.get(p.id);if(plan?.date)lines.push(`Expected: ${plan.date}${plan.from==='children'?` (computed from ${plan.count} task${plan.count===1?'':'s'})`:''}`,'');if(p.deadline)lines.push(`Deadline: ${p.deadline}`,'');if(p.startDate)lines.push(`Start: ${p.startDate}`,'');
     if (p.description) lines.push(`> ${mdText(p.description)}`, '');
     for (const link of p.links ?? []) lines.push(`- [${mdText(link.title)}](${link.url})`);
     if ((p.links ?? []).length) lines.push('');
@@ -98,12 +107,12 @@ export function workspaceToMarkdown(ws, date = today()) {
       const inSection = ts.filter((t) => t.sectionId === s.id);
       if (!inSection.length) continue;
       lines.push(`### ${mdText(s.name)}`, '');
-      for (const t of inSection) lines.push(...taskLines(t, '', p, showActor));
+      for (const t of inSection) lines.push(...taskLines(t, '', p, showActor,effectiveGoalForTask(t,projects,goals).goal,tasks));
       lines.push('');
     }
     if (unsectioned.length) {
       if (sections.length) lines.push('### Unsectioned', '');
-      for (const t of unsectioned) lines.push(...taskLines(t, '', p, showActor));
+      for (const t of unsectioned) lines.push(...taskLines(t, '', p, showActor,effectiveGoalForTask(t,projects,goals).goal,tasks));
       lines.push('');
     }
   }
@@ -128,7 +137,7 @@ export function workspaceToMarkdown(ws, date = today()) {
       const progress = ms.length === 0 ? 'No milestones set' : `${done} of ${ms.length} milestones achieved`;
       const out = [`${indent}- ${mdText(g.title)} (${g.lifecycle}) — ${progress}`];
       if (g.successCriterion) out.push(`${indent}  - Success: ${mdText(g.successCriterion)}`);
-      if (g.targetDate) out.push(`${indent}  - Target: ${g.targetDate}`);
+      const plan=plans.goals.get(g.id);if(plan?.date)out.push(`${indent}  - Expected: ${plan.date}${plan.from==='children'?` (computed from ${plan.count} project${plan.count===1?'':'s'})`:''}`);if(g.deadline)out.push(`${indent}  - Deadline: ${g.deadline}`);if(g.startDate)out.push(`${indent}  - Start: ${g.startDate}`);
       for (const t of directTasks(g.id)) out.push(`${indent}  - Linked task: ${mdText(t.title)} (${STATUS_LABEL[t.status] ?? t.status})`);
       return out;
     };
@@ -163,12 +172,12 @@ export function workspaceToMarkdown(ws, date = today()) {
   const personal = projectTasks('');
   if (personal.length) {
     lines.push('## Personal', '');
-    for (const t of personal) lines.push(...taskLines(t, '', undefined, showActor));
+    for (const t of personal) lines.push(...taskLines(t, '', undefined, showActor,effectiveGoalForTask(t,projects,goals).goal,tasks));
     lines.push('');
   }
   if (archived.length) {
     lines.push('## Archived', '');
-    for (const t of [...archived].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) lines.push(...taskLines(t, '', projects.find((x) => x.id === t.projectId), showActor));
+    for (const t of [...archived].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) lines.push(...taskLines(t, '', projects.find((x) => x.id === t.projectId), showActor,effectiveGoalForTask(t,projects,goals).goal,tasks));
     lines.push('');
   }
   return lines.join('\n');

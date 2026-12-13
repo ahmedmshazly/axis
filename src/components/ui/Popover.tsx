@@ -22,9 +22,10 @@ export interface PopoverProps {
   mode?: 'trigger' | 'anchor';
   children: ReactNode;
   contentClassName?: string;
+  collisionPadding?: number;
 }
 
-export function Popover({ open, onOpenChange, anchor, mode = 'trigger', children, contentClassName }: PopoverProps) {
+export function Popover({ open, onOpenChange, anchor, mode = 'trigger', children, contentClassName, collisionPadding }: PopoverProps) {
   return (
     <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
       {mode === 'trigger' ? (
@@ -38,6 +39,7 @@ export function Popover({ open, onOpenChange, anchor, mode = 'trigger', children
           side="bottom"
           align="start"
           sideOffset={4}
+          collisionPadding={collisionPadding}
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           {children}

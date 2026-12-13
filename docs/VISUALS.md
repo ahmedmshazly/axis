@@ -6,15 +6,11 @@
 
 # A visual system, not decoration
 
-Status: **design, ready to build.** The identity grammar, the assignments for all
-17 projects and 21 goals, where the site's own artwork goes, and the motion
-budget.
+Status: **Part 12 identity correction implemented in source, 12 Dec 2026; runtime acceptance open.** The identity grammar, optional workspace identity fields, picker, stable default resolution and source integrations are present. The documented assignments below are private reference records, not runtime name matches. Actual live bindings, build, schema/cloud acceptance, empty-state artwork, website integration and motion budget remain open. See `docs/IDENTITY_SYSTEM.md` and `evidence/operation-direction/part-012/README.md`.
 
 Written 12 Dec 2026. The names, the counts and the sidebar order below were read
 off the live board (`app.axis.lenu.me`, 17 projects, 21 goals, 197 tasks in
-projects), not remembered. Glyph paths are in `docs/visuals/glyphs.mjs`; the
-sheet is `docs/visuals/glyph-sheet.png`; the mockups are in
-`docs/visuals/mockups/`.
+projects), not remembered. Glyph geometry is in `src/identity/glyphs.mjs`, private assignments in `docs/visuals/private-assignments.mjs`, and `docs/visuals/glyphs.mjs` re-exports both for offline design work only. Runtime resolver: `src/identity/registry.mjs`. The generated sheet is `docs/visuals/glyph-sheet.html`.
 
 ---
 
@@ -56,31 +52,30 @@ site rebuild (riwa benchmark)* is the same `browser` with a `check` (live and
 reviewed), inside a ring (it is an outcome), same blue, called **Live at
 lenu.me**.
 
-That is the whole system: **18 objects, 10 modifiers, 6 hues, 3 tones.** 38
+That is the whole system: **19 objects, 10 modifiers, 6 hues, 3 tones.** 38
 identities come out of it, and none of them is an arbitrary drawing.
 
 ### 1.1 Two forms, because 16px and 46px are different jobs
 
 | form | size | what is drawn | where |
 |---|---|---|---|
-| **compact** | 13–19px | the object alone; a goal keeps its ring | sidebar rows, card labels, filter chips, matrix row headers, the goal chip on a card |
-| **full** | 24px+ | object at 74% top-left, modifier at 100% bottom-right; a goal adds the ring | project cards, project page header, goal cards, goal page header, the identity sheet |
+| **compact** | projects below 24px; goals below 36px | the object alone; a goal keeps its ring | sidebar rows, card labels, filter chips, matrix row headers, the goal chip on a card |
+| **full** | projects 24px+; goals 36px+ | project object at 65% top-left; goal offset ring and exterior modifier, with compact goal object capped at 21.33 CSS px before full form | project cards, project page header, goal cards, goal page header, the identity sheet |
 
 The modifier is unreadable below 20px, and a 4px tick that cannot be read is
 decoration. Dropping it there is the honest choice, and the object alone still
-identifies the project because each of the 18 objects is used by exactly one
-project.
+identifies the project because the 17 documented projects use 17 different objects; two objects remain available.
 
 The ring is the one thing that must survive every size: **ring = goal, no ring
 = project.** That is how a card can show both without a second badge.
 
-### 1.2 The object vocabulary (18)
+### 1.2 The object vocabulary (19)
 
 | object | what it is | drawn as |
 |---|---|---|
-| `axis` | the workspace itself | the brand mark: two rising lines and the dot |
+| `axis` | the workspace itself | the current brand mark: bowl, stem and period |
 | `person` | one customer, one human | head and shoulders |
-| `grid` | rows of data | a table with a header row |
+| `grid` | rows of data | a four-cell grid |
 | `cycle` | recurring, rebuilt, again | a circular arrow |
 | `pulse` | reliability, uptime | a heartbeat line |
 | `tray` | collected, handed over | an inbox tray with a line in it |
@@ -96,9 +91,9 @@ The ring is the one thing that must survive every size: **ring = goal, no ring
 | `spark` | something new, a brand | a four-point spark |
 | `coin` | money | a coin with a stroke through it |
 | `eye` | an audit, looking first | a lens |
+| `tag` | a priced dataset or offer | a price tag |
 
-`axis` reuses the real brand mark (`public/brand/logomark-light.svg`) redrawn on
-the 24 grid at stroke 1.65, so the app's own project is drawn with the app's own
+`axis` reuses the current generator (`web/src/art/mark.mjs`) on its own 24 grid, so the app's own project is drawn with the app's own
 mark. Everything else is new but in the same stroke language as
 `src/components/icons.tsx` (24×24, 1.65, round caps, no fill), so a project
 glyph never looks like a different icon family.
@@ -133,7 +128,7 @@ Full form on the left of each cell, compact form on the right (see the sheet).
 | 3 | EGSTATS / Project Genesis to first revenue | **EGSTATS** | `grid` + coin | blue · deep | rows of data, sold |
 | 4 | Proviso rebuilt to first recurring revenue | **Proviso** | `cycle` + coin | violet · mid | a product that recurs |
 | 5 | Trace / Daily reliable for daily use | **Trace / Daily** | `pulse` + check | mint · mid | reliability is the product |
-| 6 | HEIP dataset to first buyer | **HEIP** | `grid` + arrow | blue · soft | a dataset going out to a buyer |
+| 6 | HEIP dataset to first buyer | **HEIP** | `tag` + arrow | blue · soft | a dataset going out to a buyer |
 | 7 | Daily video production lines running | **Daily video** | `film` + arrow | rose · mid | production, running |
 | 8 | ahmdmshazly.me hire pages and daily writing | **ahmdmshazly.me** | `pen` + dot | rose · deep | writing, every day |
 | 9 | Agent income launch | **Agent income** | `briefcase` + spark | amber · deep | work that earns, starting |
@@ -166,7 +161,7 @@ place he looks 50 times a day is not a name.
 | 8 | Inzira frontend 2.0 shipped | **Frontend 2.0** | `layers` + arrow | blue |
 | 9 | Agent income launch | **Profile live** | `briefcase` + coin | amber |
 | 10 | Daily video production lines running | **Lines running** | `film` + check | rose |
-| 11 | HEIP dataset to first buyer | **First buyer** | `grid` + check | blue |
+| 11 | HEIP dataset to first buyer | **First buyer** | `tag` + check | blue |
 | 12 | EGSTATS / Project Genesis to first revenue | **First revenue** | `coin` + check | blue |
 | 13 | Axis Goals shipped and adopted | **Live and adopted** | `axis` + check | mint |
 | 14 | Refinement, acceptance, release and final report | **Released** | `page` + check | violet |
@@ -175,7 +170,7 @@ place he looks 50 times a day is not a name.
 | 17 | Brand renaissance, artwork and companion | **Brand system** | `spark` + check | violet |
 | 18 | Discovery audit and creative direction | **Direction chosen** | `eye` + spark | violet |
 | 19 | Sohag house ground truth | **Ground truth** | `plot` + check | slate |
-| 20 | Data workflow collection jobs | **Manifests complete** | `tray` + check | slate |
+| 20 | Data workflow collection jobs | **Manifests complete** | `tray` + check | blue |
 | 21 | Lenu site rebuild (riwa benchmark) | **Live at lenu.me** | `browser` + check | blue |
 
 Every goal's hue is its project's hue, because a goal without its project is
@@ -183,9 +178,8 @@ how the two drift apart. Where a goal's project is one of the five LENU brand
 subgoals, the hue is violet and the object changes (`eye`, `spark`, `browser`,
 `layers`, `page`), which is how five goals in one project stay apart.
 
-**No (object, modifier) pair is used twice**, across projects and goals both.
-That is checked by construction in `glyphs.mjs` and worth a unit test when it
-lands.
+**No (object, modifier) pair is used twice in the documented set**, across projects and goals both. Runtime defaults can repeat even before the vocabulary is exhausted because stable ID-derived choices take precedence over global allocation; the label remains essential.
+The registry test checks all 38 pairs.
 
 ---
 
@@ -220,46 +214,17 @@ and a short name sit within 24px of every coloured dot, in the sidebar, on the
 card, in the chip and in the matrix. A person who cannot separate amber from
 rose loses nothing.
 
-### 3.1 Tokens to add
+### 3.1 Tokens implemented
 
-```css
-/* src/styles/tokens.css — project identity. One block, so the palette stays
-   in the one file that is allowed to hold colour values. */
-:root {
-  --proj-axis: var(--mint);
-  --proj-lenu-customers: var(--amber);
-  --proj-egstats: var(--blue);
-  --proj-proviso: var(--violet);
-  --proj-trace-daily: var(--mint);
-  --proj-heip: color-mix(in oklab, var(--blue) 88%, var(--text));
-  --proj-daily-video: var(--rose);
-  --proj-ahmdmshazly-me: color-mix(in oklab, var(--rose) 88%, var(--text));
-  --proj-agent-income: color-mix(in oklab, var(--amber) 88%, var(--text));
-  --proj-lenu-site: var(--blue);
-  --proj-inzira: color-mix(in oklab, var(--blue) 76%, var(--text));
-  --proj-data-jobs: color-mix(in oklab, var(--blue) 88%, var(--text));
-  --proj-house-study: var(--slate);
-  --proj-security: color-mix(in oklab, var(--slate) 88%, var(--text));
-  --proj-one-paper: color-mix(in oklab, var(--rose) 76%, var(--text));
-  --proj-alpha: color-mix(in oklab, var(--slate) 76%, var(--text));
-  --proj-lenu-brand: color-mix(in oklab, var(--violet) 88%, var(--text));
-}
-```
+The shared `--identity-{family}-{tone}` variables in `src/styles/tokens.css` implement the prose rule (deep = base, mid = 88% base + 12% text, soft = 76% base + 24% text) for all six families. This replaces the inconsistent per-project example. Glyphs use the resolved colour; names remain normal text. The new glyph replaces the redundant coloured dot rather than adding a second signal.
 
-`color-mix` resolves against the theme, so dark mode needs no second block:
-`--text` flips and every tone follows. If a browser without `color-mix` is still
-supported, the fallback is the plain token (the tone is a refinement, not the
-identity).
-
-The stored `project.color` field stays exactly as it is — it is data, it is in
-every export, and this design reads the *project id* for identity, not the
-stored colour. A project he creates tomorrow gets a glyph from the object
-vocabulary by a documented default (first unused object in vocabulary order)
-until he picks one, and the picker shows the 18 objects as the sheet does.
+Project hue resolves directly from `project.color`. Existing values are not changed by rendering; only an explicit colour edit writes that field. Goal hue may be explicit or follow the nearest linked project (lexical ID tie-break at each level, slate if unlinked). Stable default object/modifier choices derive from typed entity IDs; aliases, shapes and tones are optional saved metadata. The supplied source has no actual private entity IDs, so the 38 assignments are retained only as an offline reference for manual binding through the picker. No automatic name-based assignment or migration is performed. Deployment remains blocked until schema/cloud compatibility, production-bundle privacy and real assignment verification pass.
 
 ---
 
 ## 4. Illustration: reuse the site's own drawings
+
+**Part 51 implementation note:** see `docs/TECHNICAL_FIGURES.md` for the delivered compact state mapping, dark variants, generator reconciliation and board study. The original mapping below is the design input; compact variants avoid tiny sample labels and unrelated export/recurrence imagery. Website placement remains subject to Part 61 approval.
 
 The site already has a drawing language in `web/public/art/figures/`: a
 520×340 panel, a hairline border, a mono label in the top left, thin rules and
@@ -310,16 +275,16 @@ feel like one thing: the same drawing code, the same glyphs, the same tokens.
 (no first-paint animation, text never through partial opacity, transform and
 opacity only, one entrance per element, answer in the same frame, interruptible,
 reduced motion means off, nothing loops, nothing moves under a reader, never
-animate an ancestor of a fixed element) and its six durations
+animate an ancestor of a fixed element) and its five durations
 (`--m-respond` 120, `--m-arrive` 200, `--m-move` 220, `--m-move-max` 320,
-`--m-surface` 300, `--m-count` 450) already decide most cases. What follows is
+`--m-surface` 300) already decide most cases. What follows is
 the *budget*: the complete list of what this work is allowed to animate, and
 nothing outside it ships.
 
 | # | what moves | trigger | duration | what it explains |
 |---|---|---|---|---|
 | 1 | a card travels to its new lane, and the cards it displaced close the gap | he moves a task, or changes the lens | `--m-move` → `--m-move-max` by distance (MOTION.md §3) | where the card went, and that nothing was lost |
-| 2 | the count ticks to its new value | any filter change | `--m-count`, linear, tabular figures | how much the filter removed |
+| 2 | the count updates immediately (no motion) | any filter change | 0ms, tabular figures | exact matching result |
 | 3 | a chip leaves the row, and the row closes | he removes a filter | `--m-arrive` out (leave curve) | which filter he just dropped |
 | 4 | the panel opens from the `Filters` button | he opens it | `--m-surface`, settle | that the panel belongs to that button, not to the page |
 | 5 | a lane's column narrows | filters change what a lane holds | the re-sort only; **no** extra animation | the same thing as #2, once |
@@ -342,12 +307,7 @@ Five. That is the whole budget for filters, copy and visuals.
 - Nothing at all under `prefers-reduced-motion: reduce` or
   `html[data-motion="reduced"]`: the final state, immediately (R7).
 
-**The one case that needs a decision he owns.** MOTION.md §6 says "no motion on
-a filter change beyond the re-sort", and item 2 above adds a count tick. The
-tick is the exception, it is one number, it is linear, and it is the only thing
-on screen that says how much the filter removed. If he would rather have no
-motion on a filter change at all, delete item 2 and the rest of the budget
-stands.
+**Resolved by owner approval, 2026-12-13 (Part 52).** Item 2 is an immediate state update, not an animation. The count is never interpolated; purposeful motion elsewhere remains within the budget. Existing filters that update at rest stay at rest.
 
 ---
 
@@ -368,26 +328,20 @@ stands.
 
 ## 7. The files
 
-| file | what it is |
+| File | Purpose |
 |---|---|
-| `docs/visuals/glyphs.mjs` | the 18 objects, 10 modifiers, 6 families, the 17 project and 21 goal assignments, and the two path builders. The single source for the build. |
-| `docs/visuals/build-sheet.mjs` | renders `glyph-sheet.svg` from the above. No dependencies. |
-| `docs/visuals/glyph-sheet.svg` / `.png` | the identity sheet: every object, every modifier, all 17 projects and all 21 goals, with both forms. |
-| `docs/visuals/mockups/build.mjs` | renders the five mockup pages from the app's real tokens. |
-| `docs/visuals/mockups/01-filter-rest.png` | the bar at rest, and the same bar with filters on. |
-| `docs/visuals/mockups/02-filter-panel.png` | the panel, with the live count. |
-| `docs/visuals/mockups/03-ask-box.png` | understood, ambiguous, not understood. |
-| `docs/visuals/mockups/04-empty-filtered.png` | the empty state that names the narrowest filter. |
-| `docs/visuals/mockups/05-board-identity.png` | the sidebar, the cards and the goal chips using one identity. |
+| `src/identity/glyphs.mjs` | Shared glyph geometry and SVG renderer |
+| `src/identity/registry.mjs` | Stable-ID pure runtime resolver, no private name mappings |
+| `docs/visuals/private-assignments.mjs` | Private offline assignment reference (never import in client/API code) |
+| `src/components/Identity.tsx` | Decorative glyph and text label components |
+| `src/styles/identity.css` | Identity-specific sizing and layout |
+| `docs/visuals/glyphs.mjs` | Re-export of shared design sources |
+| `docs/visuals/build-sheet.mjs` | Dependency-free specimen generator |
+| `docs/visuals/glyph-sheet.html` | Generated responsive specimen |
+| `tests/identity.test.mjs` | Registry and geometry guards |
+| `evidence/operation-direction/part-02/` | Six browser captures, contrast measurements, test logs and limitations |
 
-Regenerate: `node docs/visuals/build-sheet.mjs && node docs/visuals/mockups/build.mjs`,
-then screenshot each `.html` with a headless browser (the commands are in the
-build scripts' headers).
-
-The mockups are built from the tokens in `src/styles/tokens.css`, copied into
-their CSS by hand. When a token changes, the mockup is stale, and that is the
-correct relationship: the app is the source, the mockup is a picture of a
-decision.
+Regenerate with `node docs/visuals/build-sheet.mjs`. The specimen is not the built application. The old proposed mockup files and empty-state figures are not claimed as delivered.
 
 ---
 
@@ -420,20 +374,5 @@ what MOTION.md R9 forbids.
 is five cases because five is what explains a change. Everything else is the
 app asking for attention it has not earned.
 
-## The identity registry and the public bundle
-
-The registry maps his real project and goal ids to names and glyphs, so it is
-data about him, not decoration. It must not reach a client that does not already
-hold his board.
-
-**Decided (parent, 13 Dec):** per-user rows from the server in the hosted app,
-and the map as it is on the device in local mode, where the board is already in
-the browser and shipping the map leaks nothing. No per-session route needed.
-
-**Also decided:** projects render in a rounded square and goals as a bare mark,
-because thirteen compact marks are shared between a project and a goal and a
-name must not be the only thing telling the two kinds apart. That is one CSS
-rule, not a second registry.
-
-**Also decided:** the four sample projects with a null glyph get the neutral
-fallback mark, so an unassigned project looks deliberate rather than broken.
+## Part 12 supersession
+The previous spare-object/name-match defaults are retired. Existing stored project colour controls project hue. Goals have an explicit optional hue or inherit from the directly linked project (then parent goal link; lexical ID tie-break; slate otherwise). Stable geometry derives from typed entity ID unless an explicit choice is saved. Repeated compact shapes remain possible; names and parent context are mandatory. See `docs/IDENTITY_SYSTEM.md` for the binding and release contract.

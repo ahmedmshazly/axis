@@ -16,7 +16,7 @@ function rectsOverlap(a, b) {
 async function openCapture(page) {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  await page.getByRole('button', { name: 'New task', exact: true }).click();
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
 }
 
@@ -99,7 +99,7 @@ test('F-13/G-04: empty project name shows an inline error and keeps the modal op
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Create project', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add project', exact: true }).first().click();
   await expect(page.getByRole('dialog', { name: 'Create a project' })).toBeVisible();
   const name = page.getByLabel('Name');
   await page.getByRole('button', { name: 'Create project', exact: true }).click();
@@ -139,7 +139,7 @@ test('F-13/G-04: link with empty name and bad URL shows both inline errors; vali
   await page.goto('/projects/garden');
   await expect(page.getByRole('heading', { name: 'Garden Renovation', exact: true })).toBeVisible();
   // "Add link" lives on the Resources tab, not the default Work tab.
-  await page.getByRole('tab', { name: 'Resources', exact: true }).click();
+  await page.getByRole('tab', { name: 'Links', exact: true }).click();
   await page.getByRole('button', { name: 'Add link', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Add resource' })).toBeVisible();
   const url = page.getByLabel('URL');
@@ -176,6 +176,9 @@ test('D-126: no welcome panel on a fresh workspace; the board opens on the work'
   await expect(page.getByRole('heading', { name: 'Welcome to Axis' })).toHaveCount(0);
   // Local mode is the fixture, not a new account: no checklist in the strip.
   await expect(page.locator('.focus-checklist')).toHaveCount(0);
+  await expect(page.locator('.board-guide summary')).toBeVisible();
+  await expect(page.locator('.board-guide')).not.toHaveAttribute('open','');
+  await page.locator('.board-guide summary').click();
   await expect(page.locator('.focus-strip')).toBeVisible();
   // The fixture work is untouched.
   await expect(page.locator('.task-card', { hasText: 'Review the irrigation layout' })).toHaveCount(1);
@@ -191,23 +194,23 @@ test('D-126: an emptied workspace shows no panel; the empty board keeps its one 
   // Clear the samples: the board becomes a real empty state, and it
   // survives a reload.
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear local workspace', exact: true }).click();
   await page.getByRole('checkbox', { name: /I understand this deletes everything here/ }).check();
-  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear local workspace', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Workspace cleared');
   await page.goto('/board');
   await expect(page.locator('.first-run')).toHaveCount(0);
   // The strip says the workspace is empty in one line, with no panel above it.
   await expect(page.locator('.focus-strip')).toContainText('No tasks yet');
   const empty = page.locator('.empty-state');
-  await expect(empty.getByRole('heading', { name: 'Nothing here yet', exact: true })).toBeVisible();
-  await expect(empty).toContainText('Capture your first task and it will show up on this board.');
-  await empty.getByRole('button', { name: 'Capture your first task', exact: true }).click();
+  await expect(empty.getByRole('heading', { name: 'No tasks yet', exact: true })).toBeVisible();
+  await expect(empty).toContainText('Add a task to your Inbox or Board. A title is enough.');
+  await empty.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.locator('.first-run')).toHaveCount(0);
-  await expect(page.locator('.empty-state').getByRole('heading', { name: 'Nothing here yet', exact: true })).toBeVisible();
+  await expect(page.locator('.empty-state').getByRole('heading', { name: 'No tasks yet', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -240,7 +243,7 @@ test.describe('G-02 mobile toast', () => {
     // mobile board shows by default (mobileStatus 'todo').
     await page.getByRole('button', { name: 'Review the irrigation layout', exact: true }).first().click();
     await page.locator('.drawer').waitFor();
-    const archive = page.locator('.drawer-footer').getByRole('button', { name: 'Archive', exact: true });
+    const archive = page.locator('.drawer-footer').getByRole('button', { name: 'Archive task', exact: true });
     await expect(archive).toBeVisible();
     // Trigger a toast while the drawer stays open: change the task status.
     await page.getByRole('combobox', { name: 'Task status', exact: true }).click();
@@ -256,7 +259,7 @@ test.describe('G-02 mobile toast', () => {
     expect(rectsOverlap(toastBox, archiveBox)).toBe(false);
     // The Archive button is clickable at its centre while the toast is up.
     const hit = await page.evaluate(() => {
-      const a = [...document.querySelectorAll('.drawer-footer button')].find((b) => b.textContent.trim() === 'Archive');
+      const a = [...document.querySelectorAll('.drawer-footer button')].find((b) => b.textContent.trim() === 'Archive task');
       const r = a.getBoundingClientRect();
       return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === a;
     });
@@ -281,7 +284,7 @@ test.describe('G-02 mobile toast at 390px', () => {
     await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
     await page.getByRole('button', { name: 'Review the irrigation layout', exact: true }).first().click();
     await page.locator('.drawer').waitFor();
-    const archive = page.locator('.drawer-footer').getByRole('button', { name: 'Archive', exact: true });
+    const archive = page.locator('.drawer-footer').getByRole('button', { name: 'Archive task', exact: true });
     await page.getByRole('combobox', { name: 'Task status', exact: true }).click();
     await page.getByRole('option', { name: 'In progress', exact: true }).click();
     const toast = page.locator('.toast');

@@ -7,6 +7,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { defaultCompare } from './table-utils.mjs';
+import { sortRows } from './control-utils.mjs';
 
 export interface TableColumn<T> {
   key: string;
@@ -30,8 +31,7 @@ export function SortableTable<T>({ caption, columns, rows, rowKey }: SortableTab
     if (!sort) return rows;
     const col = columns.find((c) => c.key === sort.key);
     if (!col) return rows;
-    const next = rows.slice().sort((a, b) => defaultCompare(col.getValue(a), col.getValue(b)));
-    return sort.dir === 'desc' ? next.reverse() : next;
+    return sortRows(rows, col.getValue, defaultCompare, sort.dir);
   }, [rows, columns, sort]);
 
   const toggle = (key: string) => {
@@ -42,20 +42,20 @@ export function SortableTable<T>({ caption, columns, rows, rowKey }: SortableTab
   };
 
   return (
-    <div className="ui-table-wrap">
+    <div className="ui-table-wrap" role="region" aria-label={caption} tabIndex={0}>
       <table className="ui-table">
         <caption className="ui-visually-hidden">{caption}</caption>
         <thead>
           <tr>
             {columns.map((col) => {
               const active = sort?.key === col.key;
-              const ariaSort = !col.sortable ? undefined : !active ? 'none' : sort.dir === 'asc' ? 'ascending' : 'descending';
+              const ariaSort = !col.sortable || !active ? undefined : sort.dir === 'asc' ? 'ascending' : 'descending';
               return (
                 <th key={col.key} scope="col" aria-sort={ariaSort as 'none' | 'ascending' | 'descending' | undefined}>
                   {col.sortable ? (
                     <button type="button" className="ui-table-sort" onClick={() => toggle(col.key)}>
                       {col.label}
-                      <span aria-hidden="true">{active ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ''}</span>
+                      <span aria-hidden="true">{active ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ' ↕'}</span>
                     </button>
                   ) : (
                     col.label
@@ -66,7 +66,8 @@ export function SortableTable<T>({ caption, columns, rows, rowKey }: SortableTab
           </tr>
         </thead>
         <tbody>
-          {sorted.map((row) => (
+          {!sorted.length ? <tr><td colSpan={columns.length} className="ui-table-empty">No records.</td></tr> : null}
+          {sorted.map((row: T) => (
             <tr key={rowKey(row)}>
               {columns.map((col) => (
                 <td key={col.key}>{col.render ? col.render(row) : String(col.getValue(row) ?? '')}</td>

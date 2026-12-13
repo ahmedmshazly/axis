@@ -3,7 +3,7 @@
   "generated": true,
   "mark": {
     "chosen": "a. (bowl, stem, period)",
-    "idea": "The first letter and the period: one thing, finished, then the next. The period is the only colour.",
+    "idea": "The first letter and the period: one thing, finished, then the next. The period may carry the accent; reversed and monochrome variants use one foreground.",
     "files": [
       "mark.svg",
       "mark-paper.svg",
@@ -15,8 +15,8 @@
       "icon-192.svg",
       "icon-512.svg"
     ],
-    "usedOn": "Header and footer of every page (inline through web/src/art/mark.mjs), the tab icon, and every social card.",
-    "cuts": "Two optical cuts: below 28px the stroke thickens and the terminals round, so the bowl does not fill in at 16px."
+    "usedOn": "Tab icons and social cards; the app uses the same geometry for sign-in and project identity. Header and footer are textual wordmarks.",
+    "cuts": "Two optical cuts: through 40px the stroke is 2.7 units with rounded stem terminals; above 40px the stroke is 2.0 units. The scalable favicon explicitly uses the small cut."
   },
   "hero": [
     {
@@ -34,64 +34,171 @@
     {
       "file": "figures/capture.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/capture.svg",
       "usedOn": "How it works: one per step of the loop."
     },
     {
       "file": "figures/sort.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/sort.svg",
       "usedOn": "How it works: one per step of the loop."
     },
     {
       "file": "figures/focus.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/focus.svg",
       "usedOn": "How it works: one per step of the loop."
     },
     {
       "file": "figures/next.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/next.svg",
       "usedOn": "How it works: one per step of the loop."
     },
     {
       "file": "figures/board.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/board.svg",
       "usedOn": "The matching feature page, beside the explanation."
     },
     {
       "file": "figures/inbox.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/inbox.svg",
       "usedOn": "The matching feature page, beside the explanation."
     },
     {
       "file": "figures/matrix.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/matrix.svg",
       "usedOn": "The matching feature page, beside the explanation."
     },
     {
       "file": "figures/projects.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/projects.svg",
       "usedOn": "The matching feature page, beside the explanation."
     },
     {
       "file": "figures/recurrence.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/recurrence.svg",
       "usedOn": "The matching feature page, beside the explanation."
     },
     {
       "file": "figures/search.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/search.svg",
       "usedOn": "The matching feature page, beside the explanation."
     },
     {
       "file": "figures/export.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/export.svg",
       "usedOn": "The matching feature page, beside the explanation."
     },
     {
       "file": "figures/local.svg",
       "size": "520 x 340",
+      "darkFile": "figures/dark/local.svg",
       "usedOn": "The matching feature page, beside the explanation."
+    },
+    {
+      "file": "figures/filtered.svg",
+      "size": "520 x 340",
+      "darkFile": "figures/dark/filtered.svg",
+      "usedOn": "State explanation; compact counterpart used in the app."
+    },
+    {
+      "file": "figures/unresolved.svg",
+      "size": "520 x 340",
+      "darkFile": "figures/dark/unresolved.svg",
+      "usedOn": "State explanation; compact counterpart used in the app."
+    },
+    {
+      "file": "figures/goals.svg",
+      "size": "520 x 340",
+      "darkFile": "figures/dark/goals.svg",
+      "usedOn": "State explanation; compact counterpart used in the app."
     }
   ],
+  "stateFigures": [
+    {
+      "name": "board",
+      "light": "states/board.svg",
+      "dark": "states/dark/board.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    },
+    {
+      "name": "inbox",
+      "light": "states/inbox.svg",
+      "dark": "states/dark/inbox.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    },
+    {
+      "name": "focus",
+      "light": "states/focus.svg",
+      "dark": "states/dark/focus.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    },
+    {
+      "name": "projects",
+      "light": "states/projects.svg",
+      "dark": "states/dark/projects.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    },
+    {
+      "name": "archive",
+      "light": "states/archive.svg",
+      "dark": "states/dark/archive.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    },
+    {
+      "name": "filtered",
+      "light": "states/filtered.svg",
+      "dark": "states/dark/filtered.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    },
+    {
+      "name": "unresolved",
+      "light": "states/unresolved.svg",
+      "dark": "states/dark/unresolved.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    },
+    {
+      "name": "goals",
+      "light": "states/goals.svg",
+      "dark": "states/dark/goals.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    },
+    {
+      "name": "decisions",
+      "light": "states/decisions.svg",
+      "dark": "states/dark/decisions.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    },
+    {
+      "name": "activity",
+      "light": "states/activity.svg",
+      "dark": "states/dark/activity.svg",
+      "size": "260 x 170",
+      "usedOn": "Contextual app empty or refusal state; inline CSS palette"
+    }
+  ],
+  "boardStudy": {
+    "light": "figures/board-study.svg",
+    "dark": "figures/dark/board-study.svg",
+    "usedOn": "Home and How it works: board study composition"
+  },
   "sectionMarks": [
     {
       "file": "sections/capture.svg",

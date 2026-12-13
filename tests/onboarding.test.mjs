@@ -27,7 +27,7 @@ test('first-run copy branches on mode: cloud empty copy, local sample copy', () 
 test('checklist: empty workspace — all three steps incomplete', () => {
   assert.deepEqual(deriveChecklist([]), [
     { id: 'capture', label: 'Capture your first task', done: false },
-    { id: 'organise', label: 'Organise it: give it a project or a due date', done: false },
+    { id: 'organise', label: 'Organise it: give it a project or a planning date or deadline', done: false },
     { id: 'complete', label: 'Complete a task', done: false },
   ]);
 });

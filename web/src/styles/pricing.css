@@ -1,0 +1,62 @@
+/* OD-61 / Part 64. Scoped pricing composition; no global changes. */
+.axis-pricing { overflow-wrap: anywhere; }
+.axis-pricing :is(h1,h2,h3,p,dl,dd) { margin: 0; }
+.axis-pricing :is(h1,h2,h3) { font-family: var(--ed-serif); font-weight: 450; line-height: 1.08; letter-spacing: -.025em; }
+.axis-pricing h1 { font-size: clamp(2.55rem,4.8vw,4.5rem); }
+.axis-pricing h2 { font-size: clamp(1.9rem,3.15vw,3rem); }
+.axis-pricing h3 { font-size: 1.75rem; }
+.axis-pricing .pricing-eyebrow, .pricing-meta { font: 400 .75rem/1.5 var(--ed-mono); color: var(--muted); letter-spacing: .025em; }
+.axis-pricing .pricing-eyebrow { margin-bottom: .65rem; }
+.axis-pricing .pricing-lede { font-size: clamp(1rem,1.6vw,1.2rem); color: var(--muted); line-height: 1.5; margin-top: .75rem; max-width: 65ch; }
+.pricing-hero { padding-block: clamp(1.5rem,3.5vw,3rem) 2rem; }
+.pricing-notice { margin-top: 1.2rem; padding: .8rem 1rem; border-inline-start: 3px solid var(--accent); background: var(--surface2); font-size: .9rem; line-height: 1.55; }
+.pricing-plans { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin-top: 1rem; }
+.pricing-plan { min-width: 0; display: grid; gap: .75rem; align-content: start; padding: clamp(1rem,2.3vw,1.8rem); border: 1px solid var(--border-strong); background: var(--card); }
+.pricing-pro { border-top: 3px solid var(--accent); background: var(--surface2); }
+.pricing-plan header { display: flex; gap: .65rem; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
+.axis-pricing .pricing-plan h2 { font-size: 1.8rem; }
+.axis-pricing .pricing-price { font: 450 clamp(2.6rem,4.7vw,4rem)/1 var(--ed-serif); letter-spacing: -.04em; }
+.pricing-price span { font: 400 .9rem/1.5 var(--ed-sans); letter-spacing: normal; color: var(--muted); }
+.pricing-plan-note, .pricing-plan > p:not(.pricing-price) { color: var(--muted); font-size: .92rem; line-height: 1.5; }
+.pricing-capacity { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border-block: 1px solid var(--border); }
+.pricing-capacity > div { display: flex; flex-direction: column-reverse; gap: .3rem; padding: .7rem .6rem .7rem 0; min-width: 0; }
+.pricing-capacity > div + div { padding-inline-start: .8rem; border-inline-start: 1px solid var(--border); }
+.pricing-capacity dt { font-size: .78rem; color: var(--muted); }
+.pricing-capacity dd { font: 500 1.65rem/1.1 var(--ed-mono); }
+.axis-pricing .ed-button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; justify-content: center; text-align: center; text-decoration: none; }
+.axis-pricing .ed-button:hover { text-decoration: underline; }
+.axis-pricing .ed-button--solid { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pricing-plan .ed-button { justify-self: start; align-self: end; }
+.pricing-section { border-top: 1px solid var(--border); padding-block: clamp(2rem,4vw,3.6rem); }
+.pricing-table { border-collapse: collapse; table-layout: fixed; width: 100%; margin-top: 1.3rem; text-align: start; font-size: .94rem; line-height: 1.45; }
+.pricing-table caption { caption-side: top; text-align: start; padding-bottom: .55rem; font: 400 .78rem/1.4 var(--ed-mono); color: var(--muted); }
+.pricing-table :is(th,td) { text-align: start; vertical-align: top; border-bottom: 1px solid var(--border); padding: .8rem .65rem; overflow-wrap: anywhere; }
+.pricing-table thead { background: var(--surface2); }
+.pricing-table thead th:first-child { width: 42%; }
+.pricing-table thead th:nth-child(2) { width: 22%; }
+.pricing-table tbody th { font-weight: 550; }
+.pricing-table tbody td { color: var(--muted); }
+.axis-pricing .pricing-note { margin-top: 1rem; font-size: .86rem; color: var(--muted); line-height: 1.55; max-width: 94ch; }
+.pricing-panels { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; margin-top: 1.4rem; }
+.pricing-panels article { padding: 1.15rem; background: var(--card); border: 1px solid var(--border); border-top: 2px solid var(--accent); min-width: 0; }
+.pricing-panels article p:last-child { margin-top: .65rem; font-size: .94rem; color: var(--muted); line-height: 1.55; }
+#trial { scroll-margin-block-start: 1rem; }
+#trial:target { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pricing-close { background: var(--surface2); }
+.pricing-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: .75rem; margin-top: 1.2rem; }
+.pricing-text-link { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; font-size: .9rem; }
+@media (min-width: 801px) { .pricing-plan { grid-row: span 6; grid-template-rows: subgrid; } .pricing-plans { row-gap: .75rem; } }
+@media (max-width: 800px) { .pricing-plans,.pricing-panels { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 540px) { .pricing-table { font-size: .83rem; } .pricing-table :is(th,td) { padding: .65rem .35rem; } .pricing-table thead th:first-child { width: 40%; } .pricing-table thead th:nth-child(2) { width: 23%; } }
+@media (forced-colors: active) { .pricing-notice,.pricing-pro,.pricing-panels article { border-color: CanvasText; } .axis-pricing .ed-button--solid { background: ButtonFace; color: ButtonText; border-color: ButtonText; } }
+
+/* Keep the comparison entrance in view on a normal desktop display. */
+@media (min-width: 801px) {
+  .pricing-hero { padding-block: 1.7rem 1.5rem; }
+  .axis-pricing h1 { font-size: clamp(2.55rem,4.4vw,4.1rem); }
+  .pricing-plan { padding: 1.25rem; }
+  .pricing-plans { row-gap: .6rem; }
+  .pricing-section { padding-block: clamp(1.8rem,3vw,3rem); }
+}
+.axis-pricing .ed-button--solid:hover { background: var(--accent); color: var(--accent-ink); }
+@media (forced-colors: active) { .axis-pricing .ed-button--solid:hover { background: ButtonFace; color: ButtonText; } }

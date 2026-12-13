@@ -1,107 +1,15 @@
-// The demo is a working board, not a picture of one. These tests do what the
-// page tells a reader to do: add a task, sort it, complete it, reset it, and
-// check that the page's own promise ("nothing here is saved") is true.
 import { test, expect } from '@playwright/test';
-
-const capture = (page) => page.getByLabel('Capture', { exact: true });
-const addButton = (page) => page.getByRole('button', { name: 'Add to Inbox', exact: true });
-const notice = (page) => page.locator('.demo-notice');
-
-test('the demo starts with the fictional example board', async ({ page }) => {
-  await page.goto('/demo');
-  // Eight example tasks, none done, already sorted into the four quadrants,
-  // and the counter says so.
-  await expect(notice(page)).toHaveText('8 tasks, 0 done. Nothing here is saved.');
-  await expect(page.locator('.demo-task')).toHaveCount(8);
-  await expect(page.locator('.demo-task-done')).toHaveCount(0);
-  const quadCounts = await page.locator('.demo-quad').evaluateAll((quads) =>
-    quads.map((q) => [q.querySelector('.ed-mono')?.textContent.trim().split(' ')[0], q.querySelectorAll('.demo-task').length]),
-  );
-  expect(quadCounts).toEqual([['Do', 3], ['Plan', 3], ['Simplify', 1], ['Reconsider', 1]]);
-  // The Inbox starts empty, which is the point of the Inbox.
-  await expect(page.locator('.demo-unclassified .demo-task')).toHaveCount(0);
-});
-
-test('capturing adds a task to the unclassified Inbox and says where it went', async ({ page }) => {
-  await page.goto('/demo');
-  await capture(page).fill('Buy oat milk');
-  await addButton(page).click();
-  await expect(page.locator('.demo-task')).toHaveCount(9);
-  await expect(page.locator('.demo-unclassified .demo-task')).toHaveCount(1);
-  await expect(page.locator('.demo-unclassified')).toContainText('Buy oat milk');
-  await expect(notice(page)).toHaveText('Captured. It is in the Inbox, unclassified, until you sort it.');
-  // The field is cleared and ready for the next one.
-  await expect(capture(page)).toHaveValue('');
-  // It did not silently land in a quadrant.
-  await expect(page.locator('.demo-quad .demo-task', { hasText: 'Buy oat milk' })).toHaveCount(0);
-});
-
-test('an empty capture is refused with a reason, and nothing is added', async ({ page }) => {
-  await page.goto('/demo');
-  await addButton(page).click();
-  await expect(notice(page)).toHaveText('Give it a title first.');
-  await expect(page.locator('.demo-task')).toHaveCount(8);
-});
-
-test('sorting a captured task moves it into the quadrant you picked', async ({ page }) => {
-  await page.goto('/demo');
-  await capture(page).fill('Call the dentist');
-  await addButton(page).click();
-  await page.getByRole('combobox', { name: 'Sort Call the dentist' }).selectOption('Do now');
-  const quad = page.locator('.demo-quad').filter({ has: page.locator('.demo-quad-line', { hasText: 'Important and urgent' }) });
-  await expect(quad.locator('.demo-task')).toHaveCount(4);
-  expect(await quad.innerText()).toContain('Call the dentist');
-  await expect(quad.locator('.demo-count')).toHaveText('4');
-  await expect(page.locator('.demo-unclassified .demo-task', { hasText: 'Call the dentist' })).toHaveCount(0);
-  // And it can be moved again, from the quadrant.
-  await page.getByRole('combobox', { name: 'Move Call the dentist' }).selectOption('Plan');
-  const plan = page.locator('.demo-quad').filter({ has: page.locator('.demo-quad-line', { hasText: 'Important, not urgent' }) });
-  expect(await plan.innerText()).toContain('Call the dentist');
-  await expect(plan.locator('.demo-count')).toHaveText('4');
-});
-
-test('completing a task marks it done and the counter follows', async ({ page }) => {
-  await page.goto('/demo');
-  const first = page.locator('.demo-task').first();
-  const title = (await first.innerText()).split('\n')[0].trim();
-  await first.getByRole('checkbox').check();
-  await expect(page.locator('.demo-task-done')).toHaveCount(1);
-  await expect(notice(page)).toHaveText('8 tasks, 1 done. Nothing here is saved.');
-  await expect(page.locator('.demo-task-done')).toContainText(title);
-});
-
-test('reset puts the example back and says so', async ({ page }) => {
-  await page.goto('/demo');
-  await capture(page).fill('Something to throw away');
-  await addButton(page).click();
-  await page.locator('.demo-task').first().getByRole('checkbox').check();
-  await expect(page.locator('.demo-task')).toHaveCount(9);
-  await page.getByRole('button', { name: 'Reset the example', exact: true }).click();
-  await expect(page.locator('.demo-task')).toHaveCount(8);
-  await expect(page.locator('.demo-task-done')).toHaveCount(0);
-  await expect(notice(page)).toHaveText('Back to the example workspace.');
-});
-
-test('the demo keeps its promise: a reload loses everything you typed', async ({ page }) => {
-  await page.goto('/demo');
-  await capture(page).fill('This must not survive a reload');
-  await addButton(page).click();
-  await expect(page.locator('.demo-unclassified')).toContainText('This must not survive a reload');
-  await page.reload();
-  await expect(page.locator('.demo-unclassified')).not.toContainText('This must not survive a reload');
-  await expect(page.locator('.demo-task')).toHaveCount(8);
-});
-
-test('the demo sends nothing to another origin', async ({ page }) => {
-  const foreign = [];
-  page.on('request', (r) => {
-    const url = new URL(r.url());
-    if (!['127.0.0.1', 'localhost'].includes(url.hostname)) foreign.push(r.url());
-  });
-  await page.goto('/demo');
-  await capture(page).fill('Check where this goes');
-  await addButton(page).click();
-  await page.locator('.demo-task').first().getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Reset the example', exact: true }).click();
-  expect(foreign).toEqual([]);
-});
+const title=p=>p.getByLabel('Capture',{exact:true});
+const cards=p=>p.locator('[data-task]');
+const view=(p,v)=>p.locator(`[data-view="${v}"]`);
+const add=async(p,t)=>{await title(p).fill(t);await p.getByRole('button',{name:'Add to Inbox',exact:true}).click();};
+const select=(p,id)=>p.locator(`[data-task="${id}"]`).click();
+const open=async p=>{await p.goto('/demo');await expect(title(p)).toBeEnabled();};
+test('five lanes, seven seeds, distinct Inbox and Matrix',async({page:p})=>{await open(p);await expect(cards(p)).toHaveCount(6);await expect(p.locator('[data-lane]')).toHaveCount(5);await expect(view(p,'workflow')).toHaveAttribute('aria-pressed','true');await view(p,'inbox').click();await expect(cards(p)).toHaveCount(1);await view(p,'matrix').click();await expect(p.locator('[data-lane]')).toHaveCount(4);await expect(cards(p)).toHaveCount(5);});
+test('capture is literal text, not HTML; title retains focus',async({page:p})=>{await open(p);await add(p,'<b>Example</b>');await expect(cards(p)).toHaveCount(2);await expect(p.locator('[data-task="new-1"] strong')).toHaveText('<b>Example</b>');await expect(p.locator('[data-task="new-1"] b')).toHaveCount(0);await expect(title(p)).toBeFocused();await expect(title(p)).toHaveValue('');await expect(view(p,'inbox')).toHaveAttribute('aria-pressed','true');});
+test('empty title rejected; limit is bounded',async({page:p})=>{await open(p);await add(p,'  ');await expect(p.getByRole('status')).toContainText('Enter a task title');for(let i=0;i<34;i++)await add(p,`Fictional ${i}`);await expect(p.getByRole('status')).toContainText('40 tasks');await expect(cards(p)).toHaveCount(34);});
+test('promote, then independently edit status and priority',async({page:p})=>{await open(p);await view(p,'inbox').click();await select(p,'g');await expect(p.locator('#demo-edit-title')).toBeFocused();await p.getByRole('button',{name:'Move to To do'}).click();await expect(p.locator('[data-lane="todo"] [data-task="g"]')).toHaveCount(1);await p.getByLabel('Priority',{exact:true}).selectOption('q1');await expect(p.locator('[data-task="g"]')).toHaveAttribute('data-q','q1');await p.getByLabel('Status',{exact:true}).selectOption('waiting');await expect(p.locator('[data-lane="waiting"] [data-task="g"]')).toHaveCount(1);await p.getByRole('button',{name:'Close task'}).click();await expect(p.locator('[data-task="g"]')).toBeFocused();});
+test('Focus filters before ranking, completion reranks and returns focus',async({page:p})=>{await open(p);await view(p,'focus').click();await expect(cards(p)).toHaveCount(3);await expect(cards(p).first()).toHaveAttribute('data-task','b');const toggle=p.getByRole('button',{name:/Search & project filters/});if(await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')==='false')await toggle.click();await p.getByLabel('Project',{exact:true}).selectOption('Field notes');await expect(cards(p)).toHaveCount(1);await select(p,'c');await p.getByRole('button',{name:'Complete task'}).click();await expect(cards(p)).toHaveCount(0);await expect(view(p,'focus')).toBeFocused();await p.getByRole('button',{name:'Clear filters'}).click();await expect(cards(p)).toHaveCount(2);});
+test('Matrix priority does not change stage; unclassified recovers through Workflow',async({page:p})=>{await open(p);await view(p,'matrix').click();await select(p,'b');await p.getByLabel('Priority',{exact:true}).selectOption('none');await expect(p.locator('[data-task="b"]')).toHaveCount(0);await expect(view(p,'matrix')).toBeFocused();await p.getByRole('button',{name:'Open Workflow'}).click();await expect(p.locator('[data-lane="todo"] [data-task="b"]')).toHaveCount(1);});
+test('complete/reopen and reset',async({page:p})=>{await open(p);await select(p,'b');await p.getByRole('button',{name:'Complete task'}).click();await expect(p.locator('[data-lane="done"] [data-task="b"]')).toHaveCount(1);await p.getByRole('button',{name:'Reopen task'}).click();await expect(p.locator('[data-lane="todo"] [data-task="b"]')).toHaveCount(1);await add(p,'Throwaway');await p.getByRole('button',{name:'Reset example'}).click();await expect(cards(p)).toHaveCount(6);await expect(p.locator('.demo-summary')).toContainText('7 total');});
+test('typed values do not persist or leave the page; reload and route exit reset',async({page:p})=>{const sentinel='fictional-private-marker-838';const leaks=[];p.on('request',r=>{if(r.url().includes(sentinel)||(r.postData()||'').includes(sentinel))leaks.push(r.url());});await open(p);await add(p,sentinel);await expect(cards(p)).toHaveCount(2);expect(await p.evaluate(s=>[localStorage,sessionStorage].some(store=>Object.values(store).some(v=>v.includes(s))),sentinel)).toBe(false);await p.locator('.demo-close a[href="/how-it-works"]').click();await expect(p).toHaveURL(/\/how-it-works$/);await p.goBack();await expect(p).toHaveURL(/\/demo$/);await expect(cards(p)).toHaveCount(6);await add(p,sentinel);await p.reload();await expect(cards(p)).toHaveCount(6);expect(leaks).toEqual([]);});

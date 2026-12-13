@@ -98,7 +98,7 @@ test('G05 attach task from goal detail: picker links directly, toast + Undo (AC-
   }));
   await openDetail(page);
   const section = linkedSection(page);
-  await expect(section.getByText('Nothing linked yet.')).toBeVisible();
+  await expect(section.getByText('No eligible linked tasks yet.')).toBeVisible();
   await section.getByRole('button', { name: 'Link a project or task' }).click();
   const dialog = picker(page);
   await expect(dialog).toContainText('Link work to Ship the portfolio site');
@@ -108,12 +108,12 @@ test('G05 attach task from goal detail: picker links directly, toast + Undo (AC-
   await dialog.getByRole('radio', { name: 'Draft the homepage' }).click();
   await dialog.getByRole('button', { name: 'Link selected' }).click();
   await expect(page.locator('.toast')).toContainText('Task linked to Ship the portfolio site');
-  await expect(section.getByRole('heading', { name: 'Linked directly (1)' })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Tasks linked directly (1)' })).toBeVisible();
   await expect(section.getByText('Draft the homepage')).toBeVisible();
   expect((await storedWorkspace(page)).tasks.find((t) => t.id === 't1').goalId).toBe('g1');
   // Undo restores the unlinked state.
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(section.getByText('Nothing linked yet.')).toBeVisible();
+  await expect(section.getByText('No eligible linked tasks yet.')).toBeVisible();
   expect((await storedWorkspace(page)).tasks.find((t) => t.id === 't1').goalId).toBeNull();
 });
 
@@ -220,8 +220,9 @@ test('G05 attach project from project page: consequence inline, tasks inherit (A
   }));
   await page.goto('/projects/p1');
   await expect(page.getByRole('heading', { name: 'Portfolio site', exact: true })).toBeVisible();
-  const context = page.locator('.project-context');
-  await expect(context.getByText('No goal set.')).toBeVisible();
+  await page.getByRole('tab',{name:'Context',exact:true}).click();
+  const context = page.locator('.project-context-editor');
+  await expect(context.getByText('No goal linked')).toBeVisible();
   await context.getByRole('button', { name: 'Link a goal' }).click();
   const dialog = picker(page);
   await expect(dialog).toContainText('Choose a goal for Portfolio site');
@@ -246,6 +247,7 @@ test('G05 attach task from drawer: Goal field after Project, Serves line states 
     tasks: [task({ id: 't1', title: 'Draft the homepage', projectId: 'p1' })],
   }));
   await openDrawerFor(page, 'Draft the homepage');
+  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('No goal — this task stands alone.');
   // Field order in the grid: Project, then Goal, then Importance.
   const labels = await page.locator('.drawer-fields .field > span').allTextContents();
@@ -266,6 +268,7 @@ test('G05 drawer inherited value is labelled as inherited (AC-5.5-7)', async ({ 
     tasks: [task({ id: 't1', title: 'Draft the homepage', projectId: 'p1' })],
   }));
   await openDrawerFor(page, 'Draft the homepage');
+  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
   await expect(page.getByRole('combobox', { name: 'Goal', exact: true })).toContainText('From project: Portfolio site');
   await expect(page.locator('.drawer-goal-serves')).toContainText('Serves: Ship the portfolio site (from project Portfolio site)');
 });
@@ -284,7 +287,8 @@ test('G06 change project goal: consequence + reassign toast + Undo (AC-5.5-8)', 
   }));
   await page.goto('/projects/p1');
   await expect(page.getByRole('heading', { name: 'Portfolio site', exact: true })).toBeVisible();
-  const context = page.locator('.project-context');
+  await page.getByRole('tab',{name:'Context',exact:true}).click();
+  const context = page.locator('.project-context-editor');
   await context.getByRole('button', { name: 'Link a goal' }).click();
   const dialog = picker(page);
   await expect(dialog).toContainText('Currently: Ship the portfolio site');
@@ -308,6 +312,7 @@ test('G06 moving a task keeps its direct link; Serves line names it (AC-5.5-9)',
     tasks: [task({ id: 't1', title: 'Draft the homepage', projectId: 'p1', goalId: 'g1' })],
   }));
   await openDrawerFor(page, 'Draft the homepage');
+  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('Serves: Ship the portfolio site');
   await page.getByRole('combobox', { name: 'Project', exact: true }).click();
   await page.getByRole('option', { name: 'Blog' }).click();
@@ -324,6 +329,7 @@ test('G06 opt-out: drawer No goal overrides the project goal, excluded from the 
   await openDetail(page);
   await expect(linkedSection(page).getByRole('heading', { name: 'From linked projects (1)' })).toBeVisible();
   await openDrawerFor(page, 'Draft the homepage');
+  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
   await page.getByRole('combobox', { name: 'Goal', exact: true }).click();
   await page.getByRole('option', { name: 'No goal — not even the project' }).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('No goal — this task stands alone.');
@@ -333,7 +339,7 @@ test('G06 opt-out: drawer No goal overrides the project goal, excluded from the 
   expect(stored.tasks.find((t) => t.id === 't1').goalOptOut).toBe(true);
   expect(stored.tasks.find((t) => t.id === 't1').goalId).toBeNull();
   await openDetail(page);
-  await expect(linkedSection(page).getByText('No work inherited from linked projects.')).toBeVisible();
+  await expect(linkedSection(page).getByText('No matching tasks inherited from linked projects.')).toBeVisible();
 });
 
 // --- G07: detach / delete handling ------------------------------------------
@@ -347,9 +353,9 @@ test('G07 detach from detail: link removed, task survives unlinked on the board 
   const section = linkedSection(page);
   await expect(section.getByText('Draft the homepage')).toBeVisible();
   await section.getByRole('button', { name: 'More actions for Draft the homepage' }).click();
-  await page.getByRole('menuitem', { name: 'Remove link' }).click();
+  await page.getByRole('menuitem', { name: 'Remove direct link' }).click();
   await expect(page.locator('.toast')).toContainText('Link removed');
-  await expect(section.getByText('Nothing linked yet.')).toBeVisible();
+  await expect(section.getByText('No eligible linked tasks yet.')).toBeVisible();
   expect((await storedWorkspace(page)).tasks.find((t) => t.id === 't1').goalId).toBeNull();
   await page.goto('/board');
   await expect(page.getByRole('button', { name: 'Draft the homepage', exact: true })).toBeVisible();
@@ -368,7 +374,7 @@ test('G07 detach inherited row opts the task out, project untouched (AC-5.5-12)'
   const section = linkedSection(page);
   await expect(section.getByRole('heading', { name: 'From linked projects (2)' })).toBeVisible();
   await section.getByRole('button', { name: 'More actions for Draft the homepage' }).click();
-  await page.getByRole('menuitem', { name: 'Remove link' }).click();
+  await page.getByRole('menuitem', { name: 'Exclude from goal' }).click();
   await expect(page.locator('.toast')).toContainText('Link removed');
   await expect(section.getByRole('heading', { name: 'From linked projects (1)' })).toBeVisible();
   const stored = await storedWorkspace(page);
@@ -467,7 +473,8 @@ test('G07 dangling task link: drawer shows Goal unavailable + Remove link, never
     tasks: [task({ id: 't1', title: 'Draft the homepage', goalId: 'missing-goal' })],
   }));
   await openDrawerFor(page, 'Draft the homepage');
-  await expect(page.locator('.drawer-goal-serves')).toContainText('Goal unavailable — this link points to a goal that no longer exists.');
+  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
+  await expect(page.locator('.drawer-goal-serves')).toContainText('Goal unavailable');
   await page.locator('.drawer-goal-serves').getByRole('button', { name: 'Remove link' }).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('No goal — this task stands alone.');
   expect((await storedWorkspace(page)).tasks.find((t) => t.id === 't1').goalId).toBeNull();
@@ -480,10 +487,11 @@ test('G07 dangling project link: project page shows Goal unavailable + Remove li
   }));
   await page.goto('/projects/p1');
   await expect(page.getByRole('heading', { name: 'Portfolio site', exact: true })).toBeVisible();
-  const context = page.locator('.project-context');
-  await expect(context).toContainText('Goal unavailable — this link points to a goal that no longer exists.');
+  await page.getByRole('tab',{name:'Context',exact:true}).click();
+  const context = page.locator('.project-context-editor');
+  await expect(context).toContainText('Goal unavailable');
   await context.getByRole('button', { name: 'Remove link' }).click();
-  await expect(context.getByText('No goal set.')).toBeVisible();
+  await expect(context.getByText('No goal linked')).toBeVisible();
   expect((await storedWorkspace(page)).projects.find((p) => p.id === 'p1').goalId).toBeNull();
 });
 

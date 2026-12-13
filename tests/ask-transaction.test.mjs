@@ -1,0 +1,15 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {observeGuard,startGuardCommit,guardAllows,proposal,removeProposed,proposedChips,matchFilterState} from '../src/features/filters/ask-transaction.mjs';
+import {parseFilters,serializeFilters,filterURL} from '../src/features/filters/filter-state.mjs';
+const s=parseFilters('turn=outside&status=todo&view=matrix&done=0').state;
+const facts=new Map();const obs={scope:'local',path:'/board',hash:'',search:'?turn=outside&status=todo&view=matrix&done=0',locationKey:'initial',signature:serializeFilters(s),facts,actor:true};
+const next=proposal(s,{turn:['me','agent']});const url='?'+filterURL(obs.search,next);
+const initial=()=>observeGuard(null,obs);
+test('preview stays valid without state mutation, own history commit observed once',()=>{let g=initial();assert.ok(guardAllows(g,0));g=startGuardCommit(g,url,next);assert.equal(g.revision,1);assert.ok(!guardAllows(g,1));g=observeGuard(g,{...obs,search:url,signature:serializeFilters(next),locationKey:'own'});assert.ok(guardAllows(g,1));assert.ok(!guardAllows(g,0));});
+test('external edits and back invalidate even when signature is identical',()=>{let g=initial();g=observeGuard(g,{...obs,locationKey:'back'});assert.equal(g.revision,1);assert.ok(!guardAllows(g,0));});
+test('scope, route, data, actor, day facts and hash invalidate',()=>{for(const patch of [{scope:'cloud:x'},{path:'/inbox'},{facts:new Map()},{actor:false},{hash:'#x'}])assert.equal(observeGuard(initial(),{...obs,...patch}).revision,1);});
+test('pending own navigation with a new workspace or data is not accepted',()=>{let g=startGuardCommit(initial(),url,next);g=observeGuard(g,{...obs,scope:'cloud:x',search:url,signature:serializeFilters(next),locationKey:'own'});assert.equal(g.revision,2);assert.ok(!guardAllows(g,1));});
+test('intervening patch invalidates undo even on return to original state',()=>{let g=startGuardCommit(initial(),url,next);g=observeGuard(g,{...obs,search:url,signature:serializeFilters(next),locationKey:'own'});g=startGuardCommit(g,obs.search,s);g=observeGuard(g,{...obs,locationKey:'later'});assert.ok(!guardAllows(g,1));assert.ok(guardAllows(g,2));});
+test('remove last proposed value retains original restriction and all other keys',()=>{let p=removeProposed(s,{turn:['me','agent']},'turn','me');assert.deepEqual(p,{turn:['agent']});p=removeProposed(s,p,'turn','agent');assert.deepEqual(p,{});assert.deepEqual(proposal(s,p),s);});
+test('proposal chips only show proposed values, scalar removal restores existing',()=>{assert.deepEqual(proposedChips(s,{turn:['me']}),[{key:'turn',value:'me'}]);const p=removeProposed(s,{q:'research'},'q','research');assert.deepEqual(p,{});});
+test('preview and committed matcher use same slice and support rules',()=>{const f={id:'t',turn:'me',status:'todo'};const state={...next,slice:'today'};assert.equal(matchFilterState(f,state,[],new Set(['t'])),true);assert.equal(matchFilterState(f,state,[],new Set()),false);assert.equal(matchFilterState(f,state,['slice'],new Set()),true);});

@@ -1,3 +1,4 @@
+import { COPY } from '../copy.mjs';
 // The screen a person gets when a render throws (launch path, defect 2).
 //
 // What is proven: this screen's words and actions, by tests/app-error.test.mjs,
@@ -39,9 +40,9 @@ export class AppError extends Component<Props, State> {
     return (
       <main className="app-error" role="alert">
         <div className="app-error-card">
-          <h1>Something went wrong on this screen</h1>
-          <p>Your work is still on this device. Nothing was deleted, and nothing you saved was lost.</p>
-          <p>Trying again draws the screen once more. Reloading starts the app fresh. Both keep your work.</p>
+          <h1>{COPY.error.screenTitle}</h1>
+          <p>{COPY.error.screenBody}</p>
+          <p>{COPY.error.screenNext}</p>
           <div className="button-row">
             <button className="button primary" type="button" onClick={() => this.setState({ failed: false })}>
               Try again

@@ -12,6 +12,7 @@
 // a failed submit keeps the user's input in the field.
 import type { ReactElement } from 'react';
 import { cloneElement, useId } from 'react';
+import { describedBy as mergeDescriptions } from './control-utils.mjs';
 
 export function Field({ label, children, error, hint }: { label: string; children: ReactElement; error?: string | null; hint?: string | null }) {
   // React's useId returns ids like ":r1l:" — the colons are legal in HTML
@@ -19,7 +20,8 @@ export function Field({ label, children, error, hint }: { label: string; childre
   // travels via aria-describedby, never a stylesheet.
   const describedId = `field-${useId().replace(/:/g, '')}`;
   const message = error ?? hint ?? null;
-  const describedBy = message ? describedId : undefined;
+  const props = children.props as Record<string, unknown>;
+  const describedBy = mergeDescriptions(props['aria-describedby'], message ? describedId : undefined);
   return (
     <label className="field">
       <span>{label}</span>
@@ -29,8 +31,8 @@ export function Field({ label, children, error, hint }: { label: string; childre
           'aria-label': label,
           // Always present (true/false), like the drawer's title field —
           // omitting it reads the same to AT, but an explicit "false"
-          // keeps the contract greppable and the tests exact.
-          'aria-invalid': !!error,
+          // preserves any explicit child invalid state.
+          'aria-invalid': error ? true : (props['aria-invalid'] ?? false),
           ...(describedBy ? { 'aria-describedby': describedBy } : {}),
         } as Record<string, unknown>,
       )}

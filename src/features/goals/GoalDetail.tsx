@@ -1,3 +1,7 @@
+import { COPY, priorityName } from '../../copy.mjs';
+import { PlanningDates } from '../dates/PlanningDates.js';
+import { goalPlan } from '../dates/date-contract.mjs';
+import { useFilters } from '../filters/use-filters.js';
 // Goal detail — /goals/:id (Slice 5.4, UX spec §5.2 + §5.4).
 //
 // One page, one h1 (the goal title), sections in order: hero, milestones,
@@ -20,11 +24,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   STATUSES,
-  ownersLabel,
   quadrant,
   stamp,
+  dateOf, planDateOf, isOverdue, today,
 } from '../../domain.mjs';
-import { OwnersEditor, type Owner } from '../owners/OwnersEditor.js';
+import { OwnersEditor } from '../owners/OwnersEditor.js';
 import {
   activeWorkTasks,
   descendantGoals,
@@ -36,6 +40,10 @@ import {
   targetState,
 } from '../../goals-progress.mjs';
 import { useAxis } from '../../state/axis.js';
+import { Icon } from '../../components/icons.js';
+import { IdentityPicker } from '../../components/IdentityPicker.js';
+import { buildIdentityRegistry } from '../../identity/registry.mjs';
+import { IdentityGlyph, useIdentityRegistry } from '../../components/Identity.js';
 import { Button, DatePicker, Dialog, DropdownMenu, Field, Select, TextArea, TextInput } from '../../components/ui/index.js';
 import { archivedLabel, dateLabel, labelQ, pluralize, pretty } from '../../components/format.js';
 import type { Goal, Milestone, Project, Status, Task } from '../../schema.js';
@@ -62,12 +70,14 @@ import {
   windowedList,
 } from './goals-detail.mjs';
 import '../../styles/goals.css';
+import '../../styles/goal-detail-final.css';
+import { excludedGoalCounts, goalParentLabel } from './goal-portfolio.mjs';
+import { goalOwnerReach, linkedWorkProjection, milestoneWritable, sameMilestoneDraft } from './goal-detail-contract.mjs';
+import { FilterChips, DetailFilters } from '../filters/FilterControls.js';
 
 // --- Inline editing (blur-patch pattern, UX §5.2) --------------------------
-// Small fields edit in place: click the text to edit, blur (or Enter for
-// single-line) patches, Esc discards. Invalid input keeps the text and
-// shows the error — it never silently restores the old value. The Edit
-// modal remains the full-form path; both write the same fields.
+// Small fields use explicit Save/Cancel (Enter for single-line; Escape cancels).
+// Local preconditions preserve drafts when the corresponding field changes.
 
 function InlineText({
   value,
@@ -85,19 +95,22 @@ function InlineText({
   emptyText?: string;
   multiline?: boolean;
   validate?: (draft: string) => string | null;
-  onSave: (draft: string) => void;
+  onSave: (draft: string, base: string) => boolean;
   displayClassName?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  const [base, setBase] = useState(value);
   const [error, setError] = useState<string | null>(null);
   const wrapRef = useRef<HTMLSpanElement | null>(null);
+  const displayRef = useRef<HTMLButtonElement | null>(null);
 
   const focusInput = () => {
     (wrapRef.current?.querySelector('input, textarea') as HTMLElement | null)?.focus?.();
   };
   const open = () => {
     setDraft(value);
+    setBase(value);
     setError(null);
     setEditing(true);
     window.setTimeout(focusInput, 0);
@@ -109,26 +122,29 @@ function InlineText({
       window.setTimeout(focusInput, 0);
       return;
     }
-    if (draft !== value) onSave(draft);
+    if (value !== base) { setError("This field changed. Cancel and reopen to review the latest value."); return; }
+    if (draft !== value && !onSave(draft, base)) { setError("Could not save. Your draft is retained."); return; }
     setEditing(false);
     setError(null);
+    window.setTimeout(()=>displayRef.current?.focus(),0);
   };
   const cancel = () => {
     setDraft(value);
     setError(null);
     setEditing(false);
+    window.setTimeout(()=>displayRef.current?.focus(),0);
   };
 
   if (!editing) {
     if (!value && emptyText) {
       return (
-        <button type="button" className={`goal-inline-empty ${displayClassName ?? ''}`} onClick={open}>
+        <button ref={displayRef} type="button" className={`goal-inline-empty ${displayClassName ?? ''}`} onClick={open}>
           {emptyText}
         </button>
       );
     }
     return (
-      <button type="button" className={`goal-inline-text ${displayClassName ?? ''}`} onClick={open} title="Click to edit" dir="auto">
+      <button ref={displayRef} type="button" className={`goal-inline-text ${displayClassName ?? ''}`} onClick={open} title="Click to edit" dir="auto">
         {value}
       </button>
     );
@@ -137,15 +153,11 @@ function InlineText({
     <span
       className="goal-inline-wrap"
       ref={wrapRef}
-      onBlur={(e) => {
-        if (e.relatedTarget && (e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) return;
-        tryCommit();
-      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
           cancel();
-        } else if (e.key === 'Enter' && !multiline) {
+        } else if (e.key === 'Enter' && !multiline && !e.nativeEvent.isComposing) {
           e.preventDefault();
           tryCommit();
         }
@@ -178,7 +190,7 @@ function InlineText({
           {error}
         </span>
       ) : null}
-      <span className="goal-inline-hint">Enter to save · Esc to cancel</span>
+      <span className="goal-inline-actions"><Button className="button primary" onClick={tryCommit}>Save</Button><Button className="button" onClick={cancel}>Cancel</Button></span>
     </span>
   );
 }
@@ -189,6 +201,7 @@ function MilestoneRow({
   milestone,
   isFirst,
   isLast,
+  readOnly,
   onToggle,
   onMove,
   onSaveEdit,
@@ -197,12 +210,14 @@ function MilestoneRow({
   milestone: Milestone;
   isFirst: boolean;
   isLast: boolean;
+  readOnly: boolean;
   onToggle: (m: Milestone) => void;
   onMove: (m: Milestone, dir: -1 | 1) => void;
   onSaveEdit: (m: Milestone, fields: { title: string; definitionOfDone: string; targetDate: string }) => string | null;
   onDelete: (m: Milestone) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [base, setBase] = useState(milestone);
   const [title, setTitle] = useState(milestone.title);
   const [definitionOfDone, setDefinitionOfDone] = useState(milestone.definitionOfDone);
   const [targetDate, setTargetDate] = useState(milestone.targetDate);
@@ -213,6 +228,7 @@ function MilestoneRow({
   const cue = milestoneTargetCue(milestone);
 
   const openEdit = () => {
+    setBase(milestone);
     setTitle(milestone.title);
     setDefinitionOfDone(milestone.definitionOfDone);
     setTargetDate(milestone.targetDate);
@@ -228,7 +244,7 @@ function MilestoneRow({
       }, 0);
       return;
     }
-    const err = onSaveEdit(milestone, { title: title.trim(), definitionOfDone: definitionOfDone.trim(), targetDate: targetDate || '' });
+    const err = onSaveEdit(base, { title: title.trim(), definitionOfDone: definitionOfDone.trim(), targetDate: targetDate || '' });
     if (err) {
       setErrors({ title: err });
       return;
@@ -236,7 +252,7 @@ function MilestoneRow({
     setEditing(false);
   };
 
-  if (editing) {
+  if (editing && !readOnly) {
     return (
       <li className="task-row goal-milestone-row goal-milestone-editing">
         <div className="goal-inline-form" ref={formRef}>
@@ -247,7 +263,7 @@ function MilestoneRow({
             <TextInput value={definitionOfDone} onChange={setDefinitionOfDone} placeholder="What will be true when this is done?" />
           </Field>
           <Field label="Target date" error={errors.targetDate ?? null}>
-            <DatePicker value={targetDate} onChange={setTargetDate} />
+            <DatePicker draftMode value={targetDate} onChange={setTargetDate} />
           </Field>
           <div className="goal-inline-form-actions">
             <Button className="button primary" onClick={saveEdit}>
@@ -277,9 +293,11 @@ function MilestoneRow({
         className={`complete-button ${achieved ? 'checked' : ''}`}
         aria-label={`${achieved ? 'Reopen' : 'Mark achieved'} ${milestone.title}`}
         title={`${achieved ? 'Reopen' : 'Mark achieved'} ${milestone.title}`}
+        disabled={readOnly}
+        aria-pressed={achieved}
         onClick={() => onToggle(milestone)}
       >
-        {achieved ? '✓' : null}
+        {achieved ? <Icon name="check" size={12}/> : null}
       </button>
       <div className="goal-milestone-main">
         <span className="goal-milestone-title" dir="auto">
@@ -299,13 +317,13 @@ function MilestoneRow({
           {cue ? <span className={cue === 'Target date passed' ? 'goal-cue-passed' : 'goal-cue'}> · {cue}</span> : null}
         </span>
       </div>
-      <Button className="icon-button" ariaLabel={`Move ${milestone.title} up`} disabled={isFirst} onClick={() => onMove(milestone, -1)}>
+      {!readOnly ? <><Button className="icon-button" ariaLabel={`Move ${milestone.title} up`} disabled={isFirst} onClick={() => onMove(milestone, -1)}>
         ↑
       </Button>
       <Button className="icon-button" ariaLabel={`Move ${milestone.title} down`} disabled={isLast} onClick={() => onMove(milestone, 1)}>
         ↓
       </Button>
-      <DropdownMenu triggerLabel={`Milestone menu for ${milestone.title}`} items={menuItems} />
+      <DropdownMenu triggerLabel={`Milestone menu for ${milestone.title}`} items={menuItems} /></> : null}
     </li>
   );
 }
@@ -323,7 +341,7 @@ function DeleteMilestoneConfirm({
   onClose: () => void;
   onDeleted: (nextFocusId: string | null) => void;
 }) {
-  const { data, commit } = useAxis();
+  const { data, commit, notify } = useAxis();
   const text = deleteMilestoneCountText(summary, milestone.achievedAt != null);
   const doDelete = () => {
     const { workspace: next } = deleteMilestoneWorkspace(data, milestone.id);
@@ -335,10 +353,10 @@ function DeleteMilestoneConfirm({
     const idx = ordered.findIndex((m) => m.id === milestone.id);
     const nextRow = remaining[Math.min(Math.max(idx, 0), remaining.length - 1)];
     const target = nextRow ? `milestone-complete-${nextRow.id}` : `add-milestone-${milestone.goalId}`;
-    if (commit(() => next, 'Milestone deleted', true)) {
+    let valid=true;const ok=commit(w=>{const live=w.milestones?.find(m=>m.id===milestone.id);if(!sameMilestoneDraft(milestone,live)||!milestoneWritable(w.goals?.find(g=>g.id===milestone.goalId))){valid=false;return w;}return deleteMilestoneWorkspace(w,milestone.id).workspace;},'Milestone deleted',true,true);if (ok&&valid) {
       onClose();
       onDeleted(target);
-    }
+    } else if(!valid) notify('Milestone changed. Review the current record before deleting.');
   };
   return (
     <Dialog title="Delete this milestone?" alert initialFocus="cancel" describedBy="delete-milestone-desc" onClose={onClose}>
@@ -360,7 +378,7 @@ function DeleteMilestoneConfirm({
 // --- Milestone list + inline add (one per goal, reused for subgoals) ------
 
 function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compact?: boolean; openSignal?: number }) {
-  const { data, commit } = useAxis();
+  const { data, commit, notify } = useAxis();
   const goal = (data.goals || []).find((g) => g.id === goalId);
   const milestones = useMemo(
     () => directMilestones(data, goalId).sort((a: Milestone, b: Milestone) => a.order - b.order),
@@ -377,7 +395,7 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
   useEffect(() => {
     if (openSignal && openSignal !== lastSignal.current) {
       lastSignal.current = openSignal;
-      if (goal?.archivedAt == null) setAdding(true);
+      if (goal?.archivedAt == null && goal?.lifecycle !== 'dropped') setAdding(true);
     }
   }, [openSignal]);
   useEffect(() => {
@@ -410,30 +428,23 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
   // no add form and no [+ Add milestone] button. (The card and the hero
   // already stop offering it via `showAddMilestone`.)
 
-  const patchMilestones = (fn: (list: Milestone[]) => Milestone[], message: string, undo = true) =>
-    commit((w) => ({ ...w, milestones: fn(w.milestones || []) }), message, undo);
 
   const toggleMilestone = (m: Milestone) => {
+    if (!milestoneWritable(goal)) return;
     const achieving = m.achievedAt == null;
-    const next = achieving ? achieveMilestone(m) : reopenMilestone(m);
-    const newAchieved = summary.achieved + (achieving ? 1 : -1);
-    patchMilestones(
-      (list) => list.map((x) => (x.id === m.id ? next : x)),
-      achieving ? `Milestone achieved — ${newAchieved} of ${summary.total} milestones` : 'Milestone reopened',
-      true,
-    );
+    const ok=commit(w=>{const current=w.milestones?.find(x=>x.id===m.id);if(!current||!milestoneWritable(w.goals?.find(g=>g.id===goalId))||current.achievedAt!==m.achievedAt)return w;return {...w,milestones:(w.milestones||[]).map(x=>x.id===m.id?(achieving?achieveMilestone(x):reopenMilestone(x)):x)};},achieving?'Milestone achieved':'Milestone reopened',true,true);if(!ok)notify('Milestone change not accepted. Review and retry.');
   };
 
   const move = (m: Milestone, dir: -1 | 1) => {
-    const next = moveMilestone(data, goalId, m.id, dir);
-    if (!next) return;
-    commit((w) => ({ ...w, milestones: next }), 'Milestone moved', true);
+    if (!milestoneWritable(goal)) return;
+    const ok=commit(w=>{if(!milestoneWritable(w.goals?.find(g=>g.id===goalId)))return w;const next=moveMilestone(w,goalId,m.id,dir);return next?{...w,milestones:next}:w;}, 'Milestone moved', true,true);if(!ok)notify('Milestone move not accepted.');
   };
 
   const saveEdit = (m: Milestone, fields: { title: string; definitionOfDone: string; targetDate: string }) => {
     try {
-      const next = editMilestone(m, fields);
-      if (!patchMilestones((list) => list.map((x) => (x.id === m.id ? next : x)), 'Milestone updated', true)) return 'Could not save. Try again.';
+      const current = (data.milestones || []).find(x=>x.id===m.id);
+      if (!milestoneWritable(goal) || !sameMilestoneDraft(m,current)) return "Milestone changed. Cancel and reopen to review it.";
+      let valid=true;const ok=commit(w=>{const latest=w.milestones?.find(x=>x.id===m.id);if(!milestoneWritable(w.goals?.find(g=>g.id===goalId))||!sameMilestoneDraft(m,latest)){valid=false;return w;}return {...w,milestones:(w.milestones||[]).map(x=>x.id===m.id?editMilestone(latest!,fields):x)};},'Milestone updated',true,true);if(!ok||!valid)return 'Could not save. The milestone may have changed.';
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not save. Try again.';
@@ -449,21 +460,14 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
       }, 0);
       return;
     }
-    let created: Milestone;
-    try {
-      created = buildMilestone(data, goalId, { title, definitionOfDone, targetDate });
-    } catch (e) {
-      setErrors({ title: e instanceof Error ? e.message : 'Could not add. Try again.' });
-      return;
-    }
-    if (commit((w) => ({ ...w, milestones: [...(w.milestones || []), created] }), 'Milestone added', false)) {
+    if (commit(w=>{const current=w.goals?.find(g=>g.id===goalId);if(!milestoneWritable(current)||current?.lifecycle==='dropped')return w;const latest=buildMilestone(w,goalId,{title,definitionOfDone,targetDate});return {...w,milestones:[...(w.milestones||[]),latest]};}, 'Milestone added', false,true)) {
       setTitle('');
       setDefinitionOfDone('');
       setTargetDate('');
       setErrors({});
       setAdding(false);
       window.setTimeout(() => addButtonRef.current?.focus(), 0);
-    }
+    } else setErrors({title:'Could not add. Review this goal and try again.'});
   };
 
   return (
@@ -479,6 +483,7 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
               <MilestoneRow
                 key={m.id}
                 milestone={m}
+                readOnly={!milestoneWritable(goal)}
                 isFirst={pos === 0}
                 isLast={pos === milestones.length - 1}
                 onToggle={toggleMilestone}
@@ -496,7 +501,7 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
         </Button>
       ) : null}
       {adding ? (
-        goal?.archivedAt != null ? null : (
+        goal?.archivedAt != null || dropped ? <p className="muted">This goal cannot gain milestones in its current state.</p> : (
         <div className="goal-inline-form" ref={addFormRef}>
           <Field label="Milestone title" error={errors.title ?? null}>
             <TextInput value={title} onChange={(v) => { setTitle(v); setErrors((p) => ({ ...p, title: '' })); }} placeholder="e.g. First draft finished" />
@@ -505,7 +510,7 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
             <TextInput value={definitionOfDone} onChange={setDefinitionOfDone} placeholder="What will be true when this is done?" />
           </Field>
           <Field label="Target date" error={errors.targetDate ?? null}>
-            <DatePicker value={targetDate} onChange={(v) => { setTargetDate(v); setErrors((p) => ({ ...p, targetDate: '' })); }} />
+            <DatePicker draftMode value={targetDate} onChange={(v) => { setTargetDate(v); setErrors((p) => ({ ...p, targetDate: '' })); }} />
           </Field>
           <div className="goal-inline-form-actions">
             <Button className="button primary" onClick={submitAdd}>
@@ -530,7 +535,7 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
           + Add milestone
         </button>
       )}
-      {deleting ? (
+      {deleting && milestoneWritable(goal) ? (
         <DeleteMilestoneConfirm
           milestone={deleting}
           summary={summary}
@@ -554,19 +559,19 @@ function MilestoneList({ goalId, compact, openSignal }: { goalId: string; compac
 // milestones + links). Deleting never deletes a task or a project.
 
 function DeleteSubgoalConfirm({ subgoal, onClose }: { subgoal: Goal; onClose: () => void }) {
-  const { data, commit } = useAxis();
+  const { data, commit, notify } = useAxis();
   const summary = deleteGoalSummary(data, subgoal.id);
   const preview = deleteSubgoalWorkspace(data, subgoal.id);
   const blockedTasks = summary ? [...summary.tasks.direct, ...summary.tasks.inherited] : [];
   const blockedProjects = summary ? summary.projects : [];
-  const blocked = blockedTasks.length > 0 || blockedProjects.length > 0;
+  const blocked = !!summary?.blocked;
   const doDelete = () => {
-    if (commit(() => preview.workspace, 'Subgoal deleted', true)) {
+    let valid=true;const ok=commit(w=>{const current=deleteGoalSummary(w,subgoal.id);if(!current||current.blocked||w.goals?.find(g=>g.id===subgoal.id)?.parentId!==subgoal.parentId){valid=false;return w;}return deleteSubgoalWorkspace(w,subgoal.id).workspace;},'Subgoal deleted',true,true);if(ok&&valid){
       onClose();
-    }
+    } else if(!valid) notify('Linked work or goal changed. Review before deleting.');
   };
   const unlinkTask = (t: Task) => {
-    commit(() => unlinkTaskWorkspace(data, t.id).workspace, 'Link removed', true);
+    commit(w => unlinkTaskWorkspace(w, t.id).workspace, 'Link removed', true);
   };
   // An inherited task has no direct link to clear: unlinking it alone is
   // the explicit opt-out (contracts §6, ADR-G3) — same rule as the
@@ -582,7 +587,7 @@ function DeleteSubgoalConfirm({ subgoal, onClose }: { subgoal: Goal; onClose: ()
     );
   };
   const unlinkProject = (p: Project) => {
-    commit(() => unlinkProjectWorkspace(data, p.id).workspace, 'Link removed', true);
+    commit(w => unlinkProjectWorkspace(w, p.id).workspace, 'Link removed', true);
   };
   return (
     <Dialog title="Delete this subgoal?" alert initialFocus="cancel" describedBy="delete-subgoal-desc" onClose={onClose}>
@@ -655,6 +660,7 @@ function SubgoalCard({ subgoal }: { subgoal: Goal }) {
   // Direct scope only: the card shows this subgoal's own milestones, and
   // its Next line. Combined scope is meaningless one level down (a
   // subgoal has no subgoals).
+  const identities = useIdentityRegistry(data.projects,data.goals);
   const subProgress = goalProgress(data, subgoal.id);
   const subAllAchieved =
     subProgress.direct.milestones.hasMilestones &&
@@ -665,20 +671,13 @@ function SubgoalCard({ subgoal }: { subgoal: Goal }) {
       ? 'All milestones achieved'
       : null;
 
-  const focusBlock = (e: React.MouseEvent) => {
-    e.preventDefault();
-    (document.getElementById(`subgoal-${subgoal.id}`) as HTMLElement | null)?.focus?.();
-  };
-
   return (
     <article className="goal-subgoal" id={`subgoal-${subgoal.id}`} tabIndex={-1} aria-label={`Subgoal ${subgoal.title}`}>
       <div className="goal-subgoal-head">
         <h3>
-          <a href={`#subgoal-${subgoal.id}`} onClick={focusBlock} title="Jump to this subgoal">
-            {subgoal.title}
-          </a>
+          <Link to={`/goals/${subgoal.id}`}><IdentityGlyph identity={identities.goals.get(subgoal.id)!} size={26}/> <span dir="auto">{subgoal.title}</span></Link>
         </h3>
-        {subgoal.lifecycle !== 'active' ? <span className="state-pill">{pretty(subgoal.lifecycle)}</span> : null}
+        <span className="state-pill">{pretty(subgoal.lifecycle)}</span>
         {subgoal.archivedAt != null ? <span className="state-pill">Archived</span> : null}
         <DropdownMenu
           triggerLabel={`Subgoal menu for ${subgoal.title}`}
@@ -690,11 +689,9 @@ function SubgoalCard({ subgoal }: { subgoal: Goal }) {
       </div>
       <p className="goal-subgoal-lines">
         <span>Direct: {subProgress.labels.milestonesDirect}</span>
-        {nextLine ? <span> · {nextLine}</span> : null}
+        <span> · {subProgress.direct.work.done} of {subProgress.direct.work.total} tasks done</span>{nextLine ? <span> · {nextLine}</span> : null}
       </p>
-      <div className="goal-subgoal-milestones">
-        <MilestoneList goalId={subgoal.id} compact />
-      </div>
+      <details className="goal-subgoal-milestones"><summary>Manage milestones</summary><MilestoneList goalId={subgoal.id} compact /></details>
       <Button className="text-button" onClick={() => setLinking(true)} disabled={subgoal.archivedAt != null} title={subgoal.archivedAt != null ? 'An archived goal cannot gain links' : undefined}>
         Link work
       </Button>
@@ -708,7 +705,7 @@ function SubgoalCard({ subgoal }: { subgoal: Goal }) {
 // --- Add subgoal (inline, parent level only) -------------------------------
 
 function AddSubgoalForm({ parent }: { parent: Goal }) {
-  const { data, commit } = useAxis();
+  const { commit } = useAxis();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [reason, setReason] = useState('');
@@ -726,21 +723,14 @@ function AddSubgoalForm({ parent }: { parent: Goal }) {
       }, 0);
       return;
     }
-    let created: Goal;
-    try {
-      created = buildSubgoal(data, parent, { title, reason, targetDate });
-    } catch (e) {
-      setErrors({ title: e instanceof Error ? e.message : 'Could not add. Try again.' });
-      return;
-    }
-    if (commit((w) => ({ ...w, goals: [...(w.goals || []), created] }), 'Subgoal added', false)) {
+    if (commit(w=>{const current=w.goals?.find(g=>g.id===parent.id);if(!current||current.parentId!=null||current.archivedAt!=null||current.lifecycle==='dropped')return w;return {...w,goals:[...(w.goals||[]),buildSubgoal(w,current,{title,reason,targetDate})]};}, 'Subgoal added', false,true)) {
       setTitle('');
       setReason('');
       setTargetDate('');
       setErrors({});
       setOpen(false);
       window.setTimeout(() => addButtonRef.current?.focus(), 0);
-    }
+    } else setErrors({title:'Could not add. Review this parent goal and try again.'});
   };
 
   // Slice 5.8 (D-5.8-2): an archived parent gains no subgoals.
@@ -770,7 +760,7 @@ function AddSubgoalForm({ parent }: { parent: Goal }) {
         <TextArea value={reason} onChange={setReason} rows={2} />
       </Field>
       <Field label="Target date" error={errors.targetDate ?? null}>
-        <DatePicker value={targetDate} onChange={(v) => { setTargetDate(v); setErrors((p) => ({ ...p, targetDate: '' })); }} />
+        <DatePicker draftMode value={targetDate} onChange={(v) => { setTargetDate(v); setErrors((p) => ({ ...p, targetDate: '' })); }} />
       </Field>
       <div className="goal-inline-form-actions">
         <Button className="button primary" onClick={submit}>
@@ -795,9 +785,12 @@ function AddSubgoalForm({ parent }: { parent: Goal }) {
 // the lists derive from the live workspace, so a deleted task/project
 // can never leave a dangling row here (UX §5.5).
 
-function GoalTaskRow({ task: t, projectName, source, otherGoalTitle }: { task: Task; projectName?: string; source: 'direct' | 'inherited'; otherGoalTitle?: string }) {
+function GoalTaskRow({ task: t, source, otherGoalTitle, identities }: { task: Task; projectName?: string; identities: ReturnType<typeof useIdentityRegistry>; source: 'direct' | 'inherited'; otherGoalTitle?: string }) {
   const { data, move, openDetail, askDelete, commit } = useAxis();
   const q = quadrant(t);
+  const milestone = resolveTaskGoal(t,data.projects,data.goals,data.milestones).milestone;
+  const project = data.projects.find(p=>p.id===t.projectId);
+  const deadline=dateOf(t), expected=planDateOf(t);
   // Detachment (UX §5.5): the link is removed, the task is untouched.
   // A directly-linked task loses its direct link (and then inherits its
   // project's goal, if any — R-2); an inherited row's link IS the
@@ -806,31 +799,23 @@ function GoalTaskRow({ task: t, projectName, source, otherGoalTitle }: { task: T
   // other task of the project too. Either way the toast says
   // "Link removed" and Undo restores it.
   const removeLink = () => {
-    if (source === 'direct') {
-      commit(() => unlinkTaskWorkspace(data, t.id).workspace, 'Link removed', true);
-    } else {
-      commit(
-        (w) => ({
-          ...w,
-          tasks: w.tasks.map((x) => (x.id === t.id ? { ...x, goalId: null, milestoneId: null, goalOptOut: true, updatedAt: stamp() } : x)),
-        }),
-        'Link removed',
-        true,
-      );
-    }
+    const goalId=resolveTaskGoal(t,data.projects,data.goals,data.milestones).goal?.id;
+    if(!goalId)return;
+    commit(w=>{const live=w.tasks.find(x=>x.id===t.id);if(!live)return w;const r=resolveTaskGoal(live,w.projects,w.goals,w.milestones);if(r.goal?.id!==goalId||r.source!==source)return w;return source==='direct'?unlinkTaskWorkspace(w,t.id).workspace:{...w,tasks:w.tasks.map(x=>x.id===t.id?{...x,goalId:null,milestoneId:null,goalOptOut:true,updatedAt:stamp()}:x)};},'Link removed',true,true);
   };
   return (
-    <li className="task-row goal-work-row">
+    <li className="task-row goal-work-row" data-linked-task-id={t.id}>
       <div className="task-main">
-        <Button
+        {!t.inbox ? <Button
           className={`complete-button ${t.status === 'done' ? 'checked' : ''}`}
           icon={t.status === 'done' ? 'check' : undefined}
           ariaLabel={`${t.status === 'done' ? 'Reopen' : 'Complete'} ${t.title}`}
           onClick={() => move(t.id, t.status === 'done' ? 'todo' : 'done')}
-        />
+        /> : null}
         <button className="row-title" onClick={() => openDetail(t.id)} dir="auto">
           {t.title}
-          {projectName ? <small>From project: {projectName}</small> : null}
+          {project ? <small className="goal-row-identity"><IdentityGlyph identity={identities.projects.get(project.id)!} size={16}/>{source==='inherited'?'From project: ':'Project: '}{project.name}</small>:null}
+          {milestone ? <small>Milestone: {milestone.title}</small>:null}
           {/* Slice 5.7 (§4.3): a task linked directly to this goal whose
               project serves another goal counts under its direct goal
               only — and the row says so, so the reader is never left
@@ -838,14 +823,14 @@ function GoalTaskRow({ task: t, projectName, source, otherGoalTitle }: { task: T
           {source === 'direct' && otherGoalTitle ? <small>Linked directly — project serves {otherGoalTitle}</small> : null}
         </button>
       </div>
-      {q !== 'none' ? <span className={`priority-pill ${q}`}>{labelQ(q)}</span> : null}
-      <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />
-      {t.due ? <span className="date-meta">{dateLabel(t.due)}</span> : null}
+      <span className={`priority-pill ${q}`}>{priorityName(q)}</span>
+      {t.inbox?<Button onClick={()=>openDetail(t.id)}>Review Inbox task</Button>:<Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />}
+      <span className="goal-work-dates">{deadline?<span className={isOverdue(t,today())?'goal-cue-passed':''}>Deadline · {dateLabel(deadline)}{isOverdue(t,today())?' · overdue':''}</span>:null}{expected?<span>Expected · {dateLabel(expected)}</span>:null}</span>
       <DropdownMenu
         triggerLabel={`More actions for ${t.title}`}
         items={[
           { label: 'Open', action: () => openDetail(t.id) },
-          { label: 'Remove link', action: removeLink },
+          { label: source==='inherited'?'Exclude from goal':project?.goalId===t.goalId?'Remove direct link (keeps inherited goal)':'Remove direct link', action: removeLink },
           { label: 'Delete', danger: true, action: () => askDelete('task', t.id) },
         ]}
       />
@@ -854,17 +839,23 @@ function GoalTaskRow({ task: t, projectName, source, otherGoalTitle }: { task: T
 }
 
 function LinkedWork({ goal }: { goal: Goal }) {
+  const filters=useFilters();
   const { data, commit, navigateTo } = useAxis();
   const [showAllDirect, setShowAllDirect] = useState(false);
   const [showAllInherited, setShowAllInherited] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [filterOpen,setFilterOpen]=useState(false);
+  const [editKey,setEditKey]=useState('');
+  const [quickOpen,setQuickOpen]=useState(false);
+  const identities=useIdentityRegistry(data.projects,data.goals);
+  const total=activeWorkTasks(data,goal.id,'direct').length;
 
   const { directTasks, inheritedTasks, directProjects }: {
     directTasks: Task[];
     inheritedTasks: { task: Task; projectName: string }[];
     directProjects: Project[];
   } = useMemo(() => {
-    const work = activeWorkTasks(data, goal.id, 'direct').sort((a, b) => a.order - b.order);
+    const work = linkedWorkProjection(activeWorkTasks(data, goal.id, 'direct'), t=>filters.match(t)).matching;
     const direct: Task[] = [];
     const inherited: { task: Task; projectName: string }[] = [];
     const projectById = new Map((data.projects || []).map((p) => [p.id, p]));
@@ -879,13 +870,9 @@ function LinkedWork({ goal }: { goal: Goal }) {
       .filter((p) => p.goalId === goal.id && p.status !== 'archived')
       .sort((a, b) => a.name.localeCompare(b.name));
     return { directTasks: direct, inheritedTasks: inherited, directProjects: projects };
-  }, [data, goal.id]);
+  }, [data, goal.id, filters.match]);
 
   const directRows = useMemo(() => {
-    const taskCount = (projectId: string) => {
-      const ts = (data.tasks || []).filter((t) => t.projectId === projectId && !t.archivedAt);
-      return { done: ts.filter((t) => t.status === 'done').length, total: ts.length };
-    };
     const projectById = new Map((data.projects || []).map((p) => [p.id, p]));
     const goalById = new Map((data.goals || []).map((g) => [g.id, g]));
     // §4.3: for a directly-linked task, name the other goal when its
@@ -896,17 +883,20 @@ function LinkedWork({ goal }: { goal: Goal }) {
       return goalById.get(project.goalId)?.title;
     };
     return [
-      ...directTasks.map((t) => ({ key: `task-${t.id}`, node: <GoalTaskRow key={t.id} task={t} source="direct" otherGoalTitle={otherGoalTitle(t)} /> })),
-      ...directProjects.map((p) => {
-        const c = taskCount(p.id);
+      ...directTasks.map((t) => ({ key: `task-${t.id}`, node: <GoalTaskRow key={t.id} task={t} identities={identities} source="direct" otherGoalTitle={otherGoalTitle(t)} /> })),
+    ];
+  }, [directTasks, data, commit, identities]);
+  const projectRows = directProjects.map((p) => {
+        const ts=data.tasks.filter(t=>t.projectId===p.id&&!t.archivedAt);
+        const c={done:ts.filter(t=>t.status==='done').length,total:ts.length};
         return {
           key: `project-${p.id}`,
           node: (
-            <li className="task-row goal-work-row" key={p.id}>
+            <li className="task-row goal-work-row" key={p.id} data-linked-project-id={p.id}>
               <Link to={`/projects/${p.id}`} className="row-title" dir="auto">
-                {p.name}
+                <IdentityGlyph identity={identities.projects.get(p.id)!} size={24}/> {p.name}
               </Link>
-              <span className="goal-work-count">{`${c.done} of ${c.total} tasks`}</span>
+              <span className="goal-work-count">{`${c.done} of ${c.total} tasks done · whole project`}</span>
               <DropdownMenu
                 triggerLabel={`More actions for ${p.name}`}
                 items={[
@@ -914,7 +904,7 @@ function LinkedWork({ goal }: { goal: Goal }) {
                   {
                     label: 'Remove link',
                     action: () => {
-                      commit(() => unlinkProjectWorkspace(data, p.id).workspace, 'Link removed', true);
+                      commit(w=>w.projects.find(x=>x.id===p.id)?.goalId===goal.id?unlinkProjectWorkspace(w,p.id).workspace:w,'Link removed',true,true);
                     },
                   },
                 ]}
@@ -922,31 +912,17 @@ function LinkedWork({ goal }: { goal: Goal }) {
             </li>
           ),
         };
-      }),
-    ];
-  }, [directTasks, directProjects, data.tasks, data, commit]);
+      });
   const directWindow = windowedList(directRows, showAllDirect, LINKED_WORK_WINDOW);
   const inheritedWindow = windowedList(inheritedTasks, showAllInherited, LINKED_WORK_WINDOW);
 
-  if (directTasks.length === 0 && inheritedTasks.length === 0 && directProjects.length === 0) {
-    return (
-      <div className="goal-linked-empty">
-        <p className="muted">Nothing linked yet.</p>
-        <Button
-          className="text-button"
-          onClick={() => setLinking(true)}
-          disabled={goal.archivedAt != null}
-          title={goal.archivedAt != null ? 'An archived goal cannot gain links' : undefined}
-        >
-          Link a project or task
-        </Button>
-        <p className="muted goal-linked-helper">Linking does not move or change the work — it only says what the work is for.</p>
-        {linking ? <LinkWorkPicker mode="work" targetGoalId={goal.id} onClose={() => setLinking(false)} /> : null}
-      </div>
-    );
-  }
   return (
     <div className="goal-linked-lists">
+      <div className="goal-linked-tools unified-filter-bar"><strong>{directTasks.length+inheritedTasks.length} of {total} linked tasks</strong><Button ariaExpanded={quickOpen} ariaControls={quickOpen?'goal-quick-filters':undefined} onClick={()=>setQuickOpen(!quickOpen)}>Quick filters</Button><Button id="filter-toggle" ariaExpanded={filterOpen} ariaControls={filterOpen?'filter-detail':undefined} onClick={()=>{setEditKey('');setFilterOpen(!filterOpen)}}>Filters{filters.active.length?` · ${filters.active.length}`:''}</Button><DetailFilters count={directTasks.length+inheritedTasks.length} denominator={total} editKey={editKey} open={filterOpen} onClose={(restore=true)=>{setFilterOpen(false);if(restore)requestAnimationFrame(()=>document.getElementById('filter-toggle')?.focus())}}/></div>
+      <FilterChips onEdit={key=>{if(['q','project','goal','priority'].includes(key)){setQuickOpen(true);requestAnimationFrame(()=>document.getElementById(`goal-filter-${key}`)?.focus());}else{setEditKey(key);setFilterOpen(true)}}}/>{filters.active.length?<Button className="text-button" onClick={filters.clear}>Clear all filters</Button>:null}{filters.ignored.length?<p className="filter-note">Some malformed filter values were ignored.</p>:null}{filters.active.some(c=>filters.unsupported.includes(c.key))?<p className="filter-note">Filters marked Not used are retained but not applied.</p>:null}
+      {quickOpen?<div id="goal-quick-filters" className="detail-filter-grid"><label>Search task text<input id="goal-filter-q" type="search" value={filters.state.q} onChange={e=>filters.patch({q:e.target.value})}/></label><label>Project<select id="goal-filter-project" value={filters.state.project} onChange={e=>filters.patch({project:e.target.value})}><option value="all">{COPY.filter.anyProject}</option><option value="personal">Personal</option>{data.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}{!['all','personal'].includes(filters.state.project)&&!data.projects.some(p=>p.id===filters.state.project)?<option value={filters.state.project}>Project unavailable</option>:null}</select></label><label>Goal<select id="goal-filter-goal" value={filters.state.goal} onChange={e=>filters.patch({goal:e.target.value})}><option value="all">{COPY.filter.anyGoal}</option><option value="none">No goal</option>{data.goals?.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}{!['all','none'].includes(filters.state.goal)&&!data.goals?.some(g=>g.id===filters.state.goal)?<option value={filters.state.goal}>Goal unavailable</option>:null}</select></label><label>Priority<select id="goal-filter-priority" value={filters.state.priority} onChange={e=>filters.patch({priority:e.target.value})}><option value="all">{COPY.filter.anyPriority}</option>{['q1','q2','q3','q4','none'].map(q=><option key={q} value={q}>{priorityName(q)}</option>)}</select></label></div>:null}
+      {total===0?<p className="muted">No eligible linked tasks yet.</p>:directTasks.length+inheritedTasks.length===0?<p className="muted">No linked tasks match these filters.</p>:null}
+      <p className="muted goal-linked-helper">Task filters apply only to linked tasks. Project relationships and outcome evidence remain unfiltered.</p>
       <Button
         className="text-button"
         onClick={() => setLinking(true)}
@@ -955,9 +931,10 @@ function LinkedWork({ goal }: { goal: Goal }) {
       >
         Link a project or task
       </Button>
-      <h3>Linked directly ({directRows.length})</h3>
+      <h3>Linked projects ({projectRows.length})</h3>{projectRows.length?<ul>{projectRows.map(r=>r.node)}</ul>:<p className="muted">No linked projects.</p>}
+      <h3>Tasks linked directly ({directRows.length})</h3>
       {directRows.length === 0 ? (
-        <p className="muted">No work linked directly.</p>
+        <p className="muted">No matching directly linked tasks.</p>
       ) : (
         <ul>
           {directWindow.visible.map((r) => r.node)}
@@ -970,11 +947,11 @@ function LinkedWork({ goal }: { goal: Goal }) {
       ) : null}
       <h3>From linked projects ({inheritedTasks.length})</h3>
       {inheritedTasks.length === 0 ? (
-        <p className="muted">No work inherited from linked projects.</p>
+        <p className="muted">No matching tasks inherited from linked projects.</p>
       ) : (
         <ul>
           {inheritedWindow.visible.map(({ task, projectName }) => (
-            <GoalTaskRow key={task.id} task={task} projectName={projectName} source="inherited" />
+            <GoalTaskRow key={task.id} task={task} identities={identities} projectName={projectName} source="inherited" />
           ))}
         </ul>
       )}
@@ -990,15 +967,17 @@ function LinkedWork({ goal }: { goal: Goal }) {
 
 // --- The detail page (§5.2) -----------------------------------------------
 
-export function GoalDetail() {
-  const { id } = useParams();
+export function GoalDetail() { const {id}=useParams(); return <GoalDetailBody key={id} id={id}/>; }
+function GoalDetailBody({id}:{id?:string}) {
   const location = useLocation();
   const { data, commit, navigateTo } = useAxis();
   const [form, setForm] = useState(false);
+  const [identityPicker, setIdentityPicker] = useState(false);
+  useEffect(()=>setIdentityPicker(false),[id]);
   const [deleting, setDeleting] = useState<Goal | null>(null);
-  const [editingTarget, setEditingTarget] = useState(false);
-  const [targetDraft, setTargetDraft] = useState('');
 
+
+  const identities = useIdentityRegistry(data.projects, data.goals);
   const goal = (data.goals || []).find((g) => g.id === id);
   const progress = useMemo(() => (goal ? goalProgress(data, goal.id) : null), [data, goal]);
   // Slice 5.7 (§4.2): the card's "Add a milestone" navigates here with
@@ -1006,7 +985,7 @@ export function GoalDetail() {
   // at 1 when that state is present so the form opens on mount; the
   // hero's own "Add a milestone" bumps it. The state is gone on reload
   // — the form never survives one (§5.11).
-  const [milestoneAddSignal, setMilestoneAddSignal] = useState(() =>
+  const [milestoneAddSignal,setMilestoneAddSignal] = useState(() =>
     (location.state as { addMilestone?: boolean } | null)?.addMilestone === true ? 1 : 0,
   );
   const subgoals = useMemo(
@@ -1026,7 +1005,7 @@ export function GoalDetail() {
 
   if (!goal || !progress) {
     return (
-      <div className="page narrow">
+      <div className="page narrow goal-missing-final">
         <h1>Goal not found</h1>
         <p className="subtitle">That goal does not exist in this workspace.</p>
         <Button className="text-button back-link" icon="back" onClick={() => navigateTo('/goals')}>
@@ -1038,17 +1017,12 @@ export function GoalDetail() {
 
   // What naming an owner here would actually reach: the projects under this
   // goal and the tasks under those that have no owners of their own.
-  const goalProjects = (data.projects || []).filter((pr) => pr.goalId === goal.id);
-  const goalProjectIds = new Set(goalProjects.map((pr) => pr.id));
-  const goalUnownedTasks = (data.tasks || []).filter(
-    (t) => !t.archivedAt && t.projectId && goalProjectIds.has(t.projectId) && !(t.owners ?? []).length,
-  ).length;
-  const goalOwnerNote = goalProjects.length
-    ? `Naming an owner here reaches ${goalProjects.length} ${goalProjects.length === 1 ? 'project' : 'projects'} under it${goalUnownedTasks ? `, and covers ${goalUnownedTasks} tasks below them that have none of their own` : ''}.`
-    : 'No projects sit under this goal yet, so naming an owner here changes nothing below it.';
+  const reach=goalOwnerReach(data,goal.id,resolveTaskGoal);
+  const goalOwnerNote=`Goal ownership is a fallback for ${reach.projects} non-archived projects and ${reach.tasks} eligible tasks without their own or project owners. Direct goal links take precedence; no owner is copied.`;
   const isSubgoal = goal.parentId != null;
-  const target = targetState(goal);
-  const targetPassed = target.state === 'passed' && (goal.lifecycle === 'active' || goal.lifecycle === 'paused');
+  const plan=goalPlan(data,goal);
+  const target = targetState({...goal,targetDate:plan.date||'',expectedDate:null});
+  const targetPassed = target.state === 'passed' && goal.archivedAt==null && (goal.lifecycle === 'active' || goal.lifecycle === 'paused');
   const direct = progress.direct.milestones;
   const trackWidth = direct.total > 0 ? (direct.achieved / direct.total) * 100 : 0;
   // Slice 5.7 (§4.1/§4.3): the hero meta row IS the progress summary —
@@ -1058,17 +1032,8 @@ export function GoalDetail() {
   // ("Achieved — no milestones were set", "No progress recorded") stay
   // bare. The work line is here too — §4.1's second line, which the
   // hero previously lacked entirely.
-  const lines = useMemo(() => goalCardLines(data, goal.id, progress), [data, goal.id, progress]);
-  const heroOutcome =
-    lines.outcome.startsWith('Direct: ') ||
-    lines.outcome === 'Achieved — no milestones were set' ||
-    lines.outcome === 'No progress recorded'
-      ? lines.outcome
-      : `Direct: ${lines.outcome}`;
-  const openMilestoneForm = () => {
-    setMilestoneAddSignal((s) => s + 1);
-    document.getElementById('goal-milestones-heading')?.scrollIntoView();
-  };
+  const lines = goalCardLines(data, goal.id, progress);
+  const heroOutcome = lines.outcome.replace(/^Direct: /, '');
 
   const patchGoal = (fn: (g: Goal) => Goal, message: string, undo = true) =>
     commit(
@@ -1087,7 +1052,7 @@ export function GoalDetail() {
     const message = g.lifecycle === 'achieved' && next === 'active' ? 'Goal reopened' : lifecycleToast[next];
     // The transition is the 5.3 helper (contracts §6.2) — shared, never
     // duplicated on the detail page.
-    patchGoal((x) => setGoalLifecycle(x, next), message, true);
+    commit(w=>{const live=w.goals?.find(x=>x.id===g.id);if(!live||live.archivedAt!=null||live.lifecycle!==g.lifecycle)return w;return {...w,goals:(w.goals||[]).map(x=>x.id===g.id?setGoalLifecycle(x,next):x)};},message,true,true);
   };
   const onArchive = (g: Goal) => {
     if (g.archivedAt != null) {
@@ -1097,28 +1062,33 @@ export function GoalDetail() {
     }
   };
 
-  const saveField = (fields: Partial<Goal>) => {
-    patchGoal((g) => ({ ...g, ...fields, updatedAt: stamp() }), 'Goal updated', true);
+  const saveField = (fields: Partial<Goal>, base: Partial<Goal>) => {
+    let valid=true;
+    const ok=commit(w=>{const current=w.goals?.find(g=>g.id===goal.id);if(!current||Object.entries(base).some(([k,v])=>current[k as keyof Goal]!==v)){valid=false;return w;}return {...w,goals:(w.goals||[]).map(g=>g.id===goal.id?{...g,...fields,updatedAt:stamp()}:g)};},'Goal updated',true,true);return valid&&ok;
   };
 
   const targetButtonText = targetPassed
-    ? `Target passed · ${dateLabel(target.date)}`
+    ? `Expected date passed · ${dateLabel(target.date)}`
     : target.date
-      ? `Target: ${dateLabel(target.date)}`
-      : 'No target date';
+      ? `Expected: ${dateLabel(target.date)}`
+      : 'No expected date';
 
   return (
-    <div className="page narrow goal-detail">
+    <div className="page goal-detail goal-detail-final">
       <Button className="text-button back-link" icon="back" onClick={() => navigateTo('/goals')}>
         All goals
       </Button>
 
+      {identityPicker?<IdentityPicker key={goal.id} id={goal.id} name={goal.title} identity={identities.goals.get(goal.id)!} stored={goal.identity} hue={goal.identity?.hue??null}
+        inheritedHue={buildIdentityRegistry(data.projects,(data.goals||[]).map(g=>g.id===goal.id?{...g,identity:null}:g)).goals.get(goal.id)?.hue}
+        onClose={()=>setIdentityPicker(false)} onSave={(choice,hue)=>commit(w=>({...w,goals:(w.goals||[]).map(g=>g.id===goal.id?{...g,identity:choice?{...choice,hue}:null,updatedAt:stamp()}:g)}),'Goal identity updated',true)}/> : null}
       <div className="project-hero goal-hero">
         <div className="project-hero-main">
+          <span className="project-glyph large"><IdentityGlyph identity={identities.goals.get(goal.id)!} size={46}/></span>
           <div className="project-hero-text">
             <p className="eyebrow">
-              GOAL
-              {goal.lifecycle !== 'active' ? <span className="state-pill">{pretty(goal.lifecycle)}</span> : null}
+              GOAL{identities.goals.get(goal.id)!.short !== goal.title ? ` · ${identities.goals.get(goal.id)!.short}` : ''}
+              <span className="state-pill">{pretty(goal.lifecycle)}</span>
               {goal.archivedAt != null ? <span className="state-pill">Archived</span> : null}
             </p>
             <h1 className="goal-title">
@@ -1132,7 +1102,7 @@ export function GoalDetail() {
                   if (t.length > 500) return `Name must be 500 characters or fewer. It is ${t.length} characters. Shorten it to save.`;
                   return null;
                 }}
-                onSave={(v) => saveField({ title: v.trim() })}
+                onSave={(v,base) => saveField({ title: v.trim() },{title:base})}
                 displayClassName="goal-title-text"
               />
             </h1>
@@ -1143,7 +1113,7 @@ export function GoalDetail() {
                 label="Success criterion"
                 placeholder="One sentence you can check."
                 multiline
-                onSave={(v) => saveField({ successCriterion: v.trim() })}
+                onSave={(v,base) => saveField({ successCriterion: v.trim() },{successCriterion:base})}
                 displayClassName="goal-criterion-text"
               />
             ) : (
@@ -1155,76 +1125,12 @@ export function GoalDetail() {
                   placeholder="One sentence you can check."
                   multiline
                   emptyText="Add success criterion"
-                  onSave={(v) => saveField({ successCriterion: v.trim() })}
+                  onSave={(v,base) => saveField({ successCriterion: v.trim() },{successCriterion:base})}
                   displayClassName="goal-criterion-add"
                 />
               </span>
             )}
-            {goal.reason ? (
-              <>
-                <p className="eyebrow">WHY THIS MATTERS</p>
-                <InlineText
-                  value={goal.reason}
-                  label="Reason"
-                  placeholder="Why does this matter?"
-                  multiline
-                  onSave={(v) => saveField({ reason: v.trim() })}
-                  displayClassName="goal-reason-text"
-                />
-              </>
-            ) : null}
-            <div className="goal-meta">
-              {editingTarget ? (
-                <span
-                  className="goal-target-editor"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') setEditingTarget(false);
-                  }}
-                >
-                  <DatePicker
-                    value={targetDraft}
-                    aria-label="Target date"
-                    onChange={(v) => {
-                      setTargetDraft(v);
-                      if (v !== goal.targetDate) {
-                        saveField({ targetDate: v });
-                        setEditingTarget(false);
-                      }
-                    }}
-                  />
-                  <Button className="text-button" onClick={() => setEditingTarget(false)}>
-                    Done
-                  </Button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className={`goal-meta-target ${targetPassed ? 'goal-target-passed' : ''}`}
-                  title="Click to edit target date"
-                  onClick={() => {
-                    setTargetDraft(goal.targetDate);
-                    setEditingTarget(true);
-                  }}
-                >
-                  {targetButtonText}
-                </button>
-              )}
-              <span> · Created {archivedLabel(goal.createdAt)}</span>
-              <span> · {heroOutcome}</span>
-              {lines.showAddMilestone ? (
-                <Button className="text-button" onClick={openMilestoneForm}>
-                  Add a milestone
-                </Button>
-              ) : null}
-              {lines.showMarkAchieved ? (
-                <Button className="text-button" onClick={() => onLifecycle(goal, 'achieved')}>
-                  Mark goal achieved
-                </Button>
-              ) : null}
-              {lines.combined ? <span> · {lines.combined}</span> : null}
-              {lines.work ? <span> · {lines.work}</span> : null}
-              {lines.workCombined ? <span> · {lines.workCombined}</span> : null}
-            </div>
+            <div className="goal-meta"><span className="goal-meta-target">{targetButtonText}{plan.from==='children'?` · from ${plan.count} project${plan.count===1?'':'s'}`:null}{goal.deadline?` · Deadline ${dateLabel(goal.deadline)}`:null}</span></div>
             {goal.lifecycle === 'paused' ? (
               <p className="muted goal-state-line">Paused — milestones and linked work are kept as they are.</p>
             ) : null}
@@ -1232,6 +1138,7 @@ export function GoalDetail() {
           </div>
         </div>
         <div className="page-actions">
+          <Button ariaHasPopup="dialog" onClick={()=>setIdentityPicker(true)}>Edit identity</Button>
           <Button className="button" onClick={() => setForm(true)}>
             Edit
           </Button>
@@ -1239,37 +1146,22 @@ export function GoalDetail() {
         </div>
       </div>
 
-      {/* Owners on a goal cascade to the projects under it and to the tasks
-          under those, so naming one here is the cheapest way to make a whole
-          branch of the board accountable. */}
-      <section className="goal-section goal-owners" aria-labelledby="goal-owners-heading">
-        <div className="goal-section-head">
-          <h2 id="goal-owners-heading">OWNERS</h2>
-        </div>
-        <OwnersEditor
-          owners={(goal.owners ?? null) as Owner[] | null}
-          emptyNote="Nobody is named yet. Projects and tasks under this goal inherit it once someone is."
-          note={goalOwnerNote}
-          onChange={(next) =>
-            commit(
-              (w) => ({
-                ...w,
-                goals: (w.goals || []).map((g) => (g.id === goal.id ? { ...g, owners: next, updatedAt: stamp() } : g)),
-              }),
-              next ? `Goal owners updated: ${ownersLabel(next) ?? 'none'}` : 'Goal owners cleared',
-            )
-          }
-        />
+      {isSubgoal?<p className="goal-parent-route">Subgoal of {goalParentLabel(goal,data.goals||[])?.id?<Link to={`/goals/${goal.parentId}`}>{goalParentLabel(goal,data.goals||[])?.title}</Link>:'Parent unavailable'}</p>:null}
+      <section className="goal-evidence-summary" aria-label="Outcome evidence">
+        <div><span className="eyebrow">DIRECT OUTCOME</span><strong>{heroOutcome}</strong><span>{progress.direct.work.total?`${progress.direct.work.done} of ${progress.direct.work.total} tasks done`:'No linked tasks'}</span>{lines.showAddMilestone?<Button className="text-button" onClick={()=>{setMilestoneAddSignal(x=>x+1);document.getElementById('goal-milestones-heading')?.scrollIntoView({block:'start'})}}>Add a milestone</Button>:null}{lines.next?<span className="goal-next-checkpoint">{lines.next}</span>:null}</div>
+        {progress.hasSubgoals?<div><span className="eyebrow">INCLUDING ELIGIBLE SUBGOALS</span><strong>{progress.combined.milestones.achieved} of {progress.combined.milestones.total} milestones achieved</strong><span>{progress.combined.work.done} of {progress.combined.work.total} tasks done</span>{excludedGoalCounts(progress)?<span>Not counted: {excludedGoalCounts(progress)}</span>:null}</div>:null}
+        {!goal.archivedAt&&lines.showMarkAchieved?<div><span className="eyebrow">ACHIEVEMENT DECISION</span><span>Milestones do not automatically achieve the goal.</span><Button onClick={()=>onLifecycle(goal,'achieved')}>Mark goal achieved</Button></div>:null}
       </section>
-
+      <nav className="goal-detail-jumps" aria-label="Goal sections"><a href="#goal-milestones-heading">Milestones</a>{!isSubgoal?<a href="#goal-subgoals-heading">Subgoals</a>:null}<a href="#goal-linked-heading">Linked work</a><a href="#goal-about-heading">Context</a></nav>
+      <div className="goal-detail-layout"><div className="goal-detail-main">
       <section className="goal-section" aria-labelledby="goal-milestones-heading">
         <div className="goal-section-head">
-          <h2 id="goal-milestones-heading">MILESTONES</h2>
+          <h2 id="goal-milestones-heading">Milestones</h2>
           <span className="goal-section-count">{milestoneCountText(direct.achieved, direct.total)}</span>
           {/* Slice 5.7 (§4.3): the direct scope is labelled "This goal"
               so the two scopes are visually separate from the SUBGOALS
               section below. */}
-          <span className="goal-section-scope">This goal</span>
+          <span className="goal-section-scope">Direct</span>
         </div>
         {direct.hasMilestones ? (
           <div
@@ -1284,12 +1176,13 @@ export function GoalDetail() {
             <div style={{ width: `${trackWidth}%` }} />
           </div>
         ) : null}
+        {goal.archivedAt?<p className="muted">Archived milestones are read-only. Restore this goal to edit them.</p>:null}
         <MilestoneList goalId={goal.id} openSignal={milestoneAddSignal || undefined} />
       </section>
 
-      <section className="goal-section" aria-labelledby="goal-subgoals-heading">
+      {!isSubgoal?<section className="goal-section" aria-labelledby="goal-subgoals-heading">
         <div className="goal-section-head">
-          <h2 id="goal-subgoals-heading">SUBGOALS</h2>
+          <h2 id="goal-subgoals-heading">Subgoals</h2>
           <span className="goal-section-count">
             {subgoals.length} {pluralize(subgoals.length, 'subgoal')}
           </span>
@@ -1310,26 +1203,40 @@ export function GoalDetail() {
             {subgoals.map((sub) => (
               <SubgoalCard key={sub.id} subgoal={sub} />
             ))}
-            {isSubgoal ? null : <AddSubgoalForm parent={goal} />}
+            <AddSubgoalForm parent={goal} />
           </>
         )}
-      </section>
+      </section>:null}
 
       <section className="goal-section" aria-labelledby="goal-linked-heading">
         <div className="goal-section-head">
-          <h2 id="goal-linked-heading">LINKED WORK</h2>
+          <h2 id="goal-linked-heading">Linked work</h2>
         </div>
         <LinkedWork goal={goal} />
       </section>
 
+      </div><aside className="goal-detail-context">
       <section className="goal-section goal-about" aria-labelledby="goal-about-heading">
-        <h2 id="goal-about-heading">ABOUT THIS GOAL</h2>
+        <h2 id="goal-about-heading">Context</h2>
+        <p className="eyebrow">WHY THIS MATTERS</p><InlineText value={goal.reason} label="Reason" multiline emptyText="Add reason" onSave={(v,base)=>saveField({reason:v.trim()},{reason:base})} displayClassName="goal-reason-text"/>
         <p className="muted">
           Created {archivedLabel(goal.createdAt)} · Last changed {archivedLabel(goal.updatedAt)}
           {goal.achievedAt != null ? ` · Achieved ${cairoDateLabel(goal.achievedAt)}` : ''}
         </p>
       </section>
 
+      {/* Owners on a goal cascade to the projects under it and to the tasks
+          under those, so naming one here is the cheapest way to make a whole
+          branch of the board accountable. */}
+      <PlanningDates entityKind="goal" entityId={goal.id}/>
+      <section className="goal-section goal-owners" aria-labelledby="goal-owners-heading">
+        <div className="goal-section-head">
+          <h2 id="goal-owners-heading">Owners</h2>
+        </div>
+        <OwnersEditor entityKind="goal" entityId={goal.id} note={goalOwnerNote} />
+      </section>
+
+      </aside></div>
       {form ? <GoalFormModal mode="edit" goal={goal} onClose={() => setForm(false)} /> : null}
       {deleting ? <DeleteGoalConfirm goal={deleting} onClose={() => setDeleting(null)} onDeleted={() => navigateTo('/goals')} /> : null}
     </div>

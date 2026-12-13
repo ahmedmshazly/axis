@@ -1,3 +1,4 @@
+import {hierarchyError} from './task-hierarchy.mjs';
 // Single shared schema — the ONE definition of the workspace shape.
 //
 // Slice 7 (PROJECT ASCEND) unifies the three definitions Phase Zero found
@@ -38,6 +39,7 @@
 // because the schemas need them and `domain.mjs` importing this file would
 // otherwise be a cycle; `domain.mjs` re-exports both.
 import { z } from 'zod';
+import { OBJECT_NAMES, MODIFIER_NAMES } from './identity/vocabulary.mjs';
 
 export function isValidCalendarDate(d) {
   if (!d) return true;
@@ -112,7 +114,16 @@ const dates = {
   deadline: date.nullable().optional(),
 };
 
+// Optional, explicit null resets to deterministic defaults. No migration.
+const identityChoice = z.object({
+  object: z.enum(OBJECT_NAMES), modifier: z.enum(MODIFIER_NAMES),
+  tone: z.enum(['deep','mid','soft']), alias: z.string().trim().max(80),
+}).strict();
+export const ProjectIdentitySchema = identityChoice.nullable().optional();
+export const GoalIdentitySchema = identityChoice.extend({hue: AccentSchema.nullable()}).strict().nullable().optional();
+
 export const GoalSchema = z.object({
+  identity: GoalIdentitySchema,
   id, title: short, reason: text, successCriterion: text,
   parentId: id.nullable(), lifecycle: GoalLifecycleSchema,
   targetDate: date, order: z.number().finite(),
@@ -131,6 +142,7 @@ export const MilestoneSchema = z.object({
 
 export const TaskSchema = z.object({
   id, title: short, description: text, projectId: id.nullable(), sectionId: id.nullable(),
+  parentId: id.nullable().optional(), subtaskOrder: z.number().finite().optional(),
   status: StatusSchema, important: z.boolean().nullable(), urgent: z.boolean().nullable(),
   due: date, scheduled: date, checklist: z.array(ChecklistItemSchema), links: z.array(ResourceSchema),
   waitingReason: text, inbox: z.boolean(), pinned: z.boolean(),
@@ -163,6 +175,7 @@ export const TaskSchema = z.object({
 }).strict();
 
 export const ProjectSchema = z.object({
+  identity: ProjectIdentitySchema,
   id, name: short, description: text, objective: text, notes: text, color: AccentSchema,
   status: ProjectStatusSchema, favorite: z.boolean(), target: date,
   sections: z.array(SectionSchema), links: z.array(ResourceSchema),
@@ -267,6 +280,7 @@ export function validateWorkspace(value) {
   const result = WorkspaceSchema.safeParse(value);
   if (!result.success) throw new Error(validationMessage(result.error.issues));
   const w = value;
+  const taskHierarchyError=hierarchyError(w.tasks);if(taskHierarchyError)throw new Error(taskHierarchyError);
   const goals = w.goals || [];
   const milestones = w.milestones || [];
   // V-4 (contracts §3.1, review M4): id uniqueness is scoped to what

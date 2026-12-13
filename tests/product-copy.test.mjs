@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {COPY,priorityName,visibilityLabel} from '../src/copy.mjs';
+import {authMessage} from '../src/auth-messages.mjs';
+import {interpret,makeLexicon} from '../src/features/filters/ask-grammar.mjs';
+const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('priority names pair the existing code with words first',()=>{assert.deepEqual(['q1','q2','q3','q4','none','other'].map(priorityName),['Do now · Q1','Plan · Q2','Simplify · Q3','Reconsider · Q4','Unclassified','Priority not recorded']);});
+test('visibility label reports current state, not previous action',()=>{for(const l of ['Backlog','Done']){assert.equal(visibilityLabel(l,true),`${l}: shown`);assert.equal(visibilityLabel(l,false),`${l}: hidden`);}});
+test('named accountability and next move are distinct',()=>{assert.equal(COPY.filter.ownedBy,'Owned by');assert.equal(COPY.filter.nextMove,'Next move');assert.notEqual(COPY.entity.whoDoesThis,COPY.filter.ownedBy);assert.match(src('src/features/filters/FilterControls.tsx'),/turn:COPY.filter.nextMove/);assert.match(src('src/features/filters/FilterControls.tsx'),/owner:COPY.filter.ownedBy/);});
+test('grammar error and chip vocabulary agree without changing filter keys',()=>{const lex=makeLexicon({projects:[],goals:[],owners:[]});const r=interpret('mine',lex,{unsupported:['turn']});assert.equal(r.kind,'refused');assert.match(JSON.stringify(r),/Next move/);assert.deepEqual(interpret('mine',lex).patch,{turn:['me']});});
+test('empty focus and activity copy do not imply a deadline or live telemetry',()=>{assert.match(COPY.empty.focusBody,/not recommended/);assert.match(COPY.empty.activityBody,/task records, not live telemetry/);assert.match(COPY.empty.boardBody,/Inbox or Board/);});
+test('backup and recovery messages do not claim changes were saved or imported',()=>{for(const key of ['incompleteBackup','newerBackup','invalidBackup'])assert.match(COPY.notice[key],/Nothing was imported/);assert.match(COPY.error.screenBody,/unsaved changes may need recovery/);assert.match(COPY.notice.deletedLocal,/cannot be undone/);});
+test('acknowledged sync messages only follow remote acknowledgement paths',()=>{const s=src('src/state/axis.tsx');assert.match(s,/if \(result.notice\) notify\(result.notice.message\);\s*else notify\(COPY.notice.savedCloud\)/);assert.match(s,/remote.onSynced\(\(\) => \{[\s\S]*?notify\(COPY.notice.savedCloud\)/);assert.doesNotMatch(s,/notify\('Saved'\)/);});
+test('auth guidance uses a concrete next action and avoids raw SDK error',()=>{assert.equal(authMessage({code:'auth/too-many-requests'}),COPY.error.tooMany);assert.equal(authMessage({code:'auth/user-disabled'}),COPY.error.disabledAccount);assert.doesNotMatch(authMessage({code:'auth/unknown'}),/auth\//);});
+test('empty actions target existing capture and navigation functions',()=>{assert.match(src('src/features/inbox/InboxView.tsx'),/onClick=\{capture\}>\{COPY.action.addTask\}/);assert.match(src('src/features/projects/ProjectsView.tsx'),/onClick=\{create\}>\{COPY.action.addProject\}/);assert.match(src('src/features/tower/ControlTowerView.tsx'),/action=\{<Button onClick=\{\(\)=>navigateTo\('\/board'\)\}>\{COPY.action.openBoard\}/);});

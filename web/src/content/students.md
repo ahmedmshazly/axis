@@ -1,37 +1,33 @@
 ---
 route: /solutions/students
 title: Axis for study
-description: A course per project, deadlines sorted by what is due and what matters, recurring practice that keeps itself going, and a free plan that covers a term.
+description: Organise courses and assessments, distinguish expected study dates from deadlines, and create recurring practice tasks in a personal workspace.
 h1: For study.
 ---
 
-A term is a set of deadlines that arrive at once, and a set of things you actually want to learn, which are rarely the same list.
+A term contains both obligations and things you want to understand. Keep them in the same workspace without treating an intended reading session as though it were a submission deadline.
 
-## Courses as projects
+## Organise a course
 
-One project per course. Sections for the weeks or the assessments. The reading list and the module page go in the project's links, where you will find them again.
+A fictional Methods course has sections for reading, practice and assessment. Store the module page and reading links in the project; use tasks for specific pieces of work. The same board can show one course or the full set of projects. A section is a way to organise work, not a timetable.
 
-The study plan template gives you a project with a This week section already in it, which is the smallest useful structure for a term.
+## Keep two kinds of date distinct
 
-## Due is not the same as important
+Set an expected date for drafting an essay and an explicit deadline for submitting it. An expected date that passes is not an overdue deadline. Mark importance and urgency based on the actual work, rather than assuming every assessment has the same priority. Date watch and the actionable Focus recommendations serve different purposes. [Read about Matrix and Focus](/features/matrix-focus).
 
-The matrix is the part built for study. An essay due Friday is urgent. Understanding the topic it is about is important, and it is never urgent until it is too late. Axis keeps those two answers separate, so the reading you meant to do has somewhere to live before it becomes a rescue.
+## Repeat practice deliberately
 
-Focus then shows three things, each with its reason, and the reason is usually a date.
+Create a weekly problem-set practice task with a recurrence rule. On completion, Axis creates the next occurrence and advances the expected date according to the rule. It does not pre-create the term's study schedule or promise that every newer task field carries forward. [Read the recurrence limits](/features/recurrence).
 
-## Practice that repeats
+## Check the capacity you need
 
-Flashcards, problem sets, a language session. Set it to repeat and complete it, and the next one arrives with the date moved forward. Nothing piles up while you are behind on something else.
-
-## The free plan and a term
-
-Five projects is enough for five courses, and 200 active tasks is a term's work by any reasonable count. Pro exists for the years when it is not.
+Free supports five active projects and 200 active tasks. Pro's stated limits are 100 and 500 respectively, with billing still in sandbox testing. Your courses, other projects and active tasks determine whether Free fits; no plan is guaranteed to cover an entire term. Archived records do not consume active slots. [Compare plans](/pricing).
 
 ## What it will not do
 
-No timetable, no grade tracking, no citations, no shared group project, no lecturer access. It does not know your syllabus and it will not plan your revision for you.
+No grade tracking, timetable sync, citation management, shared group editing or lecturer access. Axis does not know your syllabus or choose what to revise. Keep your actual course requirements and submission records in their appropriate systems.
 
 ## Actions
 
-- Start free → app sign-up (`APP_URL`)
 - Try the demo → `/demo`
+- Compare plans → `/pricing`

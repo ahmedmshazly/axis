@@ -5,9 +5,9 @@ description: The terms for using Axis: your account, the plans and prices, what 
 h1: Terms
 ---
 
-The short version: use Axis for your own work, pay for Pro if you want it, take your data out whenever you like, and do not attack the service or use it to harm anyone. The rest is the same thing in more detail.
+Use Axis for your own work, take your data out whenever you like, and do not attack the service or use it to harm anyone. Pro billing is sandbox-only; the payment terms below describe the intended paid service.
 
-Last updated 10 December 2026.
+Terms date: 13 December 2026.
 
 ## The agreement
 
@@ -23,13 +23,13 @@ You can delete your account at any time from the account page.
 
 ## Free and Pro
 
-Free is $0 and includes the whole product with 5 projects and 200 active tasks. Pro is $6 a month or $48 a year, with 100 projects, 500 active tasks and a done-age setting you control. Prices are in US dollars.
+Free is $0 and includes the whole product with 5 projects and 200 active tasks. Proposed Pro is $6 a month or $48 a year, with 100 projects, 500 active tasks and a done-age setting you control. Prices are in US dollars. Live paid checkout is not available; the current billing implementation is sandbox-only. [Compare plans](/pricing).
 
-The trial is 14 days, needs no card, and is available once per account. It ends by itself and returns the account to Free.
+The trial is 14 days, needs no card, and is available once per eligible signed-in account. It ends by itself and returns the account to Free.
 
-You can cancel at any time from the account page. Your paid time runs to the end of the period you paid for, then the account moves to Free. Nothing is deleted. Everything you already have stays yours: open it, edit it, complete it, archive it, export it. What stops is adding more, and you cannot create a task or a project past the cap until you are back under it.
+For the intended paid service, you can cancel at any time from the account page. Your paid time runs to the end of the period you paid for, then the account moves to Free. Nothing is deleted. Everything you already have stays yours: open it, edit it, complete it, archive it, export it. What stops is adding more, and you cannot create a task or a project past the cap until you are back under it.
 
-If a payment fails, the account drops to Free and the app tells you. The work stays.
+Under the intended payment-failure policy, the account drops to Free and the app tells you. The work stays.
 
 Prices may change. If they do, the change applies to your next billing period, and the pricing page is updated before it applies. Nothing is charged in advance for a period you have not entered.
 
@@ -47,7 +47,7 @@ If an account is used this way, it can be suspended or closed. Where it is possi
 
 Your work is yours. You can export it in full, as JSON or Markdown, at any time, on any plan, including after you cancel. Export is never gated behind payment.
 
-Deleting your account deletes the workspace and the sign-in record. Before that happens, the subscription is cancelled, so you are never charged for an account you cannot sign in to.
+Deleting your account deletes the workspace and the sign-in record on completion. Account deletion cancels any existing subscription first and blocks deletion if cancellation fails. Audit records, provider records and local copies are separate from the workspace.
 
 The privacy page says exactly what is stored and where.
 
@@ -71,9 +71,10 @@ Nothing here limits liability that cannot be limited by law, including for fraud
 
 ## Getting in touch
 
-Questions about these terms, or about an account: ahmed@ahmdmshazly.me.
+Questions about these terms, or about an account: [Contact](/contact).
 
 ## Actions
 
 - Write to Ahmed → mailto:ahmed@ahmdmshazly.me
 - Read the privacy page → `/privacy`
+- Compare plans → `/pricing`

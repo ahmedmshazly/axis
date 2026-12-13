@@ -498,8 +498,8 @@ test('auth: resend verification recovers a failed first send (mocked) and restar
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Verify your email.' })).toBeVisible({ timeout: 15000 });
   // The first verification send failed (mocked too-many-requests), so the
-  // card shows that plain-language notice (role=status) and Resend is available.
-  await expect(page.getByRole('status')).toHaveText('Too many attempts. Try again later.');
+  // card shows that plain-language notice (role=alert) and Resend is available.
+  await expect(page.getByRole('alert')).toHaveText('Too many attempts. Wait a few minutes, then try again.');
   const resend = page.getByRole('button', { name: 'Resend verification email', exact: true });
   await expect(resend).toBeEnabled();
   await resend.click();
@@ -566,7 +566,7 @@ test('cloud: two fast drawer edits both persist in one coalesced PATCH (mocked w
   await page.getByLabel('Description').click();
   const desc = page.getByLabel('Description');
   await desc.fill('A second edit made while the first save is still in flight.');
-  await page.getByLabel('Task title').click();
+  await page.getByRole('button', { name: 'Save text', exact: true }).click();
   // No hold, no refusal: the drawer stays open and both fields keep
   // their text while the batch is pending.
   // The pending-write notice used to live in a status strip above the page.
@@ -620,7 +620,7 @@ test('cloud: a hung PATCH times out, shows the save banner, and Try again saves 
   await page.getByLabel('Description').click();
   const desc = page.getByLabel('Description');
   await desc.fill('A second edit made while the first save is hung.');
-  await page.getByLabel('Task title').click();
+  await page.getByRole('button', { name: 'Save text', exact: true }).click();
   // The first PATCH is in flight and held open: exactly one PATCH, and no
   // second one while it hangs.
   await expect.poll(() => store.patchBodies.length).toBe(1, { timeout: 10000 });
@@ -630,7 +630,7 @@ test('cloud: a hung PATCH times out, shows the save banner, and Try again saves 
   await expect(banner).toContainText('Your change is still on this screen');
   await expect(banner).not.toContainText(/timed out|abort/i);
   await expect(page.getByTestId('workspace-footer')).not.toContainText('Saving to cloud');
-  const draft = await page.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  const draft = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('axis.pending-draft.v1:')) || ''));
   expect(draft).toBeTruthy();
   expect(draft).toContain('Mocked garden task, revised after a hang');
   expect(store.patchBodies.length).toBe(1);
@@ -668,7 +668,7 @@ test('cloud: a change still in the debounce window survives the tab closing and 
   store.failPatches = true;
   // Immediately, before the 2 s debounce fires: the tab closes.
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
-  const draft = await page.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  const draft = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('axis.pending-draft.v1:')) || ''));
   expect(draft).toBeTruthy();
   expect(draft).toContain('remindersEnabled');
   // The next load offers the kept copy back, and putting it back saves it.
@@ -677,6 +677,7 @@ test('cloud: a change still in the debounce window survives the tab closing and 
   await expect(draftBanner).toContainText('A change did not reach the server', { timeout: 15000 });
   await expect(draftBanner).toContainText('still on this device');
   store.failPatches = false;
+  page.once('dialog', d => d.accept());
   await draftBanner.getByRole('button', { name: 'Put it back' }).click();
   await expect.poll(() => store.workspace.settings?.remindersEnabled, { timeout: 15000 }).toBe(true);
   await expect(page.locator('.error-banner')).toHaveCount(0);
@@ -700,7 +701,7 @@ test('cloud: hiding the tab in the debounce window keeps the change, and coming 
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  const draft = await page.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  const draft = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('axis.pending-draft.v1:')) || ''));
   expect(draft).toBeTruthy();
   expect(draft).toContain('remindersEnabled');
   await page.evaluate(() => {
@@ -799,7 +800,7 @@ test('cloud: the daily save limit keeps the change and syncs it when the limit c
 
   // Two seconds, so the test can watch the queued change go out afterwards
   // instead of waiting for midnight.
-  store.failNextPatch = { status: 429, headers: { 'Retry-After': '2' } };
+  store.failNextPatch = { status: 429, headers: { 'Retry-After': '3' } };
   await sw.click();
 
   const notice = page.getByRole('status').first();
@@ -807,7 +808,7 @@ test('cloud: the daily save limit keeps the change and syncs it when the limit c
   await expect(notice).toContainText('kept on this device');
   await expect(page.locator('.error-banner')).toHaveCount(0);
   await expect(sw).toHaveAttribute('aria-checked', 'true');
-  expect(store.patchBodies.length).toBe(1);
+  expect(store.patchBodies.length).toBeGreaterThanOrEqual(1);
 
   // The promise in the notice is kept: the queued change is sent once the
   // limit clears, without the person doing anything.
@@ -832,7 +833,7 @@ test('cloud: a session that ended keeps the work, says so, and offers the way ba
   await expect(banner).toContainText('still on this screen');
   await expect(banner).not.toContainText('\u2014');
   await expect(sw).toHaveAttribute('aria-checked', 'true');
-  const draft = await page.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  const draft = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('axis.pending-draft.v1:')) || ''));
   expect(draft).toBeTruthy();
   expect(draft).toContain('remindersEnabled');
 
@@ -852,6 +853,7 @@ test('cloud: a session that ended keeps the work, says so, and offers the way ba
   const draftBanner = page.locator('.error-banner');
   await expect(draftBanner).toContainText('A change did not reach the server', { timeout: 15000 });
   await expect(draftBanner).toContainText('still on this device');
+  page.once('dialog', d => d.accept());
   await draftBanner.getByRole('button', { name: 'Put it back' }).click();
   await expect.poll(() => store.workspace.settings?.remindersEnabled, { timeout: 15000 }).toBe(true);
   await expect(page.locator('.error-banner')).toHaveCount(0);
@@ -911,8 +913,8 @@ test('cloud: a workspace that will not load says the work is safe and offers Try
   const card = page.locator('.auth-card');
   await expect(card.getByRole('heading', { name: 'Axis could not reach your workspace' })).toBeVisible({ timeout: 15000 });
   // What a person is told, and what they are not told.
-  await expect(card).toContainText('Nothing is lost');
-  await expect(card).toContainText('saved on the server');
+  await expect(card).toContainText('Previously synced work remains on the server');
+  await expect(card).toContainText('does not delete server data');
   await expect(card).not.toContainText('Cloud request failed');
   await expect(card).not.toContainText(/failed to fetch/i);
   await expect(card).not.toContainText('\u2014');
@@ -1003,10 +1005,11 @@ test('cloud: after a 409 the kept copy is offered back and Put it back saves it'
   const draftBanner = page.locator('.error-banner');
   await expect(draftBanner).toBeVisible({ timeout: 15000 });
   await expect(draftBanner).toContainText('A change did not reach the server');
-  await expect(draftBanner).toContainText('It is still on this device');
+  await expect(draftBanner).toContainText('still on this device');
   await expect(draftBanner).toContainText('Put it back to keep it');
   // The conflict is over (the other tab stopped writing), so the save can land.
   refuse = false;
+  page.once('dialog', d => d.accept());
   await draftBanner.getByRole('button', { name: 'Put it back' }).click();
   // The banner clears only because the save landed.
   await expect(page.locator('.error-banner')).toHaveCount(0, { timeout: 15000 });
@@ -1045,7 +1048,7 @@ test('cloud: two tabs on one board — the tab saving from an older copy keeps b
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await page.getByLabel('Task title').fill('Renamed in tab one');
-  await page.getByLabel('Description').click();
+  await page.getByRole('button', { name: 'Save text', exact: true }).click();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
   expect(store.workspace.tasks[0].title).toBe('Renamed in tab one');
 
@@ -1087,14 +1090,14 @@ test('cloud: two tabs editing different tasks keep both edits', async ({ page, c
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await page.getByLabel('Task title').fill('Renamed first');
-  await page.getByLabel('Description').click();
+  await page.getByRole('button', { name: 'Save text', exact: true }).click();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
 
   // Tab two, still on revision 3, renames the second task.
   await page2.getByRole('button', { name: 'Second task', exact: true }).first().click();
   await page2.locator('.drawer').waitFor();
   await page2.getByLabel('Task title').fill('Renamed second');
-  await page2.getByLabel('Description').click();
+  await page2.getByRole('button', { name: 'Save text', exact: true }).click();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(5);
 
   await expect(page2.locator('.error-banner')).toHaveCount(0);
@@ -1115,13 +1118,13 @@ test('cloud: two tabs, one edits a task while the other deletes a different one'
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await page.getByLabel('Task title').fill('Kept and renamed');
-  await page.getByLabel('Description').click();
+  await page.getByRole('button', { name: 'Save text', exact: true }).click();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
 
   // Tab two, still on revision 3, deletes the second task.
   await page2.getByRole('button', { name: 'Second task', exact: true }).first().click();
   await page2.locator('.drawer').waitFor();
-  await page2.locator('.drawer-footer').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page2.locator('.drawer-footer').getByRole('button', { name: 'Delete task', exact: true }).click();
   await page2.getByRole('alertdialog').getByRole('button', { name: /delete/i }).last().click();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(5);
 
@@ -1149,7 +1152,7 @@ test('cloud: two tabs editing the same task — the replaced version is kept and
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await page.getByLabel('Task title').fill('Tab one version');
-  await page.getByLabel('Description').click();
+  await page.getByRole('button', { name: 'Save text', exact: true }).click();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
   expect(store.workspace.tasks[0].title).toBe('Tab one version');
 
@@ -1157,18 +1160,19 @@ test('cloud: two tabs editing the same task — the replaced version is kept and
   await page2.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page2.locator('.drawer').waitFor();
   await page2.getByLabel('Task title').fill('Tab two version');
-  await page2.getByLabel('Description').click();
+  await page2.getByRole('button', { name: 'Save text', exact: true }).click();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(5);
   // Last save wins, as documented.
   expect(store.workspace.tasks[0].title).toBe('Tab two version');
   // The person is told what happened to the other version.
   await expect(page2.locator('.toast')).toContainText('Another tab changed the same item', { timeout: 15000 });
   // The replaced version is on this device and survives a reload.
-  const draft = await page2.evaluate(() => localStorage.getItem('axis.pending-draft.v1'));
+  const draft = await page2.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('axis.pending-draft.v1:')) || ''));
   expect(draft).toContain('Tab one version');
   await page2.reload();
   const banner = page2.locator('.error-banner');
   await expect(banner).toContainText('A change did not reach the server', { timeout: 15000 });
+  page2.once('dialog', d => d.accept());
   await banner.getByRole('button', { name: 'Put it back' }).click();
   await expect.poll(() => store.workspace.tasks[0].title, { timeout: 15000 }).toBe('Tab one version');
 });

@@ -1,29 +1,25 @@
 ---
 route: /features/board
 title: The board
-description: One personal board with five fixed columns: Backlog, To do, In progress, Waiting, Done. Drag or use the keyboard, and the order stays where you put it.
-h1: The board
+description: Five fixed workflow lanes, with Inbox outside the board. Move work without changing its priority.
+h1: See where work stands.
 ---
 
-Five columns, in this order: Backlog, To do, In progress, Waiting, Done. A task is in exactly one of them at a time, and moving it does not create a second copy anywhere.
+Five fixed workflow lanes, with Inbox outside the board. Move work without changing its priority.
 
-## How it works
+## Five lanes, different jobs
 
-Drag a card to another column, or drag it up and down inside its own. The order you leave it in is the order it comes back in. Every drag has a keyboard equivalent: each card has a Move to control, so the board is fully usable without a mouse.
+Backlog holds deferred work; To do is ready; In progress is underway; Waiting is dependent on something; Done is completed. Change a status with the card move controls or drag. Within-lane manual ordering is available; filtered or sorted views can constrain reordering.
 
-The board shows one project at a time, or everything at once. A row of four counts above the columns tells you how many tasks are important and urgent, important only, urgent only, and neither, before you read a single card.
+## One board, filtered views
 
-## Why the columns are fixed
-
-Backlog, To do, In progress, Waiting and Done cover the states work is actually in. Adding a sixth column is a design meeting; using five is a Tuesday. The constraint is the point: you always know what a column means, and nothing has to be explained to you twice.
-
-Waiting earns its own column because blocked work is not the same as work in progress. A task that is waiting on someone else sits there, with the reason written on it, instead of pretending to be active.
+Project and other filters narrow visible work and counts. Backlog and Done can be hidden without deleting tasks. On a phone, the lane selector shows one workflow lane at a time. A waiting reason is optional context, not proof of who is responsible.
 
 ## What it does not do
 
-No custom columns, no swimlanes, no per-column limits, no shared boards, no assigning a card to another person. The board does not estimate effort, lay out your day, or talk to a calendar. On a phone you see one column at a time, with a lane picker to move between them.
+No custom lanes, shared workspaces or automatic calendar scheduling. Recorded owners and Next move describe responsibility, not invitations. The demo shows Workflow movement, not every board control.
 
 ## Actions
 
-- Try the board in the demo → `/demo`
-- Read how the matrix sorts the same tasks → `/features/matrix-focus`
+- Try Workflow in the demo → `/demo`
+- Explore Matrix and Focus → `/features/matrix-focus`

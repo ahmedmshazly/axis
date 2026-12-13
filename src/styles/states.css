@@ -13,7 +13,7 @@
 }
 .board-skeleton-text {
   color:var(--muted);
-  font-size:15px;
+  font-size:var(--type-subheading);
   margin:0 0 24px;
 }
 .board-skeleton-row {
@@ -55,7 +55,7 @@
 .corrupt-details summary {
   cursor:pointer;
   color:var(--muted);
-  font-size:12px;
+  font-size:var(--type-label);
 }
 
 .menu-wrap {
@@ -109,7 +109,7 @@
   text-align:left;
   padding:9px 10px;
   border-radius:6px;
-  font-size:13px;
+  font-size:var(--type-work);
 }
 
 .menu-item:hover {
@@ -163,7 +163,7 @@
 
 .route-loading-text {
   margin: 0 0 16px;
-  font-size: 13px;
+  font-size: var(--type-work);
   color: var(--muted);
 }
 
@@ -200,13 +200,13 @@
 
 .app-error-card h1 {
   margin: 0 0 12px;
-  font-size: 24px;
+  font-size: 1.71428571rem;
 }
 
 .app-error-card p {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 
 .app-error-card .button-row {
@@ -214,3 +214,19 @@
   gap: 8px;
   margin-top: 20px;
 }
+
+/* Part 53: recovery is a readable action surface, never a compact error code. */
+.recovery-banner {padding:12px 24px;gap:16px;border-inline-start:3px solid var(--status-danger);color:var(--text);background:var(--surface);}
+.recovery-banner .error-banner-text {overflow-wrap:anywhere;max-width:76ch;}
+.recovery-banner .error-banner-text strong {display:block;font-size:var(--type-work);color:var(--status-danger);}
+.recovery-banner .error-banner-text p {margin:4px 0 0;color:var(--muted);}
+.recovery-banner .error-banner-actions {flex:0 1 auto;flex-wrap:wrap;}
+.recovery-banner button,.corrupt-error button,.app-error button {min-height:44px;white-space:normal;overflow-wrap:anywhere;}
+.corrupt-error,.app-error-card {overflow-wrap:anywhere;min-width:0;}
+.corrupt-error .button-row,.app-error-card .button-row {flex-wrap:wrap;}
+.route-loading-bar {max-width:100%;}
+@media(max-width:900px){.recovery-banner,.repair-banner{position:relative;flex-direction:column;align-items:flex-start;padding:12px 16px;gap:10px;}.recovery-banner .error-banner-actions{width:100%;}.app-error{padding:16px;}.app-error-card{padding:20px;}}
+
+.recovery-banner[data-failure="limit"],.recovery-banner[data-failure="draft"] {border-inline-start-color:var(--status-warning);}
+.recovery-banner[data-failure="limit"] .error-banner-text strong,.recovery-banner[data-failure="draft"] .error-banner-text strong {color:var(--status-warning);}
+.corrupt-error .button-row{margin-top:16px;}

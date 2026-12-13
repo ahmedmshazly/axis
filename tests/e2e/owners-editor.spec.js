@@ -23,74 +23,46 @@ async function open(page, path) {
   await page.goto(path);
 }
 
-test('the drawer adds and removes an owner, and the card follows', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+test('the drawer stages an explicit owner, saves, then restores inheritance', async ({ page }) => {
   await open(page, '/board');
   await page.getByRole('button', { name: 'Rename the pricing page', exact: true }).click();
-  const row = page.locator('.owners-row');
-  await expect(row).toContainText('inherited from Lenu');
-
-  await row.getByLabel('Add an owner').fill('Ahmed');
-  await row.getByRole('button', { name: 'Add owner' }).click();
-  await expect(row.locator('.owner-chip')).toHaveCount(1);
-  await expect(row.locator('.owner-chip')).toContainText('Ahmed');
-  // With one owner left, the button says what it will do before he presses it.
-  await expect(row).toContainText('Remove the last one and this goes back to its owners from Lenu.');
-  await expect(row).not.toContainText('inherited from Lenu');
-
-  await page.getByRole('button', { name: 'Close' }).first().click();
-  const card = page.locator('.task-card').filter({ hasText: 'Rename the pricing page' });
-  await expect(card.locator('.card-owners')).toContainText('Owned by Ahmed');
-
-  // Removing the only owner hands it back to the project rather than to nobody.
-  await card.getByRole('button', { name: 'Rename the pricing page', exact: true }).click();
-  await page.locator('.owners-row').getByRole('button', { name: 'Remove Ahmed as owner' }).click();
-  await expect(page.locator('.owners-row')).toContainText('inherited from Lenu');
-  await expect(page.locator('.owners-row')).toContainText('Muse');
-  expect(errors).toEqual([]);
+  await page.locator('.drawer').getByRole('button', { name: 'Owners', exact: true }).click();
+  const row = page.locator('.owners-editor');
+  await expect(row).toContainText('Inherited from project: Lenu');
+  await row.getByRole('button', {name:'Edit owners'}).click();
+  await row.getByLabel('Owner name').fill('Ahmed');
+  await row.getByRole('button',{name:'Add to draft'}).click();
+  await expect(row).toContainText('Draft · not saved');
+  await expect(row).toContainText('Removing all explicit owners restores project owners from Lenu');
+  await row.getByRole('button',{name:'Save owners'}).click();
+  await expect(row).toContainText('Explicit');
+  await page.getByRole('button', {name:'Close task details',exact:true}).first().click();
+  const card=page.locator('.task-card').filter({hasText:'Rename the pricing page'});
+  await expect(card.locator('.card-owners')).toContainText('Ahmed');
+  await card.getByRole('button',{name:'Rename the pricing page',exact:true}).click();
+  await page.locator('.drawer').getByRole('button', { name: 'Owners', exact: true }).click();
+  await row.getByRole('button',{name:'Edit owners'}).click();
+  await row.getByRole('button',{name:'Remove Ahmed (person) from draft'}).click();
+  await expect(row).toContainText('Inherited from project: Lenu');
+  await row.getByRole('button',{name:'Save owners'}).click();
+  await expect(row).toContainText('Muse');
 });
-
-test('a duplicate name is refused in place, with the reason', async ({ page }) => {
-  await open(page, '/board');
-  await page.getByRole('button', { name: 'Rename the pricing page', exact: true }).click();
-  const row = page.locator('.owners-row');
-  await row.getByLabel('Add an owner').fill('Muse');
-  await row.getByLabel('Owner kind').click();
-  await page.getByRole('option', { name: 'Agent' }).click();
-  await row.getByRole('button', { name: 'Add owner' }).click();
-  // Muse is inherited, not owned here, so the first add is allowed...
-  await expect(row.locator('.owner-chip')).toHaveCount(1);
-  // ...and the second is not.
-  await row.getByLabel('Add an owner').fill('muse');
-  await row.getByRole('button', { name: 'Add owner' }).click();
-  await expect(row.getByRole('alert')).toContainText('already an owner');
-  await expect(row.locator('.owner-chip')).toHaveCount(1);
+test('typed duplicate is rejected without changing the draft; cancel discards it', async ({page})=>{
+  await open(page,'/board');await page.getByRole('button',{name:'Rename the pricing page',exact:true}).click();
+  await page.locator('.drawer').getByRole('button', { name: 'Owners', exact: true }).click();
+  const row=page.locator('.owners-editor');await row.getByRole('button',{name:'Edit owners'}).click();
+  await row.getByLabel('Type',{exact:true}).selectOption('agent');await row.getByLabel('Owner name').fill('Muse');await row.getByRole('button',{name:'Add to draft'}).click();
+  await row.getByLabel('Owner name').fill('muse');await row.getByRole('button',{name:'Add to draft'}).click();await expect(row.getByRole('alert')).toContainText('already an owner');
+  await row.getByRole('button',{name:'Cancel',exact:true}).click();await expect(row).toContainText('Inherited from project: Lenu');
 });
-
-test('the project page names an owner, and the tasks underneath inherit it', async ({ page }) => {
-  await open(page, '/projects/p1');
-  const section = page.getByRole('region', { name: 'Who owns this project' });
-  await expect(section.locator('.owner-chip')).toContainText('Muse');
-  // The cascade is said in numbers before he clicks: a silent cascade is the
-  // same defect as a silent overwrite.
-  await expect(section).toContainText('Its owners cover the 1 task under it that have none of their own.');
-  await section.getByLabel('Add an owner').fill('Ahmed');
-  await section.getByRole('button', { name: 'Add owner' }).click();
-  await expect(section.locator('.owner-chip')).toHaveCount(2);
-  await expect(section).toContainText('Remove the last owner and those go back to Unassigned.');
-  await page.goto('/board');
-  const card = page.locator('.task-card').filter({ hasText: 'Rename the pricing page' });
-  await expect(card.locator('.card-owners')).toContainText('Muse + Ahmed');
+test('project owners cascade on save and actor mode does not disable accountability',async({page})=>{
+  await open(page,'/projects/p1');await page.getByRole('tab',{name:'Context',exact:true}).click();const row=page.locator('.owners-editor');
+  await expect(row).toContainText('1 linked task has no owner of its own');await row.getByRole('button',{name:'Edit owners'}).click();await row.getByLabel('Owner name').fill('Ahmed');await row.getByRole('button',{name:'Add to draft'}).click();await row.getByRole('button',{name:'Save owners'}).click();
+  await page.goto('/board');await expect(page.locator('.task-card').filter({hasText:'Rename the pricing page'}).locator('.card-owners')).toContainText('Ahmed');
 });
-
-test('the goal page names an owner for everything under it', async ({ page }) => {
-  await open(page, '/goals/g1');
-  const section = page.getByRole('region', { name: 'OWNERS' });
-  await expect(section).toContainText('Nobody is named yet');
-  await section.getByLabel('Add an owner').fill('Ahmed');
-  await section.getByRole('button', { name: 'Add owner' }).click();
-  await expect(section.locator('.owner-chip')).toContainText('Ahmed');
-  await page.reload();
-  await expect(page.getByRole('region', { name: 'OWNERS' }).locator('.owner-chip')).toContainText('Ahmed');
+test('goal ownership persists only after save',async({page})=>{
+  await open(page,'/goals/g1');const row=page.locator('.owners-editor');await expect(row).toContainText('Unassigned');await row.getByRole('button',{name:'Edit owners'}).click();await row.getByLabel('Owner name').fill('Ahmed');await row.getByRole('button',{name:'Add to draft'}).click();await row.getByRole('button',{name:'Save owners'}).click();await page.reload();await expect(page.locator('.owners-editor')).toContainText('Ahmed');
+});
+test('drawer owner editor remains accessible when actor mode is off',async({page})=>{
+  const w=seed();w.settings.actorModel='off';await page.addInitScript(doc=>{localStorage.setItem('axis.workspace.v1',doc);localStorage.setItem('axis.firstRun','seen')},JSON.stringify(w));await page.goto('/board');await page.getByRole('button',{name:'Rename the pricing page',exact:true}).click();await page.locator('.drawer').getByRole('button',{name:'Owners',exact:true}).click();await expect(page.locator('.owners-editor')).toBeVisible();await expect(page.getByRole('region',{name:'Who does this work'})).toHaveCount(0);
 });

@@ -12,7 +12,7 @@ async function openDrawer(page, title = 'Refine the garden timeline layout') {
   await page.locator('.drawer').waitFor();
   // The DatePicker chunk loads lazily; wait for its calendar button so the
   // date inputs below are the real pickers, not the read-only fallback.
-  await expect(page.getByRole('button', { name: 'Choose due date' })).toBeVisible();
+  await expect(page.locator('.drawer')).toBeVisible();
 }
 
 function rectsOverlap(a, b) {
@@ -23,7 +23,7 @@ test('G-02 toast placement: toast docks left with the drawer open and never cove
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openDrawer(page);
-  const archive = page.locator('.drawer-footer').getByRole('button', { name: 'Archive', exact: true });
+  const archive = page.locator('.drawer-footer').getByRole('button', { name: 'Archive task', exact: true });
   // Trigger a toast while the drawer stays open: change the task status.
   // ('Refine the garden timeline layout' starts In progress, so move it to a
   // different status — selecting the current value fires no change.)
@@ -94,17 +94,23 @@ test('G-04 bad date: 2026-02-30 rejected with an error, input keeps its value', 
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openDrawer(page);
-  const due = page.getByRole('textbox', { name: 'Due date', exact: true });
+  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
+  await page.getByRole('button',{name:'Edit dates',exact:true}).click();
+  const due = page.getByRole('textbox', { name: 'Expected date', exact: true });
   const before = await due.inputValue();
   await due.fill('2026-02-30');
   await page.keyboard.press('Tab');
-  await expect(page.locator('.drawer').getByRole('alert')).toContainText('Invalid date "2026-02-30"');
+  await expect(page.locator('.drawer').getByRole('alert')).toContainText('Enter a real date in YYYY-MM-DD format.');
   await expect(due).toHaveValue('2026-02-30');
   await expect(due).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('button',{name:'Save dates',exact:true})).toBeDisabled();
+  await page.locator('.planning-dates-final').getByRole('button',{name:'Cancel',exact:true}).click();
   await page.reload();
   await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await expect(page.getByRole('textbox', { name: 'Due date', exact: true })).toHaveValue(before);
+  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
+  await page.getByRole('button',{name:'Edit dates',exact:true}).click();
+  await expect(page.getByRole('textbox', { name: 'Expected date', exact: true })).toHaveValue(before);
   expect(errors).toEqual([]);
 });
 
@@ -112,15 +118,20 @@ test('G-04 valid typed date echoes as ISO: 2026-12-10 is accepted', async ({ pag
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openDrawer(page);
-  const due = page.getByRole('textbox', { name: 'Due date', exact: true });
+  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
+  await page.getByRole('button',{name:'Edit dates',exact:true}).click();
+  const due = page.getByRole('textbox', { name: 'Expected date', exact: true });
   await due.fill('2026-12-10');
   await page.keyboard.press('Tab');
   await expect(due).toHaveValue('2026-12-10');
   await expect(page.locator('.drawer').getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button',{name:'Save dates',exact:true}).click();
   await page.reload();
   await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await expect(page.getByRole('textbox', { name: 'Due date', exact: true })).toHaveValue('2026-12-10');
+  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
+  await page.getByRole('button',{name:'Edit dates',exact:true}).click();
+  await expect(page.getByRole('textbox', { name: 'Expected date', exact: true })).toHaveValue('2026-12-10');
   expect(errors).toEqual([]);
 });
 
@@ -164,7 +175,7 @@ test('G-10 checklist: add an item, it appears and persists after reload, no page
 test('one overlay at a time: delete confirmation leaves the drawer inert; Cancel restores it', async ({ page }) => {  const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openDrawer(page, 'Tidy the garden shed');
-  await page.locator('.drawer-footer').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.locator('.drawer-footer').getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   expect(await page.evaluate(() => document.querySelector('.drawer')?.inert)).toBe(true);
   // Tabbing stays inside the confirmation, never behind it in the drawer.
@@ -180,7 +191,7 @@ test('one overlay at a time: delete confirmation leaves the drawer inert; Cancel
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   expect(await page.evaluate(() => document.querySelector('.drawer')?.inert)).toBe(false);
   await expect(page.locator('.drawer')).toBeVisible();
-  await expect(page.locator('.drawer-footer').getByRole('button', { name: 'Delete', exact: true })).toBeFocused();
+  await expect(page.locator('.drawer-footer').getByRole('button', { name: 'Delete task', exact: true })).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -189,7 +200,7 @@ test('shared scrim fix: a Select inside the capture modal is clickable (Slice 8 
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
-  await page.getByRole('button', { name: 'New task', exact: true }).click();
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.locator('.modal').waitFor();
   // Slice 19: the capture modal defaults "Capture into Inbox" on
   // (m.inbox ?? true), and Slice 17's G-15 rule disables the Status select

@@ -45,10 +45,11 @@
 //   it, the drawer is inert (one overlay at a time, §3.8) — set as a DOM
 //   property in an effect so focus can never re-enter the drawer behind
 //   the dialog, even though the drawer's trap is still mounted.
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { Button } from './Button.js';
+import { restoreShellFocus } from '../../shell-navigation.mjs';
 
 export interface DrawerImplProps {
   title: string;
@@ -68,13 +69,13 @@ export function DrawerImpl({ title, inert, onClose, children }: DrawerImplProps)
       // above it, the drawer's inert flag clears in an effect, and a
       // synchronous focus() into it would be a no-op.
       const el = prevFocusRef.current;
-      window.setTimeout(() => (el as HTMLElement | null)?.focus?.(), 0);
+      window.setTimeout(() => restoreShellFocus(el), 0);
     };
   }, []);
   useEffect(() => {
     (contentRef.current?.querySelector('.drawer-close') as HTMLElement | null)?.focus?.();
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = contentRef.current;
     if (!el) return;
     el.inert = !!inert;

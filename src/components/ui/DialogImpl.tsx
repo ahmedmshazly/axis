@@ -33,32 +33,18 @@ export interface DialogImplProps {
 
 export function DialogImpl({ title, alert, describedBy, initialFocus = 'first-field', onClose, children }: DialogImplProps) {
   const contentRef = useRef<HTMLDivElement | null>(null);
-  // Focus restore on unmount: this Dialog is controlled with no Radix
-  // Trigger rendered, and Radix restores focus to its Trigger ref (null
-  // here), so without this the focus would land on <body>. Capture the
-  // element focused when the dialog mounts and return to it on close.
-  // (`state/axis.tsx` closeModal also restores for app modals; both target
-  // the same element, so the double restore is harmless.)
-  const prevFocusRef = useRef<Element | null>(null);
-  useEffect(() => {
-    prevFocusRef.current = document.activeElement;
-    return () => {
-      // Slice 10: restore on the next tick (see `closeModal` in
-      // `state/axis.tsx` — when this dialog sits above the drawer, the
-      // drawer is inert until its inert-clearing effect runs, and a
-      // synchronous focus() into it is a no-op).
-      const el = prevFocusRef.current;
-      window.setTimeout(() => (el as HTMLElement | null)?.focus?.(), 0);
-    };
-  }, []);
+  // Focus restore on unmount is owned synchronously by the outer `Dialog`
+  // wrapper so it captures the trigger before a drawer becomes inert.
   useEffect(() => {
     const el = contentRef.current;
     if (!el) return;
     if (initialFocus === 'cancel') {
-      (el.querySelector('.modal-footer .cancel-btn') as HTMLElement | null)?.focus?.();
+      const cancel = el.querySelector<HTMLElement>('.modal-footer .cancel-btn:not(:disabled)');
+      (cancel ?? el.querySelector<HTMLElement>('.modal-header button:not(:disabled)') ?? el).focus();
       return;
     }
-    const field = el.querySelector('input, textarea, [role="combobox"], select') as HTMLElement | null;
+    const fields = Array.from(el.querySelectorAll<HTMLElement>('input:not([type=hidden]):not(:disabled), textarea:not(:disabled), [role="combobox"]:not(:disabled), select:not(:disabled)'));
+    const field = fields.find(f => f.getClientRects().length && !f.closest('[hidden],[inert]') && f.getAttribute('aria-disabled') !== 'true');
     if (field) {
       field.focus();
       return;
@@ -66,7 +52,7 @@ export function DialogImpl({ title, alert, describedBy, initialFocus = 'first-fi
     // No field (e.g. a confirmation body of text only): focus the first
     // button in the dialog (the header close) so focus is inside the
     // modal, never left on the trigger behind it.
-    (el.querySelector('button') as HTMLElement | null)?.focus?.();
+    (el.querySelector<HTMLElement>('button:not(:disabled)') ?? el).focus();
   }, [initialFocus]);
   return (
     <RadixDialog.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
@@ -83,6 +69,7 @@ export function DialogImpl({ title, alert, describedBy, initialFocus = 'first-fi
       </RadixDialog.Overlay>
       <RadixDialog.Content
         ref={contentRef}
+        tabIndex={-1}
         className="modal"
         {...(alert ? { role: 'alertdialog' } : {})}
         aria-describedby={describedBy}

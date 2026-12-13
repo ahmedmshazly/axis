@@ -1,3 +1,5 @@
+// Historical Phase 4 module/barrel, retained for provenance. Not imported by the OD-61 route tree.
+// Current route source: App.tsx; current guide: pages/how-it-works.tsx. Do not wire legacy routes back in.
 // Route registry for the Phase 4 public website. All pages live in
 // web/src/pages/ and are re-exported here; App.tsx imports every page from
 // here, so routes do not change when a page is replaced. Agent A owns home,
@@ -14,6 +16,7 @@ export {
   BoardPage,
   ExportPage,
   FeaturesPage,
+  GoalsPage,
   InboxPage,
   LocalModePage,
   MatrixFocusPage,
@@ -31,3 +34,8 @@ export { FaqPage } from './pages/faq.js';
 export { ChangelogPage } from './pages/changelog.js';
 export { SecurityPage } from './pages/security.js';
 export { NotFoundPage } from './pages/not-found.js';
+
+export { ContactPage } from './pages/contact.js';
+export { PrivacyPage } from './pages/privacy.js';
+export { TermsPage } from './pages/terms.js';
+export { MotionPage } from './motion/MotionBench.js';

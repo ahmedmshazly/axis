@@ -1,0 +1,78 @@
+/* OD-61 features: calm product-led reading; no animation, fake controls or new palette. */
+.axis-features { overflow-wrap:anywhere; }
+.axis-features :is(h1,h2,h3,p,figure) { margin:0; }
+.axis-features :is(h1,h2) { font-family:var(--ed-serif);font-weight:450;letter-spacing:-.025em;line-height:1.08;color:var(--ed-ink); }
+.axis-features h1 {font-size:clamp(2.65rem,5.4vw,4.9rem);max-width:19ch;}
+.axis-features h2 {font-size:clamp(1.75rem,3.1vw,2.8rem);}
+.axis-features h3 {font-size:1.2rem;line-height:1.3;font-weight:650;}
+.axis-features .feature-kicker {font:400 .75rem/1.5 var(--ed-mono);color:var(--muted);margin-bottom:.65rem;}
+.axis-features .feature-lede {font-size:clamp(1.05rem,1.8vw,1.25rem);line-height:1.6;color:var(--muted);max-width:60ch;margin-top:1.1rem;}
+.axis-features .feature-small {font-size:.85rem;line-height:1.5;color:var(--muted);}
+.feature-hero {padding-block:clamp(2rem,4.6vw,4.5rem);}
+.feature-actions {display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1.35rem;align-items:stretch;}
+.axis-features :is(.ed-button,.feature-link,.feature-trail a,.feature-intents a) {min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+.axis-features .ed-button {justify-content:center;text-align:center;}
+.feature-intents {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin-top:2.1rem;}
+.feature-intents a {display:flex;flex-direction:column;gap:.3rem;padding:.85rem 1rem;border:1px solid var(--border);text-decoration:none;color:var(--ed-ink);background:var(--surface);}
+.feature-intents a:hover,.feature-related a:hover {border-color:var(--accent);}
+.feature-intents .feature-kicker {margin:0;}
+.feature-band {padding-block:clamp(2rem,4.5vw,4rem);border-top:1px solid var(--border);scroll-margin-top:6rem;}
+.feature-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:1.4rem;}
+.feature-card {display:flex;flex-direction:column;min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:4px;}
+.feature-card-body {display:flex;flex-direction:column;gap:.65rem;padding:1.1rem;flex:1;}
+.feature-card-body p {line-height:1.55;}
+.axis-features .feature-link {display:flex;align-items:center;gap:.5rem;width:fit-content;color:var(--ed-accent-deep);font-weight:600;text-decoration:underline;text-underline-offset:.2em;}
+.feature-card-body .feature-link {margin-top:auto;}
+.feature-figure {padding:1.15rem;background:var(--surface2);border:1px solid var(--border);border-radius:4px;min-width:0;}
+.feature-figure-head {display:flex;justify-content:space-between;gap:.45rem;flex-wrap:wrap;font:400 .76rem/1.45 var(--ed-mono);color:var(--muted);padding-bottom:.75rem;}
+.feature-diagram {display:grid;gap:.55rem;min-width:0;}
+.feature-diagram-row {display:flex;flex-direction:column;gap:.35rem;min-width:0;background:var(--surface);border:1px solid var(--border);padding:.8rem;border-radius:3px;}
+.feature-diagram-label {display:flex;gap:.45rem;align-items:baseline;font:500 .82rem/1.4 var(--ed-mono);color:var(--ed-accent-deep);}
+.feature-diagram-index {font-size:.68rem;color:var(--muted);flex:none;}
+.feature-diagram-value {font-size:.95rem;line-height:1.45;}
+.feature-figure figcaption {font-size:.83rem;line-height:1.55;color:var(--muted);margin-top:.85rem;}
+.figure-compact {border:0;border-bottom:1px solid var(--border);border-radius:4px 4px 0 0;padding:.8rem;}
+.figure-compact .feature-diagram {min-height:11.5rem;align-content:start;}
+.figure-compact .feature-diagram-row {padding:.45rem .55rem;gap:.15rem;}
+.figure-compact .feature-diagram-label {font-size:.69rem;}
+.figure-compact .feature-diagram-value {font-size:.8rem;}
+.figure-compact .feature-diagram-index {display:none;}
+/* A family of distinct visual metaphors: sequence, board, quadrants, tree,
+   milestone evidence, calendar sequence, locator, formats, storage. */
+.figure-inbox .feature-diagram-row:nth-child(2),.figure-recurrence .feature-diagram-row:nth-child(3),.figure-goals .feature-diagram-row:nth-child(5) {border-inline-start:3px solid var(--accent);}
+.figure-board:not(.figure-compact) .feature-diagram {grid-template-columns:repeat(5,minmax(0,1fr));}
+.figure-board:not(.figure-compact) .feature-diagram-row {min-height:8rem;}
+.figure-board .feature-diagram-row:nth-child(5) .feature-diagram-value {text-decoration:line-through;}
+.figure-matrix-focus .feature-diagram {grid-template-columns:repeat(2,minmax(0,1fr));}
+.figure-matrix-focus .feature-diagram-row:nth-child(n+5) {grid-column:1/-1;}
+.figure-matrix-focus .feature-diagram-row:nth-child(1),.figure-matrix-focus .feature-diagram-row:nth-child(6) {border-inline-start:3px solid var(--accent);}
+.figure-projects .feature-diagram-row:nth-child(2),.figure-projects .feature-diagram-row:nth-child(3),.figure-goals .feature-diagram-row:nth-child(2) {margin-inline-start:.9rem;}
+.figure-goals .feature-diagram {grid-template-columns:repeat(2,minmax(0,1fr));}
+.figure-goals .feature-diagram-row:nth-child(1),.figure-goals .feature-diagram-row:nth-child(2),.figure-goals .feature-diagram-row:nth-child(5) {grid-column:1/-1;}
+.figure-recurrence .feature-diagram-row:nth-child(2) .feature-diagram-value {text-decoration:line-through;}
+.figure-search .feature-diagram-row:first-child {border-color:var(--accent);}
+.figure-search .feature-diagram-row:not(:first-child) {margin-inline-start:.8rem;}
+.figure-export .feature-diagram {grid-template-columns:repeat(2,minmax(0,1fr));}
+.figure-export .feature-diagram-row:last-child {grid-column:1/-1;}
+.figure-local-mode .feature-diagram {grid-template-columns:repeat(2,minmax(0,1fr));}
+.figure-local-mode.figure-compact .feature-diagram-row:last-child {grid-column:1/-1;}
+.feature-trail {display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;color:var(--muted);font-size:.85rem;margin-bottom:1.15rem;}
+.feature-trail a {display:inline-flex;align-items:center;color:var(--ed-accent-deep);}
+.feature-detail-grid {display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:clamp(1.4rem,4vw,3rem);}
+.detail-board .feature-detail-grid {grid-template-columns:1fr;}
+.detail-board .feature-detail-copy {max-width:45rem;}
+.feature-reading {display:grid;gap:1.15rem;}
+.feature-reading-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(1rem,4vw,3.5rem);align-items:start;border-bottom:1px solid var(--border);padding-block:.65rem 1.55rem;}
+.feature-reading-row h2 {font-size:clamp(1.55rem,2.5vw,2.1rem);}
+.feature-reading-row p:not(.feature-kicker),.feature-scope p:not(.feature-kicker) {font-size:1.02rem;line-height:1.7;max-width:65ch;}
+.feature-reading-row p+p {margin-top:.8rem;}
+.feature-boundary {background:var(--surface2);border:1px solid var(--border);padding:1.25rem;}
+.feature-scope {background:var(--surface2);}
+.feature-scope h2 {margin-bottom:1rem;}
+.feature-related {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;}
+.axis-features .feature-related a {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;padding:1rem;border:1px solid var(--border);background:var(--surface);text-decoration:none;}
+.feature-related a span {font-weight:400;color:var(--muted);font-size:.85rem;}
+@media(max-width:900px){.feature-cards {grid-template-columns:repeat(2,minmax(0,1fr));}.feature-detail-grid {grid-template-columns:1fr;}.feature-detail-copy {max-width:45rem;}.figure-board:not(.figure-compact) .feature-diagram {grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:650px){.feature-intents,.feature-cards,.feature-reading-row,.feature-related {grid-template-columns:1fr;}.feature-intents {gap:.5rem;margin-top:1.35rem;}.feature-intents a {padding:.65rem .85rem;}.feature-hero {padding-block:1.6rem 2rem;}.feature-trail {margin-bottom:.75rem;}.feature-card .feature-diagram {min-height:0;}.figure-board:not(.figure-compact) .feature-diagram {grid-template-columns:1fr;}.figure-board:not(.figure-compact) .feature-diagram-row {min-height:0;}.feature-actions .ed-button {flex:1 1 10rem;}.feature-reading-row {gap:.7rem;}.feature-figure {padding:.8rem;}}
+@media(max-width:360px){.feature-diagram {grid-template-columns:1fr!important;}.feature-diagram-row {grid-column:auto!important;}}
+@media(forced-colors:active){.feature-diagram-row,.feature-card,.feature-figure,.feature-intents a,.feature-related a {border-color:CanvasText;}}

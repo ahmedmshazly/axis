@@ -13,7 +13,7 @@
   background:var(--surface2);
   padding:10px 12px;
   box-shadow:var(--shadow-overlay);
-  font-size:12px;
+  font-size:var(--type-label);
   animation:m-rise-in var(--m-arrive) var(--m-settle) both;
 }
 
@@ -39,7 +39,7 @@
 
 .error-banner {
   padding:9px 30px;
-  font-size:12px;
+  font-size:var(--type-label);
   background:var(--accent-soft);
   color:var(--accent);
 }
@@ -95,7 +95,7 @@
 
 .error-text {
   color:var(--status-danger);
-  font-size:12px;
+  font-size:var(--type-label);
 }
 
 .auth-shell {
@@ -152,13 +152,13 @@
 
 .auth-card .auth-help {
   margin:0 0 8px;
-  font-size:12px;
+  font-size:var(--type-label);
   color:var(--muted);
 }
 
 .auth-card .auth-info {
   margin:0 0 12px;
-  font-size:12px;
+  font-size:var(--type-label);
   color:var(--status-success);
 }
 
@@ -170,3 +170,8 @@
   outline:2px solid var(--accent);
   outline-offset:2px;
 }
+
+.toast { max-width:min(480px,calc(100vw - 20px)); flex-wrap:wrap; }
+.toast-message { flex:1 1 150px; min-width:0; overflow-wrap:anywhere; }
+.toast>button { flex:none; }
+.error-banner-actions { flex-wrap:wrap; max-width:100%; }

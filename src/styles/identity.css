@@ -1,0 +1,41 @@
+/* Shared identity: projects sit in a rounded square, goals render as a bare
+   mark (0d8d47c). The visible label, not colour or shape alone, carries meaning. */
+.identity-glyph { display:inline-flex; flex:none; color:var(--identity-ink,var(--muted)); align-items:center; justify-content:center; vertical-align:middle; }
+.identity-glyph[data-kind="project"] { padding:2px; border-radius:5px; background:color-mix(in oklab, var(--identity-ink, var(--muted)) 10%, var(--surface)); border:1px solid color-mix(in oklab, var(--identity-ink, var(--muted)) 28%, var(--border)); }
+.identity-glyph[data-kind="goal"] { padding:0; border:0; background:transparent; }
+.identity-glyph svg { display:block; flex:none; }
+.identity-label { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; vertical-align:middle; text-align:start; }
+.identity-name { min-width:0; overflow-wrap:anywhere; white-space:normal; line-height:1.35; }
+.project-nav-wrap .project-nav { padding-inline:8px; }
+.project-nav .nav-label { overflow:visible; white-space:normal; }
+.project-nav .identity-label { flex:1; }
+.project-nav .identity-name { font-size:var(--type-label); }
+.project-label { white-space:normal; overflow:visible; }
+.goal-chip { white-space:normal; text-align:start; }
+.goal-card .project-card-top .project-glyph { margin-inline-end:auto; }
+.goal-card .project-card-top:has(.identity-card-name) .project-glyph { margin-inline-end:0; }
+.project-hero .identity-glyph, .project-card .identity-glyph { flex:none; }
+.ui-select-trigger .identity-label, .ui-select-fallback .identity-label { min-width:0; }
+.ui-select-trigger .identity-name, .ui-select-fallback .identity-name { white-space:normal; overflow-wrap:anywhere; }
+.ui-select-item .identity-name { overflow-wrap:anywhere; }
+.identity-card-name { font-size:var(--type-label); line-height:1.35; color:var(--muted); overflow-wrap:anywhere; min-width:0; flex:1; }
+.project-card-top:has(.identity-card-name) { flex-wrap:wrap; }
+.project-glyph:has(.identity-glyph[data-kind="project"]) { background:var(--surface); border:1px solid var(--border); border-radius:10px; }
+.project-glyph:has(.identity-glyph[data-kind="project"]) .identity-glyph[data-kind="project"] { padding:0; border:0; background:transparent; }
+.project-glyph:has(.identity-glyph[data-kind="goal"]) { background:transparent; border:0; }
+
+/* Identity editor, native radio group and shared selectors. */
+.identity-picker { display:grid; gap:12px; }
+.identity-picker-preview { display:flex; align-items:center; gap:12px; padding:12px; background:var(--surface); border:1px solid var(--border); border-radius:8px; overflow-wrap:anywhere; }
+.identity-picker-preview span:not(.identity-glyph) { min-width:0; flex:1; }
+.identity-picker-group { min-width:0; border:0; padding:0; margin:0; }
+.identity-picker-group legend { margin-bottom:6px; font-size:var(--type-label); font-weight:600; }
+.identity-option-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:6px; }
+.identity-option { display:flex; align-items:center; gap:5px; min-height:44px; padding:6px; border:1px solid var(--control-edge); border-radius:6px; font-size:var(--type-label); text-transform:capitalize; cursor:pointer; }
+.identity-option:has(input:checked) { background:var(--accent-soft); border-color:var(--accent); }
+.identity-option input[type=radio] { width:16px; height:16px; margin:0; flex:none; accent-color:var(--accent); }
+.identity-option:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+.identity-picker .ui-select-trigger, .identity-picker .ui-select-fallback { width:100%; min-height:44px; padding:8px; background:var(--surface); color:var(--text); border:1px solid var(--control-edge); border-radius:6px; font:inherit; }
+.identity-picker .modal-footer { flex-wrap:wrap; }
+.identity-option input[type=radio] { padding:0; border:0; }
+.ui-select-trigger>span:first-child:has(.identity-label), .ui-select-fallback-label:has(.identity-label) { white-space:normal; overflow:visible; text-overflow:clip; }

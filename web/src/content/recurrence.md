@@ -1,27 +1,25 @@
 ---
 route: /features/recurrence
 title: Recurrence
-description: Recurring tasks spawn their next instance when you complete one, daily, weekly or monthly, with an interval and an end date.
-h1: Recurrence
+description: Create the next instance when a repeating task is completed, with a daily, weekly or monthly rule.
+h1: Repeat the work, not the setup.
 ---
 
-Some work comes back. The weekly review, the invoice on the first, the practice session, the bins. Axis repeats it without you retyping it.
+Create the next instance when a repeating task is completed, with a daily, weekly or monthly rule.
 
-## How it works
+## Set a rule on a task
 
-Set the rhythm on the task: daily, weekly or monthly, every one or every few. When you complete the task, the next instance appears, with its due date moved forward, the same title, project, section, priority and links, and the checklist reset to unchecked.
+Choose daily, weekly or monthly, an interval and an optional end date. Completion creates the next instance with title, description, project, section, priority and links; checklist items reset. The next date is based on the expected date (or completion day if absent), not a new explicit deadline.
 
-Monthly dates clamp to the end of the month rather than skipping it: the 31st becomes the 28th in February, the 29th in a leap year.
+## Calendar behaviour
 
-An end date stops the series. After it, no new instance is created.
-
-Overdue recurring work does not pile up. If the last instance is late, the next one lands in the future, never in the past, so you do not open the app to three missed weeks of the same task.
+Monthly dates clamp to the last valid day of the destination month. An occurrence on the end date is allowed; after that date no new occurrence is created. The implementation advances past missed dates, with a bounded catch-up loop.
 
 ## What it does not do
 
-The next instance appears only when you complete the current one. There is no queue of future instances, no "weekdays only", no "second Tuesday", and no calendar events. The rhythms are daily, weekly and monthly, with an interval, and that is the whole grammar.
+No pre-created schedule, weekday-only rule or calendar event. Newer ownership and goal fields are not guaranteed to copy; reopening and completing an occurrence again can create another successor. The demo does not include recurrence.
 
 ## Actions
 
-- Try recurrence in the demo → `/demo`
-- Read how the board works → `/features/board`
+- See how recurring work fits the loop → `/how-it-works#step-06`
+- Explore the board → `/features/board`

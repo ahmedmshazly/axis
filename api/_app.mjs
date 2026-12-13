@@ -14,7 +14,7 @@ import {ChecklistItemSchema, GoalSchema, MilestoneSchema, ProjectSchema, Recurre
 // Slice 18 (D-39/D-40/D-41): the v2 document envelope + write budget +
 // delta application live in pure modules shared with the unit tests, so
 // the budget math cannot drift between the API and its tests.
-import {applyDelta} from '../src/cloud-diff.mjs';
+import {applyDelta, omitsSavedHierarchy, omitsSavedIdentity} from '../src/cloud-diff.mjs';
 // Slice 5.2: the server's v1-PUT rule and goal-data predicate are the
 // same pure functions the unit tests exercise — the API never re-decides
 // them inline.
@@ -256,7 +256,7 @@ export function createApp(env = process.env) {
       // that holds any goal data is refused with `client-outdated` —
       // never a silent strip. Checked before the revision and the
       // budget, so the refusal costs nothing and says exactly why.
-      if (shouldRejectClientOutdated(parsed.data.workspace, current.workspace)) return {error: 'client-outdated'};
+      if (shouldRejectClientOutdated(parsed.data.workspace, current.workspace) || omitsSavedIdentity(parsed.data.workspace, current.workspace) || omitsSavedHierarchy(parsed.data.workspace, current.workspace)) return {error: 'client-outdated'};
       if (current.revision !== parsed.data.revision) return {error: 'conflict'};
       // Phase 5 (D-85): plan caps are checked against the STORED doc
       // before the write is charged — a refused write costs no budget.

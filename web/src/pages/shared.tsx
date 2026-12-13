@@ -1,3 +1,5 @@
+// Historical Phase 4 module/barrel, retained for provenance. Not imported by the OD-61 route tree.
+// Current route source: App.tsx; current guide: pages/how-it-works.tsx. Do not wire legacy routes back in.
 // Shared building blocks for the Phase 4 public website pages.
 // Agent A blocks (home, features, tour, demo): mini-renders are
 // presentational and read-only, built from the fictional fixture workspace
@@ -76,8 +78,8 @@ export function CtaRow() {
       <Link className="button primary" to="/demo">
         Try the interactive demo
       </Link>
-      <Link className="button" to="/getting-started">
-        Getting started
+      <Link className="button" to="/how-it-works">
+        How it works
       </Link>
     </p>
   );

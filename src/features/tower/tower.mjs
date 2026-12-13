@@ -1,55 +1,34 @@
-// The Control Tower, as a pure function: the aggregate view of agent work,
-// answering one question the board cannot — what have agents claimed that I
-// have never checked?
-//
-// Four sections, no new data: running, waiting on you, claimed-but-unverified
-// (the debt ledger, oldest first), and stale. Everything is derived, so the
-// page never writes.
-import { effectiveActor, isAgentOwnedActor, isStale, lastActivity, needsMe, toCheck, turnOf } from '../../domain.mjs';
-
-/**
- * @typedef {{running: import('../../schema.js').Task[], waiting: import('../../schema.js').Task[], unverified: import('../../schema.js').Task[], stale: import('../../schema.js').Task[]}} Tower
- */
-
-/**
- * @param {import('../../schema.js').Task[]} tasks
- * @param {Map<string, import('../../schema.js').Project>} projects
- * @param {{staleAfterHours?: number}} settings
- * @param {Date} now
- * @returns {Tower}
- */
-export function towerOf(tasks, projects, settings, now = new Date()) {
-  const live = tasks.filter((t) => !t.archivedAt && !t.inbox);
-  const projectOf = (t) => (t.projectId ? projects.get(t.projectId) : undefined);
-  const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
-  // A `waiting` task is parked, not running: the agent has stopped and the
-  // card says why. That used to fall out of `turnOf` for free; now that the
-  // lane follows the owner it has to be said here.
-  const running = live
-    .filter((t) => isAgentOwnedActor(effectiveActor(t, projectOf(t))) && t.status !== 'done' && t.status !== 'waiting' && turnOf(t, projectOf(t)) === 'agent')
-    .sort(byOrder);
-  const waiting = live.filter((t) => needsMe(t, projectOf(t))).sort(byOrder);
-  const unverified = live
-    .filter((t) => toCheck(t))
-    // Oldest claim first: the one you have been avoiding is the one that has
-    // been sitting longest.
-    .sort((a, b) => ((a.completedAt ?? a.updatedAt) < (b.completedAt ?? b.updatedAt) ? -1 : 1));
-  const stale = live
-    .filter((t) => isStale(t, projectOf(t), settings, now))
-    .sort((a, b) => (lastActivity(a).at < lastActivity(b).at ? -1 : 1));
-  return { running, waiting, unverified, stale };
+import {COPY} from '../../copy.mjs';
+// Agent activity (historically Control Tower). Derived from records, not live telemetry.
+import {effectiveActor,effectiveGoalForTask,isAgentOwnedActor,isStale,lastActivity,needsMe,toCheck,turnOf} from '../../domain.mjs';
+import {decisionsFor} from '../decisions/decisions.mjs';
+export const ACTIVITY_NAME=COPY.entity.agentActivity;
+export {SEEN_KEY,activitySeenKey,readActivitySeen,writeActivitySeen,validSeen} from './visit.mjs';
+import {validSeen} from './visit.mjs';
+export const ACTIVITY_BATCH=12;
+const instant=v=>Number.isFinite(Date.parse(v))?Date.parse(v):null;
+const oldest=(a,b)=>((instant(a.at)??Infinity)-(instant(b.at)??Infinity))||a.task.id.localeCompare(b.task.id);
+export function towerOf(tasks,projects,settings,now=new Date(),goals=[]){
+ const list=[...projects.values()];const projectOf=t=>projects.get(t.projectId);
+ const live=tasks.filter(t=>!t.archivedAt&&!t.inbox&&projectOf(t)?.status!=='archived');
+ const decisions=decisionsFor(live,projects,goals);const exceptions=new Map(decisions.map(d=>[d.task.id,d]));
+ const running=[],waiting=[],unverified=[],stale=[];
+ for(const t of live){
+  const p=projectOf(t),g=effectiveGoalForTask(t,list,goals).goal,agent=isAgentOwnedActor(effectiveActor(t,p,g)),d=exceptions.get(t.id);
+  if(toCheck(t)){unverified.push(t);continue;}
+  if(t.status==='done')continue;
+  if(d||(agent&&needsMe(t,p,g)&&(!p||p.status==='active'))){waiting.push(t);continue;}
+  if(p&&p.status!=='active')continue;
+  if(agent&&t.status!=='backlog'&&turnOf(t,p,g)==='agent'){
+   if(t.status!=='waiting')running.push(t);if(isStale(t,p,settings,now,g))stale.push(t);
+  }
+ }
+ const byOrder=(a,b)=>(a.order??0)-(b.order??0)||a.id.localeCompare(b.id);
+ const byDate=(items,get)=>items.sort((a,b)=>oldest({task:a,at:get(a)},{task:b,at:get(b)}));
+ return {running:running.sort(byOrder),waiting:byDate(waiting,t=>t.updatedAt),unverified:byDate(unverified,t=>t.completedAt??t.updatedAt),stale:byDate(stale,t=>lastActivity(t).at)};
 }
-
-/**
- * Work that finished (claimed or verified) since the last visit. Device-local
- * "last looked" timestamp: no document write, so opening the page cannot
- * spend the daily save budget or dirty the workspace.
- * @param {import('../../schema.js').Task[]} tasks
- * @param {string|null} since ISO instant
- */
-export function finishedSince(tasks, since) {
-  if (!since) return [];
-  return tasks
-    .filter((t) => t.status === 'done' && !t.archivedAt && t.completedAt && t.completedAt > since)
-    .sort((a, b) => ((a.completedAt ?? '') < (b.completedAt ?? '') ? 1 : -1));
+export function finishedSince(tasks,since,now=new Date(),projects=new Map()){
+ const seen=validSeen(since,now);if(!seen)return [];
+ return tasks.filter(t=>t.status==='done'&&!t.archivedAt&&!t.inbox&&projects.get(t.projectId)?.status!=='archived'&&instant(t.completedAt)!==null&&instant(t.completedAt)>Date.parse(seen)&&instant(t.completedAt)<=now.getTime()).sort((a,b)=>Date.parse(b.completedAt)-Date.parse(a.completedAt)||a.id.localeCompare(b.id));
 }
+export function activitySummary(tower){return {running:tower.running.length,waiting:tower.waiting.length,unverified:tower.unverified.length,stale:tower.stale.length,unique:new Set([...tower.running,...tower.waiting,...tower.unverified,...tower.stale].map(t=>t.id)).size};}

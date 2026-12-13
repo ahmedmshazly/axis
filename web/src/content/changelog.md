@@ -1,18 +1,18 @@
 ---
 route: /changelog
 title: Changelog
-description: What changed in Axis, in the order it shipped, taken from the repository history. If a change has not shipped, it is not listed.
-h1: Changelog
+description: Dated historical Axis development notes with repository references, kept separate from verified production release status.
+h1: Changes, with a record.
 ---
 
-What changed, in the order it shipped. Every entry comes from the repository history: the commit it names is the commit that made the change. Nothing here is a plan, and nothing is dated in the future.
+Historical development notes carried forward from the project record, newest date first. The dates and hashes are recorded references, not a confirmation of current deployment. No new production release is asserted.
 
 ## 10 December 2026
 
 - The phone board gets its space back: the priority lens is one row of four tiles, and the lane picker shares the row with the view switch, so the first card sits higher on the screen. (39dfce5)
 - The app's own pages stop redirecting to a subdomain that does not exist. Board, inbox, projects, focus, archive, settings and account load where they should. (863930f)
 - One heading per screen, and long project names end in an ellipsis instead of overflowing. (28bd526)
-- Settings, Account and Admin in the light palette, with readable controls and the real prices. (6dc733e)
+- Settings, Account and Admin in the light palette, with readable controls and pricing copy. (6dc733e)
 - Light theme: the frame, the cards and the lanes each get a structure of their own. (2dfdde1)
 - Phone: card rows, a stacked project header, and task titles that hold to one line. (9e4c2b8)
 - Projects: a grid that lines up, and a project page that reads in order. (5ca3886)
@@ -55,7 +55,7 @@ What changed, in the order it shipped. Every entry comes from the repository his
 
 ## How to read this page
 
-Dates are commit dates. Hashes are the commits themselves, in the public repository, where the full history is. Merge commits are left out, because the slice commit is the work and the merge only landed it. Internal work that a user cannot see (dependency bumps, test fixtures, deployment settings) is left out too, except where it changed something that was broken.
+The record above lists commit dates and short hashes from the Axis repository. You can read the full commit history directly in the repository.
 
 ## Actions
 

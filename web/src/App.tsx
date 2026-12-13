@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { lazy, useEffect, useRef } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { RouteSeo } from './Seo.js';
 import { SiteLayout } from './SiteLayout.js';
 import { NotFoundPage } from './pages/not-found.js';
 
@@ -37,10 +38,13 @@ const TermsPage = lazy(() => import('./pages/terms.js').then((m) => ({ default: 
 
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+  const previous = useRef(pathname);
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    if (!hash) { window.scrollTo(0, 0); document.getElementById('main')?.focus({preventScroll:true}); }
+  }, [pathname, hash]);
   return null;
 }
 
@@ -51,9 +55,9 @@ function ScrollToTop() {
 export function AppRoutes() {
   return (
     <>
+      <RouteSeo />
       <ScrollToTop />
-      <Suspense fallback={<p role="status">Loading…</p>}>
-        <Routes>
+      <Routes>
           <Route element={<SiteLayout />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/features" element={<FeaturesPage />} />
@@ -85,8 +89,7 @@ export function AppRoutes() {
             {/* Unknown routes render a real "Page not found" view, not a redirect. */}
             <Route path="*" element={<NotFoundPage />} />
           </Route>
-        </Routes>
-      </Suspense>
+      </Routes>
     </>
   );
 }

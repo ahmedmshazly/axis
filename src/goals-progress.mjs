@@ -1,3 +1,4 @@
+import { workspacePlans } from './features/dates/date-contract.mjs';
 // Goals progress — pure progress, resolution and target-date functions
 // (Phase 5 Slice 5.1, split out in Slice 5.3).
 //
@@ -239,7 +240,7 @@ export function workSummaryText(summary) {
 // `Date.parse` on the date-only value (that shifts by timezone) and never
 // against the UTC day.
 export function targetState(goal, day = cairoToday()) {
-  const date = goal?.targetDate || '';
+  const date = goal?.expectedDate || goal?.targetDate || '';
   if (!date) return { date: '', state: 'none' };
   if (date < day) return { date, state: 'passed' };
   if (date === day) return { date, state: 'today' };
@@ -312,7 +313,7 @@ function workSummaryFromTasks(tasks) {
   return { done, total: tasks.length, hasWork: tasks.length > 0 };
 }
 
-function goalProgressIdx(index, workByGoal, goalId, day) {
+function goalProgressIdx(index, workByGoal, goalId, day, plan) {
   const goal = index.goalsById.get(goalId) || null;
   const directTasks = workByGoal.get(goalId) || [];
   const { included, excluded } = includedDescendants(index, goalId);
@@ -340,7 +341,7 @@ function goalProgressIdx(index, workByGoal, goalId, day) {
       nextSubgoal = index.goalsById.get(combinedNext.goalId)?.title || null;
     }
   }
-  const target = targetState(goal, day);
+  const target = targetState(plan?{...goal,expectedDate:plan.date,targetDate:''}:goal, day);
   const targetCue =
     goal && (goal.lifecycle === 'active' || goal.lifecycle === 'paused')
       ? target.state === 'passed'
@@ -422,7 +423,7 @@ function goalProgressIdx(index, workByGoal, goalId, day) {
 
 export function goalProgress(workspace, goalId, day = cairoToday()) {
   const index = createIndex(workspace);
-  return goalProgressIdx(index, groupWorkTasksIdx(index), goalId, day);
+  return goalProgressIdx(index, groupWorkTasksIdx(index), goalId, day, workspacePlans(workspace).goals.get(goalId));
 }
 
 // Every goal's progress from a single index build and a single pass over
@@ -431,7 +432,7 @@ export function goalProgress(workspace, goalId, day = cairoToday()) {
 export function allGoalProgress(workspace, day = cairoToday()) {
   const index = createIndex(workspace);
   const workByGoal = groupWorkTasksIdx(index);
-  const out = new Map();
-  for (const g of index.goals) out.set(g.id, goalProgressIdx(index, workByGoal, g.id, day));
+  const out = new Map(),plans=workspacePlans(workspace);
+  for (const g of index.goals) out.set(g.id, goalProgressIdx(index, workByGoal, g.id, day,plans.goals.get(g.id)));
   return out;
 }

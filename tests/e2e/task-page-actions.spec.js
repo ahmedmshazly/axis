@@ -1,7 +1,7 @@
-// The three things the page lets him do to a task. Complete is covered with
-// recurrence in task-page-recurrence.spec.js; this covers the two that remove a
-// task, because both leave the page under his feet and the page has to go
-// somewhere sensible rather than turn into a dead end.
+// Full-page task actions (Delete & Archive) on converged TaskWorkspace.
+// Hybrid behavior: Delete confirms and returns to the source route (or /board)
+// with an undo toast; Archive keeps /task/:id inspectable in read-only state
+// with an immediate Restore action.
 import { test, expect } from '@playwright/test';
 import { emptyWorkspace, project as mkProject, task as mkTask } from '../../src/domain.mjs';
 
@@ -24,15 +24,17 @@ async function open(page, path) {
   await page.goto(path);
 }
 
-test('delete asks first, and the page goes back to the board', async ({ page }) => {
+test('delete asks first, removes the task, and returns to the board', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await open(page, '/task/t1');
-  await page.locator('.task-page-actions').getByRole('button', { name: 'Delete', exact: true }).click();
-  // Nothing is gone until he says so.
-  await expect(page.getByRole('heading', { name: 'Delete "Work third-tier prospect list"?' }).first()).toBeVisible();
-  await expect(page.locator('.task-page-actions')).toBeVisible();
-  await page.getByRole('button', { name: 'Delete task', exact: true }).click();
+  await page.locator('.drawer-footer-secondary').getByRole('button', { name: 'Delete task', exact: true }).click();
+  // Nothing is gone until confirmed.
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Work third-tier prospect list');
+  await dialog.getByRole('button', { name: 'Delete task', exact: true }).click();
+  await expect(page).toHaveURL(/\/board/);
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   const titles = await page.evaluate(() => {
     const w = JSON.parse(localStorage.getItem('axis.workspace.v1'));
@@ -42,12 +44,14 @@ test('delete asks first, and the page goes back to the board', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test('archive keeps the task, marks it archived, and goes back to the board', async ({ page }) => {
+test('archive keeps the task inspectable on its page with an immediate Restore action', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await open(page, '/task/t1');
-  await page.locator('.task-page-actions').getByRole('button', { name: 'Archive', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await page.locator('.drawer-footer-secondary').getByRole('button', { name: 'Archive task', exact: true }).click();
+  await expect(page).toHaveURL(/\/task\/t1$/);
+  await expect(page.locator('.task-page-final')).toContainText('Archived record · restore before editing.');
+  await expect(page.locator('.task-page-execution').getByRole('button', { name: 'Restore', exact: true })).toBeVisible();
   const stored = await page.evaluate(() => {
     const w = JSON.parse(localStorage.getItem('axis.workspace.v1'));
     return w.tasks.find((t) => t.id === 't1');

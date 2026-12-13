@@ -12,6 +12,7 @@ import { Icon } from '../icons.js';
 export interface MenuItemDef {
   label: string;
   danger?: boolean;
+  disabled?: boolean;
   action: () => void;
 }
 
@@ -35,8 +36,9 @@ export function DropdownMenuImpl({ triggerLabel, items }: DropdownMenuImplProps)
           {items.map((item) => (
             <RadixMenu.Item
               key={item.label}
+              disabled={item.disabled}
               className={`menu-item${item.danger ? ' danger' : ''}`}
-              onSelect={() => item.action()}
+              onSelect={() => { if (!item.disabled) item.action(); }}
             >
               {item.label}
             </RadixMenu.Item>

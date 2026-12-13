@@ -20,7 +20,7 @@ Today there is exactly one filter bar, in `BoardView.tsx`, and its state lives
 in the URL search params (`project`, `goal`, `priority`, `view`, `lens`,
 `backlog`, `done`, `q`). The board and the matrix already share it because they
 are one component. Every other page — Projects, Goals, Inbox, Focus, Decisions,
-Control Tower, Archive — has no filters at all, or has a search box that means
+Agent activity, Archive — has no filters at all, or has a search box that means
 something slightly different.
 
 So the risk is not that three bars will be written by three people. It is that

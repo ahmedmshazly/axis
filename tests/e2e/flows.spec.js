@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
-test('capture, promote, persist after real reload',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();await page.getByRole('button',{name:'New task',exact:true}).click();await page.getByLabel('Task title').fill('A new task');await page.getByRole('button',{name:'Create task'}).click();await page.locator('.nav-item').filter({hasText:'Inbox'}).click();await page.getByRole('button',{name:'Promote A new task to board',exact:true}).click();await page.locator('.nav-item').filter({hasText:'Board'}).click();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();});
-test('project task priority stays independent',async({page})=>{await page.goto('/');await page.getByRole('link',{name:'Projects',exact:true}).click();await page.locator('.project-card').filter({hasText:'Garden Renovation'}).click();await page.locator('.row-title').filter({hasText:'Review the irrigation layout'}).click();await page.getByRole('combobox',{name:'Importance',exact:true}).click();await page.getByRole('option',{name:'No',exact:true}).click();await page.getByRole('combobox',{name:'Urgency',exact:true}).click();await page.getByRole('option',{name:'Yes',exact:true}).click();await expect(page.locator('.drawer-priority')).toContainText('Simplify');await expect(page.getByRole('combobox',{name:'Task status',exact:true})).toContainText('To do');});
+test('capture, promote, persist after real reload',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();await page.getByRole('button',{name:'Add task',exact:true}).click();await page.getByLabel('Task title').fill('A new task');await page.getByRole('button',{name:'Create task'}).click();await page.locator('.nav-item').filter({hasText:'Inbox'}).click();await page.getByRole('button',{name:'Move to To do: A new task',exact:true}).click();await page.locator('.nav-item').filter({hasText:'Board'}).click();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();});
+test('project task priority stays independent',async({page})=>{await page.goto('/');await page.getByRole('link',{name:'Projects',exact:true}).click();await page.locator('.project-card').filter({hasText:'Garden Renovation'}).click();await page.locator('.row-title').filter({hasText:'Review the irrigation layout'}).click();await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();await page.getByRole('combobox',{name:'Importance',exact:true}).click();await page.getByRole('option',{name:'No',exact:true}).click();await page.getByRole('combobox',{name:'Urgency',exact:true}).click();await page.getByRole('option',{name:'Yes',exact:true}).click();await expect(page.locator('.drawer-priority')).toContainText('Simplify');await expect(page.getByRole('combobox',{name:'Task status',exact:true})).toContainText('To do');});
 test('mobile no horizontal page overflow',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();});
 test('checklist adding: empty input is a no-op, filled input appears and persists, no page error',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -8,7 +8,7 @@ test('checklist adding: empty input is a no-op, filled input appears and persist
   await page.getByRole('button',{name:'Refine the garden timeline layout',exact:true}).click();
   await page.locator('.drawer').waitFor();
   await expect(page.locator('.drawer')).toContainText('1/3');
-  await page.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Add',exact:true})).toBeDisabled();
   await expect(page.locator('.drawer')).toContainText('1/3');
   await page.getByRole('textbox',{name:'Checklist item'}).fill('Audit checklist item');
   await page.getByRole('button',{name:'Add',exact:true}).click();
@@ -29,7 +29,7 @@ test('corrupt workspace shows error, Restore returns the preserved data, copy is
   await page.evaluate(({goodRaw})=>{localStorage.setItem('axis.workspace.v1','{this is not json!!!');localStorage.setItem('axis.workspace.v1.corrupt.1000000000000',goodRaw);},{goodRaw});
   await page.reload();await expect(page.getByRole('heading',{name:'Your saved data couldn’t be read.'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Your board'})).toHaveCount(0);
-  await expect(page.getByRole('alert').first()).toContainText('A copy was kept');
+  await expect(page.getByRole('alert').first()).toContainText('The unreadable data was copied');
   expect(await page.evaluate(()=>document.activeElement?.tagName)).toBe('H1');
   const before=await page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('axis.workspace.v1.corrupt.'))out[k]=localStorage.getItem(k);}return out;});
   expect(Object.keys(before).length).toBeGreaterThanOrEqual(2);
@@ -70,7 +70,7 @@ test('delete task from drawer: confirmation names it, Cancel keeps it, confirm d
   await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
   await page.getByRole('button',{name:'Tidy the garden shed',exact:true}).click();
   await page.locator('.drawer').waitFor();
-  await page.locator('.drawer-footer').getByRole('button',{name:'Delete',exact:true}).click();
+  await page.locator('.drawer-footer').getByRole('button',{name:'Delete task',exact:true}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Delete "Tidy the garden shed"?'}).first()).toBeVisible();
   await expect(page.getByRole('alertdialog')).toContainText('Undo is in the message that appears next');
@@ -82,7 +82,7 @@ test('delete task from drawer: confirmation names it, Cancel keeps it, confirm d
   await expect(page.getByRole('button',{name:'Tidy the garden shed',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Tidy the garden shed',exact:true}).click();
   await page.locator('.drawer').waitFor();
-  await page.locator('.drawer-footer').getByRole('button',{name:'Delete',exact:true}).click();
+  await page.locator('.drawer-footer').getByRole('button',{name:'Delete task',exact:true}).click();
   await page.getByRole('button',{name:'Delete task',exact:true}).click();
   await expect(page.getByRole('button',{name:'Tidy the garden shed',exact:true})).toHaveCount(0);
   await page.reload();
@@ -92,8 +92,8 @@ test('delete task from drawer: confirmation names it, Cancel keeps it, confirm d
 test('delete task from board card menu',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
-  await page.getByRole('button',{name:'More actions for Tidy the garden shed'}).click();
-  await page.getByRole('menuitem',{name:'Delete'}).click();
+  await page.getByRole('button',{name:'Task actions for Tidy the garden shed'}).click();
+  await page.getByRole('menuitem',{name:'Delete task'}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button',{name:'Delete task',exact:true}).click();
   await expect(page.getByRole('button',{name:'Tidy the garden shed',exact:true})).toHaveCount(0);
@@ -107,7 +107,7 @@ test('delete project from project card menu deletes the project and its tasks',a
   await page.getByRole('link',{name:'Projects',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Projects',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'More actions for Book Club'}).click();
-  await page.getByRole('menuitem',{name:'Delete'}).click();
+  await page.getByRole('menuitem',{name:'Delete project'}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Delete "Book Club"?'}).first()).toBeVisible();
   await expect(page.getByRole('alertdialog')).toContainText('3 tasks');
@@ -124,16 +124,16 @@ test('delete archived task from Archive',async({page})=>{
   await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
   await page.getByRole('button',{name:'Tidy the garden shed',exact:true}).click();
   await page.locator('.drawer').waitFor();
-  await page.locator('.drawer-footer').getByRole('button',{name:'Archive',exact:true}).click();
+  await page.locator('.drawer-footer').getByRole('button',{name:'Archive task',exact:true}).click();
   await page.locator('.nav-item').filter({hasText:'Archive'}).click();
   await expect(page.getByRole('heading',{name:'Archive',exact:true})).toBeVisible();
   await expect(page.locator('table')).toContainText('Tidy the garden shed');
-  await page.getByRole('button',{name:'Delete Tidy the garden shed',exact:true}).click();
+  await page.getByRole('button',{name:'Delete task: Tidy the garden shed',exact:true}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button',{name:'Delete task',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Nothing archived yet.'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Nothing archived yet'})).toBeVisible();
   await page.reload();
   await page.locator('.nav-item').filter({hasText:'Archive'}).click();
-  await expect(page.getByRole('heading',{name:'Nothing archived yet.'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Nothing archived yet'})).toBeVisible();
   expect(errors).toEqual([]);
 });

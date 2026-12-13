@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { describedBy, exactOption, activeOption, sortRows } from '../src/components/ui/control-utils.mjs';
+import { defaultCompare } from '../src/components/ui/table-utils.mjs';
+const options=[['a','Alpha'],['b','Beta'],['c','Beta'],['','None']];
+test('description IDs merge, deduplicate and omit empty values',()=>{assert.equal(describedBy('help err','err other',undefined),'help err other');assert.equal(describedBy(null,' '),undefined)});
+test('typed exact match is case insensitive and trims input',()=>assert.equal(exactOption(options,' ALPHA ','b'),'a'));
+test('ambiguous typed option never silently selects a different entity',()=>{assert.equal(exactOption(options,'beta','a'),null);assert.equal(exactOption(options,'beta','c'),'c')});
+test('empty-string option is a valid ID, not an absent selection',()=>{assert.equal(exactOption(options,'None','a'),'');assert.equal(activeOption(options,'','a'),'')});
+test('active option falls back to selected option or first visible',()=>{assert.equal(activeOption(options,'missing','b'),'b');assert.equal(activeOption(options,'missing','missing'),'a');assert.equal(activeOption([],'a','b'),null)});
+test('descending and ascending sort preserve ties and original input',()=>{const rows=[{id:'a',n:1},{id:'b',n:2},{id:'c',n:1}];assert.deepEqual(sortRows(rows,r=>r.n,defaultCompare,'desc').map(r=>r.id),['b','a','c']);assert.deepEqual(sortRows(rows,r=>r.n,defaultCompare,'asc').map(r=>r.id),['a','c','b']);assert.deepEqual(rows.map(r=>r.id),['a','b','c'])});

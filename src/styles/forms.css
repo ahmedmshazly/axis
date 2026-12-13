@@ -17,7 +17,7 @@
   display:flex;
   flex-direction:column;
   gap:5px;
-  font-size:12px;
+  font-size:var(--type-label);
   margin-bottom:12px;
   min-width:0;
 }
@@ -31,18 +31,18 @@
    as the error text, muted, never an error. Wired to the control with
    `aria-describedby` by `Field`. */
 .field-help {
-  font-size:12px;
+  font-size:var(--type-label);
   color:var(--muted);
 }
 
 input:not([type=checkbox]),select,textarea {
   min-width:0;
-  border:1px solid var(--border-strong);
+  border:1px solid var(--control-edge);
   background:var(--bg);
   border-radius:7px;
   padding:8px 10px;
   color:var(--text);
-  font-size:12px;
+  font-size:var(--type-work);
   max-width:100%;
 }
 
@@ -53,6 +53,7 @@ select {
 
 input::placeholder,textarea::placeholder {
   color:var(--placeholder);
+  opacity:1;
 }
 
 textarea {
@@ -65,3 +66,10 @@ input[type=checkbox] {
   height:16px;
   flex:none;
 }
+
+/* Invalid fields retain their entered value; the message supplies meaning. */
+.field>span.error-text { color:var(--status-danger); }
+input[aria-invalid="true"],textarea[aria-invalid="true"],.ui-select-trigger[aria-invalid="true"] { border-color:var(--status-danger); }
+input:disabled,textarea:disabled,select:disabled { opacity:.65; cursor:not-allowed; }
+input[readonly],textarea[readonly] { background:var(--surface2); }
+.field-help,.error-text { overflow-wrap:anywhere; }

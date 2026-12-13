@@ -14,7 +14,7 @@
 
 .inbox-archive .ui-table .row-title {
   text-align: start;
-  font-size: 13px;
+  font-size: var(--type-work);
   font-weight: 550;
   line-height: 1.42;
   color: var(--text);
@@ -37,7 +37,7 @@
    cannot go stale independently of it). */
 .list-count {
   margin: 12px 2px 0;
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -66,7 +66,7 @@
 .inbox-archive .list-count {
   margin: 0 2px 10px;
   text-align: end;
-  font: 500 11px/1.4 var(--font-mono);
+  font: 500 var(--type-meta)/1.4 var(--font-mono);
   letter-spacing: .06em;
   text-transform: uppercase;
   color: var(--faint);
@@ -78,7 +78,7 @@
   padding: 10px 14px;
   background: transparent;
   border-bottom: 1px solid var(--border);
-  font: 600 10.5px/1.4 var(--font-mono);
+  font: 600 0.75rem/1.4 var(--font-mono);
   letter-spacing: .09em;
   text-transform: uppercase;
   color: var(--faint);
@@ -87,7 +87,7 @@
 .inbox-archive .ui-table td {
   padding: 12px 14px;
   vertical-align: middle;
-  font-size: 13px;
+  font-size: var(--type-work);
 }
 
 .inbox-archive .ui-table tbody tr {
@@ -121,7 +121,7 @@
   /* The button is the whole header label, so it carries the header's own
      micro-label typography rather than the UA button font. */
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: .09em;
   text-transform: uppercase;
@@ -132,7 +132,7 @@
    span; it appears on hover/focus only, so a quiet table stays quiet. */
 .inbox-archive .ui-table-sort span:empty::before {
   content: "↕";
-  font-size: 10px;
+  font-size: var(--type-micro);
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease);
 }
@@ -155,7 +155,7 @@
 /* Row title: the row's anchor. Its captured note, when there is one, is a
    second line that never pushes the row past two lines of text. */
 .inbox-archive .ui-table .row-title {
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 560;
   line-height: 1.35;
 }
@@ -166,7 +166,7 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: 0.82142857rem;
   font-weight: 400;
   color: var(--muted);
 }
@@ -185,7 +185,7 @@
 .inbox-archive .row-actions .button {
   min-height: 30px;
   padding: 4px 10px;
-  font-size: 11.5px;
+  font-size: 0.82142857rem;
   border-color: var(--border);
   background: transparent;
 }
@@ -205,12 +205,12 @@
 }
 
 .inbox-archive .priority-pill {
-  font-size: 10.5px;
+  font-size: 0.75rem;
   padding: 2px 6px;
 }
 
 .inbox-archive .date-meta {
-  font-size: 11.5px;
+  font-size: 0.82142857rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -264,7 +264,7 @@
   border-radius: var(--radius-full);
   background: var(--card);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--type-meta);
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -361,7 +361,7 @@
   }
 
   .inbox-archive .ui-table .row-title {
-    font-size: 15px;
+    font-size: var(--type-subheading);
   }
 
   /* The live count sits under the title, not under the action button. */

@@ -19,7 +19,8 @@ async function openDrawer(page, title = 'Review the irrigation layout') {
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
   await page.getByRole('button', { name: title, exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await expect(page.getByRole('button', { name: 'Choose due date' })).toBeVisible();
+  await page.locator('.drawer').getByRole('button', { name: 'Dates', exact:true }).click();
+  await expect(page.getByRole('button', { name: 'Edit dates' })).toBeVisible();
 }
 
 async function setRepeatsDaily(page) {
@@ -35,6 +36,8 @@ test('G-14 focus strip shows 3 tasks, each with a reason true of that task', asy
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  const guide = page.locator('.board-guide');
+  if (!(await guide.getAttribute('open'))) { if (!(await guide.evaluate(el => el.open))) await guide.locator('summary').click(); }
   const items = page.locator('.focus-item');
   await expect(items).toHaveCount(3);
   // Fixture data (due dates relative to load day): 'Refine the garden timeline
@@ -43,11 +46,11 @@ test('G-14 focus strip shows 3 tasks, each with a reason true of that task', asy
   // against that task's data — due today / due tomorrow, not a quadrant.
   const tomorrow = addDays(todayISO(), 1);
   await expect(items.nth(0)).toContainText('Refine the garden timeline layout');
-  await expect(items.nth(0)).toContainText('Due today');
+  await expect(items.nth(0)).toContainText('Expected today');
   await expect(items.nth(1)).toContainText('Review the irrigation layout');
-  await expect(items.nth(1)).toContainText('Due today');
+  await expect(items.nth(1)).toContainText('Expected today');
   await expect(items.nth(2)).toContainText('Prepare discussion notes');
-  await expect(items.nth(2)).toContainText(`Due ${tomorrow}`);
+  await expect(items.nth(2)).toContainText(`Expected ${new Intl.DateTimeFormat('en', {month:'short',day:'numeric',timeZone:'UTC',...(tomorrow.slice(0,4)!==todayISO().slice(0,4)?{year:'numeric'}:{})}).format(new Date(tomorrow+'T12:00:00Z'))}`);
   for (let i = 0; i < 3; i++) {
     const text = (await items.nth(i).innerText()) ?? '';
     for (const banned of ['Important and urgent', 'Important', 'Urgent', 'Do now', 'Plan', 'Simplify', 'Reconsider']) {
@@ -71,11 +74,13 @@ test('D-19 end before the next occurrence is rejected with an inline error', asy
   await page.keyboard.press('Tab');
   await expect(page.locator('.drawer').getByRole('alert')).toContainText(`End date must be on or after the next occurrence (${tomorrow})`);
   await expect(ends).toHaveValue(today);
-  // Rejected means not saved: after reload the end is still unset.
+  await expect(page.getByRole('button',{name:'Save recurrence'})).toBeDisabled();
+  // Rejected means neither frequency nor end is saved.
   await page.reload();
   await page.getByRole('button', { name: 'Review the irrigation layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await expect(page.getByRole('button', { name: 'Choose repeat ends' })).toBeVisible();
+  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
+  await setRepeatsDaily(page);
   await expect(page.getByRole('textbox', { name: 'Repeat ends', exact: true })).toHaveValue('');
   expect(errors).toEqual([]);
 });
@@ -91,9 +96,11 @@ test('D-19 a valid end date saves and persists after reload', async ({ page }) =
   await page.keyboard.press('Tab');
   await expect(page.locator('.drawer').getByRole('alert')).toHaveCount(0);
   await expect(ends).toHaveValue(end);
+  await page.getByRole('button',{name:'Save recurrence'}).click();
   await page.reload();
   await page.getByRole('button', { name: 'Review the irrigation layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
+  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
   await expect(page.getByRole('button', { name: 'Choose repeat ends' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Repeat ends', exact: true })).toHaveValue(end);
   // The stored recurrence still carries the end (and no `endsAfter`).
@@ -115,6 +122,7 @@ test('D-19 no instance spawns after the end date', async ({ page }) => {
   await ends.fill(tomorrow);
   await page.keyboard.press('Tab');
   await expect(page.locator('.drawer').getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button',{name:'Save recurrence'}).click();
   // Complete the original: the next occurrence is tomorrow, ON the end,
   // so exactly one instance spawns.
   await page.locator('.drawer-footer').getByRole('button', { name: 'Complete', exact: true }).click();

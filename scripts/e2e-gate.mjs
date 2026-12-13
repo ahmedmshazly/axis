@@ -71,17 +71,37 @@ const gitSha = (rev) => {
   }
 };
 
+const isAncestor = (ancestor, descendant) => {
+  try {
+    execFileSync('git', ['merge-base', '--is-ancestor', ancestor, descendant], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const requireFastForward = args.includes('--require-fast-forward');
+
 // --- record: what the test job actually built ------------------------------
 if (args.includes('--record')) {
   const head = gitSha('HEAD');
   if (!fullSha(head)) die(`git returned something that is not a commit SHA: ${head}`);
+  const tree = gitSha('HEAD^{tree}');
   // The base the run was measured against. On a pull request the workflow
   // checks out the head commit, so the base has to come from the event (or
   // from --base-sha). On a push there is no event payload, so the workflow
   // passes origin/main's tip as --base-sha.
   const base = fullSha(flag('--base-sha') || process.env.PR_BASE_SHA || '') || 'none';
-  fs.writeFileSync(TESTED_FILE, `head ${head}\nbase ${base}\n`);
-  console.log(`e2e-gate: recorded head ${head} base ${base} -> ${TESTED_FILE}`);
+  if (requireFastForward) {
+    if (base === 'none') die('cannot enforce fast-forward without a full base SHA');
+    if (!isAncestor(base, head)) {
+      die(`base ${base} is not an ancestor of tested head ${head}; rebase onto base so the tested tree equals the merged tree (Q99-03)`);
+    }
+  }
+  const lines = [`head ${head}`, `base ${base}`];
+  if (fullSha(tree)) lines.push(`tree ${tree}`);
+  fs.writeFileSync(TESTED_FILE, `${lines.join('\n')}\n`);
+  console.log(`e2e-gate: recorded head ${head} base ${base}${fullSha(tree) ? ` tree ${tree}` : ''} -> ${TESTED_FILE}`);
   process.exit(0);
 }
 
@@ -154,6 +174,20 @@ if (base !== testedBase) {
     `the tests ran against base ${testedBase} but this pull request now targets ${base}. ` +
       'The same head can merge differently into a new base, so the merged tree was never tested. Re-run the suite.',
   );
+}
+
+if (requireFastForward) {
+  if (!isAncestor(base, head)) {
+    die(
+      `base ${base} is not an ancestor of head ${head}. ` +
+        'Merging a diverged branch produces a merged tree that differs from the tested head (Q99-03). Rebase onto base and re-run.',
+    );
+  }
+  const recordedTree = fullSha(recorded.tree);
+  const actualTree = fullSha(gitSha(`${head}^{tree}`));
+  if (recordedTree && actualTree && recordedTree !== actualTree) {
+    die(`recorded tree ${recordedTree} differs from head tree ${actualTree}`);
+  }
 }
 
 console.log('e2e-gate: PASS - the tested head and base are the pull request head and base');

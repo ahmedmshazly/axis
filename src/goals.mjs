@@ -528,5 +528,19 @@ export function mergeRebasedWorkspace(base, current, synced) {
 // input, exactly as validateWorkspace does; the caller shows the
 // message and local state is untouched.
 export function prepareWorkspaceImport(parsed) {
-  return normalizeWorkspace(validateWorkspace(parsed));
+  const workspace = normalizeWorkspace(validateWorkspace(parsed));
+  // A confirmed import replaces the workspace. Missing visual metadata or
+  // subtask links in older backups therefore reset explicitly rather than
+  // being rejected by `omitsSavedIdentity`/`omitsSavedHierarchy` or
+  // retained via preserve-on-omit in cloud-diff.
+  return {...workspace,
+    tasks:workspace.tasks.map(t=>{
+      if(t.parentId!=null)return t;
+      const next={...t,parentId:null};
+      delete next.subtaskOrder;
+      return next;
+    }),
+    projects:workspace.projects.map(p=>({...p,identity:p.identity??null})),
+    goals:(workspace.goals||[]).map(g=>({...g,identity:g.identity??null})),
+  };
 }

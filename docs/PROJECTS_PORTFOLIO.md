@@ -1,0 +1,27 @@
+# Projects portfolio — engineering contract
+
+Part 31 of Operation Direction. This document concerns `/projects` only; project detail, editing, sections, resources and notes remain Part 32. The application retains the established mark, palette, type, identity geometry, routes, schema and lifecycle commands.
+
+## Working composition
+
+The portfolio answers which projects exist and how much work each contains. The heading remains Projects for route and navigation continuity. A single New project command and the existing lazy template picker remain available. The old duplicate dashed creation card is removed. The summary counts displayed projects, completed/total tasks, open Workflow tasks and captured tasks; it is not a workspace-wide KPI dashboard. Cards are grouped in the sequence Active, Planned, On hold, Completed. Archived projects live in Archive. This order is an internal presentation decision, not a new stored priority or status. The default sort is favorites first within each lifecycle group, then deterministic normalized name and ID. Six sorting modes are available; project status, ranks and favorite state are never changed by sorting. Lifecycle selection is local presentation state, not a task-status filter or persisted workspace instruction.
+
+## Counting invariants
+
+For a displayed project, let T be non-archived tasks directly assigned by project ID. D is the subset with status Done. C is the remaining Inbox subset. O is the remaining non-Inbox subset. Thus T = D + C + O. Include captured work in the denominator to agree with existing domain progress(), not only the current Board reading. For zero tasks, render 0 of 0 tasks completed, with no percentage or invalid meter range. Display a neutral proportional meter for nonzero totals with count-valued accessible metadata; no percentage label or width/count animation. An open Workflow task may be in an inactive project and not eligible for the ordinary Board; the portfolio is not a Board eligibility count. Project completion is a distinct recorded status, not inferred from task counts. Personal tasks, missing-project relationships and archived task records do not enter displayed project totals. Do not change task data. The summary aggregates only the visible projects and the same per-project metrics, even while task-only filters are retained but unsupported.
+
+## Shared filters
+
+Use FilterProvider.matchCollection and the existing entityFacts matcher for project, goal, q and typed effective owner. The controls expose those four keys; owner selection adds a value and chip removal removes one. Other filter keys remain labelled Not used. Unavailable project or goal IDs remain restrictive. The project dropdown includes non-archived projects and an explicit unavailable option for an active unmatched ID. Clear all clears canonical filters only; the local lifecycle and ordering selections remain. The generic RetainedFilters section is suppressed for this route to avoid duplicate controls. The portfolio does not pretend task-only status or priority filters constrain linked-task totals. Its own filter disclosure is not the task-only DetailFilters panel.
+
+## Card anatomy and interaction
+
+Use shared IdentityGlyph for the project and linked goal. Keep the full project name untruncated and mixed-script direction local. Description is a two-line preview (full text retained in DOM and available as title; full content belongs to detail). Favorite is a marker, not an extra unimplemented control. One link wraps the project body; the existing ProjectMenu is a separate sibling, preserving keyboard navigation and existing delete confirmation. Goal is a relationship label rather than a nested link. Missing goal and no linked goal are distinct. Date semantics: explicit deadline may be overdue before the Cairo day when project is neither completed nor archived. expectedDate, or the legacy target, is an expectation, not a deadline. Both may be shown; no automatic computed dates are invented. Existing project page commands remain the means to change assignment, favorite, lifecycle, dates and resources.
+
+## Geometry and states
+
+Full available working width capped at 1500px; grid uses minimum 276px tracks, collapses to one column at phone widths. Compact secondary metrics on mobile. No additional page-in or progress motion is introduced. Existing shared loading/error infrastructure remains; ProjectsView is eagerly imported, so no new route-loading placeholder is claimed. Empty collection, no matching project, unavailable link and lifecycle-filtered empty state have distinct recovery copy. The empty collection offers Archive; template and New project remain above it.
+
+## Acceptance boundaries
+
+Static Chromium renders are actual component markup through an isolated renderer with stub React hooks/router and menus. They do not exercise mounted interactions, actual Radix menus, focus restoration, persistence, cloud saves, template lazy loading, or screen-reader behavior. Synthetic records are not real workspace data and the schema is not validated by the evidence loader. Root text doubling is not browser zoom. At 390×900 doubled root text the first card begins about 874px; with filters expanded about 1300px. This is a real usability weakness to revisit in accessibility/integration phases. Full 100-project mounted rendering and scroll performance remain unverified. No production release or approval gate has been satisfied.

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'vite';
 import { ROUTES } from '../src/routes.mjs';
+import { serializeHead, NOT_FOUND } from '../src/site-contract.mjs';
 import { resolveSiteUrl } from './site-url.mjs';
 
 // Post-build step for the public website (web/dist).
@@ -20,21 +21,6 @@ import { resolveSiteUrl } from './site-url.mjs';
 // host, otherwise the deployment's own host. A preview therefore builds with
 // its own address instead of claiming to be production.
 const SITE = resolveSiteUrl();
-const BRAND = 'axis.';
-const OG_IMAGE = `${SITE}/art/og/home.png`;
-
-// Every route has its own drawn card (web/src/art/og.mjs, rasterised by
-// render.mjs). The name is the route with slashes turned into dashes, which is
-// the rule render.mjs writes them by; anything unknown falls back to home
-// rather than pointing at a file that does not exist.
-const CARD = (routePath) => {
-  const name = routePath === '/' ? 'home' : routePath.replace(/^\//, '').replace(/\//g, '-');
-  const file = path.join(dist, 'art', 'og', `${name}.png`);
-  return `${SITE}/art/og/${fs.existsSync(file) ? name : 'home'}.png`;
-};
-
-
-
 // Resolve against this script, not the shell's working directory: the
 // build runs from web/ locally and from the repository root on Vercel.
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -71,33 +57,6 @@ const textOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim
 const MIN_TEXT = 100;
 const counts = [];
 
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-function headFor({ title, description, path: routePath, noindex }) {
-  const full = `${title} · ${BRAND}`;
-  const url = `${SITE}${routePath}`;
-  const card = CARD(routePath);
-  return [
-    `<title>${esc(full)}</title>`,
-    `<meta name="description" content="${esc(description)}">`,
-    noindex ? '<meta name="robots" content="noindex">' : '',
-    `<link rel="canonical" href="${url}">`,
-    `<meta property="og:type" content="website">`,
-    `<meta property="og:site_name" content="${BRAND}">`,
-    `<meta property="og:title" content="${esc(`${title} · ${BRAND}`)}">`,
-    `<meta property="og:description" content="${esc(description)}">`,
-    `<meta property="og:url" content="${url}">`,
-    `<meta property="og:image" content="${card}">`,
-    `<meta property="og:image:width" content="1200">`,
-    `<meta property="og:image:height" content="630">`,
-    `<meta property="og:image:alt" content="${esc(`${BRAND} · ${description}`)}">`,
-    `<meta name="twitter:card" content="summary_large_image">`,
-    `<meta name="twitter:title" content="${esc(`${title} · ${BRAND}`)}">`,
-    `<meta name="twitter:description" content="${esc(description)}">`,
-    `<meta name="twitter:image" content="${card}">`,
-  ].filter(Boolean).join('\n');
-}
-
 // Remove the tags this script owns, so a re-run cannot leave duplicates.
 // The `g` flag matters: the built template carries its own static og: and
 // twitter: tags, and without it only the first of each is stripped, leaving a
@@ -112,7 +71,7 @@ const OWNED = [
 ];
 
 async function render(route) {
-  const body = await renderRoute(route.path);
+  const body = await renderRoute(route.path === '*' ? '/404' : route.path);
   const main = body.match(MAIN);
   if (main === null) {
     throw new Error(`prerender: ${route.path} rendered no <main> region at all`);
@@ -130,12 +89,13 @@ async function render(route) {
   }
   let html = template.replace(ROOT, `<div id="root">${body}</div>`);
   for (const re of OWNED) html = html.replace(re, '');
-  html = html.replace('</head>', `${headFor(route)}\n</head>`);
+  html = html.replace('</head>', `${serializeHead(route.path, SITE)}\n</head>`);
   // A duplicate og:image or title is worse than a missing one: unfurlers take
   // the first, so a stale relative image silently wins. Fail the build instead.
   for (const [tag, re] of [['og:image', /<meta property="og:image"/g], ['title', /<title>/g], ['canonical', /<link rel="canonical"/g]]) {
     const n = (html.match(re) || []).length;
-    if (n !== 1) throw new Error(`prerender: ${route.path} has ${n} ${tag} tags, expected 1`);
+    const expected = tag === 'canonical' && route.path === '*' ? 0 : 1;
+    if (n !== expected) throw new Error(`prerender: ${route.path} has ${n} ${tag} tags, expected ${expected}`);
   }
   return html;
 }
@@ -157,7 +117,7 @@ for (const route of ROUTES) {
 // rewrite exists any more, so a wrong URL answers 404 instead of 200.
 fs.writeFileSync(
   path.join(dist, '404.html'),
-  await render({ title: 'Page not found', description: 'There is no page at this address on the Axis website.', path: '/404', noindex: true }),
+  await render(NOT_FOUND),
 );
 
 const today = new Date().toISOString().slice(0, 10);

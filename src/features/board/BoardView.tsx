@@ -1,112 +1,73 @@
-// Board + Matrix (Slice 7; rebuilt Slice 9). Same view as the class's
-// `board()` — same filters, same focus strip, same priority lens, same columns.
-//
-// G-17 deep links: the board filters live in the URL search params, so a
-// copied board URL restores the same view + filters in a new tab. Only
-// non-default values are written (`/board` alone means all defaults, which
-// is also what the sidebar link navigates to — the class's `nav()` reset
-// the filters on every navigation, and the plain `/board` link preserves
-// that). `mobileStatus` stays local state: it is a viewport concern, not a
-// shareable filter.
-//
-// Slice 9 changes (DESIGN_SYSTEM.md §§3.33/3.34/3.32/3.16, G-03/G-05/G-16):
-// - Drag: the board's own HTML5 handlers are gone. Each column/cell is a
-//   hand-built `DragList` (within-list reorder, keyboard Enter/arrows/
-//   Enter/Esc + live-region announcements, no `aria-grabbed`); cross-column
-//   and cross-cell moves go through the card's "Move to…" menu (keyboard
-//   AND touch, WCAG 2.5.7) or a pointer drop on another column/cell.
-// - Memoisation: `TaskCard` is `React.memo` and every derivation here is
-//   `useMemo` with stable keys, so a commit touching one column does not
-//   re-render the other columns' cards.
-// - Windowing: above 200 visible tasks each column/cell renders its first
-//   40 cards plus a "Show all" control (threshold validated by the
-//   500-task measurement in the slice log — see `reorderDiff`/`windowItems`
-//   unit tests and `ascend/phase-3/slice-9-perf.mjs`).
-// - G-03: at ≤1180 px the kanban scrolls with a visible affordance — a
-//   fade + a "scroll for more" hint, shown only while there is more to
-//   the right, plus a styled scrollbar.
-// - G-16: "Hide done" (and "Hide backlog") now filter Matrix cells too;
-//   previously the toggles were dead in Matrix view.
-// - Priority tiles carry the §3.32 `aria-label`; the board count is
-//   `aria-live="polite"` (§3.16); matrix cells are `region`s with
-//   `aria-label`s and a text drop hint (§3.34).
+import { COPY, priorityName, visibilityLabel } from '../../copy.mjs';
+// Board and Matrix share URL filters and domain task actions. Operation
+// Direction 20 reconciles display scope, threshold windowing and explicit
+// reorder identity; Matrix and Next move-specific ranking remain separate.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, lensCounts, matchTask, mineTasks, quadrant, today, turnBucketOf, turnOf } from '../../domain.mjs';
-import { DEFAULT_FILTERS, describeFilters, matchEntity, parseFilters } from '../../state/filter-state.mjs';
-import { FilterChips, FilterPanel, FilterPanelToggle } from './FilterPanel.js';
+import { AskBox } from '../filters/AskBox.js';
+import type {FilterState} from '../filters/use-filters.js';
+import { useFilters } from '../filters/use-filters.js';
+import { FilterChips, DetailFilters } from '../filters/FilterControls.js';
+import { restrictiveKey } from '../filters/filter-state.mjs';
+import { QUADRANTS, STATUSES, effectiveGoalForTask, goalDisplayName, lensCounts, mineTasks, quadrant, turnBucketOf } from '../../domain.mjs';
 import { deriveChecklist } from '../../onboarding.mjs';
+import { GettingStarted } from '../onboarding/GettingStarted.js';
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
 import { Icon } from '../../components/icons.js';
+import { IdentityLabel, useIdentityRegistry } from '../../components/Identity.js';
 import { Button, DragList, Select } from '../../components/ui/index.js';
 import type { DragItem, DragRenderApi } from '../../components/ui/index.js';
-import { reorderDiff, windowItems } from '../../components/ui/dnd-utils.mjs';
+import { boardWindow, boardReorder, visibleBoardScope, boardFocusReason, matrixAccounting, matrixSelected, matrixRecoveryPatch, matrixMoveNotice, workflowEmpty, workflowHidden, workflowMoveNotice } from './board-scope.mjs';
+import { NEXT_MOVE_COLUMNS, nextMoveOrder, nextMoveGroups, nextMoveAccounting, nextMoveEmpty, WRITABLE_TURNS } from './next-move.mjs';
+import {StateFigure} from '../../components/StateFigure.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
-import { captureNow, registerCapture, useFlip } from '../../../web/src/motion/index.js';
+import { focusReading } from '../focus/focus-contract.mjs';
+import { cardDay } from './card-presentation.mjs';
+import { registerCapture, useFlip } from '../../../web/src/motion/index.js';
 
-const DEFAULTS: Record<string, string> = { project: 'all', goal: 'all', priority: 'all', view: 'board', backlog: '1', done: '1', q: '' };
 
 // Windowing (§3.33): start windowing above this many visible tasks; each
 // column/cell then renders its first COLUMN_WINDOW cards + a "Show all".
 const VIRTUALIZE_AT = 200;
 const COLUMN_WINDOW = 40;
 
-// Actor & autonomy (slice 2): the Turn lens. Five columns in, five columns
-// out — the same drag machinery, the same windowing, the same mobile
-// switcher, a different axis. "To check" is the honesty column: an agent
-// finished it and nobody has looked.
-const TURN_COLUMNS: Array<readonly [string, string]> = [
-  ['me', 'Mine'],
-  ['agent', 'Agent'],
-  ['outside', 'Outside'],
-  // Unassigned is a lane, not a fallback: a task with no actor anywhere up the
-  // chain is nobody's move, and pretending it is Mine is how a board of 158
-  // tasks came to read as 100 of his.
-  ['unassigned', 'Unassigned'],
-  ['blocked', 'Blocked'],
-  ['check', 'To check'],
-];
+// Next move has six derived categories. Its rank model is not Workflow.
+const TURN_COLUMNS: Array<readonly [string, string]> = [...NEXT_MOVE_COLUMNS];
 
 export function BoardView() {
-  const { data, density, move: moveTask, reorder: reorderTask, setQuadrant: setQuadrantTask, setTurn, navigateTo, openCapture, openDetail, askDelete, remote } = useAxis();
-  const [params, setParams] = useSearchParams();
+  const { data, density, move: moveTask, reorder: reorderTask, setQuadrant: setQuadrantTask, setTurn, navigateTo, openCapture, openDetail, askDelete, remote, firstRun } = useAxis();
+  const filters=useFilters();
+  const {state:filterState,patch:updateParams}=filters;
+  const [day, setDay] = useState(cardDay);
+  useEffect(() => {
+    const refresh = () => setDay(cardDay());
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
+  }, []);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [mobileStatus, setMobileStatus] = useState('todo');
+  const [matrixSelection, setMatrixSelection] = useState<{priority:string,q:string} | null>(null);
+  const [matrixNotice, setMatrixNotice] = useState('');
+  const matrixMapRef = useRef<HTMLDivElement | null>(null);
+  const pendingMatrixFocus = useRef<{id:string,q:string} | null>(null);
+  const pendingRecoveryFocus = useRef(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropStatus, setDropStatus] = useState<string | null>(null);
   const [dropQuadrant, setDropQuadrant] = useState<string | null>(null);
+  const [workflowNotice, setWorkflowNotice] = useState('');
   const [lensNotice, setLensNotice] = useState<string | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const dragIdRef = useRef<string | null>(null);
+  const dragContextRef = useRef<{revision:Task[],scope:string}|null>(null);
   const kanbanRef = useRef<HTMLDivElement | null>(null);
   // Motion (docs/MOTION-WIRING.md): capture where every card is, then let the
   // three actions that move a card run. The displaced cards close the gap in
   // the same frame and settle; the moved card travels from where it was.
   const { capture } = useFlip(kanbanRef);
-  const move = useCallback(
-    (id: string, status: Status, before?: string | null) => {
-      capture();
-      moveTask(id, status, before);
-    },
-    [capture, moveTask],
-  );
-  const reorder = useCallback(
-    (id: string, status: Status, before?: string | null) => {
-      capture();
-      reorderTask(id, status, before);
-    },
-    [capture, reorderTask],
-  );
-  const setQuadrant = useCallback(
-    (id: string, q: string) => {
-      capture();
-      setQuadrantTask(id, q);
-    },
-    [capture, setQuadrantTask],
-  );
   // A change that does not come from the board (undo restoring a snapshot,
   // an import, a restore from backup) still has to be measured before it
   // lands, or the cards jump. The board registers its capture while it is
@@ -116,93 +77,55 @@ export function BoardView() {
     return () => registerCapture(null);
   }, [capture]);
 
-  const filterProject = params.get('project') ?? 'all';
+  const filterProject = filterState.project;
   // Slice 5.6 (UX §5.6): goal filter — 'all' (default), 'none' ("No
   // goal"), or a goal id. Lives in the URL like the other filters, via
   // the same `updateParams` (non-default values only).
-  const filterGoal = params.get('goal') ?? 'all';
-  const priority = params.get('priority') ?? 'all';
-  const matrix = (params.get('view') ?? 'board') === 'matrix';
+  const filterGoal = filterState.goal;
+  const priority = filterState.priority;
+  const matrix = filterState.view === 'matrix';
   // The lens is its own parameter, not `view`: `view` already means
   // board|matrix, and reusing it would break every saved board link.
-  const lens = (params.get('lens') ?? 'workflow') === 'turn' ? 'turn' : 'workflow';
+  const lens = filterState.lens;
   // Actor & autonomy (slice 1): the kill switch. 'off' renders the board
   // exactly as it was before the feature existed.
   const showActor = data.settings?.actorModel === 'on';
-  const showBacklog = (params.get('backlog') ?? '1') !== '0';
-  const showDone = (params.get('done') ?? '1') !== '0';
-  // The detail filters live in the same URL, through the same parser as every
-  // other page will use (docs/FILTERS.md). Only the keys this bar does not
-  // already own are applied here, so a filter cannot be counted twice.
-  const fs = parseFilters(params) as unknown as import('./filter-types.js').FilterState;
-  const detailFilters = {
-    ...DEFAULT_FILTERS,
-    status: fs.status,
-    turn: fs.turn,
-    owner: fs.owner,
-    oversight: fs.oversight,
-    gate: fs.gate,
-    verification: fs.verification,
-    date: fs.date,
-    flag: fs.flag,
-  } as unknown as typeof DEFAULT_FILTERS;
-  const detailOn = fs.status.length + fs.turn.length + fs.owner.length + fs.oversight.length + fs.gate.length + fs.verification.length + fs.date.length + fs.flag.length;
+  const mineCount = useMemo(() => (showActor ? mineTasks(data.tasks, data.projects, data.goals ?? []).length : 0), [showActor, data.tasks, data.projects, data.goals]);
+  const showBacklog = filterState.show.backlog;
+  const showDone = filterState.show.done;
 
-  const updateParams = useCallback(
-    (patch: Record<string, string | null>) => {
-      // Functional form: the write is computed from the params live at
-      // apply time, never from a stale closure (a debounced search sync
-      // must not clobber a filter changed in the same 150 ms window).
-      setParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          for (const [k, v] of Object.entries(patch)) {
-            if (v === null || v === DEFAULTS[k]) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        },
-        { replace: true },
-      );
-    },
-    [setParams],
-  );
+  const move = useCallback((id: string, status: Status, before?: string | null) => {
+    const focused = document.activeElement as HTMLElement | null;
+    capture();
+    const accepted = moveTask(id, status, before);
+    if (!accepted) return false;
+    const label = STATUSES.find(([v])=>v===status)?.[1] ?? status;
+    setWorkflowNotice(workflowMoveNotice(status,label,showBacklog,showDone) ?? '');
+    // On a disappearing card, preserve logical keyboard orientation without
+    // taking focus away from a still mounted control or an opened overlay.
+    if (focused && focused!==document.body) window.requestAnimationFrame(()=>{
+      const current=document.activeElement as HTMLElement|null;
+      if ((!focused.isConnected || !focused.getClientRects().length) && (!current || current===document.body || !current.isConnected || !current.getClientRects().length)) document.getElementById('board-page-heading')?.focus();
+    });
+    return true;
+  }, [capture,moveTask,showBacklog,showDone]);
+  const reorder = useCallback((id: string,status: Status,before?: string|null) => {
+    capture();
+    return reorderTask(id,status,before);
+  }, [capture,reorderTask]);
 
-  // Slice 16 (§3.15): board search filter. The query lives in the URL
-  // (`q`) like the other board filters (G-17 deep links), but the input
-  // itself is local state: driving a controlled input straight from the
-  // URL param drops keystrokes under fast typing (the param round-trip
-  // re-renders between keypresses). Filtering applies on the debounced
-  // value (150 ms, same as the palette) so a fast typist does not
-  // re-filter — and re-render 200 windowed cards — on every keystroke,
-  // and the URL is written on settle only.
-  const searchParam = params.get('q') ?? '';
-  const [query, setQuery] = useState(searchParam);
-  const [settledQuery, setSettledQuery] = useState(searchParam);
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      setSettledQuery(query);
-      if (query !== searchParam) updateParams({ q: query || null });
-    }, 150);
-    return () => window.clearTimeout(t);
-  }, [query, searchParam, updateParams]);
-  // Back/forward (or another tab) changes the URL param — the field
-  // follows it. Writing the same value back is a no-op.
-  useEffect(() => {
-    setQuery(searchParam);
-  }, [searchParam]);
-
+  const settledQuery=filterState.q;
+  const [detailOpen,setDetailOpen]=useState(false);
+  const [editKey,setEditKey]=useState('');
+  const closeDetails=(restore=true)=>{setDetailOpen(false);if(restore)document.getElementById('filter-toggle')?.focus()};
+  const editFilter=(key:string)=>{if(['project','goal','priority','q'].includes(key)){setFiltersOpen(true);requestAnimationFrame(()=>document.querySelector<HTMLElement>(key==='q'?'[aria-label="Search or describe tasks"]':`[aria-label="Filter ${key==='priority'?'priorities':key+'s'}"]`)?.focus());}else{setEditKey(key);setDetailOpen(true)}};
   const ps = data.projects;
   const projectById = useMemo(() => new Map(ps.map((p) => [p.id, p])), [ps]);
   // A task's turn bucket. `null` means settled (verified done) or not
   // started (backlog / nothing to do yet): both live in the collapsed
   // chips, not in a column.
-  const turnBucket = useCallback(
-    (t: Task) => {
-      return turnBucketOf(t, t.projectId ? projectById.get(t.projectId) : undefined);
-    },
-    [projectById],
-  );
+  const turnById = useMemo(()=>new Map(data.tasks.map(t=>[t.id,turnBucketOf(t,t.projectId?projectById.get(t.projectId):undefined,effectiveGoalForTask(t,ps,data.goals ?? []).goal)])),[data.tasks,projectById,ps,data.goals]);
+  const turnBucket = useCallback((t:Task)=>turnById.get(t.id) ?? null,[turnById]);
 
   const taskById = useMemo(() => new Map(data.tasks.map((t) => [t.id, t])), [data.tasks]);
   // Slice 5.6 (UX §5.6): the goal filter's options — "All goals", "No
@@ -213,11 +136,12 @@ export function BoardView() {
   // the trigger never renders blank: archived with its title + marker,
   // deleted as "Goal unavailable" (the drawer pattern, D-5.5-5).
   const goals = data.goals || [];
+  const identities = useIdentityRegistry(ps, data.goals);
   const goalsById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
   const goalOptions: Array<readonly [string, string]> = useMemo(() => {
     const active = goals.filter((g) => g.archivedAt == null);
     const opts: Array<readonly [string, string]> = [
-      ['all', 'All goals'],
+      ['all', COPY.filter.anyGoal],
       ['none', 'No goal'],
     ];
     for (const g of active.filter((x) => x.parentId == null).sort((a, b) => a.order - b.order)) {
@@ -238,62 +162,77 @@ export function BoardView() {
   // Matrix cells (derived from `filtered`, below) both honour it — the
   // G-16 rule: Hide toggles were dead in Matrix until fixed, and the goal
   // filter must not repeat that mistake.
-  const all = useMemo(
-    () =>
-      data.tasks.filter(
-        (t) =>
-          !t.archivedAt &&
-          !t.inbox &&
-          (!t.projectId || !['archived', 'on hold', 'completed'].includes(ps.find((p) => p.id === t.projectId)?.status ?? '')) &&
-          (filterProject === 'all' || (filterProject === 'personal' ? !t.projectId : t.projectId === filterProject)) &&
-          (filterGoal === 'all' ||
-            (filterGoal === 'none'
-              ? effectiveGoalForTask(t, ps, goals).goal == null
-              : effectiveGoalForTask(t, ps, goals).goal?.id === filterGoal)) &&
-          matchTask(t, settledQuery, ps) &&
-          matchEntity(t, detailFilters, {
-            project: ps.find((p) => p.id === t.projectId),
-            goal: effectiveGoalForTask(t, ps, goals).goal,
-            today: today(),
-          }),
-      ),
-    [data.tasks, ps, filterProject, filterGoal, goals, settledQuery, detailFilters],
-  );
-  const filtered = useMemo(() => all.filter((t) => priority === 'all' || quadrant(t) === priority), [all, priority]);
-  // G-16: the Hide toggles apply in Matrix view too — the filtered list
-  // for cells drops hidden statuses instead of ignoring the toggles.
-  const matrixTasks = useMemo(
-    () => filtered.filter((t) => (showBacklog || t.status !== 'backlog') && (showDone || t.status !== 'done')),
-    [filtered, showBacklog, showDone],
-  );
-  const recs = useMemo(() => focus(data.tasks, ps), [data.tasks, ps]);
-  // A tile's count is what you get when you click it, so it counts every task
-  // in the quadrant — done ones included — and the tasks with no importance or
-  // urgency set are counted in `unclassified` instead of disappearing. The
-  // four tiles plus that number always equal the rows the filters select, so
-  // the lens can no longer say 98 while the board behind it says 158.
-  const quadrantCounts = useMemo<Record<string, number>>(() => lensCounts(all), [all]);
+  const eligible = useMemo(() => data.tasks.filter(t => !t.archivedAt && !t.inbox && (!t.projectId || !['archived', 'on hold', 'completed'].includes(projectById.get(t.projectId)?.status ?? ''))), [data.tasks, projectById]);
+  const all = useMemo(()=>eligible.filter(t=>filters.match(t,true)),[eligible,filters.match]);
+  const turnLens = showActor && lens === 'turn';
+  const scope = useMemo(()=>visibleBoardScope(all, {showBacklog,showDone,matrix,turnLens}, turnBucket, quadrant),[all,showBacklog,showDone,matrix,turnLens,turnBucket]);
+  const baselineScope=useMemo(()=>visibleBoardScope(eligible,{showBacklog,showDone,matrix,turnLens},turnBucket,quadrant),[eligible,showBacklog,showDone,matrix,turnLens,turnBucket]);
+  const denominator=baselineScope.renderable.length;
+  const askCount=(s:FilterState)=>{const matches=eligible.filter(t=>filters.matchState(t,s));const scoped=visibleBoardScope(matches,{showBacklog,showDone,matrix,turnLens},turnBucket,quadrant);return {matching:scoped.renderable.length,denominator,excluded:matches.length-scoped.renderable.length}};
+  const filtered:Task[]=useMemo(()=>scope.renderable.filter((t:Task)=>priority==='all'||quadrant(t)===priority),[scope,priority]);
+  const narrowest=restrictiveKey(baselineScope.renderable.map((t:Task)=>filters.facts.get(t.id)!),filterState,filters.unsupported);
+  const hiddenWorkflow = useMemo(()=>workflowHidden(all,{showBacklog,showDone}),[all,showBacklog,showDone]);
+  const matrixTasks = filtered;
+  const recs = useMemo(() => focusReading(data.tasks, ps, day).recommendations, [data.tasks, ps, day]);
+  const quadrantCounts = useMemo<Record<string, number>>(() => lensCounts(matrix ? scope.visible : scope.renderable), [scope, matrix]);
+  const matrixCounts = useMemo(() => matrixAccounting(scope.visible, priority, quadrant), [scope, priority]);
+  const turnCounts = useMemo(()=>nextMoveAccounting(scope.visible,turnBucket,quadrant,priority,matrix),[scope,turnBucket,priority,matrix]);
+  const matrixMatching = useMemo(()=>matrixAccounting(turnLens ? scope.visible.filter((t: Task)=>turnBucket(t)!=null) : scope.visible, priority, quadrant).matching,[scope,priority,turnLens,turnBucket]);
+  const activeQuadrant = matrixSelected(priority, matrixSelection, matrixMatching);
+  const inspectQuadrant = (q: string) => {
+    setMatrixSelection({priority,q});
+    // Wait for CSS-selected mobile cell to become visible before moving focus.
+    window.requestAnimationFrame(() => document.getElementById(`matrix-heading-${q}`)?.focus());
+  };
+  const returnToMap = (q: string) => document.getElementById(`matrix-nav-${q}`)?.focus();
+  const setQuadrant = useCallback((id: string, q: string) => {
+    const t = data.tasks.find(t=>t.id===id);
+    if(!t || quadrant(t)===q || !QUADRANTS.some(([v])=>v===q)) return;
+    capture();
+    if(matrix) pendingMatrixFocus.current={id,q};
+    if(!setQuadrantTask(id,q)) pendingMatrixFocus.current=null;
+  }, [data.tasks,capture,setQuadrantTask,matrix]);
+  // Announce a locally observed priority change, not a remote-save guarantee.
+  useEffect(()=>{
+    const pending=pendingMatrixFocus.current;
+    if(!pending||!matrix) return;
+    const t=data.tasks.find(t=>t.id===pending.id);
+    if(!t||quadrant(t)!==pending.q)return;
+    pendingMatrixFocus.current=null;
+    setMatrixNotice(matrixMoveNotice(pending.q,priority,QUADRANTS.find(([q])=>q===pending.q)?.[1]??pending.q));
+    const frame=window.requestAnimationFrame(()=>{
+      const focused=document.activeElement as HTMLElement|null;
+      if(!focused||focused===document.body||!focused.isConnected||!focused.getClientRects().length){
+        const target=document.getElementById(`matrix-nav-${activeQuadrant}`) as HTMLButtonElement|null;
+        (target&&!target.disabled?target:document.getElementById('matrix-recover')??matrixMapRef.current)?.focus();
+      }
+    });
+    return ()=>window.cancelAnimationFrame(frame);
+  },[data.tasks,matrix,priority,activeQuadrant]);
+  useEffect(()=>{setMatrixNotice('');pendingMatrixFocus.current=null;},[matrix,filterProject,filterGoal,priority,settledQuery,showBacklog,showDone]);
+  const excludedMatching: Task[] = scope.visible.filter((t: Task) => (priority === 'all' || quadrant(t) === priority) && ((matrix && quadrant(t) === 'none') || (turnLens && turnBucket(t) === null)));
+  useEffect(()=>{setWorkflowNotice('');setLensNotice(null);},[matrix,lens,filterProject,filterGoal,priority,settledQuery,showBacklog,showDone]);
+  const filtersActive=filters.active.length;
+  const clearFilters=()=>filters.clear();
   const statuses = useMemo(
     () => STATUSES.filter(([v]) => (showBacklog || v !== 'backlog') && (showDone || v !== 'done')),
     [showBacklog, showDone],
   );
-  // Actor & autonomy (slice 2): the Turn lens replaces the column axis
-  // rather than adding to it, so the drag machinery, the windowing and the
-  // mobile switcher all keep working unchanged.
-  const turnLens = showActor && lens === 'turn';
+  // The responsibility lens retains all six categories; within-lane rank
+  // editing is explicitly unavailable until Part 24 reconciles its model.
   const columns: Array<readonly [string, string]> = turnLens ? TURN_COLUMNS : statuses;
   // On a phone one lane is on screen at a time. The state is shared by both
   // lenses, so a lane name from the other lens (a status like "todo" while the
   // Turn lens is on) left the picker blank and no lane visible at all — which
   // is what a direct link to /board?lens=turn showed. The lane in use is
   // always one the current lens has.
-  const laneStatus = columns.some(([v]) => v === mobileStatus) ? mobileStatus : columns[0][0];
+  const laneStatus = columns.some(([v]) => v === mobileStatus) ? mobileStatus : !turnLens && columns.some(([v])=>v==='todo') ? 'todo' : columns[0][0];
   // Slice 17 (F-04/G-13, §3.25): the real empty board — zero active tasks
   // (archived excluded) with no search or filter narrowing it. Distinct
   // from the first-run panel: the panel is for a fresh sample workspace,
   // this is for a workspace the user has emptied.
   const activeTasks = useMemo(() => data.tasks.filter((t) => !t.archivedAt).length, [data.tasks]);
-  const isTrulyEmpty = activeTasks === 0 && !settledQuery && filterProject === 'all' && filterGoal === 'all' && priority === 'all';
+  const isTrulyEmpty = activeTasks === 0 && filtersActive===0;
   // Phase 5 (§14): the getting-started checklist is derived from the live
   // task list — no storage, so it survives reloads by construction — and
   // is shown only for a genuinely new CLOUD account (remote). In local
@@ -301,7 +240,6 @@ export function BoardView() {
   // claim progress the user never made. `nextIncomplete` is the step the
   // panel points at (`aria-current="step"`).
   const checklist = useMemo(() => deriveChecklist(data.tasks), [data.tasks]);
-  const nextIncomplete = checklist.findIndex((s) => !s.done);
   // D-126 (audit item 1): the checklist moved into the start-here strip.
   // It is cloud-only (the local fixture pre-completes every step) and it
   // disappears once the account has done all three.
@@ -311,7 +249,7 @@ export function BoardView() {
     const byStatus: Record<string, Task[]> = {};
     for (const [v] of columns) {
       byStatus[v] = turnLens
-        ? filtered.filter((t) => turnBucket(t) === v).sort((a, b) => a.order - b.order)
+        ? filtered.filter((t) => turnBucket(t) === v).sort(nextMoveOrder)
         : filtered.filter((t) => t.status === v).sort((a, b) => a.order - b.order);
     }
     return byStatus;
@@ -321,24 +259,21 @@ export function BoardView() {
     for (const [q] of QUADRANTS.slice(0, 4)) {
       byQuadrant[q] = matrixTasks
         .filter((t) => quadrant(t) === q)
-        .sort((a, b) => a.order - b.order);
+        .sort(turnLens ? (a,b)=>TURN_COLUMNS.findIndex(([v])=>v===turnBucket(a))-TURN_COLUMNS.findIndex(([v])=>v===turnBucket(b))||nextMoveOrder(a,b) : (a,b)=>a.order-b.order);
     }
     return byQuadrant;
-  }, [matrixTasks]);
-  const windowing = filtered.length > VIRTUALIZE_AT;
-  // Windowed tasks per column/cell (the lists DragList actually shows).
-  // Reorder diffs run against these same windows — diffing against the
-  // full column would return null whenever the lengths differ.
+  }, [matrixTasks,turnLens,turnBucket]);
+  // Windowed tasks are a prefix of the complete, ordered matching set.
   const columnWindow = useMemo(() => {
     const out: Record<string, Task[]> = {};
-    for (const [v] of columns) out[v] = windowItems(columnTasks[v] ?? [], COLUMN_WINDOW, !!expanded[`col:${v}`]);
+    for (const [v] of columns) out[v] = boardWindow(columnTasks[v] ?? [], filtered.length, !!expanded[`col:${v}`], VIRTUALIZE_AT, COLUMN_WINDOW);
     return out;
-  }, [columnTasks, columns, expanded]);
+  }, [columnTasks, columns, expanded, filtered.length]);
   const cellWindow = useMemo(() => {
     const out: Record<string, Task[]> = {};
-    for (const [q] of QUADRANTS.slice(0, 4)) out[q] = windowItems(cellTasks[q] ?? [], COLUMN_WINDOW, !!expanded[`cell:${q}`]);
+    for (const [q] of QUADRANTS.slice(0, 4)) out[q] = boardWindow(cellTasks[q] ?? [], filtered.length, !!expanded[`cell:${q}`], VIRTUALIZE_AT, COLUMN_WINDOW);
     return out;
-  }, [cellTasks, expanded]);
+  }, [cellTasks, expanded, filtered.length]);
   const columnWindowItems = useMemo(() => {
     const out: Record<string, DragItem[]> = {};
     for (const [v] of columns) out[v] = (columnWindow[v] ?? []).map((t) => ({ id: t.id, label: t.title }));
@@ -351,53 +286,29 @@ export function BoardView() {
   }, [cellWindow]);
 
   // --- Drag: cross-list drops + DragList lifecycle -----------------------
+  const interactionScope = JSON.stringify([filterState,matrix,turnLens,matrix?activeQuadrant:laneStatus]);
   const handleDragChange = useCallback((id: string | null) => {
     dragIdRef.current = id;
+    dragContextRef.current = id ? {revision:data.tasks,scope:interactionScope}:null;
     setDraggingId(id);
     if (id === null) {
       setDropStatus(null);
       setDropQuadrant(null);
     }
-  }, []);
+  }, [data.tasks,interactionScope]);
 
-  const onReorderColumn = useCallback(
-    (status: string) => (next: DragItem[]) => {
-      const prev = columnWindowItems[status] ?? [];
-      const diff = reorderDiff(
-        prev.map((i) => i.id),
-        next.map((i) => i.id),
-      );
-      if (diff) reorder(diff.id, status as Status, diff.beforeId);
-    },
-    [columnWindowItems, reorder],
-  );
-
-  const onReorderCell = useCallback(
-    (q: string) => (next: DragItem[]) => {
-      const prev = cellWindowItems[q] ?? [];
-      const diff = reorderDiff(
-        prev.map((i) => i.id),
-        next.map((i) => i.id),
-      );
-      if (!diff) return;
-      const moved = taskById.get(diff.id);
-      if (!moved) return;
-      // `moveTask` only re-ranks within one status list, so the successor
-      // must share the moved task's status — scan the reordered cell for
-      // the next same-status task, else append at the end of its list.
-      const nextIds = next.map((i) => i.id);
-      let beforeId: string | null = null;
-      for (let k = nextIds.indexOf(diff.id) + 1; k < nextIds.length; k++) {
-        const cand = taskById.get(nextIds[k]);
-        if (cand && cand.status === moved.status) {
-          beforeId = cand.id;
-          break;
-        }
-      }
-      reorder(diff.id, moved.status, beforeId);
-    },
-    [cellWindowItems, taskById, reorder],
-  );
+  const statusOrder = useMemo(() => data.tasks.filter(t => !t.archivedAt && !t.inbox).slice().sort((a,b) => a.order-b.order), [data.tasks]);
+  const commitReorder = useCallback((full: Task[], window: Task[], next: DragItem[], id: string) => {
+    const change = boardReorder(full, window, next, id, statusOrder);
+    if (!change) return false;
+    return reorder(change.id, change.status as Status, change.beforeId);
+  }, [statusOrder, reorder]);
+  const onReorderColumn = useCallback((status: string) => (next: DragItem[], id: string) =>
+    !turnLens && commitReorder(columnTasks[status] ?? [], columnWindow[status] ?? [], next, id), [turnLens, commitReorder, columnTasks, columnWindow]);
+  const onReorderCell = useCallback((q: string) => (next: DragItem[], id: string) =>
+    { const accepted=commitReorder(cellTasks[q] ?? [], cellWindow[q] ?? [], next, id); if(!accepted)setMatrixNotice('This position cannot be saved using the existing same-status order. Move within the same workflow status.'); return accepted; }, [commitReorder, cellTasks, cellWindow]);
+  // Clear pointer ownership if a filter, lens or task update invalidates the original list.
+  useEffect(() => { handleDragChange(null); }, [filterProject,filterGoal,priority,settledQuery,showBacklog,showDone,matrix,turnLens,data.tasks,handleDragChange]);
 
   // Slice 5.6 (UX §5.6): clicking a card's goal chip filters the board
   // to that goal and moves focus to the toolbar's goal select, so the
@@ -408,6 +319,7 @@ export function BoardView() {
   // loading when the chip is clicked.
   const onGoalChip = useCallback(
     (goalId: string) => {
+      setFiltersOpen(true);
       updateParams({ goal: goalId });
       const focusSelect = () => {
         const el = document.querySelector('button[aria-label="Filter goals"]') as HTMLElement | null;
@@ -419,6 +331,17 @@ export function BoardView() {
     [updateParams],
   );
 
+  const changeNextMove = useCallback((id:string,value:string|null)=>{
+    capture();
+    const accepted=setTurn(id,value);
+    setLensNotice(accepted ? (value===null?'Next move now follows the actor locally.':'Next move changed locally to '+(TURN_COLUMNS.find(([v])=>v===value)?.[1]??value)+'.') : 'No change: this task or destination is unavailable.');
+    if(accepted) window.requestAnimationFrame(()=>{const focus=document.activeElement as HTMLElement|null;if(!focus||focus===document.body||!focus.isConnected||!focus.getClientRects().length)document.getElementById('board-page-heading')?.focus();});
+    return accepted;
+  },[capture,setTurn]);
+
+  const onOwnerFilter=useCallback((key:string)=>updateParams({owner:filterState.owner.includes(key)?filterState.owner:[...filterState.owner,key]}),[updateParams,filterState.owner]);
+  const childrenByParent=useMemo(()=>{const map=new Map<string,Task[]>();for(const t of data.tasks){if(!t.parentId)continue;const list=map.get(t.parentId)??[];list.push(t);map.set(t.parentId,list);}return map},[data.tasks]);
+  const openSourceTask=useCallback((id:string)=>{const t=taskById.get(id);if(!t)return;const group=matrix?(cellTasks[quadrant(t)]??[]).filter(x=>!turnLens||turnBucket(x)===turnBucket(t)):columnTasks[turnLens?turnBucket(t)??'':t.status]??[];openDetail(id,group.map(x=>x.id),matrix?'Matrix':'Board');},[taskById,matrix,cellTasks,columnTasks,turnLens,turnBucket,openDetail]);
   const renderCard = useCallback(
     (item: DragItem, drag: DragRenderApi) => {
       const t = taskById.get(item.id);
@@ -427,33 +350,43 @@ export function BoardView() {
       // derivation as the filter — direct link, else inherited, else no
       // chip at all (absence stays visually quiet).
       const resolved = effectiveGoalForTask(t, ps, goals);
+      const goalIdentity = resolved.goal ? identities.goals.get(resolved.goal.id) : undefined;
+      const goalLabel = resolved.goal ? goalDisplayName(resolved.goal, goals) : null;
       return (
         <TaskCard
           task={t}
+          subtasks={childrenByParent.get(t.id)}
+          day={day}
+          goal={resolved.goal ?? null}
           project={t.projectId ? projectById.get(t.projectId) : undefined}
+          projectIdentity={t.projectId ? identities.projects.get(t.projectId) : undefined}
+          goalIdentity={goalIdentity && goalLabel && goalIdentity.short === resolved.goal?.title ? {...goalIdentity, short: goalLabel} : goalIdentity}
           view={matrix ? 'matrix' : 'board'}
           dragging={draggingId === t.id}
           dropTarget={drag.dropTarget}
-          drag={drag}
+          drag={turnLens ? null : drag}
+          nextMove={turnLens ? turnBucket(t) : undefined}
+          onChangeNextMove={turnLens ? changeNextMove : undefined}
           move={move}
           setQuadrant={setQuadrant}
-          openDetail={openDetail}
+          openDetail={openSourceTask}
           askDelete={askDelete}
           highlight={settledQuery}
           goalId={resolved.goal?.id ?? null}
-          goalLabel={resolved.goal ? goalDisplayName(resolved.goal, goals) : null}
+          goalLabel={goalLabel}
           onGoalFilter={onGoalChip}
+          onOwnerFilter={onOwnerFilter}
           showActor={showActor}
         />
       );
     },
-    [taskById, projectById, matrix, draggingId, move, setQuadrant, openDetail, askDelete, settledQuery, ps, goals, onGoalChip, showActor],
+    [taskById, projectById, childrenByParent, matrix, draggingId, move, setQuadrant, openSourceTask, askDelete, settledQuery, ps, goals, identities, onGoalChip, showActor, day, turnLens, turnBucket, changeNextMove,onOwnerFilter],
   );
 
   const onDropColumn = (status: string) => (e: React.DragEvent) => {
     e.preventDefault();
     const id = dragIdRef.current;
-    if (!id) return;
+    if (!id || dragContextRef.current?.revision!==data.tasks || dragContextRef.current?.scope!==interactionScope || !filtered.some(t => t.id === id)) return;
     // Same-column drops are the DragList's own reorder (its <li> onDrop
     // ran first); only a foreign id moves here.
     if ((columnTasks[status] ?? []).some((t) => t.id === id)) return;
@@ -461,14 +394,14 @@ export function BoardView() {
       // "To check" is derived, not a choice: refusing the drop is the only
       // honest answer, and it says why in the live region rather than
       // silently doing nothing.
-      if (status === 'check') {
-        setLensNotice('To check is what an agent leaves behind. Verify the task in its drawer instead.');
+      if (!WRITABLE_TURNS.includes(status)) {
+        setLensNotice(status==='check'?'To check is derived from a claimed completion. Use task details.':'Unassigned is derived from the actor and owners. Use task details or clear an override.');
         dragIdRef.current = null;
         setDraggingId(null);
         setDropStatus(null);
         return;
       }
-      setTurn(id, status);
+      changeNextMove(id, status);
       dragIdRef.current = null;
       setDraggingId(null);
       setDropStatus(null);
@@ -483,7 +416,7 @@ export function BoardView() {
   const onDropCell = (q: string) => (e: React.DragEvent) => {
     e.preventDefault();
     const id = dragIdRef.current;
-    if (!id) return;
+    if (!id || dragContextRef.current?.revision!==data.tasks || dragContextRef.current?.scope!==interactionScope || !filtered.some(t => t.id === id)) return;
     const t = taskById.get(id);
     if (!t || quadrant(t) === q) return;
     setQuadrant(id, q);
@@ -507,60 +440,38 @@ export function BoardView() {
       el.removeEventListener('scroll', measure);
       ro.disconnect();
     };
-  }, [statuses.length, matrix]);
+  }, [columns.length, matrix, turnLens]);
 
-  const captureProject = filterProject !== 'all' && filterProject !== 'personal' ? filterProject : null;
-  const projectOptions: Array<readonly [string, string]> = useMemo(
-    () => [
-      ['all', 'All projects'],
+  const recoverUnclassified = () => {pendingRecoveryFocus.current=true;updateParams(matrixRecoveryPatch(),false);};
+  useEffect(()=>{if(!matrix&&pendingRecoveryFocus.current){pendingRecoveryFocus.current=false;document.getElementById('board-page-heading')?.focus();}},[matrix]);
+  const captureProject = filterProject !== 'all' && filterProject !== 'personal' && projectById.get(filterProject)?.status === 'active' ? filterProject : null;
+  const projectOptions: Array<readonly [string, string]> = useMemo(() => {
+    const opts: Array<readonly [string, string]> = [
+      ['all', COPY.filter.anyProject],
       ['personal', 'Personal'],
       ...ps.filter((p) => p.status !== 'archived').map((p) => [p.id, p.name] as readonly [string, string]),
-    ],
-    [ps],
-  );
-  // Detail filters: one handler pair for the panel and the chips, so a chip and
-  // a chip in the panel can never mean two different things.
-  const toggleDetail = useCallback(
-    (key: string, value: string) => {
-      const current = new Set(((fs as unknown as Record<string, string[]>)[key] ?? []).filter(Boolean));
-      if (current.has(value)) current.delete(value);
-      else current.add(value);
-      updateParams({ [key]: current.size ? [...current].join(',') : null });
-    },
-    [fs, updateParams],
-  );
-  const clearDetail = useCallback(() => {
-    updateParams({ status: null, turn: null, owner: null, oversight: null, gate: null, verification: null, date: null, flag: null });
-  }, [updateParams]);
-  const chips = describeFilters(fs as never, { projects: data.projects, goals: data.goals ?? [] });
-  const removeChip = useCallback(
-    (key: string, value: string) => {
-      if (key === 'project') updateParams({ project: null });
-      else if (key === 'goal') updateParams({ goal: null });
-      else if (key === 'priority') updateParams({ priority: null });
-      else if (key === 'q') {
-        setQuery('');
-        updateParams({ q: null });
-      } else toggleDetail(key, value);
-    },
-    [updateParams, toggleDetail],
-  );
-
-
+    ];
+    if (filterProject !== 'all' && filterProject !== 'personal' && !opts.some(([v]) => v === filterProject)) {
+      const selected = projectById.get(filterProject);
+      opts.push([filterProject, selected ? `${selected.name} (archived)` : 'Project unavailable']);
+    }
+    return opts;
+  }, [ps, projectById, filterProject]);
   const priorityOptions: Array<readonly [string, string]> = useMemo(
     () => [
-      ['all', 'All priorities'],
-      ...QUADRANTS.map(([q, l]) => [q, l] as readonly [string, string]),
+      ['all', COPY.filter.anyPriority],
+      ...QUADRANTS.map(([q, l]) => [q, matrix ? `${priorityName(q)} (${matrixCounts.context[q]??0} tasks in scope)` : l] as readonly [string, string]),
     ],
-    [],
+    [matrix,matrixCounts],
   );
 
   return (
-    <div className="page board-page">
+    <div className={`page board-page board-final${matrix?' matrix-final':''}${turnLens?' next-move-final':''}`}>
       <PageTitle
         k="01 / EXECUTION"
-        title="Your board"
-        sub="A little clarity goes a long way."
+        title={matrix ? "Your matrix" : "Your board"}
+        headingId="board-page-heading"
+        sub=""
         actions={
           <div className="date-chip">
             <Icon name="calendar" />
@@ -570,177 +481,23 @@ export function BoardView() {
       />
 
 
-      <div className="focus-strip">
-        <div className="focus-label">
-          <Icon name="target" size={19} />
-          <div>
-            <strong>Start here</strong>
-            <small>Your next best moves</small>
-          </div>
-        </div>
-        {/* Slice 12 (F-06/G-14, §3.31): up to 3 focus items, each with
-            a reason generated from that task's actual properties by
-            `focus()` in the domain — never a quadrant label. */}
-        {recs.length ? (
-          recs.slice(0, 3).map(({ task: t, reason }) => (
-            <button key={t.id} className="focus-item" onClick={() => openDetail(t.id)}>
-              <span className="focus-task">{t.title}</span>
-              <small>{reason}</small>
-            </button>
-          ))
-        ) : (
-          <span className="muted">
-            {/* The empty board below already carries the capture promise and
-                the button. This line explains how the board fills instead of
-                repeating it. */}
-            {isTrulyEmpty ? 'No tasks yet. Work fills the four quadrants as you add it.' : 'No actionable tasks yet.'}
-          </span>
-        )}
-        {/* D-126 (audit item 1): the getting-started checklist, compact and
-            inside the strip. Nothing stacks above the work any more; the
-            steps tick from live data as the person acts. */}
-        {showChecklist ? (
-          <ol className="focus-checklist" aria-label="Getting started">
-            {checklist.map((step, i) => (
-              <li key={step.id} className={step.done ? 'done' : ''} aria-current={!step.done && i === nextIncomplete ? 'step' : undefined}>
-                <span className="checklist-mark" aria-hidden="true">
-                  {step.done ? '✓' : ''}
-                </span>
-                <span>{step.label}</span>
-                {step.done ? <span className="ui-visually-hidden"> (done)</span> : null}
-              </li>
-            ))}
-          </ol>
-        ) : null}
-        {/* Slice 19 (G-18): the sidebar nav already has a "Focus" link, so
-            this button's accessible name must not be "Focus" too. */}
-        <Button className="button subtle" icon="arrow" ariaLabel="Focus view" onClick={() => navigateTo('/focus')}>
-          Focus
-        </Button>
-      </div>
-
-      <div className="priority-heading">
-        <div>
-          <span className="eyebrow">PRIORITY LENS</span>
-          <span className="muted inline-note"> · Filter your work, not your workflow</span>
-        </div>
-        {priority !== 'all' ? (
-          <Button className="text-button" onClick={() => updateParams({ priority: 'all' })}>
-            Clear filter
-          </Button>
-        ) : null}
-      </div>
-      <div className="priority-grid">
-        {QUADRANTS.slice(0, 4).map(([q, l, d]) => (
-          <button
-            key={q}
-            className={`priority-tile ${q} ${priority === q ? 'selected' : ''}`}
-            onClick={() => updateParams({ priority: priority === q ? 'all' : q })}
-            aria-pressed={priority === q}
-            // WCAG 2.5.3 (axe label-content-name-mismatch): the accessible
-            // name must contain the visible text as a contiguous token
-            // sequence ("Q1 3 Do now Important + urgent"), so the label
-            // leads with the visible text verbatim, then states the action.
-            aria-label={`${q.toUpperCase()} ${quadrantCounts[q] ?? 0} ${l} ${d}. Filter board to this quadrant.`}
-          >
-            <div className="priority-top">
-              <span className="quadrant-id">{q.toUpperCase()}</span>
-              {/* Leading space lives inside the span so the tile's text
-                  content reads "Q1 3 …" (axe 2.5.3 tokenises the mashed
-                  "Q13…" otherwise); CSS trims it at the line start, so
-                  the layout is unchanged. */}
-              <span className="priority-count">{' '}{quadrantCounts[q] ?? 0}</span>
-            </div>
-            {' '}
-            <strong>{l}</strong>
-            {' '}
-            <small>{d}</small>
-          </button>
-        ))}
-      </div>
-      {quadrantCounts.unclassified ? (
-        // Not a tile: clicking one would need a fifth filter value, and the
-        // honest thing is to say these rows exist and are on the board rather
-        // than let four tiles add up to less than the counter beside them.
-        <p className="muted inline-note lens-unclassified">
-          {`${quadrantCounts.unclassified} ${quadrantCounts.unclassified === 1 ? 'task has' : 'tasks have'} no importance or urgency set, so no tile counts ${quadrantCounts.unclassified === 1 ? 'it' : 'them'}. ${quadrantCounts.unclassified === 1 ? 'It is' : 'They are'} on the board.`}
-        </p>
-      ) : null}
-
-      <FilterChips chips={chips} onRemove={removeChip} />
-
-      <div className="board-toolbar" role="group" aria-label="Filter board">
-        <div className="toolbar-left">
-          <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} aria-label="Filter projects" />
-          {/* Slice 5.6 (UX §5.6): goal filter — after projects, before
-              priorities, following the hierarchy goal → project → priority. */}
-          <Select value={filterGoal} onChange={(v) => updateParams({ goal: v })} options={goalOptions} aria-label="Filter goals" />
-          <Select value={priority} onChange={(v) => updateParams({ priority: v })} options={priorityOptions} aria-label="Filter priorities" />
-          {/* Slice 16 (§3.15): board search filter. The input never takes
-              focus on load; the count is the single `aria-live="polite"`
-              region for both filter and search changes (§3.16). */}
-          <div className="board-search" role="search">
-            <Icon name="search" size={16} />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search tasks"
-              aria-label="Search tasks"
-              autoComplete="off"
-            />
-            {query ? (
-              <button
-                type="button"
-                className="board-search-clear"
-                aria-label="Clear search"
-                onClick={() => {
-                  setQuery('');
-                  updateParams({ q: null });
-                }}
-              >
-                <Icon name="x" size={15} />
-              </button>
-            ) : null}
-            <kbd aria-hidden="true">Ctrl K</kbd>
-          </div>
-          <span className={`muted count-label${settledQuery ? ' searching' : ''}`} aria-live="polite">
-            {settledQuery
-              ? `${matrixTasks.length} ${matrixTasks.length === 1 ? 'result' : 'results'} for '${settledQuery}'`
-              : `${matrixTasks.length} ${matrixTasks.length === 1 ? 'task' : 'tasks'}`}
-          </span>
-        </div>
-        <div className={`toolbar-right${showActor ? ' has-lens' : ''}`}>
-          <FilterPanelToggle open={panelOpen} onToggleOpen={() => setPanelOpen((v) => !v)} openCount={detailOn} />
-
-          {/* D-133: on a phone the board shows one lane at a time. That
-              picker used to sit alone on its own row above the columns,
-              where it read as a stray control and cost a 44px line before
-              the first card. It now shares the view-switch row and carries
-              a visible "Lane" label, so the row states which lane is on
-              screen. Hidden above 620px, where every column is visible. */}
-          {!matrix ? (
-            <div className="mobile-status">
-              <span className="mobile-status-label" aria-hidden="true">Lane</span>
-              <Select value={laneStatus} onChange={setMobileStatus} options={columns} aria-label="Lane" />
-            </div>
-          ) : null}
-          <div className="view-switch">
+      <div className="board-modebar">
+        <div className="board-mode-controls">          <div className="view-switch">
             {/* Slice 19 (G-18): the sidebar nav already has a "Board" link,
                 so the view-switch buttons are "Board view" / "Matrix view". */}
-            <Button className={!matrix ? 'selected' : ''} icon="board" ariaLabel="Board view" onClick={() => updateParams({ view: 'board' })}>
+            <Button className={!matrix ? 'selected' : ''} icon="board" ariaLabel="Board view" ariaPressed={!matrix} onClick={() => updateParams({ view: 'board' })}>
               Board
             </Button>
-            <Button className={matrix ? 'selected' : ''} icon="grid" ariaLabel="Matrix view" onClick={() => updateParams({ view: 'matrix' })}>
+            <Button className={matrix ? 'selected' : ''} icon="grid" ariaLabel="Matrix view" ariaPressed={matrix} onClick={() => updateParams({ view: 'matrix' })}>
               Matrix
             </Button>
           </div>
           {showActor ? (
-            <div className="view-switch lens-switch" aria-label="Board lens">
+            <div className="view-switch lens-switch" aria-label="Reading lens">
               <button
                 type="button"
-                className={`button ${lens === 'workflow' ? 'selected' : ''}`}
-                aria-pressed={lens === 'workflow'}
+                className={`button ${!turnLens ? 'selected' : ''}`}
+                aria-pressed={!turnLens}
                 onClick={() => {
                   updateParams({ lens: null });
                   setMobileStatus('todo');
@@ -750,119 +507,148 @@ export function BoardView() {
               </button>
               <button
                 type="button"
-                className={`button ${lens === 'turn' ? 'selected' : ''}`}
-                aria-pressed={lens === 'turn'}
+                className={`button ${turnLens ? 'selected' : ''}`}
+                aria-pressed={turnLens}
                 onClick={() => {
                   updateParams({ lens: 'turn' });
                   setMobileStatus('me');
                 }}
               >
-                Whose move
+                Next move
               </button>
             </div>
           ) : null}
-          <Button
-            className="button subtle backlog-toggle"
+        </div>
+        <span className="board-match-count count-label" aria-live="polite">{filtered.length} of {denominator} tasks{matrix?` · ${matrixCounts.total} in context`:''}</span>
+      </div>
+      <div className="board-filter-bar unified-filter-bar">
+        <AskBox countFor={askCount} onFilters={()=>{setEditKey('');setDetailOpen(true)}}/>
+        <button id="filter-toggle" type="button" className="button" aria-expanded={detailOpen} aria-controls={detailOpen?"filter-detail":undefined} onClick={()=>{if(detailOpen)closeDetails();else{setEditKey('');setDetailOpen(true)}}}>Filters{filters.active.filter((c,i,a)=>!['project','goal','q','priority','slice'].includes(c.key)&&a.findIndex(x=>x.key===c.key)===i).length?` · ${filters.active.filter((c,i,a)=>!['project','goal','q','priority','slice'].includes(c.key)&&a.findIndex(x=>x.key===c.key)===i).length}`:''}</button>
+        <DetailFilters count={filtered.length} denominator={denominator} mine={showActor ? mineCount : undefined} editKey={editKey} open={detailOpen} onClose={closeDetails}/>
+        <button type="button" className="button board-filter-toggle" aria-expanded={filtersOpen} aria-controls="board-filters" onClick={()=>setFiltersOpen(v=>!v)}>Project, goal &amp; priority</button>
+        {filtersActive ? <Button className="button subtle board-clear" onClick={clearFilters}>{COPY.action.clearFilters}</Button> : null}
+      </div>
+      <div id="board-filters" className={`board-filter-panel ${filtersOpen?'is-open':''}`} role="group" aria-label="Filter board">
+          {!matrix ? <div className="priority-grid" aria-label="Priority filters">
+            {QUADRANTS.map(([q,l,d]) => { const n = q==='none'?quadrantCounts.unclassified:quadrantCounts[q] ?? 0; return <button type="button" key={q} className={`priority-tile ${q} ${priority === q ? 'selected' : ''}`} aria-pressed={priority===q} onClick={()=>updateParams({priority:priority===q?'all':q})} aria-label={`${n} ${l} — ${priorityName(q)}, ${n} tasks. ${d}. Filter board.`}><span className="priority-count">{n}</span> <strong>{l}</strong></button>; })}
+          </div>
+        : null}
+        <div className="board-filter-controls">
+        <div className="toolbar-left">
+          <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} renderOption={(v, label) => { const identity = identities.projects.get(v); return identity ? <IdentityLabel identity={identity} fullName={label} suffix={label.endsWith(' (archived)') ? ' (archived)' : ''}/> : label; }} aria-label="Filter projects" />
+          {/* Slice 5.6 (UX §5.6): goal filter — after projects, before
+              priorities, following the hierarchy goal → project → priority. */}
+          <Select value={filterGoal} onChange={(v) => updateParams({ goal: v })} options={goalOptions} renderOption={(v, label) => { const identity = identities.goals.get(v); return identity ? <IdentityLabel identity={identity} fullName={label} suffix={label.endsWith(' (archived)') ? ' (archived)' : ''}/> : label; }} aria-label="Filter goals" />
+          <Select value={priority} onChange={(v) => updateParams({ priority: v })} options={priorityOptions} aria-label="Filter priorities" />
+        </div>
+        <div className="board-visibility">          <Button
+            className="button subtle backlog-toggle" ariaPressed={showBacklog}
             onClick={() => {
               updateParams({ backlog: showBacklog ? '0' : null });
               if (showBacklog && mobileStatus === 'backlog') setMobileStatus('todo');
             }}
           >
-            {showBacklog ? 'Hide backlog' : 'Show backlog'}
+            {visibilityLabel('Backlog', showBacklog)}
           </Button>
           <Button
-            className="button subtle backlog-toggle"
+            className="button subtle backlog-toggle" ariaPressed={showDone}
             onClick={() => {
               updateParams({ done: showDone ? '0' : null });
               if (showDone && mobileStatus === 'done') setMobileStatus('todo');
             }}
           >
-            {showDone ? 'Hide done' : 'Show done'}
+            {visibilityLabel('Done', showDone)}
           </Button>
-          {/* Actor & autonomy (slice 2): the two states the Turn lens keeps
-              out of its five columns. A count, not a lane: verified work and
-              work nobody has started are both one click away in the
-              Workflow lens, and a column for each would make seven. */}
-          {turnLens ? (
-            <>
-              <Button className="button subtle" onClick={() => updateParams({ lens: null, done: null })}>
-                {`Verified · ${filtered.filter((t) => t.status === 'done' && t.verification === 'verified').length}`}
-              </Button>
-              <Button className="button subtle" onClick={() => updateParams({ lens: null, backlog: null })}>
-                {`Not started · ${filtered.filter((t) => t.status !== 'done' && turnBucketOf(t, t.projectId ? projectById.get(t.projectId) : undefined) === null).length}`}
-              </Button>
-            </>
-          ) : null}
+        </div>
         </div>
       </div>
-      {panelOpen ? (
-        <FilterPanel
-          projects={ps.map((p) => ({ id: p.id, name: p.name }))}
-          onAsk={(f) =>
-            updateParams({
-              turn: f.turn.length ? f.turn.join(',') : null,
-              status: f.status.length ? f.status.join(',') : null,
-              date: f.date.length ? f.date.join(',') : null,
-              flag: f.flag.length ? f.flag.join(',') : null,
-              project: f.project !== 'all' ? f.project : null,
-            })
-          }
-          state={fs}
-          mine={mineTasks(matrixTasks, ps).length}
-          count={matrixTasks.length}
-          openCount={detailOn}
-          onToggle={(key, value) => toggleDetail(String(key), value)}
-          onClearAll={clearDetail}
-        />
-      ) : null}
+      <FilterChips onEdit={editFilter}/>
+      {filters.ignored.length>0?<p className="filter-note">Some malformed filter values were ignored.</p>:null}
+      {filters.active.some(c=>filters.unsupported.includes(c.key))?<p className="filter-note">Filters marked Not used are retained but not applied.</p>:null}
+      {filterState.flag.includes('inbox')?<p className="filter-note">Captured tasks are outside Board. <button className="button subtle" onClick={()=>navigateTo('/inbox')}>Inspect Inbox</button></p>:null}
+      {filters.proposeSlice?<div className="filter-slice"><span>Start with today's next moves · {filters.sliceIds.size} tasks</span><button className="button subtle" onClick={()=>updateParams({slice:'today'})}>Show slice</button><button className="button subtle" onClick={filters.dismissSlice}>Not today</button></div>:null}
+      {filterState.slice==='today'&&!filters.unsupported.includes('slice')?<div className="filter-slice"><span>Showing today's next moves</span><button className="button subtle" onClick={filters.dismissSlice}>Show everything</button></div>:null}
+      {!filtered.length&&narrowest&&narrowest.removed>0?<p className="filter-note">Most restrictive filter when used alone: {narrowest.key}. Other restrictions may still exclude tasks. <button type="button" className="button subtle" onClick={()=>updateParams({[narrowest.key]:null})}>Remove this filter group</button></p>:null}
+      {scope.hidden ? <div className="board-scope-note workflow-hidden"><span>Hidden: {hiddenWorkflow.backlog?`${hiddenWorkflow.backlog} Backlog`:''}{hiddenWorkflow.backlog&&hiddenWorkflow.done?' · ':''}{hiddenWorkflow.done?`${hiddenWorkflow.done} Done`:''} (before priority)</span><Button className="button workflow-restore" onClick={()=>updateParams({...hiddenWorkflow.backlog?{backlog:null}:{},...hiddenWorkflow.done?{done:null}:{}})}>Restore {hiddenWorkflow.backlog&&hiddenWorkflow.done?'Backlog and Done':hiddenWorkflow.backlog?'Backlog':'Done'}</Button></div> : null}
+      <p role="status" className="workflow-notice">{workflowNotice}</p>
+      {!showActor && lens==='turn' ? <p className="board-scope-note">Next move is disabled in Settings. Showing Workflow.</p> : null}
+      {turnLens && (turnCounts.deferred>0 || turnCounts.settled>0) ? <div className="next-exclusions"><button type="button" className="button next-recover" aria-label={`${turnCounts.deferred} not started and ${turnCounts.settled} settled outside Next move. Inspect in Workflow`} onClick={()=>updateParams({lens:null},false)}><span>{turnCounts.deferred} not started · {turnCounts.settled} settled</span><strong>Workflow ↑</strong></button></div> : null}
+      {turnLens && matrix ? <p className="lens-notice" role="status">{lensNotice ?? ''}</p> : null}
+      {matrix ? <div className="matrix-overview" ref={matrixMapRef} role="region" tabIndex={-1} aria-label="Matrix quadrant navigation">
+        <div className="matrix-map" role="group" aria-label="Inspect quadrant without changing filters">
+          {QUADRANTS.slice(0,4).map(([q,l,d])=><button type="button" id={`matrix-nav-${q}`} key={q} className={`matrix-map-button ${q}`} aria-pressed={activeQuadrant===q} aria-label={`${q.toUpperCase()} ${l} ${matrixMatching[q]} — ${priorityName(q)}, ${matrixMatching[q]} matching tasks. ${d}`} aria-controls={filtered.length?`matrix-cell-${q}`:undefined} disabled={!filtered.length} onClick={()=>inspectQuadrant(q)}><span className="matrix-code">{q.toUpperCase()}</span> <span className="matrix-map-name">{l}</span> <span className="matrix-count">{matrixMatching[q]}</span></button>)}
+        </div>
+      </div> : null}
+      <div className={matrix?'matrix-utility':'board-guide-wrap'}>
+      {matrix && matrixCounts.unclassified>0 ? <button id="matrix-recover" type="button" className="button matrix-recover" onClick={recoverUnclassified} aria-label={`${matrixCounts.unclassified} unclassified · Workflow — inspect unclassified tasks in scope`}>{matrixCounts.unclassified} unclassified · Workflow</button> : null}
+      <details className="board-guide" open={((showChecklist && firstRun) || isTrulyEmpty) || undefined}>
+        <summary>Start here · {recs.length}{matrix?'':' suggestions'}{turnLens?' · Lens guide':''}{showChecklist ? ' · Getting started' : ''}</summary>
+        {turnLens ? <p className="next-lens-note">Next move uses Workflow status, then rank. Reorder in Workflow. Unassigned is derived from actor and owners; To check comes from claimed completion. Change responsibility from the task menu. A gate does not grant permission or automatically change responsibility.</p> : matrix ? <p className="matrix-order-note">Ordering uses Workflow status ranks. Use the Workflow board for precise ordering across tasks of the same status.</p> : null}
+        <div className="focus-strip">
+        <div className="focus-label">
+          <Icon name="target" size={19} />
+          <div>
+            <strong>Start here</strong>
+            <small>Your next best moves</small>
+          </div>
+        </div>
+        {/* Slice 12 (F-06/G-14, §3.31): up to 3 focus items, each with
+            a reason generated from that task's actual properties by
+            the shared Focus reading — never a quadrant label. */}
+        {recs.length ? (
+          recs.slice(0, 3).map(({ task: t, reason }) => (
+            <button key={t.id} className="focus-item" onClick={() => openDetail(t.id)}>
+              <span className="focus-task">{t.title}</span>
+              <small>{boardFocusReason(reason)}</small>
+            </button>
+          ))
+        ) : (
+          <span className="muted">
+            {/* The empty board below already carries the capture promise and
+                the button. This line explains how the board fills instead of
+                repeating it. */}
+            {isTrulyEmpty ? 'No tasks yet. Capture work to begin.' : 'No actionable tasks yet.'}
+          </span>
+        )}
+        {/* D-126 (audit item 1): the getting-started checklist, compact and
+            inside the strip. Nothing stacks above the work any more; the
+            steps tick from live data as the person acts. */}
+        {showChecklist ? (
+          <GettingStarted steps={checklist} onProjects={() => navigateTo('/projects')} onInbox={() => navigateTo('/inbox')} hasInbox={data.tasks.some(t=>t.inbox&&!t.archivedAt)}/>
+        ) : null}
+        {/* Slice 19 (G-18): the sidebar nav already has a "Focus" link, so
+            this button's accessible name must not be "Focus" too. */}
+        <Button className="button subtle" icon="arrow" ariaLabel={COPY.action.openFocus} onClick={() => navigateTo('/focus')}>
+          {COPY.action.openFocus}
+        </Button>
+      </div>
+      </details>
+      </div>
+      {matrix ? <div className="matrix-feedback"><p role="status" className="matrix-status">{matrixNotice}</p>{matrixNotice && priority!=='all'?<Button className="text-button" onClick={()=>updateParams({priority:null})}>Clear priority filter</Button>:null}</div> : null}
 
-      {settledQuery && filtered.length === 0 ? (
-        // §3.15 no-results state: the count above already says
-        // "0 results for '…'" — this is the recovery action, not a
-        // second count.
+      {!matrix ? <div className="mobile-status board-lane-picker">
+        <Button className="icon-button" ariaLabel="Previous lane" disabled={columns[0][0]===laneStatus} onClick={()=>setMobileStatus(columns[Math.max(0,columns.findIndex(([v])=>v===laneStatus)-1)][0])}>‹</Button>
+        <Select value={laneStatus} onChange={setMobileStatus} options={columns.map(([v,l])=>[v,`${l} · ${columnTasks[v]?.length??0}`] as const)} aria-label="Lane" />
+        <Button className="icon-button" ariaLabel="Next lane" disabled={columns[columns.length-1][0]===laneStatus} onClick={()=>setMobileStatus(columns[Math.min(columns.length-1,columns.findIndex(([v])=>v===laneStatus)+1)][0])}>›</Button>
+      </div> : null}
+
+
+      {isTrulyEmpty ? (
+        <EmptyState figure="board" title={COPY.empty.boardTitle} sub={COPY.empty.boardBody} action={<Button className="button primary" onClick={()=>openCapture()}>{COPY.action.addTask}</Button>} />
+      ) : filtered.length===0 ? (
         <div className="board-empty">
-          <p>No tasks match &apos;{settledQuery}&apos;.</p>
-          <Button
-            className="button subtle"
-            onClick={() => {
-              setQuery('');
-              updateParams({ q: null });
-            }}
-          >
-            Clear search
-          </Button>
+          {eligible.length>0 && (filtersActive || settledQuery) ? <StateFigure name="filtered"/> : null}
+          <p>{eligible.length===0 ? (data.tasks.some(t=>t.inbox&&!t.archivedAt) ? 'No board tasks yet. Captured tasks are in Inbox.' : 'No eligible board tasks. Check inactive projects or capture new work.') : matrix && matrixCounts.unclassified && (matrixCounts.classified===0 || priority==='none') ? 'No classified tasks match this Matrix. Inspect unclassified work in Workflow.' : excludedMatching.length ? 'Matching work belongs to another reading.' : scope.hidden && !scope.visible.length ? 'Work in this context is in hidden statuses. Restore Backlog or Done to inspect it.' : settledQuery ? `No tasks match '${settledQuery}'.` : 'No tasks match this view and its filters.'}</p>
+          {settledQuery ? <Button className="button subtle" onClick={()=>updateParams({q:null})}>Clear search</Button> : null}
+          {filterGoal!=='all' ? <Button className="button subtle" onClick={()=>updateParams({goal:null})}>Clear goal filter</Button> : null}
+          {filtersActive ? <Button className="button subtle" onClick={clearFilters}>{COPY.action.clearFilters}</Button> : null}
+          {eligible.length===0 && data.tasks.some(t=>t.inbox&&!t.archivedAt) ? <Button onClick={()=>navigateTo('/inbox')}>Open Inbox</Button> : null}
+          {eligible.length===0 ? <Button onClick={()=>openCapture()}>Capture task</Button> : null}
         </div>
-      ) : filtered.length === 0 && filterGoal !== 'all' ? (
-        // Slice 5.6 (G10): a goal filter with no matches is an honest
-        // empty state, not a blank board — the count line above already
-        // says "0 tasks", this is the recovery action.
-        <div className="board-empty">
-          <p>No tasks match these filters.</p>
-          <Button className="button subtle" onClick={() => updateParams({ goal: null })}>
-            Clear goal filter
-          </Button>
-        </div>
-      ) : isTrulyEmpty ? (
-        // Slice 17 (F-04/G-13, §3.25): the real empty board — the §3.25
-        // empty state with one action. Shown for a genuinely empty workspace
-        // in every mode (D-126 removed the panel that owned the first-run
-        // case), and never when a search or filter is narrowing the board
-        // (those have their own empty states above).
-        // D-128: the heading no longer repeats the page title: it used to
-        // read "Your board is empty" under an h1 that already says "Your
-        // board", giving the board two headings whose accessible names both
-        // began with the page name.
-        <EmptyState
-          title="Nothing here yet"
-          sub="Capture your first task and it will show up on this board."
-          action={
-            <Button className="button primary" onClick={() => openCapture()}>
-              Capture your first task
-            </Button>
-          }
-        />
       ) : matrix ? (
-        <div className="matrix-grid">
+        <>
+        <div className="matrix-axis" aria-hidden="true"><span>Urgent</span><span>Not urgent</span></div>
+        <div className="matrix-grid" ref={kanbanRef}>
           {QUADRANTS.slice(0, 4).map(([q, l, d]) => {
             const ts = cellTasks[q] ?? [];
             const visible = cellWindow[q] ?? [];
@@ -871,8 +657,9 @@ export function BoardView() {
               <section
                 key={q}
                 role="region"
-                aria-label={`${l}: ${d}. ${ts.length} tasks`}
-                className={`matrix-cell ${q} ${dropQuadrant === q ? 'drop-target' : ''}`}
+                id={`matrix-cell-${q}`}
+                aria-labelledby={`matrix-heading-${q} matrix-description-${q}`}
+                className={`matrix-cell ${q} ${activeQuadrant===q?'matrix-current':''} ${dropQuadrant === q ? 'drop-target' : ''}`}
                 onDragOver={(e) => {
                   e.preventDefault();
                   if (draggingId) setDropQuadrant(q);
@@ -880,18 +667,29 @@ export function BoardView() {
                 onDrop={onDropCell(q)}
               >
                 <div className="column-header">
-                  <div>
-                    <strong>{l}</strong>
-                    <small>{d}</small>
+                  <div className="matrix-heading">
+                    <h2 id={`matrix-heading-${q}`} tabIndex={-1}>{priorityName(q)} <span className="matrix-count">{ts.length} tasks</span></h2>
+                    <small id={`matrix-description-${q}`}>{d}</small>
                   </div>
+                  <button className="button matrix-return" type="button" onClick={()=>returnToMap(q)} aria-label={`Return to quadrant map from ${l}`}>Map ↑</button>
                 </div>
-                {dropQuadrant === q ? <p className="matrix-drop-hint">{`Drop to make this ${q.toUpperCase()}: ${l}`}</p> : null}
+                {dropQuadrant === q ? <p className="matrix-drop-hint">{`Drop to set priority to ${priorityName(q)}`}</p> : null}
                 {ts.length === 0 ? (
-                  <p className="matrix-empty muted">Nothing here yet. Drag a task here, or set its importance and urgency in the drawer.</p>
+                  <p className="matrix-empty muted">{priority!=='all'&&priority!==q?'No matching tasks: this quadrant is excluded by the selected priority filter.':turnLens?'No active next moves in this quadrant. Inspect Workflow for settled or not-started work.':'No matching tasks in this quadrant. Move a task here or set importance and urgency in its details.'}</p>
+                ) : turnLens ? (
+                  <div className="next-matrix-groups">{nextMoveGroups(ts,turnBucket).filter(group=>group.tasks.length).map(group=>{
+                    const shown=visible.filter(t=>turnBucket(t)===group.id);
+                    return <section className="next-matrix-group" key={group.id} aria-label={`${group.label}, ${group.tasks.length} tasks`}>
+                      <h3>{group.label} <span>{group.tasks.length}</span></h3>
+                      {shown.length ? <DragList items={shown.map(t=>({id:t.id,label:t.title}))} onReorder={()=>false} reorderDisabled interactionScope={interactionScope} revision={data.tasks} label={`${l} · ${group.label}`} className="board-drag-list" compact renderItem={renderCard} onDragChange={handleDragChange}/> : <p className="matrix-empty muted">Use Show all to inspect these tasks.</p>}
+                    </section>;
+                  })}</div>
                 ) : (
                   <DragList
                     items={items}
                     onReorder={onReorderCell(q)}
+                    interactionScope={interactionScope}
+                    revision={data.tasks}
                     label={`${l} tasks`}
                     className="board-drag-list"
                     compact
@@ -899,7 +697,7 @@ export function BoardView() {
                     onDragChange={handleDragChange}
                   />
                 )}
-                {windowing && ts.length > visible.length ? (
+                {ts.length > visible.length ? (
                   <Button className="button show-all" onClick={() => setExpanded((e) => ({ ...e, [`cell:${q}`]: true }))}>
                     {`Show all ${ts.length} tasks in ${l}`}
                   </Button>
@@ -908,16 +706,17 @@ export function BoardView() {
             );
           })}
         </div>
+        </>
       ) : (
         <div className="board-area">
           <p className="lens-notice" role="status" aria-live="polite">{lensNotice ?? ''}</p>
           {canScrollRight ? (
-            <p className="kanban-scroll-hint" aria-hidden="true">
-              Scroll sideways to see all columns
+            <p className="kanban-scroll-hint">
+              Scroll sideways to see all lanes
             </p>
           ) : null}
           <div className="kanban-wrap">
-            <div ref={kanbanRef} className={`kanban ${density === 'compact' ? 'compact' : ''}`} style={{ '--columns': columns.length } as React.CSSProperties}>
+            <div ref={kanbanRef} tabIndex={0} role="region" aria-label={turnLens ? "Next move lanes" : "Workflow lanes"} className={`kanban ${density === 'compact' ? 'compact' : ''}`} style={{ '--columns': columns.length } as React.CSSProperties}>
             {columns.map(([v, l]) => {
               const ts = columnTasks[v] ?? [];
               const visible = columnWindow[v] ?? [];
@@ -936,15 +735,19 @@ export function BoardView() {
                   <div className="column-header">
                     <span className="status-dot" />
                     <strong>{l}</strong>
-                    <span className="column-count">{ts.length}</span>
-                    {turnLens && v === 'check' ? null : (
+                    <span className="column-count">{ts.length}<span className="ui-visually-hidden"> tasks</span></span>
+                    {turnLens ? null : (
                       <Button className="icon-button" icon="plus" ariaLabel={`Add task to ${l}`} onClick={() => openCapture((turnLens ? 'todo' : v) as Status, captureProject, null, false)} />
                     )}
                   </div>
                   <div className="column-body">
+                    {ts.length===0 ? <p className="board-lane-empty">{turnLens?(filtersActive?`No matching tasks in ${l}.`:nextMoveEmpty(v)):workflowEmpty(v,eligible.filter(t=>t.status===v).length)}</p> : null}
                     <DragList
                       items={items}
                       onReorder={onReorderColumn(v)}
+                      interactionScope={interactionScope}
+                      revision={data.tasks}
+                      reorderDisabled={turnLens}
                       label={`${l} tasks`}
                       className="board-drag-list"
                       compact
@@ -957,12 +760,12 @@ export function BoardView() {
                         task" (WCAG 2.5.3 Label in Name — "Add a task to …"
                         failed axe) and stay distinct from the column "+"
                         button's "Add task to …", so it names the column. */}
-                    {turnLens && v === 'check' ? null : (
+                    {turnLens ? null : (
                       <Button className="add-card" icon="plus" ariaLabel={`Add task to ${l} column`} onClick={() => openCapture((turnLens ? 'todo' : v) as Status, captureProject, null, false)}>
                         Add task
                       </Button>
                     )}
-                    {windowing && ts.length > visible.length ? (
+                    {ts.length > visible.length ? (
                       <Button className="button show-all" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))}>
                         {`Show all ${ts.length} tasks in ${l}`}
                       </Button>

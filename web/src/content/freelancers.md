@@ -1,35 +1,33 @@
 ---
 route: /solutions/freelancers
 title: Axis for freelancers
-description: One project per client, a Waiting column for the replies you are blocked on, recurring admin that brings itself back, and an export you can keep.
+description: Organise personal client work, record what is waiting for a reply, repeat administrative tasks and export a workspace record.
 h1: For freelancers.
 ---
 
-Freelance work has one structure that no to-do list expresses: several clients, each with their own thread, and half your tasks blocked on someone else replying.
+Keep the work you can move separate from the work that needs a reply. A personal board can hold the brief, the draft, the revision and the handoff without pretending to be a client portal.
 
-## One project per client
+## Give each engagement a home
 
-A project per client keeps the work separated without a second tool. Sections inside it hold the phases you actually use: brief, draft, revisions, delivered. The project's description and links hold the brief and the file you keep losing, and progress is counted from the tasks rather than estimated.
+For a fictional identity project, use sections for Brief, Draft, Revisions and Handoff. Put the reference links in the project or task and keep the actual files wherever you store them. The project view counts recorded tasks; it is not a forecast of how much client work remains.
 
-## Waiting is a column
+## Make waiting visible
 
-The most useful column in freelance work is the one for things you cannot do yet. A task in Waiting carries the reason it is blocked, so the next time the client asks where things stand, the answer is on the screen rather than in your memory.
+Move “Approve colour direction” to Waiting and record that a client reply is needed. Keep “Prepare type samples” in To do if you can advance it independently. Waiting is excluded from the actionable Focus recommendations, but a dated waiting item can still appear in Date watch. Axis records the dependency; you send any follow-up yourself.
 
-Waiting tasks are excluded from Focus, which means the three things in front of you are always things you can actually do.
+## Repeat the administrative work
 
-## The admin that repeats
+Set a monthly reminder task to review an invoice or make a backup. Completing the task creates the next occurrence according to the rule. Axis does not issue an invoice, send it or run the backup. [Read how recurrence works](/features/recurrence).
 
-Invoices, backups, the monthly check of a retainer. Set them to recur and they come back on their own, with the next instance dated forward when you complete the last one.
+## Keep a record after handoff
 
-## When the work ends
-
-Export the project as Markdown or JSON, at any time, on any plan. It is a record of what was agreed and what was done, in a file you keep, and it does not stop working when a subscription does.
+Archive completed work when appropriate. Settings can export the entire workspace as JSON for backup or as Markdown for reading. Neither is a client-specific export or a substitute for a contract or financial record. Review the file before sharing it because it can contain other clients' work. [Learn about export](/features/export).
 
 ## What it will not do
 
-No time tracking, no invoicing, no client logins, no shared board, no contract or proposal templates. It is where the work is organised, not where it is billed.
+No client access, shared editing, time tracking, invoicing or contract generation. This is your personal working record. Compare the active project and task limits with the number of engagements you manage.
 
 ## Actions
 
-- Start free → app sign-up (`APP_URL`)
-- See the plans → `/pricing`
+- Try the board demo → `/demo`
+- Compare plans → `/pricing`

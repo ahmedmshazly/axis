@@ -1,0 +1,38 @@
+/* Preferences, account and founder administration share a calm ledger. */
+.preference-page { max-width: 1060px; }
+.preference-page .settings-panel { max-width: none; padding: clamp(16px, 2.5vw, 28px); margin-top: 14px; overflow-wrap: anywhere; scroll-margin-top: 20px; }
+.preference-page .settings-panel h2 { margin-bottom: 6px; }
+.preference-page .settings-panel h3 { padding-top: 14px; border-top: 1px solid var(--line); }
+.preference-links { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.preference-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-sm); color: var(--text); font-weight: 550; text-decoration: none; }
+.preference-links a:hover { background: var(--surface2); color: var(--accent); }
+.preference-links a:focus-visible, .preference-account-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.preference-kicker { color: var(--muted); font-size: var(--type-label) !important; margin-bottom: 18px !important; }
+.preference-note { border-inline-start: 3px solid var(--accent); background: var(--surface2); padding: 12px; margin: 12px 0; border-radius: var(--radius-sm); }
+.preference-account-link { display: inline-flex; align-items: center; min-height: 44px; margin-inline-end: 16px; }
+.preference-page .account-rows { gap: 0; }
+.preference-page .account-row { padding: 10px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.preference-page .account-row > * { min-width: 0; overflow-wrap: anywhere; }
+.preference-page .account-row dd { text-align: end; font-weight: 550; }
+.preference-page .account-usage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.preference-page .account-usage > div { border: 1px solid var(--line); padding: 14px; border-radius: var(--radius-md); }
+.preference-page .account-usage .account-row { border: 0; padding: 0; flex-wrap: wrap; }
+.preference-page .usage-bar { height: 8px; }
+.preference-page .button-row, .preference-page .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.preference-page .button, .preference-page .ui-table-sort { min-height: 44px; max-width: 100%; white-space: normal; }
+.preference-page .admin-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
+.preference-page .admin-stat { padding: 16px; }
+.preference-page .admin-stat-num { font-variant-numeric: tabular-nums; }
+.preference-page .admin-filters { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+.preference-page .ui-table-wrap { max-width: 100%; }
+.preference-page .admin-audit-list li { overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .preference-page .account-row { flex-direction: column; gap: 4px; align-items: flex-start; }
+  .preference-page .account-row dd { text-align: start; }
+  .preference-page .account-usage, .preference-page .admin-filters { grid-template-columns: minmax(0, 1fr); }
+  .preference-page .preference-links { gap: 2px; padding: 6px; }
+  .preference-page .preference-links a { padding-inline: 10px; }
+}
+.preference-page .ui-switch { min-height:44px; min-width:44px; }
+.preference-appearance-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; }
+@media (max-width: 760px) { .preference-appearance-grid { grid-template-columns:minmax(0,1fr); gap:0; } }

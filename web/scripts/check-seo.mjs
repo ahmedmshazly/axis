@@ -80,7 +80,7 @@ function headSource(found) {
   if (seo) return { kind: 'props', text: seo[0] };
   const shell = found.body.match(/<(EdPage|PageShell)\b[\s\S]*?>/);
   if (shell) return { kind: 'props', text: shell[0] };
-  const doc = found.body.match(/<DocPage\b[\s\S]*?\/>/);
+  const doc = found.body.match(/<(?:DocPage|FeatureDetail|SolutionDetail)\b[\s\S]*?\/>/);
   if (doc) {
     const binding = doc[0].match(/raw=\{([A-Za-z0-9_]+)\}/);
     if (!binding) return { kind: 'unchecked', why: 'DocPage is called without a raw content file' };

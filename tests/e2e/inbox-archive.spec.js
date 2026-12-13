@@ -63,15 +63,15 @@ test('inbox: Promote moves the task to the board, counts update, persists', asyn
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/inbox');
-  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What needs a decision?', exact: true })).toBeVisible();
   // Fixture workspace has exactly one inbox task.
-  await expect(page.locator('table')).toContainText('An idea for a herb bed');
+  await expect(page.getByRole('list',{name:'Inbox tasks'})).toContainText('An idea for a herb bed');
   await expect(page.getByTestId('inbox-count')).toContainText('1 task waiting');
-  await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('1');
-  await page.getByRole('button', { name: 'Promote An idea for a herb bed to board', exact: true }).click();
+  await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('1 captured tasks');
+  await page.getByRole('button', { name: 'Move to To do: An idea for a herb bed', exact: true }).click();
   await expect(page.getByTestId('inbox-count')).toContainText('0 tasks waiting');
-  await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('0');
-  await expect(page.getByRole('heading', { name: 'Your inbox is empty' })).toBeVisible();
+  await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('0 captured tasks');
+  await expect(page.getByRole('heading', { name: 'Inbox is empty' })).toBeVisible();
   // Exactly one Capture task button on the page (the header action, §4.3).
   await expect(page.getByRole('button', { name: 'Capture task', exact: true })).toHaveCount(1);
   await page.locator('.nav-item').filter({ hasText: 'Board' }).click();
@@ -79,11 +79,11 @@ test('inbox: Promote moves the task to the board, counts update, persists', asyn
   await page.reload();
   await expect(page.getByRole('button', { name: 'An idea for a herb bed', exact: true })).toBeVisible();
   await page.goto('/inbox');
-  await expect(page.getByRole('heading', { name: 'Your inbox is empty' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inbox is empty' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('inbox table sorts by Task, Priority and Due', async ({ page }) => {
+test('inbox sorts by title, priority, and expected date', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await seed(page, [
@@ -92,20 +92,18 @@ test('inbox table sorts by Task, Priority and Due', async ({ page }) => {
     makeTask({ id: 't-mango', title: 'Mango task', important: true, urgent: false, due: '', inbox: true, order: 3072 }),
   ]);
   await page.goto('/inbox');
-  await expect(page.locator('table')).toContainText('Zulu task');
-  const table = page.locator('table');
-  const firstTitle = () => table.locator('tbody tr').first().locator('.row-title');
-  const sortBy = (label) => table.locator('thead th').filter({ hasText: label }).getByRole('button');
-  await sortBy('Task').click();
-  await expect(table.locator('th').filter({ hasText: 'Task' })).toHaveAttribute('aria-sort', 'ascending');
+  const list = page.getByRole('list',{name:'Inbox tasks'});
+  await expect(list).toContainText('Zulu task');
+  const firstTitle = () => list.locator('.inbox-item').first().locator('.row-title');
+  const sort = page.getByLabel('Order captured tasks');
+  await sort.selectOption('title');
   await expect(firstTitle()).toContainText('Alpha task');
-  await sortBy('Task').click();
-  await expect(table.locator('th').filter({ hasText: 'Task' })).toHaveAttribute('aria-sort', 'descending');
+  await sort.selectOption('title-desc');
   await expect(firstTitle()).toContainText('Zulu task');
-  await sortBy('Priority').click();
-  await expect(firstTitle()).toContainText('Zulu task'); // Q1 ranks first
-  await sortBy('Due').click();
-  await expect(firstTitle()).toContainText('Mango task'); // no due date sorts first
+  await sort.selectOption('priority');
+  await expect(firstTitle()).toContainText('Zulu task');
+  await sort.selectOption('expected');
+  await expect(firstTitle()).toContainText('Zulu task'); // dated items first; missing dates last
   expect(errors).toEqual([]);
 });
 
@@ -122,8 +120,8 @@ test('archive shows when a task was archived; Restore returns it and the footer 
   await expect(page.locator('table')).toContainText('Dec 1, 2026');
   await expect(page.getByTestId('archive-count')).toContainText('1 item archived');
   await expect(page.getByTestId('workspace-footer')).toContainText('1 archived');
-  await page.getByRole('button', { name: 'Restore Archived task', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Nothing archived yet.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Restore task: Archived task', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing archived yet' })).toBeVisible();
   await expect(page.getByTestId('archive-count')).toContainText('0 items archived');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 archived');
   await page.locator('.nav-item').filter({ hasText: 'Board' }).click();
@@ -139,7 +137,7 @@ test('archive task Delete is behind the §3.29 confirmation: Cancel keeps, confi
   await seed(page, [makeTask({ id: 't-arch', title: 'Doomed task', archivedAt: '2026-12-01T10:00:00.000Z', order: 1024 })]);
   await page.goto('/archive');
   await expect(page.locator('table')).toContainText('Doomed task');
-  await page.getByRole('button', { name: 'Delete Doomed task', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete task: Doomed task', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Delete "Doomed task"?' }).first()).toBeVisible();
   await expect(page.getByRole('alertdialog')).toContainText('Undo is in the message that appears next');
@@ -148,12 +146,12 @@ test('archive task Delete is behind the §3.29 confirmation: Cancel keeps, confi
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(page.locator('table')).toContainText('Doomed task');
-  await page.getByRole('button', { name: 'Delete Doomed task', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete task: Doomed task', exact: true }).click();
   await page.getByRole('button', { name: 'Delete task', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Nothing archived yet.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing archived yet' })).toBeVisible();
   await page.reload();
   await page.goto('/archive');
-  await expect(page.getByRole('heading', { name: 'Nothing archived yet.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing archived yet' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -179,19 +177,19 @@ test('archive project: migrated archived projects show "Not recorded"; Restore a
   // no date is invented.
   await expect(page.locator('table')).toContainText('Not recorded');
   await expect(page.getByTestId('archive-count')).toContainText('2 items archived');
-  await page.getByRole('button', { name: 'Restore Keep project', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore project: Keep project', exact: true }).click();
   await expect(page.locator('table')).not.toContainText('Keep project');
   await expect(page.locator('table')).toContainText('Drop project');
   await expect(page.locator('.nav-item', { hasText: 'Keep project' })).toHaveCount(1);
-  await page.getByRole('button', { name: 'Delete Drop project', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete project: Drop project', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Delete "Drop project"?' }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Delete project', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Nothing archived yet.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing archived yet' })).toBeVisible();
   await page.reload();
   await expect(page.locator('.nav-item', { hasText: 'Keep project' })).toHaveCount(1);
   await page.goto('/archive');
-  await expect(page.getByRole('heading', { name: 'Nothing archived yet.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing archived yet' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -204,6 +202,7 @@ test('archive project: archiving through the UI stamps the date (not "Not record
   await seed(page, [], [makeProject({ id: 'p-stamp', name: 'Stamp project', status: 'active' })]);
   await page.goto('/projects/p-stamp');
   await expect(page.getByRole('heading', { name: 'Stamp project', exact: true })).toBeVisible();
+  await page.getByRole('tab',{name:'Context',exact:true}).click();
   await page.getByRole('combobox', { name: 'Project status', exact: true }).click();
   await page.getByRole('option', { name: 'Archived', exact: true }).click();
   await page.goto('/archive');
@@ -226,17 +225,61 @@ test('F-11: footer counts are live — no stale sample-data claim after clearing
   await expect(page.getByTestId('workspace-footer')).not.toContainText('demo data');
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear local workspace', exact: true }).click();
   await page.getByRole('checkbox', { name: /I understand this deletes everything here/ }).check();
-  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear local workspace', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Workspace cleared');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 active tasks');
   await expect(page.getByTestId('workspace-footer')).toContainText('0 archived');
-  await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('0');
+  await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('0 captured tasks');
   await page.goto('/inbox');
-  await expect(page.getByRole('heading', { name: 'Your inbox is empty' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inbox is empty' })).toBeVisible();
   await expect(page.getByTestId('inbox-count')).toContainText('0 tasks waiting');
   await page.reload();
   await expect(page.getByTestId('workspace-footer')).toContainText('0 active tasks');
   expect(errors).toEqual([]);
+});
+
+test('Inbox promotion guard preserves held work and review remains reachable', async ({page})=>{
+ await seed(page,[makeTask({id:'held',title:'Held capture',status:'backlog',inbox:true,projectId:'p1'})],[makeProject({id:'p1',status:'on hold'})]);
+ await page.goto('/inbox');
+ await expect(page.getByRole('button',{name:'Move to To do: Held capture'})).toBeDisabled();
+ await expect(page.getByText('Project is on hold. Review the assignment first.')).toBeVisible();
+ await page.getByRole('button',{name:'Review Held capture'}).click();
+ await expect(page.getByRole('combobox',{name:'Project',exact:true})).toBeVisible();
+});
+test('Inbox promotion focuses another captured item and preserves classification',async({page})=>{
+ await seed(page,[makeTask({id:'a',title:'Alpha',status:'backlog',inbox:true,important:true,urgent:false}),makeTask({id:'b',title:'Beta',status:'backlog',inbox:true})]);
+ await page.goto('/inbox');
+ await page.getByRole('button',{name:'Move to To do: Alpha'}).click();
+ await expect(page.getByRole('button',{name:'Beta',exact:true})).toBeFocused();
+ await expect(page.getByTestId('inbox-count')).toContainText('1 task waiting');
+ const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('axis.workspace.v1')));
+ expect(stored.tasks.find(t=>t.id==='a')).toMatchObject({inbox:false,status:'todo',important:true,urgent:false});
+});
+test('Inbox uses canonical filter state and clear distinguishes filtered from empty',async({page})=>{
+ await seed(page,[makeTask({id:'a',title:'Alpha',status:'backlog',inbox:true,important:true,urgent:false}),makeTask({id:'b',title:'Beta',status:'backlog',inbox:true})]);
+ await page.goto('/inbox?priority=q1&filters=1');
+ await expect(page.getByRole('heading',{name:'No matching captured tasks'})).toBeVisible();
+ await page.getByRole('button',{name:'Clear filters',exact:true}).click();
+ await expect(page.getByTestId('inbox-count')).toContainText('2 tasks waiting');
+ await expect(page.getByRole('list',{name:'Inbox tasks'}).locator('.inbox-item')).toHaveCount(2);
+});
+
+// Part 44: retained type counts, phone sorting and explicit unknown date order.
+test('archive type filters and oldest sort remain usable at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page,[makeTask({id:'new',title:'Newer record',archivedAt:'2026-12-10T10:00:00Z'}),makeTask({id:'old',title:'Older record',archivedAt:'2026-12-01T10:00:00Z'})],[makeProject({id:'legacy',name:'Legacy record',status:'archived'})]);
+  await page.goto('/archive');
+  await expect(page.getByTestId('archive-count')).toContainText('3 items archived');
+  await page.getByLabel('Sort by').selectOption('oldest');
+  await expect(page.locator('.archive-table tbody tr').first()).toContainText('Older record');
+  await expect(page.locator('.archive-table tbody tr').last()).toContainText('Not recorded');
+  await page.getByRole('button',{name:'Projects 1',exact:true}).click();
+  await expect(page.locator('.archive-table tbody tr')).toHaveCount(1);
+  await expect(page.getByTestId('archive-count')).toContainText('1 item archived');
+  await page.getByRole('button',{name:'Restore project: Legacy record',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'No archived projects'})).toBeVisible();
+  await page.getByRole('button',{name:'Show all items'}).click();
+  await expect(page.locator('.archive-table tbody tr')).toHaveCount(2);
 });

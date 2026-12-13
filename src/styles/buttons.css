@@ -6,16 +6,17 @@
   justify-content:center;
   gap:7px;
   border-radius:7px;
-  font-size:12px;
+  font-size:var(--type-label);
   font-weight:550;
   min-height:35px;
   padding:7px 12px;
   white-space:nowrap;
+  transition:background var(--m-respond) ease,border-color var(--m-respond) ease,color var(--m-respond) ease;
 }
 
 .button {
   background:var(--surface);
-  border:1px solid var(--border-strong);
+  border:1px solid var(--control-edge);
 }
 
 .button:hover,.icon-button:hover {
@@ -69,3 +70,9 @@
   gap:12px;
   align-items:center;
 }
+
+/* Keep the 35px dense button contract and the existing nowrap action labels. */
+.button,.text-button { max-width:100%; }
+.button:disabled,.icon-button:disabled,.text-button:disabled { filter:none; }
+.button:disabled:not(.primary):hover { background:var(--surface); }
+.button.subtle:disabled:hover,.icon-button:disabled:hover,.text-button:disabled:hover { background:transparent; }

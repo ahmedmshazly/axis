@@ -86,6 +86,7 @@ export function nextMilestoneOrder(workspace, goalId) {
 export function buildMilestone(workspace, goalId, { title, definitionOfDone = '', targetDate = '' }) {
   const goal = (workspace.goals || []).find((g) => g.id === goalId);
   if (!goal) throw new Error('Unknown goal');
+  if (goal.archivedAt != null) throw new Error('That goal is archived');
   if (goal.lifecycle === 'dropped') throw new Error('A dropped goal cannot gain milestones');
   const errors = validateMilestoneInput({ title, targetDate });
   if (Object.keys(errors).length) throw new Error(errors.title || errors.targetDate);
@@ -200,6 +201,7 @@ export function buildSubgoal(workspace, parentGoal, { title, reason = '', target
   if (!parentGoal) throw new Error('Unknown parent goal');
   if (parentGoal.parentId != null) throw new Error('A subgoal cannot have subgoals of its own');
   if (parentGoal.archivedAt != null) throw new Error('That goal is archived');
+  if (parentGoal.lifecycle === 'dropped') throw new Error('A dropped goal cannot gain subgoals');
   const errors = validateSubgoalInput({ title, targetDate });
   if (Object.keys(errors).length) throw new Error(errors.title || errors.targetDate);
   const siblings = (workspace.goals || []).filter((g) => g.parentId === parentGoal.id);

@@ -88,7 +88,7 @@ test('Reminders Switch toggles with mouse and keyboard (§3.6)', async ({ page }
 
 test('Markdown export downloads a file matching the workspace (D-24)', async ({ page }) => {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export Markdown', exact: true }).click();
+  await page.getByRole('button', { name: 'Export workspace as Markdown', exact: true }).click();
   const dl = await download;
   expect(dl.suggestedFilename()).toMatch(/^axis-\d{4}-\d{2}-\d{2}\.md$/);
   const path = '/tmp/slice14-export.md';
@@ -104,7 +104,7 @@ test('Markdown export downloads a file matching the workspace (D-24)', async ({ 
 
 test('JSON export still works', async ({ page }) => {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export JSON', exact: true }).click();
+  await page.getByRole('button', { name: 'Export workspace as JSON', exact: true }).click();
   const dl = await download;
   expect(dl.suggestedFilename()).toMatch(/^axis-\d{4}-\d{2}-\d{2}\.json$/);
   const path = '/tmp/slice14-export.json';
@@ -156,12 +156,12 @@ test('Density Compact does not reduce font sizes or touch targets (§1.4)', asyn
 });
 
 test('Clear workspace needs the §3.29 acknowledgement, then clears', async ({ page }) => {
-  await page.getByRole('button', { name: 'Clear workspace', exact: true }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Clear this workspace?' });
+  await page.getByRole('button', { name: 'Clear local workspace', exact: true }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Clear this local workspace?' });
   await expect(dialog).toBeVisible();
   // Initial focus is Cancel, never the destructive action.
   expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Cancel');
-  const confirm = page.getByRole('button', { name: 'Clear workspace', exact: true });
+  const confirm = page.getByRole('button', { name: 'Clear local workspace', exact: true });
   await expect(confirm).toBeDisabled();
   await page.getByRole('checkbox', { name: /I understand this deletes everything here/ }).check();
   await expect(confirm).toBeEnabled();

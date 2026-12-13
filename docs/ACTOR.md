@@ -66,7 +66,7 @@ claims done, and that is the moment the gate catches it.
 `settings.actorModel` — `'off'` by default, one switch in Settings.
 
 Off hides every surface (marks, lens, drawer block, project contract, Decisions,
-Control Tower, sidebar counts) and renders the board exactly as before. It
+Agent activity, sidebar counts) and renders the board exactly as before. It
 deletes nothing: the values stay in the document and in every export, so turning
 it back on is instant. Off **hides, it does not forbid** — an agent can still
 write the fields while it is off.
@@ -81,8 +81,7 @@ write the fields while it is off.
   sentence that says what they mean together.
 - **Decisions** (`/decisions`) — only work that needs a decision, oldest first,
   answerable in one click.
-- **Control Tower** (`/tower`) — running, waiting on you, claimed-not-checked
-  (the debt ledger), gone quiet, and what finished since you last looked.
+- **Agent activity** (`/tower`) — claims to check, waiting on you, gone quiet, with agents, and completions since a device-local mark. See `AGENT_ACTIVITY.md` for current semantics.
 - **Export** — Who / Gate / Claimed-or-Checked per task, with inherited values
   marked as inherited.
 

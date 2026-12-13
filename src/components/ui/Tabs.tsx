@@ -41,7 +41,8 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className = '
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const rtl = document.documentElement.dir === 'rtl';
+    if (!tabs.length || e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
     const last = tabs.length - 1;
     let next: number | null = null;
     if (e.key === 'ArrowRight') next = rtl ? selectedIndex - 1 : selectedIndex + 1;

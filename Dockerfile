@@ -1,10 +1,10 @@
-FROM node:22-slim
+FROM node:24-slim
 WORKDIR /app
 COPY package*.json ./
-RUN npm install --omit=dev
+COPY web/package.json ./web/package.json
+RUN npm ci --omit=dev --engine-strict
 COPY api ./api
-COPY src/domain.mjs ./src/domain.mjs
-ENV NODE_ENV=production
-USER node
+COPY src ./src
+ENV PORT=8080
 EXPOSE 8080
-CMD ["node","api/server.mjs"]
+CMD ["node", "api/server.mjs"]

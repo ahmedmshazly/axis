@@ -1,0 +1,13 @@
+/* Part 24: one shared task set, two independent axes. */
+.next-move-final .next-lens-note {font-size:var(--type-meta);color:var(--muted);margin:4px 0 8px;overflow-wrap:anywhere;}
+.next-move-final .card-next-move {font-size:var(--type-meta);color:var(--muted);margin:0;line-height:1.4;overflow-wrap:anywhere;}
+.next-move-final .next-matrix-groups {display:grid;gap:12px;min-width:0;}
+.next-move-final .next-matrix-group {min-width:0;border-block-start:1px solid var(--border);padding-block-start:6px;}
+.next-move-final .next-matrix-group h3 {display:flex;justify-content:space-between;gap:8px;font-size:var(--type-label);font-weight:600;margin:0 0 6px;color:var(--text);}
+.next-move-final .next-matrix-group h3 span {font-family:var(--font-mono);font-weight:400;color:var(--muted);}
+.next-move-final .lens-notice:empty {display:none;}
+.next-move-final .next-exclusions {margin-block:4px;}
+.next-move-final .next-recover {display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;text-align:start;white-space:normal;max-width:100%;min-width:0;min-height:35px;border-style:dashed;border-color:var(--control-edge);overflow-wrap:anywhere;font-size:var(--type-meta);}
+.next-move-final .next-recover strong {font-weight:600;}
+@media(max-width:900px){.next-move-final .next-exclusions {max-width:640px;margin-inline:auto;}.next-move-final .next-recover {width:100%;min-height:44px;}}
+@media(pointer:coarse){.next-move-final .next-recover{min-height:44px;}}

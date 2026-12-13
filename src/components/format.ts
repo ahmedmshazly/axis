@@ -1,3 +1,4 @@
+import { COPY } from '../copy.mjs';
 // View helpers carried over from `src/app.mjs` unchanged (same output,
 // same edge cases). They are pure functions over the domain, so they live
 // outside the provider; every feature module imports them from here.
@@ -26,7 +27,7 @@ export const archivedLabel = (iso: string | null | undefined) => {
 };
 
 export const boolOpts: ReadonlyArray<readonly [string, string]> = [
-  ['', 'Unclassified'],
+  ['', COPY.filter.notSet],
   ['true', 'Yes'],
   ['false', 'No'],
 ];

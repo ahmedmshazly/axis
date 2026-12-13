@@ -1,217 +1,93 @@
-// Pricing. Two plans, stated plainly, with the trial and the limits spelled
-// out. There is no checkout button on this page on purpose: the only button
-// is Start free, which goes to the app. Billing questions go to contact.
+// OD-61 / Part 64: comparison-first pricing. Public display only; no checkout.
 import { Link } from 'react-router-dom';
-import { markSrc } from './section-mark.js';
-import { EdPage, EdClose } from './ed.js';
-import { CONTACT_LIVE } from '../brand.js';
+import { Seo } from '../Seo.js';
+import { APP_URL } from '../brand.js';
+import { routeHead } from '../route-head.js';
+import '../styles/pricing.css';
 
-const FREE = [
-  '5 projects',
-  '200 active tasks',
-  'The whole loop: capture, Inbox, board, matrix, Focus',
-  'Recurrence, Waiting, search, archive',
-  'Export as JSON and Markdown',
-  'Finished tasks leave the board after 30 days',
-];
+const HEAD = routeHead('/pricing');
+// Presentation snapshot of the existing plan contract. The Part 64 contract
+// test checks these against domain, entitlements, Account, Settings and Terms.
+const FREE = { projects: 5, tasks: 200, price: 0 };
+const PRO = { projects: 100, tasks: 500, monthly: 6, annual: 48 };
+const TRIAL_DAYS = 14;
+const ARCHIVE = { free: '30 days (default)', pro: '7, 14, 30, 90 days, or never' };
+const ROWS = [
+  ['Price', `$${FREE.price}`, `$${PRO.monthly} monthly / $${PRO.annual} yearly (proposed)`],
+  ['Projects', FREE.projects, PRO.projects],
+  ['Active tasks', FREE.tasks, PRO.tasks],
+  ['Capture, Inbox, Board, Matrix, Focus', 'Included', 'Included'],
+  ['Projects, goals, recurrence, Waiting, search, archive', 'Included', 'Included'],
+  ['JSON and Markdown export', 'Included', 'Included'],
+  ['Finished tasks leave the board', ARCHIVE.free, ARCHIVE.pro],
+  ['Card required', 'No', 'No card for trial'],
+  ['Ads or sale of data', 'None under current policy', 'None under current policy'],
+] as const;
 
-const PRO = [
-  '100 projects',
-  '500 active tasks',
-  'The same loop, nothing held back',
-  'Recurrence, Waiting, search, archive',
-  'Export as JSON and Markdown',
-  'You choose when finished tasks leave: 7, 14, 30, 90 days, or never',
-];
+function Capacity({ projects, tasks }: { projects: number; tasks: number }) {
+  return <dl className="pricing-capacity"><div><dt>Projects</dt><dd>{projects}</dd></div><div><dt>Active tasks</dt><dd>{tasks}</dd></div></dl>;
+}
 
 export function PricingPage() {
-  return (
-    <EdPage
-      title="Pricing"
-      description="Axis is free to use. Pro is $6 a month or $48 a year with a 14 day trial, and adds higher limits."
-      eyebrow="Pricing"
-      heading="Free, and Pro when you need more room."
-      lede="Axis is free to use, and it stays free. Pro is $6 a month or $48 a year, and it exists for one reason: more room."
-    >
+  return <div className="ed axis-pricing">
+    <Seo title={HEAD.title} description={HEAD.description} />
+    <section className="pricing-hero">
       <div className="ed-wrap">
-        <div className="ed-plans">
-          <div className="ed-plan">
-            <p className="ed-plan-name">Free</p>
-            <p className="ed-price">
-              $0<small>no card, no trial clock</small>
-            </p>
-            <p className="ed-plan-note">
-              Five projects and 200 active tasks, with the whole loop. Nothing about the product itself is held back for a paid
-              tier.
-            </p>
-            <ul className="ed-plan-list">
-              {FREE.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="ed-plan">
-            <p className="ed-plan-name">Pro</p>
-            <p className="ed-price">
-              $6<small>a month</small>
-            </p>
-            <p className="ed-plan-note">
-              Or $48 a year, which works out at $4 a month and $24 less than paying monthly. Same board, more room, and one more
-              switch.
-            </p>
-            <ul className="ed-plan-list">
-              {PRO.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-          </div>
+        <p className="pricing-eyebrow">Pricing</p>
+        <h1>Free to work.<br />{' '}Pro for more room.</h1>
+        <p className="pricing-lede">Free includes the working loop. Pro adds room and a choice of archive timing.</p>
+        <aside className="pricing-notice"><strong>Billing is in sandbox testing.</strong> The Pro prices below are proposed USD prices. Live payments are not available.</aside>
+        <div className="pricing-plans">
+          <article className="pricing-plan">
+            <header><h2>Free</h2><span className="pricing-meta">No trial clock</span></header>
+            <p className="pricing-price">${FREE.price}</p>
+            <p className="pricing-plan-note">No card required.</p>
+            <Capacity projects={FREE.projects} tasks={FREE.tasks} />
+            <p>Capture, organise, focus and export your work.</p>
+            <a className="ed-button ed-button--solid" href={APP_URL}>Start free</a>
+          </article>
+          <article className="pricing-plan pricing-pro">
+            <header><h2>Pro</h2><span className="pricing-meta">Proposed pricing</span></header>
+            <p className="pricing-price">${PRO.monthly} <span>/ month</span></p>
+            <p className="pricing-plan-note"><strong>${PRO.annual} / year</strong> · Equivalent to ${PRO.annual / 12} a month, ${PRO.monthly * 12 - PRO.annual} less than twelve monthly payments.</p>
+            <Capacity projects={PRO.projects} tasks={PRO.tasks} />
+            <p>Same working loop, higher limits and configurable archive timing.</p>
+            <a className="ed-button" href="#trial">Read about the trial</a>
+          </article>
         </div>
       </div>
-
-      <section className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc("The 14 day trial.")} alt="" width={22} height={22} aria-hidden="true" />01</p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">The 14 day trial.</h2>
-              <div className="ed-body">
-                <p>
-                  Fourteen days of Pro limits, no card. Start it from your account page in the app. It ends by itself and puts you
-                  back on Free. Nothing is charged unless you choose Pro, and it is one trial per account.
-                </p>
-              </div>
-            </div>
-          </div>
+    </section>
+    <section className="pricing-section" aria-labelledby="compare-heading">
+      <div className="ed-wrap">
+        <p className="pricing-eyebrow">Compare</p>
+        <h2 id="compare-heading">What changes, and what does not.</h2>
+        <table className="pricing-table">
+          <caption>Plan comparison · USD</caption>
+          <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+          <tbody>{ROWS.map(([label, free, pro]) => <tr key={label}><th scope="row">{label}</th><td>{free}</td><td>{pro}</td></tr>)}</tbody>
+        </table>
+        <p className="pricing-note">Active means not archived. Archiving a task or project frees its active slot. Goals do not use project slots. Separate workspace storage and service limits still apply. A previously saved archive timing can remain after a downgrade.</p>
+      </div>
+    </section>
+    <section className="pricing-section" aria-labelledby="changes-heading">
+      <div className="ed-wrap">
+        <p className="pricing-eyebrow">Trial and changes</p>
+        <h2 id="changes-heading">Keep your work at every stage.</h2>
+        <div className="pricing-panels">
+          <article id="trial" tabIndex={-1}><p className="pricing-eyebrow">01 / Trial</p><h3>{TRIAL_DAYS} days</h3><p>Start the {TRIAL_DAYS}-day trial from your signed-in account page when eligible. One trial per account, no card. Trial expiry returns the account to Free.</p></article>
+          <article><p className="pricing-eyebrow">02 / After a paid period</p><h3>Work remains</h3><p>The intended cancellation policy keeps access through the paid period, then returns the account to Free. Existing work remains accessible; above-cap creation is blocked until usage falls below the limit.</p></article>
+          <article><p className="pricing-eyebrow">03 / At any point</p><h3>Export everything</h3><p>JSON and Markdown export are not paywalled, including after a downgrade. The intended payment-failure policy returns the account to Free without deleting work.</p></article>
         </div>
-      </section>
-
-      <section className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc("If you stop paying.")} alt="" width={22} height={22} aria-hidden="true" />02</p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">If you stop paying.</h2>
-              <div className="ed-body">
-                <p>Your paid time runs to the end of the period you paid for.</p>
-                <p>
-                  Nothing is deleted: everything you already have stays yours to open, edit, complete, archive and export, and what the cap stops is adding more, so you cannot create a task or a project past it until you are back under the limit.
-                </p>
-                <p>If a payment fails, the account drops to Free and tells you. The work stays.</p>
-                <p>Export is never gated, on any plan, at any point, including after you cancel.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc("The two plans, side by side.")} alt="" width={22} height={22} aria-hidden="true" />03</p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">The two plans, side by side.</h2>
-              <div className="ed-table-wrap">
-                <table className="ed-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">&nbsp;</th>
-                      <th scope="col">Free</th>
-                      <th scope="col">Pro</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <th scope="row">Price</th>
-                      <td>$0</td>
-                      <td>$6 a month or $48 a year</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Projects</th>
-                      <td>5</td>
-                      <td>100</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Active tasks</th>
-                      <td>200</td>
-                      <td>500</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Capture, Inbox, board, matrix, Focus</th>
-                      <td>Included</td>
-                      <td>Included</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Recurrence, Waiting, search, archive</th>
-                      <td>Included</td>
-                      <td>Included</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Export as JSON and Markdown</th>
-                      <td>Included</td>
-                      <td>Included</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">When finished tasks leave the board</th>
-                      <td>30 days</td>
-                      <td>Your choice: 7, 14, 30, 90 days, or never</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Card required</th>
-                      <td>No</td>
-                      <td>No card for the trial</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Ads, sale of your data</th>
-                      <td>None</td>
-                      <td>None</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <p className="ed-close-note" style={{ letterSpacing: '0.04em' }}>
-                Active means a task that is not archived. Archiving a task frees its slot on either plan.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc("Prices and cancellation.")} alt="" width={22} height={22} aria-hidden="true" />04</p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">Prices and cancellation.</h2>
-              <div className="ed-body">
-                <p>
-                  Prices are in US dollars. Cancel from your account page in the app; your access runs to the end of the period you
-                  paid for, then the account moves to Free with your work intact.
-                </p>
-                <p>
-                  Invoices, the trial, a plan change, or anything about billing:{' '}
-                  {CONTACT_LIVE ? (
-                    <Link to="/contact">write to Ahmed</Link>
-                  ) : (
-                    'the contact page answers these directly.'
-                  )}{' '}
-                  You get an answer from the person who built it.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <EdClose
-        heading="Start on Free."
-        lede="The whole loop, 5 projects and 200 active tasks, with no card and no trial clock."
-        secondary={{ to: '/demo', label: 'Try the demo' }}
-        note={<>Pro is there when you need more room, not before.</>}
-      />
-    </EdPage>
-  );
+        <p className="pricing-note">Paid checkout is not live yet; billing is currently in sandbox testing and no checkout is offered on this site.</p>
+      </div>
+    </section>
+    <section className="pricing-section pricing-close">
+      <div className="ed-wrap">
+        <p className="pricing-eyebrow">Questions</p>
+        <h2>Start free, or read the details.</h2>
+        <p className="pricing-lede">Use the free workspace. Read the terms and contact information before making a paid-plan decision.</p>
+        <div className="pricing-actions"><a className="ed-button ed-button--solid" href={APP_URL}>Start free</a><Link className="ed-button" to="/terms">Read the terms</Link><Link className="pricing-text-link" to="/contact">Contact information</Link></div>
+      </div>
+    </section>
+  </div>;
 }

@@ -1,3 +1,10 @@
+import { COPY } from '../../copy.mjs';
+const GOALS_EMPTY = {
+  title: 'No goals yet',
+  body: 'Name an outcome, then define what success looks like.',
+};
+import { goalPlan, workspacePlans } from '../dates/date-contract.mjs';
+import { useFilters } from '../filters/use-filters.js';
 // Goals overview + detail placeholder (Slice 5.3, UX spec §5.1, §5.3, §3.1).
 //
 // Router-lazy: this whole file (plus GoalFormModal, goals-shell.mjs and
@@ -8,19 +15,21 @@
 // Cards reuse `.project-card` geometry. Progress is counts only, from
 // `goalProgress` (contracts §8): no percentage, no ring, no "on track"
 // inference anywhere on these screens.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { stamp } from '../../domain.mjs';
+import { stamp, today, effectiveOwners, ownerKey } from '../../domain.mjs';
 import { allGoalProgress, targetState } from '../../goals-progress.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Button, Dialog, DropdownMenu, Select } from '../../components/ui/index.js';
 import { Icon } from '../../components/icons.js';
+import { IdentityGlyph, useIdentityRegistry } from '../../components/Identity.js';
+import type { Identity } from '../../components/Identity.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { dateLabel, pluralize, pretty } from '../../components/format.js';
 import type { Goal, Project, Task } from '../../schema.js';
 import {
-  archiveGoal, archivedGoals, deleteGoalSummary, goalCardLines,
-  restoreGoal, setGoalLifecycle, sortGoalsForOverview, subgoalCount,
+  archiveGoal, deleteGoalSummary, goalCardLines,
+  restoreGoal, setGoalLifecycle, subgoalCount,
 } from './goals-shell.mjs';
 import { GoalFormModal } from './GoalFormModal.js';
 import { deleteSubgoalWorkspace } from './goals-detail.mjs';
@@ -33,13 +42,10 @@ import {
   unlinkTaskWorkspace,
 } from './goals-linking.mjs';
 import '../../styles/goals.css';
+import { FilterChips } from '../filters/FilterControls.js';
+import { GOAL_STATES, GOAL_SORTS, goalPortfolio, goalPortfolioTotals, goalParentLabel, excludedGoalCounts } from './goal-portfolio.mjs';
 
-type GoalProgress = {
-  direct: {
-    milestones: { achieved: number; total: number; hasMilestones: boolean };
-    work: { done: number; total: number; hasWork: boolean };
-  };
-};
+type GoalProgress = ReturnType<typeof allGoalProgress> extends Map<string, infer P> ? P : never;
 
 type GoalCardLines = ReturnType<typeof goalCardLines>;
 
@@ -70,100 +76,38 @@ export function GoalMenu({ goal, onEdit, onLifecycle, onArchive, onDelete }: {
   return <DropdownMenu triggerLabel={`Goal menu for ${goal.title}`} items={items} />;
 }
 
-function GoalCard({ goal, progress, lines, subgoals, onEdit, onLifecycle, onArchive, onDelete, onAddMilestone }: {
-  goal: Goal;
-  progress: GoalProgress;
-  lines: GoalCardLines;
-  subgoals: number;
+function GoalCard({ goal, identity, progress, lines, subgoals, childrenGoals, goals, identities, day, plan, onEdit, onLifecycle, onArchive, onDelete, onAddMilestone }: {
+  goal: Goal; identity: Identity; progress: GoalProgress; lines: GoalCardLines; subgoals: number;
+  plan: ReturnType<typeof goalPlan>; childrenGoals: Goal[]; goals: Goal[]; identities: ReturnType<typeof useIdentityRegistry>; day: string;
   onEdit: (goal: Goal) => void;
   onLifecycle: (goal: Goal, next: 'active' | 'paused' | 'achieved' | 'dropped') => void;
-  onArchive: (goal: Goal) => void;
-  onDelete: (goal: Goal) => void;
-  onAddMilestone: (goal: Goal) => void;
+  onArchive: (goal: Goal) => void; onDelete: (goal: Goal) => void; onAddMilestone: (goal: Goal) => void;
 }) {
-  const target = targetState(goal);
-  const targetPassed = target.state === 'passed' && (goal.lifecycle === 'active' || goal.lifecycle === 'paused');
-  const hasMilestones = progress.direct.milestones.hasMilestones;
-  const trackWidth = hasMilestones && progress.direct.milestones.total > 0
-    ? (progress.direct.milestones.achieved / progress.direct.milestones.total) * 100
-    : 0;
-  // Slice 5.7 (UX spec §4.2): the outcome line carries its inline action
-  // ("Add a milestone" / "Mark goal achieved"), and a button may not sit
-  // inside the card-body link (the ProjectsView no-nested-interactives
-  // rule — D-5.7-4). So the link wraps only the title + criterion; the
-  // progress block and footer are siblings of the link. The card still
-  // reads as one card: the first progress label keeps `margin-top: auto`
-  // and pins the group to the foot.
-  return (
-    <article className={`project-card goal-card${goal.archivedAt != null ? ' goal-archived' : ''}`}>
-      <div className="project-card-top">
-        {goal.lifecycle !== 'active' ? <span className="state-pill">{pretty(goal.lifecycle)}</span> : null}
-        {goal.archivedAt != null ? <span className="state-pill">Archived</span> : null}
-        <GoalMenu goal={goal} onEdit={onEdit} onLifecycle={onLifecycle} onArchive={onArchive} onDelete={onDelete} />
-      </div>
-      <Link to={`/goals/${goal.id}`} className="project-card-body">
-        <h2>
-          <span className="project-card-name" title={goal.title}>
-            {goal.title}
-          </span>
-        </h2>
-        <p className="goal-criterion" title={goal.successCriterion || undefined}>
-          {goal.successCriterion || 'No success criterion yet.'}
-        </p>
-      </Link>
-      <div className="project-progress-label">
-        <span>{lines.outcome}</span>
-        {lines.showAddMilestone ? (
-          <Button className="text-button" onClick={() => onAddMilestone(goal)}>
-            Add a milestone
-          </Button>
-        ) : null}
-        {lines.showMarkAchieved ? (
-          <Button className="text-button" onClick={() => onLifecycle(goal, 'achieved')}>
-            Mark goal achieved
-          </Button>
-        ) : null}
-      </div>
-      {hasMilestones ? (
-        <div
-          className="progress-track"
-          role="progressbar"
-          aria-label={`Progress for ${goal.title}`}
-          aria-valuemin={0}
-          aria-valuemax={progress.direct.milestones.total}
-          aria-valuenow={progress.direct.milestones.achieved}
-          aria-valuetext={lines.trackValueText ?? undefined}
-        >
-          <div style={{ width: `${trackWidth}%` }} />
-        </div>
-      ) : null}
-      {lines.combined ? (
-        <div className="project-progress-label goal-combined">
-          <span>{lines.combined}</span>
-        </div>
-      ) : null}
-      {lines.work ? (
-        <div className="project-progress-label">
-          <span>{lines.work}</span>
-        </div>
-      ) : null}
-      {lines.workCombined ? (
-        <div className="project-progress-label">
-          <span>{lines.workCombined}</span>
-        </div>
-      ) : null}
-      {lines.stateLine ? <p className="muted goal-state-line">{lines.stateLine}</p> : null}
-      {lines.next ? <div className="goal-next">{lines.next}</div> : null}
-      <div className="project-card-footer">
-        {targetPassed ? (
-          <span className="goal-target-passed">Target passed · {dateLabel(target.date)}</span>
-        ) : (
-          <span>{target.date ? dateLabel(target.date) : 'No target date'}</span>
-        )}
-        <span>{`${subgoals} ${pluralize(subgoals, 'subgoal')} · ${progress.direct.work.total} ${pluralize(progress.direct.work.total, 'task')}`}</span>
-      </div>
-    </article>
-  );
+  const target = targetState({...goal,targetDate:plan.date||'',expectedDate:null}, day), parent = goalParentLabel(goal, goals);
+  const targetPassed = target.state === 'passed' && (goal.lifecycle === 'active' || goal.lifecycle === 'paused') && !goal.archivedAt;
+  const m = progress.direct.milestones, w = progress.direct.work, combined = progress.combined;
+  const excluded = excludedGoalCounts(progress);
+  return <article data-goal-id={goal.id} className={`project-card goal-card goal-portfolio-card${goal.archivedAt != null ? ' goal-archived' : ''}`}>
+    <div className="goal-card-heading"><span className="project-glyph"><IdentityGlyph identity={identity} size={36}/></span><span className="goal-state state-pill">{goal.archivedAt?'Archived · ':''}{pretty(goal.lifecycle)}</span><GoalMenu goal={goal} onEdit={onEdit} onLifecycle={onLifecycle} onArchive={onArchive} onDelete={onDelete}/></div>
+    <Link to={`/goals/${goal.id}`} className="goal-card-link project-card-body">
+      <h3 className="project-card-name" title={goal.title} dir="auto"><span>{goal.title}</span><Icon name="arrow" size={14}/></h3>{identity.short!==goal.title?<span className="goal-alias" dir="auto">{identity.short}</span>:null}
+      <p className="goal-success goal-criterion" dir="auto" title={goal.successCriterion||undefined}>{goal.successCriterion||'No success criterion yet.'}</p>
+    </Link>
+    {parent?<div className="goal-parent"><span>Subgoal of </span>{parent.id?<Link to={`/goals/${parent.id}`} dir="auto">{identities.goals.has(parent.id)?<IdentityGlyph identity={identities.goals.get(parent.id)!} size={16}/>:null}{parent.title}{parent.archived?' (archived)':''}</Link>:parent.title}</div>:null}
+    <div className="goal-evidence">
+      <span className="goal-evidence-label">{progress.hasSubgoals?'Direct outcome':'Outcome'}</span>
+      <strong className="goal-milestone-line">{lines.outcome.replace(/^Direct: /,'')}</strong>
+      {m.total>0?<div className="progress-track" role="progressbar" aria-label={`Progress for ${goal.title}`} aria-valuemin={0} aria-valuemax={m.total} aria-valuenow={m.achieved} aria-valuetext={lines.trackValueText??undefined}><div style={{width:`${m.achieved/m.total*100}%`}}/></div>:null}
+      <span className="goal-work-line">{w.total?`${w.done} of ${w.total} tasks done`:'No linked tasks'}</span>
+      {progress.hasSubgoals?<div className="goal-rollup"><span className="goal-evidence-label">Including eligible subgoals</span><span>{combined.milestones.achieved} of {combined.milestones.total} milestones achieved</span><span>{combined.work.total?`${combined.work.done} of ${combined.work.total} tasks done`:'No linked tasks'}</span>{excluded?<span className="goal-excluded">Not counted: {excluded} {pluralize(combined.excluded.length,'subgoal')}</span>:null}</div>:null}
+      {lines.next?<div className="goal-checkpoint" dir="auto"><span className="goal-evidence-label">Next checkpoint</span>{lines.next.replace(/^Next: /,'')}</div>:null}
+      {lines.stateLine?<p className="goal-state-note">{lines.stateLine}</p>:null}
+      {!goal.archivedAt&&lines.showAddMilestone?<Button className="button subtle goal-inline" onClick={()=>onAddMilestone(goal)}>Add a milestone</Button>:null}
+      {!goal.archivedAt&&lines.showMarkAchieved?<Button className="button subtle goal-inline" onClick={()=>onLifecycle(goal,'achieved')}>Mark goal achieved</Button>:null}
+    </div>
+    {childrenGoals.length?<div className="goal-children"><span className="goal-evidence-label">Matching subgoals · {childrenGoals.length} of {subgoals}</span>{childrenGoals.map(child=><Link key={child.id} data-child-goal-id={child.id} to={`/goals/${child.id}`}><IdentityGlyph identity={identities.goals.get(child.id)!} size={20}/><span><span dir="auto">{child.title}</span><small>{identities.goals.get(child.id)?.short!==child.title?`${identities.goals.get(child.id)?.short??child.title} · `:''}{pretty(child.lifecycle)}</small></span><Icon name="arrow" size={14}/></Link>)}</div>:subgoals>0?<div className="goal-excluded">{subgoals} {pluralize(subgoals,'subgoal')} · inspect goal for hierarchy</div>:null}
+    <div className="goal-card-bottom"><span className="goal-plan-date">{target.date?`Expected · ${dateLabel(target.date)}${targetPassed?' · plan date passed':target.state==='today'?' · today':''}${plan.from==='children'?` · from ${plan.count} project${plan.count===1?'':'s'}`:''}`:'No expected date'}</span>{goal.deadline?<span className={goal.deadline<day&&['active','paused'].includes(goal.lifecycle)&&!goal.archivedAt?'goal-target-passed':''}>Deadline · {dateLabel(goal.deadline)}{goal.deadline<day&&['active','paused'].includes(goal.lifecycle)&&!goal.archivedAt?' · overdue':''}</span>:null}</div>
+  </article>;
 }
 
 // Delete confirmation (UX spec §5.9, same shape as `confirm-delete`: title,
@@ -433,136 +377,43 @@ export function DeleteGoalConfirm({ goal, onClose, onDeleted }: {
 }
 
 export function GoalsView() {
-  const { data, commit } = useAxis();
-  const navigate = useNavigate();
-  const [form, setForm] = useState<{ mode: 'create' | 'edit'; goal?: Goal | null } | null>(null);
-  const [deleting, setDeleting] = useState<Goal | null>(null);
-
-  const goals = data.goals || [];
-  const ordered = useMemo(() => sortGoalsForOverview(goals), [goals]);
-  const archived = useMemo(() => archivedGoals(goals), [goals]);
-  const progressById = useMemo(() => allGoalProgress(data), [data]);
-
-  const patchGoal = (id: string, fn: (g: Goal) => Goal, message: string, undo = true) =>
-    commit(
-      (w) => ({ ...w, goals: (w.goals || []).map((g) => (g.id === id ? fn(g) : g)) }),
-      message,
-      undo,
-    );
-
-  const lifecycleToast: Record<string, string> = {
-    paused: 'Goal paused',
-    active: 'Goal resumed',
-    achieved: 'Goal achieved — nice work.',
-    dropped: 'Goal dropped',
-  };
-  const onLifecycle = (goal: Goal, next: 'active' | 'paused' | 'achieved' | 'dropped') => {
-    // Reopening an achieved goal and resuming a paused one both land on
-    // Active; the toast names the move the user made, not the state.
-    const message = goal.lifecycle === 'achieved' && next === 'active' ? 'Goal reopened' : lifecycleToast[next];
-    patchGoal(goal.id, (g) => setGoalLifecycle(g, next), message, true);
-  };
-  const onArchive = (goal: Goal) => {
-    if (goal.archivedAt != null) {
-      patchGoal(goal.id, (g) => restoreGoal(g), 'Goal restored', true);
-    } else {
-      patchGoal(goal.id, (g) => archiveGoal(g), 'Goal archived', true);
-    }
-  };
-  const onDelete = (goal: Goal) => setDeleting(goal);
-
-  const newGoal = () => setForm({ mode: 'create', goal: null });
-  const cardProps = (goal: Goal) => {
-    const progress = progressById.get(goal.id);
-    if (!progress) return null;
-    return {
-      progress,
-      lines: goalCardLines(data, goal.id, progress),
-      subgoals: subgoalCount(goals, goal.id),
-      onEdit: (g: Goal) => setForm({ mode: 'edit', goal: g }),
-      onLifecycle,
-      onArchive,
-      onDelete,
-      // §4.2 "Add a milestone" on the card: the add form lives on the
-      // detail page, so the action opens the detail with the form
-      // already open (location state — gone on reload, like the form
-      // itself, §5.11).
-      onAddMilestone: (g: Goal) => navigate(`/goals/${g.id}`, { state: { addMilestone: true } }),
-    };
-  };
-
-  return (
-    <div className="page goals-page">
-      {/* D-131 removed numbered eyebrows from PageTitle; `09 / OUTCOMES`
-          is a section marker, not a restatement of "Goals" (UX §0.2.4),
-          so it renders here, above the title. */}
-      <p className="eyebrow">09 / OUTCOMES</p>
-      <PageTitle
-        k="09 / OUTCOMES"
-        title="Goals"
-        sub="What are you working towards?"
-        actions={
-          <Button className="button primary" icon="plus" onClick={newGoal}>
-            New goal
-          </Button>
-        }
-      />
-      {goals.length === 0 ? (
-        <div className="list-panel">
-          <EmptyState
-            title="No goals yet"
-            sub="Goals connect your work to the outcome it serves. Name one thing you want to achieve, and add a milestone when you know what finishing a step looks like."
-            action={
-              <Button className="button primary" icon="plus" onClick={newGoal}>
-                New goal
-              </Button>
-            }
-          />
-        </div>
-      ) : ordered.length === 0 ? (
-        <div className="list-panel">
-          <EmptyState
-            title="No active goals"
-            sub="Your archived goals are below."
-            action={
-              <Button className="button primary" icon="plus" onClick={newGoal}>
-                New goal
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <div className="project-grid">
-          {ordered.map((goal) => {
-            const props = cardProps(goal);
-            if (!props) return null;
-            return <GoalCard key={goal.id} goal={goal} {...props} />;
-          })}
-          <button className="project-card new-project" onClick={newGoal}>
-            <span className="project-glyph">
-              <Icon name="plus" size={24} />
-            </span>
-            <h2>New goal</h2>
-            <p>Start with an outcome. Add milestones as you go.</p>
-          </button>
-        </div>
-      )}
-      {archived.length > 0 ? (
-        <details className="goals-archived">
-          <summary>
-            Archived ({archived.length})
-          </summary>
-          <div className="project-grid">
-            {archived.map((goal) => {
-              const props = cardProps(goal);
-              if (!props) return null;
-              return <GoalCard key={goal.id} goal={goal} {...props} />;
-            })}
-          </div>
-        </details>
-      ) : null}
-      {form ? <GoalFormModal mode={form.mode} goal={form.goal ?? null} onClose={() => setForm(null)} /> : null}
-      {deleting ? <DeleteGoalConfirm goal={deleting} onClose={() => setDeleting(null)} /> : null}
-    </div>
-  );
+  const f=useFilters(),{data,commit}=useAxis(),navigate=useNavigate();
+  const [form,setForm]=useState<{mode:'create'|'edit';goal?:Goal|null}|null>(null),[deleting,setDeleting]=useState<Goal|null>(null);
+  const [sort,setSort]=useState('updated'),[status,setStatus]=useState('all'),[filterOpen,setFilterOpen]=useState(false),[day,setDay]=useState(()=>today());
+  useEffect(()=>{const refresh=()=>setDay(today());const timer=window.setInterval(refresh,30000);window.addEventListener('focus',refresh);return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
+  const goals=data.goals??[], identities=useIdentityRegistry(data.projects,goals);
+  const plans=useMemo(()=>workspacePlans(data),[data]);
+  const progressById=useMemo(()=>allGoalProgress(data,day),[data,day]);
+  const model=goalPortfolio(goals,(g:Goal)=>f.matchCollection(g,'goal'),progressById,sort,status,plans.goals),totals=goalPortfolioTotals(model.visible,progressById);
+  const owners=new Map<string,string>();for(const g of goals){for(const o of effectiveOwners(null,null,g).owners)owners.set(ownerKey(o),`${o.name} (${o.kind})`)}
+  const unused=f.active.filter(c=>f.unsupported.includes(c.key)).length;
+  const patchGoal=(goal:Goal,fn:(g:Goal)=>Goal,message:string)=>commit(w=>({...w,goals:(w.goals??[]).map(g=>g.id===goal.id?fn(g):g)}),message,true);
+  const onLifecycle=(goal:Goal,next:'active'|'paused'|'achieved'|'dropped')=>patchGoal(goal,g=>g.archivedAt?g:setGoalLifecycle(g,next),next==='achieved'?'Goal achieved — nice work.':next==='active'?(goal.lifecycle==='achieved'?'Goal reopened':'Goal resumed'):`Goal ${next}`);
+  const onArchive=(goal:Goal)=>patchGoal(goal,g=>goal.archivedAt?(g.archivedAt?restoreGoal(g):g):(g.archivedAt?g:archiveGoal(g)),goal.archivedAt?'Goal restored':'Goal archived');
+  const newGoal=()=>setForm({mode:'create',goal:null});
+  const edit=(key:string)=>{setFilterOpen(true);requestAnimationFrame(()=>document.getElementById('goal-portfolio-'+key)?.focus())};
+  const card=(goal:Goal)=>{const progress=progressById.get(goal.id),identity=identities.goals.get(goal.id);if(!progress||!identity)return null;return <GoalCard key={goal.id} goal={goal} identity={identity} progress={progress} lines={goalCardLines(data,goal.id,progress)} subgoals={subgoalCount(goals,goal.id)} childrenGoals={model.children.get(goal.id)??[]} goals={goals} identities={identities} day={day} plan={plans.goals.get(goal.id)!} onEdit={g=>setForm({mode:'edit',goal:g})} onLifecycle={onLifecycle} onArchive={onArchive} onDelete={setDeleting} onAddMilestone={g=>navigate(`/goals/${g.id}`,{state:{addMilestone:true}})}/>};
+  return <div className="page goals-page goal-portfolio-final">
+    <PageTitle title="Goals" sub="What are you working towards?" headingId="goal-portfolio-heading" actions={<Button className="button primary" icon="plus" onClick={newGoal}>{COPY.action.addGoal}</Button>}/>
+    <section className="goal-portfolio-summary" aria-label="Matching goals direct totals">
+      <div><span>Goals in scope</span><strong>{totals.goals}<small> / {model.eligible.length}</small></strong><span>{totals.achievedGoals} marked achieved</span></div>
+      <div><span>Milestones achieved</span><strong>{totals.achievedMilestones}<small> / {totals.milestones}</small></strong><span>Direct · counted once</span></div>
+      <div><span>Linked tasks done</span><strong>{totals.doneTasks}<small> / {totals.tasks}</small></strong><span>Execution, not outcome</span></div>
+    </section>
+    <section className="portfolio-controls" aria-label="Goal portfolio filters and order"><div className="portfolio-tools">
+      <label><span>Lifecycle</span><select aria-label="Goal lifecycle" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All states ({model.matched.length})</option>{GOAL_STATES.map(([v,l])=><option key={v} value={v}>{l} ({model.counts[v]})</option>)}</select></label>
+      <label><span>Order within groups</span><select aria-label="Order goals" value={sort} onChange={e=>setSort(e.target.value)}>{GOAL_SORTS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+      <Button id="filter-toggle" className="button" ariaExpanded={filterOpen} ariaControls={filterOpen?'goal-portfolio-filters':undefined} onClick={()=>setFilterOpen(!filterOpen)}>Filters{f.active.length?` · ${f.active.length}`:''}</Button>
+    </div>{filterOpen?<div className="portfolio-filter-grid" id="goal-portfolio-filters">
+      <label><span>Search goals</span><input id="goal-portfolio-q" type="search" placeholder="Title, reason or criterion…" value={f.state.q} onChange={e=>f.patch({q:e.target.value})}/></label>
+      <label><span>Goal</span><select id="goal-portfolio-goal" value={f.state.goal} onChange={e=>f.patch({goal:e.target.value})}><option value="all">{COPY.filter.anyGoal}</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}{g.archivedAt?' (archived)':''}</option>)}{f.state.goal!=='all'&&!goals.some(g=>g.id===f.state.goal)?<option value={f.state.goal}>{f.state.goal==='none'?'No goal (not a goal entity)':'Unavailable goal'}</option>:null}</select></label>
+      <label><span>Linked project</span><select id="goal-portfolio-project" value={f.state.project} onChange={e=>f.patch({project:e.target.value})}><option value="all">{COPY.filter.anyProject}</option>{data.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}{f.state.project!=='all'&&!data.projects.some(p=>p.id===f.state.project)?<option value={f.state.project}>{f.state.project==='personal'?'Personal (not a project entity)':'Unavailable project'}</option>:null}</select></label>
+      <label><span>Add owner filter</span><select id="goal-portfolio-owner" value="" onChange={e=>{if(e.target.value)f.patch({owner:[...new Set([...f.state.owner,e.target.value])]})}}><option value="">Choose accountability</option><option value="none" disabled={f.state.owner.includes('none')}>Unassigned</option>{[...owners].sort((a,b)=>a[1].localeCompare(b[1])).map(([v,l])=><option key={v} value={v} disabled={f.state.owner.includes(v)}>{l}</option>)}</select></label>
+    </div>:null}<FilterChips onEdit={key=>{if(!f.unsupported.includes(key))edit(key);else document.getElementById('filter-toggle')?.focus()}}/>
+    {f.active.length?<div className="portfolio-filter-note"><span>{unused?`${unused} ${pluralize(unused,'filter')} not used here. `:''}Totals count matching goals directly; each card's rollup retains its full eligible hierarchy.</span><Button className="button subtle" onClick={f.clear}>Clear all filters</Button></div>:null}{f.ignored.length?<p className="filter-note">Some malformed filter values were ignored.</p>:null}</section>
+    {model.groups.length?model.groups.map(group=><section className="goal-portfolio-group" key={group.key} aria-labelledby={`goal-group-${group.key}`}><header><h2 id={`goal-group-${group.key}`}>{group.label}</h2><span>{group.goals.length} {pluralize(group.goals.length,'goal')}</span></header><div className="goal-portfolio-grid project-grid">{group.goals.map(card)}</div></section>):<div className="portfolio-empty"><EmptyState figure={!goals.length?'goals':model.eligible.length&&!model.matched.length?'filtered':undefined} title={!goals.length?GOALS_EMPTY.title:!model.eligible.length?'No unarchived goals':!model.matched.length?'No matching goals':'No goals in this state'} sub={!goals.length?GOALS_EMPTY.body:!model.eligible.length?'Your archived goals remain on the shelf below.':!model.matched.length?'Clear filters or inspect the archived shelf below.':'Choose another lifecycle to broaden the collection.'} action={!goals.length?<Button onClick={newGoal}>{COPY.action.addGoal}</Button>:!model.matched.length&&model.eligible.length?<Button onClick={f.clear}>{COPY.action.clearFilters}</Button>:model.matched.length?<Button onClick={()=>setStatus('all')}>Show all states</Button>:<Button onClick={()=>{const shelf=document.getElementById('goal-archived-shelf') as HTMLDetailsElement|null;if(shelf){shelf.open=true;shelf.querySelector('summary')?.focus();shelf.scrollIntoView({block:'start'});}}}>Find archived goals</Button>}/></div>}
+    {model.archived.length?<details id="goal-archived-shelf" className="goal-archive-shelf goals-archived" open={model.visible.length===0&&model.archived.length>0&&f.active.some(c=>!f.unsupported.includes(c.key))?true:undefined}><summary>Archived ({model.archived.length})</summary><p>Archived goals are outside portfolio totals. Lifecycle selection applies to unarchived goals only.</p><div className="goal-portfolio-grid project-grid">{model.archived.map(card)}</div></details>:null}
+    <p className="goal-portfolio-footnote">Milestones measure recorded outcomes; linked tasks measure execution. Matching goals are counted directly once. Card rollups include active and achieved subgoals, excluding paused, dropped and archived subgoals. No goal is achieved automatically.</p>
+    {form?<GoalFormModal mode={form.mode} goal={form.goal??null} onClose={()=>setForm(null)}/>:null}{deleting?<DeleteGoalConfirm goal={deleting} onClose={()=>setDeleting(null)}/>:null}
+  </div>;
 }

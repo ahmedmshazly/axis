@@ -6,10 +6,12 @@
 // It is also a test: the checks at the bottom run the primitives and assert
 // the rules that can be asserted from a browser.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Seo } from '../Seo.js';
+import { routeHead } from '../route-head.js';
 import { Link } from 'react-router-dom';
 import { Reveal } from './reveal.js';
+import { Count } from './count.js';
 import { BoardDemo } from './bench/BoardDemo.js';
 import { FocusDemo } from './bench/FocusDemo.js';
 import { UndoDemo } from './bench/UndoDemo.js';
@@ -29,25 +31,26 @@ import './bench.css';
 
 type Check = { id: string; label: string; ok: boolean | null; detail: string };
 
+const head = routeHead('/motion');
 const RULES: Array<{ tag: string; text: string }> = [
   { tag: 'R1', text: 'Nothing animates on first paint. The first screen is simply there, at rest.' },
   { tag: 'R2', text: 'Text never animates through partial opacity. Arrival is movement, never a fade.' },
   { tag: 'R3', text: 'Transform and opacity only. Never width, height, top, left, margin or shadow.' },
-  { tag: 'R4', text: 'One entrance per element per page load.' },
+  { tag: 'R4', text: 'No automatic entrances on navigation or scroll. Explicit replays are permitted.' },
   { tag: 'R5', text: 'A click answers in the same frame the animation starts.' },
   { tag: 'R6', text: 'Every animation is interruptible and the newest state wins.' },
   { tag: 'R7', text: 'Reduced motion means off, not faster.' },
   { tag: 'R8', text: 'Nothing loops. Loading is a still skeleton.' },
-  { tag: 'R9', text: 'Nothing moves under a reader who is already looking at it.' },
+  { tag: 'R9', text: 'Reading content remains at rest; motion responds to a deliberate action.' },
   { tag: 'R10', text: 'Never animate an ancestor of a fixed-position element.' },
 ];
 
 const DURATIONS: Array<{ token: string; value: string; use: string; sample: string }> = [
   { token: '--m-respond', value: '120ms', use: 'the answer to a press, hover or focus', sample: 'A button fill, a link underline, a 1px lift' },
-  { token: '--m-arrive', value: '200ms', use: 'something entering', sample: 'A section on scroll, a page, a toast' },
+  { token: '--m-arrive', value: '200ms', use: 'something entering', sample: 'An explicitly triggered arrival or toast' },
   { token: '--m-move', value: '220ms', use: 'something changing place', sample: 'A task between lanes, a list re-sorting' },
   { token: '--m-surface', value: '300ms', use: 'a surface opening or closing', sample: 'The drawer, a sheet, a dialog' },
-  { token: '--m-count', value: '450ms', use: 'a number changing', sample: 'Priority counts, project progress' },
+  { token: '--m-move-max', value: '320ms', use: 'long-distance travel', sample: 'A card crossing the board' },
 ];
 
 const LOOP_STEPS = [
@@ -66,21 +69,32 @@ function keyframesOf(animation: Animation | null): ComputedKeyframe[] {
 }
 
 export function MotionPage() {
-  const [reduced, setReduced] = useState<boolean>(() => !motionAllowed());
+  const allowed = useMotionAllowed();
+  const reduced = !allowed;
+  const [filter, setFilter] = useState(false);
   const [readout, setReadout] = useState<string>('');
   const [checks, setChecks] = useState<Check[]>([]);
   const [overlay, setOverlay] = useState<string>('');
+  const [overlayReplay, setOverlayReplay] = useState(0);
 
   const singleRef = useRef<HTMLDivElement | null>(null);
   const probeRef = useRef<HTMLDivElement | null>(null);
   const staggerRef = useRef<HTMLUListElement | null>(null);
-  const pageRef = useRef<HTMLDivElement | null>(null);
-  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const [pageSample, setPageSample] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
+  const measurement = useRef(0);
+  useEffect(() => {
+    const previous = document.documentElement.getAttribute(MOTION_ATTR);
+    return () => {
+      measurement.current++;
+      if (previous === null) document.documentElement.removeAttribute(MOTION_ATTR);
+      else document.documentElement.setAttribute(MOTION_ATTR, previous);
+    };
+  }, []);
   const frameRef = useRef<HTMLDivElement | null>(null);
 
   const toggleReduced = () => {
-    const next = !reduced;
-    setReduced(next);
+    const next = document.documentElement.getAttribute(MOTION_ATTR) !== MOTION_REDUCED;
     if (next) document.documentElement.setAttribute(MOTION_ATTR, MOTION_REDUCED);
     else document.documentElement.removeAttribute(MOTION_ATTR);
   };
@@ -103,25 +117,27 @@ export function MotionPage() {
 
   const playOverlay = (kind: 'toast' | 'leave' | 'drawer' | 'dialog' | 'scrim') => {
     setOverlay(kind);
-    // Force a fresh element so the one-shot animation plays again.
-    requestAnimationFrame(() => {
-      const element = overlayRef.current?.querySelector<HTMLElement>('[data-overlay-item]');
-      if (element) element.getBoundingClientRect();
-    });
+    setOverlayReplay(v => v + 1);
+
   };
 
   const measure = async () => {
     const element = frameRef.current;
-    if (!element) return;
+    if (!element || measuring) return;
+    if (!motionAllowed()) { setReadout('Frame sample skipped: reduced motion is active.'); return; }
+    const runId = ++measurement.current; setMeasuring(true);
     const log = await frameLog(() => {
       const cards = Array.from(element.children).filter(
         (child): child is HTMLElement => child instanceof HTMLElement,
       );
       cards.forEach((card, index) => rise(card, { delay: Math.min(index, 6) * 40 }));
     }, 700);
+    if (measurement.current !== runId) return;
+    setMeasuring(false);
+    if (!motionAllowed()) { setReadout('Frame sample interrupted by reduced motion.'); return; }
     setReadout(
       [
-        `${log.frames} frames over ${Math.round(log.span)}ms`,
+        `Local sample only: ${log.frames} frames over ${Math.round(log.span)}ms`,
         `worst ${log.worst.toFixed(1)}ms, median ${log.median.toFixed(1)}ms`,
         `over 17ms: ${log.over.length}`,
       ].join('\n'),
@@ -132,18 +148,26 @@ export function MotionPage() {
     const results: Check[] = [];
     const wasReduced = document.documentElement.getAttribute(MOTION_ATTR) === MOTION_REDUCED;
 
+    if (wasReduced || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const probe = probeRef.current;
+      const suppressed = probe ? rise(probe) : null;
+      setChecks([{id:'r7-off',label:'Reduced motion schedules no arrival',ok:!!probe && suppressed===null,detail:'Current preference preserved; motion-on checks skipped.'}]);
+      setReadout('Reduced-motion check only. Turn off reduced motion deliberately to test the other states.'); return;
+    }
     // R7, off then on. The switch is flipped for real, so this tests the same
     // path the settings screen uses.
     document.documentElement.removeAttribute(MOTION_ATTR);
     const live = probeRef.current;
+    const osReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const animated = live ? rise(live) : null;
     results.push({
       id: 'r7-on',
       label: 'R7 with motion on, an arrival returns an animation',
-      ok: animated !== null,
-      detail: animated ? `duration ${animated.effect?.getTiming().duration}ms` : 'no animation was created',
+      ok: osReduced ? null : animated !== null,
+      detail: osReduced ? 'not run: OS reduced motion is active' : animated ? `duration ${animated.effect?.getTiming().duration}ms` : 'no animation was created',
     });
 
+    animated?.cancel();
     document.documentElement.setAttribute(MOTION_ATTR, MOTION_REDUCED);
     const suppressed = live ? rise(live) : null;
     results.push({
@@ -157,6 +181,7 @@ export function MotionPage() {
     // arrives, because the arrival animates transform only.
     if (live) {
       const before = window.getComputedStyle(live).opacity;
+      if (!osReduced) document.documentElement.removeAttribute(MOTION_ATTR);
       const animation = rise(live);
       const mid = animation ? window.getComputedStyle(live).opacity : before;
       const keys = keyframesOf(animation);
@@ -164,8 +189,8 @@ export function MotionPage() {
       results.push({
         id: 'r2',
         label: 'R2 the arrival keyframes never touch opacity',
-        ok: !touchesOpacity,
-        detail: touchesOpacity ? 'a keyframe sets opacity' : `opacity stays ${mid}`,
+        ok: osReduced ? null : !!animation && !touchesOpacity,
+        detail: osReduced ? 'not run: OS reduced motion is active' : touchesOpacity ? 'a keyframe sets opacity' : `opacity stays ${mid}`,
       });
       animation?.cancel();
     }
@@ -189,39 +214,37 @@ export function MotionPage() {
     results.push({
       id: 'r3',
       label: 'R3 the arrival animates transform and nothing else',
-      ok: props.size === 1 && props.has('transform'),
+      ok: osReduced ? null : props.size === 1 && props.has('transform'),
       detail: props.size ? [...props].join(', ') : 'no keyframes (motion is off)',
     });
 
     if (wasReduced) document.documentElement.setAttribute(MOTION_ATTR, MOTION_REDUCED);
     else document.documentElement.removeAttribute(MOTION_ATTR);
-    setReduced(wasReduced);
 
     setChecks(results);
-    setReadout(`${results.filter((r) => r.ok).length} of ${results.length} checks passed`);
+    setReadout(`${results.filter(r => r.ok === true).length} passed, ${results.filter(r => r.ok === false).length} failed, ${results.filter(r => r.ok === null).length} skipped`);
   };
 
   return (
     <article className="page motion-page">
       <Seo
-        title="Motion"
-        description="The Axis motion language, on its own bench: every primitive and every state side by side, with the rules it follows and the frame times it measured."
+        title={head.title}
+        description={head.description}
       />
 
       <header>
-        <p className="section-eyebrow">Bench</p>
-        <h1>The motion language</h1>
+        <p className="section-eyebrow">Internal bench / Noindex</p>
+        <h1>State first. Motion second.</h1>
         <p className="motion-lede">
-          Paper and ink. Paper does not bounce, ink does not slide. Everything below follows from that
-          sentence, and every primitive on this page is the shipped component, not a copy.
+          An interactive reference for the motion primitives. Counts and navigation are immediate. Movement is reserved for explaining a deliberate change. Samples use fictional data and do not measure production performance.
         </p>
         <div className="motion-toolbar">
           <span className="motion-toolbar-label">Reduced motion</span>
-          <button type="button" className="motion-switch" aria-pressed={reduced} onClick={toggleReduced}>
+          <button type="button" className="motion-switch" aria-pressed={reduced} onClick={toggleReduced} disabled={typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}>
             {reduced ? 'On' : 'Off'}
           </button>
           <span className="motion-state">
-            {reduced ? 'no movement, no fade, no delay' : 'the language is live'}
+            {reduced ? 'movement off; state changes remain immediate' : 'the language is live'}
           </span>
         </div>
         <p className="motion-note">
@@ -249,7 +272,7 @@ export function MotionPage() {
           <span className="motion-num">02</span> Durations
         </h2>
         <p className="motion-note">
-          Five steps, and nothing is slower than 450ms. Each one is the app's own motion token, named for what
+          Five durations, with travel capped at 320ms. The undo timer is a separate lifetime indicator. Each one is the app's own motion token, named for what
           it is for. Press play on a row to run an arrival at that duration.
         </p>
         <table className="motion-table">
@@ -279,7 +302,7 @@ export function MotionPage() {
                     className="motion-button"
                     onClick={() => play(singleRef.current, Number.parseInt(row.value, 10))}
                   >
-                    Play
+                    Play {row.value}
                   </button>
                 </td>
               </tr>
@@ -293,21 +316,18 @@ export function MotionPage() {
           <span className="motion-num">03</span> The arrival
         </h2>
         <p className="motion-note">
-          Eight pixels up, 200ms, settle. The first block below is the real <code>Reveal</code> component: it
-          is out of view when the page loads, and it arrives once when it comes in. The second block is
-          already here, so the replay button runs the same animation on it.
+          Reading content is static, even below the fold. The replay control demonstrates the 8px, 200ms arrival only on request.
         </p>
         <Reveal id="bench-arrival" className="motion-sample">
-          <h3>A section arriving</h3>
+          <h3>A section at rest</h3>
           <p>
-            This one was below the fold when the page settled, so it moves. The text inside never fades: it is
-            legible for every millisecond of the move.
+            Scrolling to this section does not trigger movement. Text remains readable.
           </p>
           <div className="motion-sample-body" />
         </Reveal>
         <div className="motion-sample" ref={singleRef}>
           <h3>The same arrival, on demand</h3>
-          <p>A block that was already on screen at load never animated, so this is what the replay runs.</p>
+          <p>Press Replay to test a purposeful arrival without fading the text.</p>
           <div className="motion-sample-body" />
         </div>
         <div className="motion-actions">
@@ -315,9 +335,7 @@ export function MotionPage() {
             Replay the arrival
           </button>
         </div>
-        <p className="motion-readout" role="status">
-          {readout}
-        </p>
+        <p className="motion-readout">{readout}</p>
       </section>
 
       <section className="motion-section" aria-labelledby="motion-stagger">
@@ -325,8 +343,7 @@ export function MotionPage() {
           <span className="motion-num">04</span> The stagger
         </h2>
         <p className="motion-note">
-          Three items, 60ms apart, in reading order. This is the loop on the home page, at the size it is used
-          there.
+          The reading sequence stays still. An explicit replay below demonstrates the capped stagger.
         </p>
         <Stagger as="ol" className="motion-loop">
           {LOOP_STEPS.map((item) => (
@@ -358,20 +375,10 @@ export function MotionPage() {
           <span className="motion-num">05</span> The page change
         </h2>
         <p className="motion-note">
-          Enter only. The new page rises 8px over 200ms and the scroll resets instantly. There is no exit
-          animation, because leaving would delay the person for no information.
+          Route content appears immediately, with no entrance or exit. The switch changes this local specimen without animation.
         </p>
-        <div className="motion-frame">
-          <div className="motion-frame-inner" ref={pageRef}>
-            <h3>A page, arriving</h3>
-            <p>This is the same wrapper <code>PageEnter</code> renders around the routed content.</p>
-          </div>
-        </div>
-        <div className="motion-actions">
-          <button type="button" className="motion-button" onClick={() => play(pageRef.current)}>
-            Replay the page change
-          </button>
-        </div>
+        <div className="motion-frame"><div className="motion-frame-inner"><h3>{pageSample ? 'Second page' : 'First page'}</h3><p>Content is immediately available at rest.</p></div></div>
+        <div className="motion-actions"><button type="button" className="motion-button" onClick={() => setPageSample(v => !v)}>Switch page specimen</button></div>
       </section>
 
       <section className="motion-section" aria-labelledby="motion-states">
@@ -382,17 +389,17 @@ export function MotionPage() {
           The one-shot entrances and the surfaces. Each button mounts a fresh element, so the animation you see
           is the one a person gets the first time.
         </p>
-        <div className="motion-overlay-frame">
-          {overlay === '' ? <p className="motion-overlay-empty">The stage. Choose a state above.</p> : null}
+        <div className="motion-overlay-frame" key={overlayReplay}>
+          {overlay === '' ? <p className="motion-overlay-empty">The stage. Choose a state below.</p> : null}
           {overlay === 'scrim' ? <div className="motion-scrim m-enter-scrim" /> : null}
           {overlay === 'toast' ? (
-            <div className="motion-overlay-item m-enter" ref={overlayRef}>
+            <div className="motion-overlay-item m-enter">
               Task moved to Done. Undo
             </div>
           ) : null}
           {overlay === 'leave' ? <div className="motion-overlay-item m-leave">That undo has expired</div> : null}
           {overlay === 'drawer' ? (
-            <div className="motion-overlay-drawer m-enter-drawer" ref={overlayRef}>
+            <div className="motion-overlay-drawer m-enter-drawer">
               <strong>Task detail</strong>
               <p>A drawer travels its own width, in 300ms.</p>
             </div>
@@ -400,7 +407,7 @@ export function MotionPage() {
           {overlay === 'dialog' ? (
             <>
               <div className="motion-scrim m-enter-scrim" />
-              <div className="motion-overlay-dialog m-enter-dialog" ref={overlayRef}>
+              <div className="motion-overlay-dialog m-enter-dialog">
                 <strong>Delete this task?</strong>
                 <p>8px and 0.99 to 1, in 200ms.</p>
               </div>
@@ -451,6 +458,11 @@ export function MotionPage() {
           The travel earns time with distance, up to 320ms, so a card crossing the board keeps the speed of a
           card nudged one lane. At a constant 220ms a long move reads as thrown rather than placed.
         </p>
+        <div className="motion-filter-demo">
+          <div><h3>Filter counts are immediate</h3><p className="motion-note">The number always matches the current result. No count-up, count-down or delayed announcement.</p></div>
+          <button type="button" className="motion-button" aria-pressed={filter} onClick={() => setFilter(v => !v)}>{filter ? 'Show all tasks' : 'Show priority tasks'}</button>
+          <div className="motion-filter-value"><Count value={filter ? 3 : 12} /> <span>matching tasks</span></div>
+        </div>
         <BoardDemo />
       </section>
 
@@ -459,8 +471,7 @@ export function MotionPage() {
           <span className="motion-num">08</span> A focus session
         </h2>
         <p className="motion-note">
-          Starting is three cards arriving 60ms apart. Finishing one is that card leaving and the next
-          arriving with the same 8px rise, so the session reads as continuing.
+          The initial cards are static. Finishing or restarting explicitly changes the list; surviving cards can travel and newly returned cards arrive.
         </p>
         <FocusDemo />
       </section>
@@ -488,11 +499,10 @@ export function MotionPage() {
         </h2>
         <p className="motion-note">
           Run records real frame times while eight cards arrive in a stagger, and reports the worst frame and
-          how many missed a 60fps budget. A number here is evidence; a claim in a document is not.
+          how many missed a 60fps budget. A run is an isolated local sample, not a benchmark or a claim about real visitors. No value is shown before a run.
         </p>
         <p className="motion-note">
-          The checks flip the reduced-motion switch themselves, on a hidden 1px probe, so they can assert both
-          states in one run. Nothing visible moves while they do it.
+          With motion enabled, checks test both states on a hidden probe. With reduced motion already active, the bench checks suppression only and preserves your preference.
         </p>
         <div className="motion-frame motion-frame-stack" ref={frameRef}>
           {LONG_LIST.map((item) => (
@@ -502,18 +512,19 @@ export function MotionPage() {
           ))}
         </div>
         <div className="motion-actions">
-          <button type="button" className="motion-button" onClick={measure}>
-            Run the frame log
+          <button type="button" className="motion-button" onClick={measure} disabled={measuring || reduced}>
+            {measuring ? 'Sampling…' : 'Run the frame log'}
           </button>
-          <button type="button" className="motion-button" onClick={runChecks}>
+          <button type="button" className="motion-button" onClick={runChecks} disabled={measuring}>
             Run the checks
           </button>
         </div>
+        <p className="motion-readout" aria-live="polite">{readout || 'No checks or frame sample run yet.'}</p>
         {checks.length ? (
           <ul className="motion-check">
             {checks.map((check) => (
               <li key={check.id} data-ok={check.ok === true}>
-                <span className="motion-check-mark">{check.ok ? 'ok' : 'fail'}</span>
+                <span className="motion-check-mark">{check.ok === null ? 'skip' : check.ok ? 'ok' : 'fail'}</span>
                 <span>
                   {check.label}. <span className="motion-state">{check.detail}</span>
                 </span>

@@ -17,6 +17,8 @@ import { STATIC } from './palette.mjs';
 import { markSvg, markPlate } from './mark.mjs';
 import { heroSvg } from './hero.mjs';
 import { diagram, DIAGRAM_NAMES } from './diagrams.mjs';
+import {STATE_NAMES,stateDiagram,STATE_PLATES} from './state-diagrams.mjs';
+import {boardStudy} from './board-study.mjs';
 import { sectionMark, SECTION_MARKS } from './sections.mjs';
 import { coverSvg } from './covers.mjs';
 import { ogSvg } from './og.mjs';
@@ -58,17 +60,6 @@ const MOTIF_FOR = {
 };
 
 const checkOnly = args.includes('--check');
-const allowFigureOverwrite = args.includes('--overwrite-figures');
-
-// The twelve committed figures in web/public/art/figures are the art lane's
-// final pass, applied to the files themselves after he checked them at 390
-// (four lanes not five, no strikethrough at phone size, the local card re-set).
-// The drawing modules here are a step behind that pass, so regenerating them
-// would replace finished drawings with older ones, and nothing downstream
-// would notice. A figure is therefore never written when the file on disk
-// differs from what the module would produce: the run leaves it alone, names
-// it, and exits non-zero. --overwrite-figures is the only way through.
-const FIGURES = 'figures/';
 const plan = [];
 const write = (rel, contents) => {
   plan.push({ rel, contents });
@@ -130,10 +121,10 @@ function manifest(cardList) {
     generated: true,
     mark: {
       chosen: 'a. (bowl, stem, period)',
-      idea: 'The first letter and the period: one thing, finished, then the next. The period is the only colour.',
+      idea: 'The first letter and the period: one thing, finished, then the next. The period may carry the accent; reversed and monochrome variants use one foreground.',
       files: ['mark.svg', 'mark-paper.svg', 'mark-plate.svg', 'favicon.svg', 'icon-16.svg', 'icon-32.svg', 'icon-180.svg', 'icon-192.svg', 'icon-512.svg'],
-      usedOn: 'Header and footer of every page (inline through web/src/art/mark.mjs), the tab icon, and every social card.',
-      cuts: 'Two optical cuts: below 28px the stroke thickens and the terminals round, so the bowl does not fill in at 16px.',
+      usedOn: 'Tab icons and social cards; the app uses the same geometry for sign-in and project identity. Header and footer are textual wordmarks.',
+      cuts: 'Two optical cuts: through 40px the stroke is 2.7 units with rounded stem terminals; above 40px the stroke is 2.0 units. The scalable favicon explicitly uses the small cut.',
     },
     hero: [
       { file: 'hero-plate.svg', size: '1200 x 760', usedOn: 'Home, the hero plate. Inline through heroSvg() so it follows the theme.' },
@@ -142,10 +133,13 @@ function manifest(cardList) {
     figures: DIAGRAM_NAMES.map((name) => ({
       file: `figures/${name}.svg`,
       size: '520 x 340',
-      usedOn: LOOP_FIGURES.includes(name)
+      darkFile: `figures/dark/${name}.svg`,
+      usedOn: Object.hasOwn(STATE_PLATES,name) ? 'State explanation; compact counterpart used in the app.' : LOOP_FIGURES.includes(name)
         ? 'How it works: one per step of the loop.'
         : 'The matching feature page, beside the explanation.',
     })),
+    stateFigures: STATE_NAMES.map(name=>({name,light:`states/${name}.svg`,dark:`states/dark/${name}.svg`,size:"260 x 170",usedOn:"Contextual app empty or refusal state; inline CSS palette"})),
+    boardStudy: {light:"figures/board-study.svg",dark:"figures/dark/board-study.svg",usedOn:"Home and How it works: board study composition"},
     sectionMarks: SECTION_MARKS.map((name) => ({
       file: `sections/${name}.svg`,
       size: '24 x 24',
@@ -239,7 +233,7 @@ checkTokens();
 write('mark.svg', markSvg({ size: 96, cut: 'display', tone: STATIC.light.ink, title: 'Axis' }));
 write('mark-paper.svg', markSvg({ size: 96, cut: 'display', tone: STATIC.light.paper, title: 'Axis' }));
 write('mark-plate.svg', markPlate({ size: 128, palette: 'light' }));
-write('favicon.svg', markPlate({ size: 64, palette: 'light' }));
+write('favicon.svg', markPlate({ size: 64, palette: 'light', cut: 'small' }));
 for (const size of [16, 32, 180, 192, 512]) write(`icon-${size}.svg`, markPlate({ size, palette: 'light' }));
 
 write('hero-plate.svg', wrap(heroSvg({ palette: STATIC.light })));
@@ -253,10 +247,17 @@ write('hero-plate-phone.svg', wrap(heroSvg({
   entry: 'top',
 })));
 
-// Planned, not written: see the figure guard at the end of this file. A figure
-// whose committed file differs from the module's output is skipped unless
-// --overwrite-figures is passed.
-for (const name of DIAGRAM_NAMES) write(`figures/${name}.svg`, diagram(name, { palette: 'light' }));
+// All final passes are now source-equivalent. No generator exemptions.
+for (const name of DIAGRAM_NAMES) {
+  write(`figures/${name}.svg`, diagram(name,{palette:'light'}));
+  write(`figures/dark/${name}.svg`, diagram(name,{palette:'dark'}));
+}
+for(const name of STATE_NAMES){
+  write(`states/${name}.svg`,stateDiagram(name,'light'));
+  write(`states/dark/${name}.svg`,stateDiagram(name,'dark'));
+}
+write('figures/board-study.svg',boardStudy('light'));
+write('figures/dark/board-study.svg',boardStudy('dark'));
 for (const name of SECTION_MARKS) write(`sections/${name}.svg`, sectionMark(name, { size: 24, colour: STATIC.light.ink }));
 for (const plate of plates) write(`covers/${plate.slug}.svg`, coverSvg(plate, { palette: 'light' }));
 
@@ -275,16 +276,11 @@ write('manifest.json', `${JSON.stringify(manifest(cards), null, 2)}\n`);
 // is written until the whole plan is known, so a run either completes or
 // leaves the folder exactly as it found it.
 const changed = [];
-const kept = [];
 for (const item of plan) {
   const full = path.join(out, item.rel);
   const exists = fs.existsSync(full);
   const differs = !exists || fs.readFileSync(full, 'utf8') !== item.contents;
   if (!differs) continue;
-  if (item.rel.startsWith(FIGURES) && exists && !allowFigureOverwrite) {
-    kept.push(item.rel);
-    continue;
-  }
   changed.push(item);
 }
 
@@ -298,9 +294,6 @@ if (checkOnly) {
     process.exit(1);
   }
   console.log(`art: up to date, ${plan.length} files checked in ${where}`);
-  if (kept.length > 0) {
-    console.log(`art: ${kept.length} figure(s) left alone on purpose, the committed files are the final pass: ${kept.join(', ')}`);
-  }
   process.exit(0);
 }
 
@@ -312,12 +305,6 @@ for (const item of changed) {
 
 if (wantPng) rasterise(cards);
 
-console.log(`art: wrote ${changed.length} of ${plan.length} files to ${where}, ${plan.length - changed.length - kept.length} already current`);
+console.log(`art: wrote ${changed.length} of ${plan.length} files to ${where}, ${plan.length - changed.length} already current`);
 if (!wantPng) console.log('art: pass --png to rasterise the icons and social cards');
 
-if (kept.length > 0) {
-  console.error(`art: left ${kept.length} figure(s) alone because the committed file is the final pass and the module is behind:`);
-  for (const rel of kept) console.error(`  ${rel}`);
-  console.error('art: pass --overwrite-figures to replace them with the module output. Nothing else was skipped.');
-  process.exitCode = 1;
-}

@@ -71,7 +71,8 @@
 }
 
 :root {
-  font:14px/1.5 var(--font-sans);
+  font:87.5%/1.5 var(--font-sans);
+  font-variant-numeric:tabular-nums;
 }
 
 * {
@@ -86,6 +87,7 @@ body {
 
 button,input,select,textarea {
   font:inherit;
+  font-variant-numeric:inherit;
   color:inherit;
 }
 
@@ -115,7 +117,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   padding:8px 14px;
   background:var(--surface);
   color:var(--text);
-  border:1px solid var(--border-strong);
+  border:1px solid var(--control-edge);
   border-radius:8px;
   transform:translateY(-300%);
 }
@@ -146,20 +148,20 @@ h1,h2,h3,p {
 }
 
 h1 {
-  font-size:clamp(27px,3vw,37px);
+  font-size:var(--type-page);
   line-height:1.15;
-  letter-spacing:-1.6px;
+  letter-spacing:-.035em;
   font-weight:630;
 }
 
 h2 {
-  font-size:20px;
+  font-size:var(--type-section);
   font-weight:610;
-  letter-spacing:-.5px;
+  letter-spacing:-.025em;
 }
 
 h3 {
-  font-size:15px;
+  font-size:var(--type-subheading);
   font-weight:610;
 }
 
@@ -168,11 +170,11 @@ small,.muted {
 }
 
 small {
-  font-size:11px;
+  font-size:var(--type-meta);
 }
 
 .eyebrow {
-  font:600 11px/1.4 var(--font-mono);
+  font:600 var(--type-meta)/1.4 var(--font-mono);
   letter-spacing:1.1px;
   color:var(--faint);
   text-transform:uppercase;
@@ -184,12 +186,12 @@ small {
 
 .subtitle {
   color:var(--muted);
-  font-size:13px;
+  font-size:var(--type-work);
   margin-top:6px;
 }
 
 kbd {
-  font:10px var(--font-mono);
+  font:var(--type-micro) var(--font-mono);
   color:var(--faint);
   border:1px solid var(--border);
   padding:2px 5px;
@@ -270,3 +272,7 @@ html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-mo
   transition:none!important;
   scroll-behavior:auto!important;
 }
+
+/* User-entered bidirectional text: preserve joining and natural reading order.
+   Do not force direction on the surrounding application shell. */
+[dir="auto"], :lang(ar) { letter-spacing:normal; }

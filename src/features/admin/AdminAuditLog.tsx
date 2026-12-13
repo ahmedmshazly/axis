@@ -52,9 +52,10 @@ export function AdminAuditLog({ adminApi }: { adminApi: AdminApi }) {
           {error}
         </p>
       ) : null}
+      {error && <Button disabled={loading} onClick={() => void loadPage(pageIndex === 0 ? null : pages[pageIndex - 1]?.nextCursor ?? null, pageIndex)}>Retry audit log</Button>}
       {loading && !current ? (
         <p className="muted">Loading the audit log…</p>
-      ) : entries.length === 0 ? (
+      ) : error && !current ? null : entries.length === 0 ? (
         <p className="muted">No audit entries yet.</p>
       ) : (
         <>

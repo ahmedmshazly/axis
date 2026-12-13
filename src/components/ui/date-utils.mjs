@@ -1,52 +1,14 @@
-// Pure calendar helpers for the hand-built DatePicker (Slice 8, D-26).
-// No DOM, no React, no locale data: month/day names come from
-// `Intl.DateTimeFormat` in the component (zero bundle cost). All dates are
-// plain `YYYY-MM-DD` strings in the Axis schema; months here are 1-based.
-
-export function daysInMonth(year, month) {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
-export function isLeapYear(year) {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-}
-
-// Strict `YYYY-MM-DD` parse: rejects malformed strings AND impossible
-// calendar dates (`2026-02-30`, `2026-13-01`) instead of rolling them over
-// the way `new Date(...)` does. Returns { year, month, day } or null.
-export function parseStrictDate(value) {
-  if (typeof value !== 'string') return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!m) return null;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  if (month < 1 || month > 12) return null;
-  if (day < 1 || day > daysInMonth(year, month)) return null;
-  return { year, month, day };
-}
-
-export function formatDateISO(year, month, day) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${year}-${p(month)}-${p(day)}`;
-}
-
-export function addMonths(year, month, delta) {
-  const total = year * 12 + (month - 1) + delta;
-  const y = Math.floor(total / 12);
-  return { year: y, month: total - y * 12 + 1 };
-}
-
-// Month grid: weeks of 7 cells, Sunday-first, leading/trailing cells null.
-// Each in-month cell is { date: 'YYYY-MM-DD', day: number }.
-export function buildMonthGrid(year, month) {
-  const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
-  const count = daysInMonth(year, month);
-  const cells = [];
-  for (let i = 0; i < firstWeekday; i += 1) cells.push(null);
-  for (let d = 1; d <= count; d += 1) cells.push({ date: formatDateISO(year, month, d), day: d });
-  while (cells.length % 7 !== 0) cells.push(null);
-  const weeks = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
-  return weeks;
-}
+// Plain Gregorian calendar dates. Range matches the existing schema's Date.UTC
+// round-trip (years 0100–9999). No local timezone arithmetic.
+export const MIN_YEAR=100, MAX_YEAR=9999;
+export function isLeapYear(year){return year%4===0&&(year%100!==0||year%400===0);}
+export function daysInMonth(year,month){return [31,isLeapYear(year)?29:28,31,30,31,30,31,31,30,31,30,31][month-1]??0;}
+export function parseStrictDate(value){if(typeof value!=='string')return null;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value);if(!m)return null;const [year,month,day]=m.slice(1).map(Number);if(year<MIN_YEAR||year>MAX_YEAR||month<1||month>12||day<1||day>daysInMonth(year,month))return null;return {year,month,day};}
+export function formatDateISO(year,month,day){return `${String(year).padStart(4,'0')}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;}
+export function addMonths(year,month,delta){const total=year*12+month-1+delta,y=Math.floor(total/12);return {year:y,month:total-y*12+1};}
+export function buildMonthGrid(year,month){const first=new Date(Date.UTC(year,month-1,1)).getUTCDay(),cells=[];for(let i=0;i<first;i++)cells.push(null);for(let day=1;day<=daysInMonth(year,month);day++)cells.push({date:formatDateISO(year,month,day),day});while(cells.length%7)cells.push(null);const weeks=[];for(let i=0;i<cells.length;i+=7)weeks.push(cells.slice(i,i+7));return weeks;}
+export function shiftDay(iso,delta){const p=parseStrictDate(iso);if(!p)return null;const d=new Date(Date.UTC(p.year,p.month-1,p.day+delta));const next=formatDateISO(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate());return parseStrictDate(next)?next:null;}
+export function shiftMonth(iso,delta){const p=parseStrictDate(iso);if(!p)return null;const n=addMonths(p.year,p.month,delta);if(n.year<MIN_YEAR||n.year>MAX_YEAR)return null;return formatDateISO(n.year,n.month,Math.min(p.day,daysInMonth(n.year,n.month)));}
+export function activeDate(year,month,...candidates){return candidates.find(v=>{const p=parseStrictDate(v);return p&&p.year===year&&p.month===month;})||formatDateISO(year,month,1);}
+export function calendarKey(iso,key,rtl=false,shift=false){const p=parseStrictDate(iso);if(!p)return null;const weekday=new Date(Date.UTC(p.year,p.month-1,p.day)).getUTCDay();switch(key){case 'ArrowRight':return shiftDay(iso,rtl?-1:1);case 'ArrowLeft':return shiftDay(iso,rtl?1:-1);case 'ArrowDown':return shiftDay(iso,7);case 'ArrowUp':return shiftDay(iso,-7);case 'Home':return shiftDay(iso,-weekday);case 'End':return shiftDay(iso,6-weekday);case 'PageUp':return shiftMonth(iso,shift?-12:-1);case 'PageDown':return shiftMonth(iso,shift?12:1);default:return null;}}
+export function cairoCalendarToday(now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}

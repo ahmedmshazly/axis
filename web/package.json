@@ -17,7 +17,7 @@
     "vite": "^6.4.6"
   },
   "engines": {
-    "node": "22.x"
+    "node": "24.x"
   },
   "name": "axis-website",
   "private": true,

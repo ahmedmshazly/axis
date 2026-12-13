@@ -22,7 +22,7 @@
 
 import { useCallback, useRef } from 'react';
 import type { RefObject } from 'react';
-import { motionAllowed, readDuration, readEasing, rise, useIsomorphicLayoutEffect } from './use-motion.js';
+import { cancelOwnedMotion, ownMotion, motionAllowed, readDuration, readEasing, rise, useIsomorphicLayoutEffect } from './use-motion.js';
 
 /** A position in document coordinates, so a scroll between capture and play
  * cannot be mistaken for movement. */
@@ -68,6 +68,8 @@ export type FlipOptions = {
   threshold?: number;
   /** Milliseconds between arrivals, for items that are genuinely new. */
   stagger?: number;
+  /** False for filters: newly revealed items appear at rest. */
+  arrivals?: boolean;
 };
 
 /**
@@ -96,11 +98,8 @@ export function playRects(root: Element, before: Map<string, Rect>, options: Fli
     // would take effect again the moment the newer one ended, and the card
     // would jump. Cancel ours, then measure the layout position underneath,
     // then start the new travel from where the card actually looks like it is.
-    if (typeof node.getAnimations === 'function') {
-      for (const running of node.getAnimations()) {
-        if (running.id === FLIP_ID) running.cancel();
-      }
-    }
+    cancelOwnedMotion(node);
+    node.classList.remove('m-travel');
 
     const box = node.getBoundingClientRect();
     const now = { top: box.top + scrollY, left: box.left + scrollX };
@@ -108,6 +107,7 @@ export function playRects(root: Element, before: Map<string, Rect>, options: Fli
 
     if (!previous) {
       // New to this list: the standard arrival, staggered if several arrive.
+      if (options.arrivals === false) continue;
       const animation = rise(node, { delay: (options.stagger ?? 0) * arrivals });
       if (animation) {
         arrivals += 1;
@@ -132,8 +132,13 @@ export function playRects(root: Element, before: Map<string, Rect>, options: Fli
       { duration, easing, fill: 'none' },
     );
     animation.id = FLIP_ID;
-    animation.addEventListener('finish', () => node.classList.remove('m-travel'));
-    animation.addEventListener('cancel', () => node.classList.remove('m-travel'));
+    // A late cancel event from a superseded move must not remove the new
+    // move's stacking class. Only clear it when no live FLIP remains.
+    ownMotion(animation, () => {
+      if (!node.getAnimations().some(a => a.id === FLIP_ID && a.playState !== 'finished' && a.playState !== 'idle')) {
+        node.classList.remove('m-travel');
+      }
+    });
     animations.push(animation);
   }
 

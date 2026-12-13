@@ -43,7 +43,7 @@ test('classifySaveFailure: client-outdated is its own kind, not a conflict', () 
   assert.equal(failure.kind, 'outdated');
   assert.equal(failure.action, 'reload');
   assert.ok(/reload/i.test(failure.body), failure.body);
-  assert.ok(/nothing was lost/i.test(failure.body), failure.body);
+  assert.ok(/check whether your change needs to be restored/i.test(failure.body), failure.body);
   // The message fallback only applies to a 409: the same words on a
   // 500 are a server failure, not an outdated client.
   assert.equal(classifySaveFailure(httpError('Data is out of date on the server.', 500)), 'server');
@@ -248,7 +248,7 @@ test('sameWorkspace: key order does not decide it, content does', () => {
 test('the draft banner says what happened, keeps the choice, and has no em dash', () => {
   assert.equal(DRAFT_FAILURE.action, 'restore');
   assert.ok(DRAFT_FAILURE.body.includes('still on this device'));
-  assert.ok(/dismiss/i.test(DRAFT_FAILURE.body), 'the body must say what dismissing does');
+  assert.ok(/discard the copy/i.test(DRAFT_FAILURE.body), 'the body must say what discarding does');
   assert.ok(!/\u2014/.test(DRAFT_FAILURE.title + DRAFT_FAILURE.body));
   assert.ok(!/persist|synchroni[sz]|quota|exception|payload|http \d/i.test(DRAFT_FAILURE.title + DRAFT_FAILURE.body));
 });

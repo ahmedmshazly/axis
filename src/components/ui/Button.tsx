@@ -15,18 +15,24 @@ import { Icon } from '../icons.js';
 
 export interface ButtonProps {
   onClick?: () => void;
+  id?: string;
+  ariaExpanded?: boolean;
+  ariaPressed?: boolean;
+  ariaControls?: string;
+  ariaHasPopup?: 'dialog';
   className?: string;
   icon?: string;
   title?: string;
   ariaLabel?: string;
+  'aria-describedby'?: string;
   disabled?: boolean;
   type?: 'button' | 'submit';
   children?: ReactNode;
 }
 
-export function Button({ onClick, className, icon, title, ariaLabel, disabled, type = 'button', children }: ButtonProps) {
+export function Button({ onClick, className, icon, title, ariaLabel, disabled, id, ariaExpanded, ariaPressed, ariaControls, ariaHasPopup, type = 'button', children, 'aria-describedby': description }: ButtonProps) {
   return (
-    <button type={type} className={className || 'button'} onClick={onClick} title={title ?? (children ? undefined : ariaLabel)} aria-label={ariaLabel} disabled={disabled}>
+    <button id={id} aria-expanded={ariaExpanded} aria-pressed={ariaPressed} aria-controls={ariaControls} aria-haspopup={ariaHasPopup} type={type} className={className || 'button'} onClick={onClick} title={title ?? (children ? undefined : ariaLabel)} aria-label={ariaLabel} aria-describedby={description} disabled={disabled}>
       {icon ? <Icon name={icon} /> : null}
       {children}
     </button>

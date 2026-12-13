@@ -1,3 +1,5 @@
+import {taskDeletionIds,projectDeletionImpact} from './task-hierarchy.mjs';
+import {recordedPlanDate,resolveExpectedPlan} from './date-model.mjs';
 import {StatusSchema,ProjectStatusSchema,AccentSchema,isValidCalendarDate,safeUrl,validateWorkspace} from './schema.mjs';
 export {isValidCalendarDate,safeUrl,validateWorkspace};
 /** @typedef {import('./schema.js').Task} Task */
@@ -94,18 +96,18 @@ export function addChecklistItem(t,title){const v=(title||'').trim();if(!v)retur
 export function tryRestoreWorkspace(raw){return validateWorkspace(JSON.parse(raw));}
 export function pickRestorableCopy(entries){for(const e of entries){try{return {key:e.key,data:tryRestoreWorkspace(e.raw)};}catch{}}return null;}
 /** @param {Workspace} workspace @param {string} id @returns {Workspace} */
-export function deleteTask(workspace,id){return {...workspace,tasks:workspace.tasks.filter(t=>t.id!==id)};}
+export function deleteTask(workspace,id){const removed=new Set(taskDeletionIds(workspace.tasks,id));return {...workspace,tasks:workspace.tasks.filter(t=>!removed.has(t.id))};}
 /** @param {Workspace} workspace @param {string} id @returns {Workspace} */
-export function deleteProject(workspace,id){return {...workspace,projects:workspace.projects.filter(p=>p.id!==id),tasks:workspace.tasks.filter(t=>t.projectId!==id)};}
+export function deleteProject(workspace,id){const impact=projectDeletionImpact(workspace.tasks,id),detached=new Set(impact.detached);return {...workspace,projects:workspace.projects.filter(p=>p.id!==id),tasks:workspace.tasks.filter(t=>t.projectId!==id).map(t=>{if(!detached.has(t.id))return t;const {subtaskOrder,...rest}=t;return {...rest,parentId:null,updatedAt:stamp()}})};}
 /** @param {string} dateStr @param {Recurrence} r @returns {string} */
 export function nextOccurrence(dateStr,r){const [y,m,d]=dateStr.split('-').map(Number);if(r.freq==='daily'){return new Date(Date.UTC(y,m-1,d+r.interval)).toISOString().slice(0,10);}if(r.freq==='weekly'){return new Date(Date.UTC(y,m-1,d+7*r.interval)).toISOString().slice(0,10);}const total=(m-1)+r.interval,ty=y+Math.floor(total/12),tm=total%12,last=new Date(Date.UTC(ty,tm+1,0)).getUTCDate();return new Date(Date.UTC(ty,tm,Math.min(d,last))).toISOString().slice(0,10);}
 /** @param {Task} t @param {string} [day] @returns {Task | null} */
-export function spawnRecurrence(t,day=today()){if(!t.recurrence)return null;const base=t.due||day;let next=nextOccurrence(base,t.recurrence),guard=0;while(next<=day&&guard++<366)next=nextOccurrence(next,t.recurrence);
+export function spawnRecurrence(t,day=today()){if(!t.recurrence)return null;const base=planDateOf(t)||day;let next=nextOccurrence(base,t.recurrence),guard=0;while(next<=day&&guard++<366)next=nextOccurrence(next,t.recurrence);
 // Slice 12 (D-21): `endsOn` bounds the recurrence — no instance spawns
 // after the end. An instance due ON the end date still spawns (the end
 // is inclusive); the first occurrence past it ends the series.
 if(t.recurrence.endsOn&&next>t.recurrence.endsOn)return null;
-return task({title:t.title,description:t.description,projectId:t.projectId,sectionId:t.sectionId,status:'todo',important:t.important,urgent:t.urgent,due:next,scheduled:'',checklist:t.checklist.map(c=>({...c,done:false})),links:t.links.map(l=>({...l})),waitingReason:'',inbox:false,pinned:false,recurrence:t.recurrence});}
+return task({...(t.parentId?{parentId:t.parentId}:{}),title:t.title,description:t.description,projectId:t.projectId,sectionId:t.sectionId,status:'todo',important:t.important,urgent:t.urgent,due:next,scheduled:'',checklist:t.checklist.map(c=>({...c,done:false})),links:t.links.map(l=>({...l})),waitingReason:'',inbox:false,pinned:false,recurrence:t.recurrence});}
 /** Whole days from `from` (ISO date) to `to` (ISO date); negative when `to` is earlier. */
 export function daysBetween(from,to){const [fy,fm,fd]=from.split('-').map(Number);const [ty,tm,td]=to.split('-').map(Number);return Math.round((Date.UTC(ty,tm-1,td)-Date.UTC(fy,fm-1,fd))/86400000);}
 /** @param {Task} t @param {string} endsOn @param {string} [day] @returns {string | null} */
@@ -118,9 +120,18 @@ export function validateRecurrenceEnd(t,endsOn,day=today()){if(!endsOn)return nu
 // the first occurrence after today, advanced the same way
 // `spawnRecurrence` advances it — not the occurrence right after a
 // stale due date, which may already be in the past.
-let next=nextOccurrence(t.due||day,t.recurrence),guard=0;while(next<=day&&guard++<366)next=nextOccurrence(next,t.recurrence);if(endsOn<next)return `End date must be on or after the next occurrence (${next}). Pick ${next} or later, or clear the end date.`;return null;}
-/** @param {Task[]} tasks @param {string} id @param {string} [day] @returns {Task[]} */
-export function completeTask(tasks,id,day=today()){const t=tasks.find(t=>t.id===id);if(!t)return tasks;const done=moveTask(tasks,id,'done');const next=spawnRecurrence(t,day);if(!next)return done;const maxOrder=Math.max(0,...done.map(x=>x.order));return [...done,{...next,order:maxOrder+1024}];}
+let next=nextOccurrence(planDateOf(t)||day,t.recurrence),guard=0;while(next<=day&&guard++<366)next=nextOccurrence(next,t.recurrence);if(endsOn<next)return `End date must be on or after the next occurrence (${next}). Pick ${next} or later, or clear the end date.`;return null;}
+/** @param {Task[]} tasks @param {string} id @param {string} [day] @param {string | null} [beforeId] @returns {Task[]} */
+export function completeTask(tasks,id,day=today(),beforeId=null){
+  const t=tasks.find(t=>t.id===id);
+  if(!t||t.archivedAt||t.status==='done')return tasks;
+  const done=moveTask(tasks,id,'done',beforeId);
+  if(done===tasks)return tasks;
+  const next=spawnRecurrence(t,day);
+  if(!next)return done;
+  const maxOrder=Math.max(0,...done.map(x=>x.order));
+  return [...done,{...next,order:maxOrder+1024}];
+}
 /** @param {Partial<Project>} [input] @returns {Project} */
 export function project(input={}){return {id:uid(),name:'',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:stamp(),updatedAt:stamp(),archivedAt:null,goalId:null,actor:null,oversight:null,cadence:null,agentName:null,owners:null,fieldWriters:null,expectedDate:null,startDate:null,deadline:null,...input};}
 /** @param {Partial<Goal>} [input] @returns {Goal} */
@@ -153,7 +164,52 @@ export function isActionable(t,projects){const p=projects.find(p=>p.id===t.proje
 // something true and specific, never a bare quadrant label.
 export function focus(tasks,projects,day=today()){return tasks.filter(t=>isActionable(t,projects)).map(t=>{let score=0;const q=quadrant(t);if(q==='q1')score+=40;else if(t.important)score+=20;else if(t.urgent)score+=10;if(t.pinned)score+=100;if(t.due&&t.due<=day)score+=30;if(t.scheduled===day)score+=25;if(t.status==='progress')score+=15;let reason;if(t.due&&t.due<day){const n=daysBetween(t.due,day);reason=`Overdue by ${n} day${n===1?'':'s'}`;}else if(t.due&&t.due===day){reason='Due today';}else if(t.scheduled===day){reason='Scheduled today';}else if(t.pinned){reason='Pinned by you';}else if(t.status==='progress'){reason='In progress';}else if(t.due){reason=`Due ${t.due}`;}else{const p=projects.find(p=>p.id===t.projectId);reason=p?`In ${p.name}`:'Ready to work on';}return {task:t,score,reason};}).sort((a,b)=>b.score-a.score||a.task.order-b.task.order).slice(0,3);}
 /** @param {Task[]} tasks @param {string} id @param {Status} status @param {string | null} [beforeId] @returns {Task[]} */
-export function moveTask(tasks,id,status,beforeId=null){if(!STATUSES.some(s=>s[0]===status))return tasks;const original=tasks.find(t=>t.id===id);if(!original)return tasks;const list=tasks.filter(t=>t.id!==id&&t.status===status&&activeTask(t)&&!t.inbox).sort((a,b)=>a.order-b.order);const index=beforeId?list.findIndex(t=>t.id===beforeId):-1;list.splice(index<0?list.length:index,0,{...original,status,inbox:false,completedAt:status==='done'?(original.completedAt||stamp()):null,updatedAt:stamp()});const positions=new Map(list.map((t,i)=>[t.id,{...t,order:(i+1)*1024}]));return tasks.map(t=>positions.get(t.id)||t);}
+export function moveTask(tasks,id,status,beforeId=null){
+  if(!STATUSES.some(s=>s[0]===status))return tasks;
+  const original=tasks.find(t=>t.id===id);
+  if(!original||original.archivedAt||beforeId===id)return tasks;
+  const sameStatus=original.status===status&&!original.inbox;
+  const list=tasks.filter(t=>t.id!==id&&t.status===status&&activeTask(t)&&!t.inbox).sort((a,b)=>a.order-b.order);
+  const index=beforeId===null?list.length:list.findIndex(t=>t.id===beforeId);
+  // A stale or foreign anchor must not turn into an unintended append.
+  if(index<0)return tasks;
+  if(sameStatus){
+    const previous=tasks.filter(t=>t.status===status&&activeTask(t)&&!t.inbox).sort((a,b)=>a.order-b.order);
+    const ids=list.map(t=>t.id);ids.splice(index,0,id);
+    if(previous.every((t,i)=>t.id===ids[i]))return tasks;
+  }
+  const at=stamp();
+  const moved=sameStatus?original:{...original,status,inbox:false,
+    completedAt:status==='done'?at:null,
+    verification:null,
+    turnOverride:status==='done'?null:original.turnOverride??null,
+    updatedAt:at};
+  list.splice(index,0,moved);
+  const positions=new Map(list.map((t,i)=>[t.id,t.order===(i+1)*1024?t:{...t,order:(i+1)*1024}]));
+  return tasks.map(t=>positions.get(t.id)||t);
+}
+/** A reorder may only change ranks within an existing non-Inbox status. */
+/** @param {Task[]} tasks @param {string} id @param {Status} status @param {string | null} [beforeId] @returns {Task[]} */
+export function reorderWorkflow(tasks,id,status,beforeId=null){
+  const t=tasks.find(t=>t.id===id);
+  return !t||t.inbox||t.status!==status?tasks:moveTask(tasks,id,status,beforeId);
+}
+/** Apply status-changing patches atomically (e.g. a Decision sends work back).
+ * Explicit compatible responsibility edits in the patch are preserved.
+ * @param {Task[]} tasks @param {string} id @param {Partial<Task>} patch @returns {Task[]}
+ */
+export function patchWorkflowTask(tasks,id,patch){
+  const t=tasks.find(t=>t.id===id);
+  if(!t)return tasks;
+  if(patch.status&&patch.status!==t.status){
+    const moved=patch.status==='done'?completeTask(tasks,id):moveTask(tasks,id,patch.status);
+    if(moved===tasks)return tasks;
+    return moved.map(x=>x.id!==id?x:{...x,...patch,status:x.status,inbox:x.inbox,completedAt:x.completedAt,
+      verification:x.status==='done'?(patch.verification??x.verification):null,
+      turnOverride:x.status==='done'?null:(patch.turnOverride===undefined?x.turnOverride:patch.turnOverride),updatedAt:x.updatedAt});
+  }
+  return tasks.map(x=>x.id===id?{...x,...patch,updatedAt:stamp()}:x);
+}
 /** @param {Task[]} tasks @param {string} id @param {string} q @returns {Task[]} */
 export function setQuadrant(tasks,id,q){const map={q1:[true,true],q2:[true,false],q3:[false,true],q4:[false,false],none:[null,null]};const pair=map[q];if(!pair)return tasks;if(!tasks.some(t=>t.id===id))return tasks;return tasks.map(t=>t.id===id?{...t,important:pair[0],urgent:pair[1],updatedAt:stamp()}:t);}
 // Slice 16 (DESIGN_SYSTEM.md §3.15): search is case-insensitive AND
@@ -261,7 +317,7 @@ export function isAgentOwnedActor(a){return a==='agent'||a==='paired';}
 
 // Actor & autonomy (slice 1): the vocabulary the UI renders, and the
 // derivations it renders it from. Every function here is pure, so the
-// board, the drawer, the Decisions queue and the Control Tower cannot
+// board, the drawer, the Decisions queue and the Agent activity cannot
 // disagree about the same task.
 export const ACTORS=[['me','Me'],['agent','Agent'],['paired','Both'],['outside','Outside']];
 export const OVERSIGHTS=[['watched','Watched'],['gated','Gated'],['alone','Alone']];
@@ -270,7 +326,7 @@ export const GATES=[['money','Money'],['people','Real people'],['send','Sending'
 export const TURNS=[['me','Mine'],['agent','Agent'],['outside','Outside'],['unassigned','Unassigned'],['blocked','Blocked']];
 const ACTOR_LABEL={me:'Me',agent:'Agent',paired:'Both',outside:'Outside'};
 const OVERSIGHT_LABEL={watched:'Watched',gated:'Gated',alone:'Alone'};
-const TURN_LABEL={me:'Mine',agent:'Agent',outside:'Outside',unassigned:'Unassigned',blocked:'Blocked',none:'Settled'};
+const TURN_LABEL={me:'Mine',agent:'Agent',outside:'Outside',unassigned:'Unassigned',blocked:'Blocked',none:'Settled',check:'To check'};
 /**
  * Who does the work. An explicit actor wins, at the task and then at the
  * project. With neither set, the OWNER decides, because in almost every case
@@ -282,20 +338,23 @@ const TURN_LABEL={me:'Mine',agent:'Agent',outside:'Outside',unassigned:'Unassign
  * No actor and no owner is still null, which turnOf reports as unassigned: the
  * fallback never invents a name.
  */
-export function effectiveActor(t,p){
+/** @param { {owners?: Task["owners"]} | null } [g] */
+export function effectiveActor(t,p,g=null){
   const explicit=t.actor??p?.actor??null;
   if(explicit)return explicit;
-  const owned=effectiveOwners(t,p);
+  const owned=effectiveOwners(t,p,g);
   if(!owned.owners.length)return null;
   // A person anywhere in the owner list means a human is accountable, so the
   // next move is theirs; a list of agents is the agent's.
   return owned.owners.some(o=>o.kind==='person')?'me':'agent';
 }
 /** Oversight only exists for agent-owned work; otherwise there is none. */
-export function effectiveOversight(t,p){const a=effectiveActor(t,p);return isAgentOwnedActor(a)?(t.oversight??p?.oversight??null):null;}
+/** @param { {owners?: Task["owners"]} | null } [g] */
+export function effectiveOversight(t,p,g=null){const a=effectiveActor(t,p,g);return isAgentOwnedActor(a)?(t.oversight??p?.oversight??null):null;}
 /** True when the value came from the project rather than the task. */
 export function actorIsInherited(t,p){return t.actor==null&&(p?.actor??null)!=null;}
-export function oversightIsInherited(t,p){return t.oversight==null&&(p?.oversight??null)!=null&&isAgentOwnedActor(effectiveActor(t,p));}
+/** @param { {owners?: Task["owners"]} | null } [g] */
+export function oversightIsInherited(t,p,g=null){return t.oversight==null&&(p?.oversight??null)!=null&&isAgentOwnedActor(effectiveActor(t,p,g));}
 export function actorLabel(a){return a?ACTOR_LABEL[a]??a:'Unassigned';}
 /**
  * Who answers for this, and where the answer came from. A task with no owners
@@ -344,7 +403,7 @@ export function fieldWriterLabel(entity,field){
 }
 export function dateOf(entity){return entity?.deadline??null;}
 export function planDateOf(entity){
-  return entity?.expectedDate??entity?.due??entity?.target??entity?.targetDate??null;
+  return recordedPlanDate(entity);
 }
 /** True only when a deadline has passed. A plan date never makes anything overdue. */
 export function isOverdue(entity,today){
@@ -366,12 +425,9 @@ export function isLateAgainstPlan(entity,today){
  * computed instead of letting him believe he typed it.
  */
 export function effectivePlanDate(entity,children){
-  if(entity?.expectedDate)return {date:entity.expectedDate,from:'own'};
-  const kids=(children??[]).filter(c=>c.status!=='done');
-  const dates=kids.map(c=>planDateOf(c)).filter(Boolean).sort();
-  if(dates.length)return {date:dates[dates.length-1],from:'children',count:dates.length};
-  const legacy=planDateOf(entity);
-  return legacy?{date:legacy,from:'own'}:{date:null,from:null};
+  const kids=(children??[]).filter(c=>c.status!=='done'&&!c.archivedAt);
+  const plan=resolveExpectedPlan(entity??{},kids.map(c=>({date:recordedPlanDate(c)})));
+  return plan.from==='children'?plan:{date:plan.date,from:plan.from};
 }
 export function ownerKey(o){return `${o?.kind==='agent'?'agent':'person'}:${String(o?.name??'').trim().toLowerCase()}`;}
 /**
@@ -415,11 +471,12 @@ export function turnLabel(x){return TURN_LABEL[x]??x;}
  * something you did not need beats one that quietly holds something you
  * did.
  */
-export function turnOf(t,p){
+/** @param { {owners?: Task["owners"]} | null } [g] */
+export function turnOf(t,p,g=null){
   if(t.status==='done')return 'none';
   if(t.turnOverride!=null)return t.turnOverride;
   if(t.status==='backlog')return 'none';
-  const actor=effectiveActor(t,p);
+  const actor=effectiveActor(t,p,g);
   // No actor anywhere up the chain is its own answer. This used to fall
   // through to 'me' on the theory that hiding work is worse than showing it,
   // and on a real board of 158 unassigned tasks it read as "Ahmed owns a
@@ -440,7 +497,8 @@ export function turnOf(t,p){
   if(actor==='outside')return 'outside';
   return 'unassigned';
 }
-export function needsMe(t,p){return turnOf(t,p)==='me';}
+/** @param { {owners?: Task["owners"]} | null } [g] */
+export function needsMe(t,p,g=null){return turnOf(t,p,g)==='me';}
 /**
  * The work whose next move is yours, in a live project. The sidebar badge and
  * the Turn lens's Mine lane must answer the same question Focus does: a task
@@ -448,13 +506,13 @@ export function needsMe(t,p){return turnOf(t,p)==='me';}
  * (`isActionable` excludes it, and the board's own filters exclude it), so the
  * count excludes it too.
  */
-export function mineTasks(tasks,projects){
+export function mineTasks(tasks,projects,goals=[]){
   const byId=new Map(projects.map(p=>[p.id,p]));
   return tasks.filter(t=>{
     if(t.archivedAt||t.inbox)return false;
     const p=t.projectId?byId.get(t.projectId):undefined;
     if(p&&p.status!=='active')return false;
-    return turnOf(t,p)==='me';
+    return turnOf(t,p,effectiveGoalForTask(t,projects,goals).goal)==='me';
   });
 }
 /**
@@ -463,18 +521,21 @@ export function mineTasks(tasks,projects){
  * is settled (verified done) or not started (backlog) — both live in the
  * collapsed chips rather than in a column.
  */
-export function turnBucketOf(t,p){
-  const x=turnOf(t,p);
+/** @param { {owners?: Task["owners"]} | null } [g] */
+export function turnBucketOf(t,p,g=null){
+  const x=turnOf(t,p,g);
   if(x==='none')return t.status==='done'&&t.verification==='claimed'?'check':null;
   return x;
 }
 export function toCheck(t){return t.status==='done'&&t.verification==='claimed';}
 export function isVerified(t){return t.status==='done'&&t.verification==='verified';}
-export function gateOutstanding(t,p){return t.gate!=null&&t.status!=='done'&&isAgentOwnedActor(effectiveActor(t,p));}
+/** @param { {owners?: Task["owners"]} | null } [g] */
+export function gateOutstanding(t,p,g=null){return t.gate!=null&&t.status!=='done'&&isAgentOwnedActor(effectiveActor(t,p,g));}
 /** Staleness is a duration, so it is computed against `now`, never stored. */
-export function isStale(t,p,settings,now=new Date()){
+/** @param { {owners?: Task["owners"]} | null } [g] */
+export function isStale(t,p,settings,now=new Date(),g=null){
   if(t.status==='done')return false;
-  if(!isAgentOwnedActor(effectiveActor(t,p)))return false;
+  if(!isAgentOwnedActor(effectiveActor(t,p,g)))return false;
   const hours=settings?.staleAfterHours??72;
   const last=t.agentActivityAt??t.updatedAt;
   const at=Date.parse(last);
@@ -485,12 +546,14 @@ export function isStale(t,p,settings,now=new Date()){
 // in MARK_IGNORED, and `tests/actor-card.test.mjs` fails until it is — the
 // guard against a badge that silently stops updating when a field is added.
 export const MARK_TASK_FIELDS=['actor','oversight','gate','verification','turnOverride','agentName','status','title','projectId','owners','waitingReason'];
-export const MARK_IGNORED_TASK=['id','description','sectionId','important','urgent','due','scheduled','checklist','links','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer','fieldWriters','expectedDate','startDate','deadline'];
+export const MARK_IGNORED_TASK=['id','parentId','subtaskOrder','description','sectionId','important','urgent','due','scheduled','checklist','links','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer','fieldWriters','expectedDate','startDate','deadline'];
 export const MARK_PROJECT_FIELDS=['id','name','actor','oversight','agentName','owners'];
-export const MARK_IGNORED_PROJECT=['description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence','fieldWriters','expectedDate','startDate','deadline'];
+export const MARK_IGNORED_PROJECT=['identity','description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence','fieldWriters','expectedDate','startDate','deadline'];
 /** A compact signature of everything the mark renders from. */
-export function actorSignature(t,p){
-  return [t.actor??'',t.oversight??'',t.gate??'',t.verification??'',t.turnOverride??'',t.agentName??'',t.status??'',t.title??'',t.projectId??'',ownersLabel(t.owners)??'',t.waitingReason??'',p?.id??'',p?.name??'',p?.actor??'',p?.oversight??'',p?.agentName??'',ownersLabel(p?.owners)??''].join('\u0000');
+export function actorSignature(t,p,g=null){
+  const base=[t.actor??'',t.oversight??'',t.gate??'',t.verification??'',t.turnOverride??'',t.agentName??'',t.status??'',t.title??'',t.projectId??'',ownersLabel(t.owners)??'',t.waitingReason??'',p?.id??'',p?.name??'',p?.actor??'',p?.oversight??'',p?.agentName??'',ownersLabel(p?.owners)??''];
+  if(g)base.push(g.id??'',ownersLabel(g.owners)??'');
+  return base.join('\u0000');
 }
 /** The timestamp staleness was measured from, and whether an agent set it. */
 export function lastActivity(t){return t.agentActivityAt?{at:t.agentActivityAt,byAgent:true}:{at:t.updatedAt,byAgent:false};}

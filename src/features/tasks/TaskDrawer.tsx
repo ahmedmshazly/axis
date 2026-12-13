@@ -1,505 +1,97 @@
-// Task drawer (Slice 7; Slice 8: Radix Selects, hand-built DatePicker for
-// Due/Scheduled, "Task status" label per G-18; Slice 10: rebuilt on the
-// Radix Dialog wrapper in `components/ui/Drawer` — trap, Esc, focus restore
-// per DESIGN_SYSTEM.md §3.8 — with inline validation that keeps the user's
-// input (G-04), toast-safe placement via the App-level `toast-left` class
-// (G-02), and the drawer inert while a confirmation opened from it sits
-// above it (one overlay at a time, §3.8). Slice 12: recurrence end date
-// (D-21 — one §3.23 DatePicker, "Repeat ends"; `endsAfter` and interval
-// editing are deferred and are NOT built here). Same fields as before:
-// editable title, field grid, priority note, description, checklist (with
-// the Slice 1 `namedItem` fix), resources, pin, footer actions. No
-// onboarding content (Slice 17).
-import { Suspense, lazy, useEffect, useState } from 'react';
-import { ACTORS, GATES, OVERSIGHTS, STATUSES, actorIsInherited, addChecklistItem, effectiveActor, effectiveOwners, isAgentOwnedActor, lastActivity, oversightIsInherited, ownersLabel, ownersSourceLabel, quadrant, stamp, taskGoalChoice, toCheck, turnLabel, turnOf, validateRecurrenceEnd } from '../../domain.mjs';
-import type { Recurrence, Status, Task } from '../../schema.js';
-import { useAxis } from '../../state/axis.js';
-import { Icon } from '../../components/icons.js';
-import { Button, Drawer, Field, Select, TextInput } from '../../components/ui/index.js';
-import { LinkRow } from '../../components/rows.js';
-import { boolOpts, boolVal, labelQ, parseBool } from '../../components/format.js';
-import { validateTaskDescription, validateTaskTitle } from './validate-drawer.mjs';
-import { OwnersEditor, type Owner } from '../owners/OwnersEditor.js';
-
-// The DatePicker (and its Radix Popover shell) loads behind `React.lazy`
-// so the Popover/`@floating-ui` code is not in the entry bundle; the
-// fallback is the current value as read-only text in the same box.
-const DatePicker = lazy(() => import('../../components/ui/DatePicker.js').then((m) => ({ default: m.DatePicker })));
-
-function DrawerDatePicker({ value, onChange, ...rest }: { value: string; onChange: (v: string) => void; 'aria-label'?: string }) {
-  const label = rest['aria-label'];
-  return (
-    <Suspense fallback={<input type="text" value={value} readOnly aria-label={label} />}>
-      <DatePicker value={value} onChange={onChange} aria-label={label} />
-    </Suspense>
-  );
-}
-
-export function TaskDrawer() {
-  const { data, detail, modal, closeDetail, patchTask, move, askDelete, openModal, navigateTo } = useAxis();
-  const t = data.tasks.find((x) => x.id === detail);
-  // Inline validation state (G-04): an error keeps the user's input in the
-  // field and is announced via role="alert"; the patch only runs for a
-  // value that validates. Reset when a different task opens.
-  const [titleError, setTitleError] = useState<string | null>(null);
-  const [descError, setDescError] = useState<string | null>(null);
-  // Slice 12: end-date error. Set when the user picks an end before the
-  // next occurrence (the value is NOT patched, so the picker keeps the
-  // typed value — the G-04 contract). Cleared on a valid patch/clear.
-  const [endsError, setEndsError] = useState<string | null>(null);
-  useEffect(() => {
-    setTitleError(null);
-    setDescError(null);
-    setEndsError(null);
-  }, [detail]);
-  if (!t) return null;
-  // The STORED end can also become invalid without the user touching it
-  // (due date or frequency changed after the end was set). That conflict
-  // is shown too — the spawn guard in the domain would silently end the
-  // series, so the drawer must surface it instead.
-  const storedEndsError = t.recurrence?.endsOn ? validateRecurrenceEnd(t, t.recurrence.endsOn) : null;
-  const endsErrorShown = endsError || storedEndsError;
-  const p = data.projects.find((x) => x.id === t.projectId);
-  const patch = (v: Partial<typeof t>, m?: string) => patchTask(t.id, v, m);
-  // Actor & autonomy (slice 1). The three controls keep the model valid as
-  // you change it: switching to your own work clears the agent-only fields
-  // rather than leaving a save that the validator rejects.
-  const showActor = data.settings?.actorModel === 'on';
-  const agentOwned = isAgentOwnedActor(effectiveActor(t, p));
-  const setActor = (v: Task['actor']) => {
-    const stillAgent = isAgentOwnedActor(v ?? p?.actor ?? null);
-    patch({ actor: v, ...(stillAgent ? {} : { oversight: null, gate: null }) });
-  };
-  const inheritedNote = (inherited: boolean, projectName?: string) => (inherited && projectName ? `From project: ${projectName}` : null);
-  // The option lists live in domain.mjs (shared with the project editor), so
-  // they arrive as plain string pairs; Select wants readonly tuples.
-  const pairOptions = (none: string, list: string[][]): Array<readonly [string, string]> => [['', none] as readonly [string, string], ...list.map(([v, l]) => [v, l] as readonly [string, string])];
-  const activityText = (task: typeof t) => {
-    const { at, byAgent } = lastActivity(task);
-    const day = at.slice(0, 10);
-    return byAgent ? `from the agent on ${day}` : `from your own edits on ${day}`;
-  };
-
-  // Slice 5.5 — Goal field (UX §5.5 Direction B, contracts §4). The
-  // effective goal is derived inline here, NOT imported from the lazy
-  // Goals chunk: this drawer is in the entry bundle, and importing
-  // `resolveTaskGoal` (goals-progress.mjs) would pull the progress module
-  // into first paint. The derivation is the contracts §4.1 rule in six
-  // lines — direct link wins, else the project's goal is inherited live,
-  // else none; the opt-out wins over everything — and `taskGoalChoice`
-  // (domain.mjs, shared with the lazy picker) owns the patch. A dangling
-  // direct link (goal deleted elsewhere / bad import) shows
-  // "Goal unavailable" + a Remove link action, never a blank row or a
-  // crash (UX §5.5, state matrix).
-  const goalsById = new Map((data.goals || []).map((g) => [g.id, g]));
-  const activeGoals = (data.goals || []).filter((g) => g.archivedAt == null);
-  const directGoal = t.goalId != null ? goalsById.get(t.goalId) ?? null : null;
-  const dangling = t.goalId != null && directGoal == null;
-  const projectGoal = p?.goalId != null ? goalsById.get(p.goalId) ?? null : null;
-  const inheritedGoal = !t.goalId && !t.goalOptOut && projectGoal ? projectGoal : null;
-  const goalValue = t.goalOptOut ? 'none' : t.goalId ?? (inheritedGoal ? 'inherit' : 'none');
-  // Owners are who answers for this; the effective goal is where a project with
-  // no owners of its own inherits them from.
-  const effectiveGoal = directGoal ?? inheritedGoal ?? null;
-  const owned = effectiveOwners(t, p, effectiveGoal);
-  const ownerNames = ownersLabel(owned.owners);
-  const ownerSource = ownersSourceLabel(owned.from, p, effectiveGoal);
-  const goalFieldOptions: [string, string][] = [];
-  if (dangling && t.goalId != null) goalFieldOptions.push([t.goalId, 'Goal unavailable']);
-  // A directly-linked ARCHIVED goal is not offered as a target, but it
-  // is the task's current value: it stays in the options, labelled, so
-  // the trigger never renders blank and the user can move away from it.
-  if (directGoal && directGoal.archivedAt != null) goalFieldOptions.push([directGoal.id, `${directGoal.title} (archived)`]);
-  const noneLabel = t.goalOptOut ? 'No goal (overrides project goal)' : p?.goalId ? 'No goal — not even the project’s' : 'No goal';
-  goalFieldOptions.push(['none', noneLabel]);
-  if (projectGoal && p) goalFieldOptions.push(['inherit', `From project: ${p.name}`]);
-  for (const g of activeGoals.filter((x) => x.parentId == null).sort((a, b) => a.order - b.order)) {
-    goalFieldOptions.push([g.id, g.title]);
-    for (const s of activeGoals.filter((x) => x.parentId === g.id).sort((a, b) => a.order - b.order)) {
-      goalFieldOptions.push([s.id, `— ${s.title}`]);
-    }
-  }
-  const servesText = directGoal
-    ? `Serves: ${directGoal.title}`
-    : inheritedGoal
-      ? `Serves: ${inheritedGoal.title} (from project ${p?.name ?? ''})`
-      : 'No goal — this task stands alone.';
-  const onGoalChange = (v: string) => {
-    if (dangling && v === t.goalId) return;
-    if (!dangling && v === goalValue) return;
-    const prevTitle = directGoal?.title ?? inheritedGoal?.title ?? null;
-    if (v === 'inherit') {
-      patch(taskGoalChoice(t, p ?? null, { type: 'inherit' }), prevTitle ? `Task now follows the project goal (was ${prevTitle})` : 'Task follows the project goal');
-    } else if (v === 'none') {
-      const c = taskGoalChoice(t, p ?? null, { type: 'none' });
-      patch(c, c.goalOptOut ? 'Task will not follow the project’s goal' : 'Task unlinked from goal');
-    } else {
-      const g = goalsById.get(v);
-      if (!g) return;
-      patch(
-        taskGoalChoice(t, p ?? null, { type: 'goal', goalId: v }),
-        prevTitle && prevTitle !== g.title ? `Task linked to ${g.title} (was ${prevTitle})` : `Task linked to ${g.title}`,
-      );
-    }
-  };
-  const removeDanglingGoal = () => patch({ goalId: null, milestoneId: null }, 'Link removed');
-
-  return (
-    <Drawer title="TASK DETAILS" inert={!!modal} onClose={closeDetail}>
-      <div className="drawer-body">
-        <textarea
-          key={t.id + 'title'}
-          className="drawer-title"
-          defaultValue={t.title}
-          rows={2}
-          dir="auto"
-          aria-label="Task title"
-          aria-invalid={!!titleError}
-          aria-describedby={titleError ? 'drawer-title-error' : undefined}
-          onChange={(e) => {
-            // Clear a stale error as soon as the text would validate again;
-            // the blur check below is what blocks the save.
-            if (titleError && !validateTaskTitle(e.target.value)) setTitleError(null);
-          }}
-          onBlur={(e) => {
-            const err = validateTaskTitle(e.target.value);
-            if (err) {
-              // Invalid: show the error and keep the user's input in the
-              // field. Do NOT restore the old title and do NOT patch —
-              // silently restoring was the F-13 behaviour this replaces.
-              setTitleError(err);
-              return;
-            }
-            setTitleError(null);
-            const value = e.target.value.trim();
-            if (value !== t.title) patch({ title: value });
-          }}
-        />
-        {titleError ? (
-          <span id="drawer-title-error" role="alert" className="error-text">
-            {titleError}
-          </span>
-        ) : null}
-        <div className="drawer-fields">
-          <Field label="Task status">
-            <Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} />
-          </Field>
-          {/* Actor & autonomy (slice 1): the Ownership block sits directly
-              under the status control, because "who" and "what state" are
-              the two things you change together. Full width: three selects
-              side by side on a narrow drawer would be unreadable. */}
-          {showActor ? (
-            <section className="ownership" aria-label="Who does this work">
-              <div className="ownership-head">
-                <span className="eyebrow">WHO DOES THIS</span>
-                <span className="ownership-turn" data-turn={turnOf(t, p)}>
-                  Next move: {turnLabel(turnOf(t, p))}
-                </span>
-              </div>
-              <div className="ownership-grid">
-                <Field label="Who" hint={inheritedNote(actorIsInherited(t, p), p?.name)}>
-                  <Select
-                    value={t.actor ?? ''}
-                    onChange={(v) => setActor((v || null) as Task['actor'])}
-                    options={pairOptions(p?.actor ? `From project: ${p.name}` : 'Unassigned', ACTORS)}
-                  />
-                </Field>
-                <Field label="Oversight" hint={!agentOwned ? 'Only agent work has oversight' : inheritedNote(oversightIsInherited(t, p), p?.name)}>
-                  <Select
-                    value={t.oversight ?? ''}
-                    onChange={(v) => patch({ oversight: (v || null) as Task['oversight'] })}
-                    disabled={!agentOwned}
-                    options={pairOptions(agentOwned ? 'None set' : 'Not applicable', OVERSIGHTS)}
-                  />
-                </Field>
-                <Field label="Gate" hint={!agentOwned ? 'Gates stop an agent, not you' : 'What may not pass without you'}>
-                  <Select
-                    value={t.gate ?? ''}
-                    onChange={(v) => patch({ gate: (v || null) as Task['gate'] })}
-                    disabled={!agentOwned}
-                    options={pairOptions('None', GATES)}
-                  />
-                </Field>
-              </div>
-              {/* Editable in place: the names are the point, and a name he
-                  cannot correct is a claim he has to live with. */}
-              <OwnersEditor
-                owners={(t.owners ?? null) as Owner[] | null}
-                inherited={owned.from && owned.from !== 'task' ? (owned.owners as Owner[]) : []}
-                inheritedFrom={ownerSource}
-                fallbackFrom={p?.owners?.length ? `from ${p.name}` : effectiveGoal?.owners?.length ? `from ${effectiveGoal.title}` : null}
-                onChange={(next) =>
-                  patch(
-                    { owners: next },
-                    next ? `Owners updated: ${ownersLabel(next) ?? 'none'}` : 'This task has no owners of its own again, so the project covers it',
-                  )
-                }
-              />
-              <p className="ownership-foot-open">
-                <Button className="text-button" onClick={() => { closeDetail(); navigateTo(`/task/${t.id}`); }}>
-                  Open the full page
-                </Button>
-              </p>
-              <p className="ownership-foot">
-                {t.status === 'done' ? (
-                  toCheck(t) ? (
-                    <>
-                      <strong>An agent finished this. Nobody has checked it.</strong>{' '}
-                      <Button className="text-button" onClick={() => patch({ verification: 'verified' }, 'Marked as checked')}>
-                        I checked it
-                      </Button>
-                    </>
-                  ) : (
-                    <>Checked{lastActivity(t).byAgent ? '' : ''} · verified completion.</>
-                  )
-                ) : (
-                  <>
-                    {agentOwned ? `Last activity ${activityText(t)}` : 'No agent is on this task.'}
-                    {t.gate ? ` · ${t.gate} needs your approval before it goes` : ''}
-                  </>
-                )}
-              </p>
-            </section>
-          ) : null}
-          <Field label="Project">
-            <Select
-              value={t.projectId || ''}
-              onChange={(v) => patch({ projectId: v || null, sectionId: null })}
-              options={[
-                ['', 'Personal'],
-                ...data.projects.filter((x) => x.status !== 'archived').map((x) => [x.id, x.name] as readonly [string, string]),
-              ]}
-            />
-          </Field>
-          {p ? (
-            <Field label="Section">
-              <Select
-                value={t.sectionId || ''}
-                onChange={(v) => patch({ sectionId: v || null })}
-                options={[
-                  ['', 'Unsectioned'],
-                  ...p.sections.map((x) => [x.id, x.name] as readonly [string, string]),
-                ]}
-              />
-            </Field>
-          ) : null}
-          <Field label="Goal">
-            <Select value={dangling ? t.goalId ?? 'none' : goalValue} onChange={onGoalChange} options={goalFieldOptions} />
-          </Field>
-          {dangling ? (
-            <div className="drawer-goal-serves">
-              <span>Goal unavailable — this link points to a goal that no longer exists.</span>{' '}
-              <button type="button" className="text-button" onClick={removeDanglingGoal}>
-                Remove link
-              </button>
-            </div>
-          ) : (
-            <p className="drawer-goal-serves">{servesText}</p>
-          )}
-          <Field label="Importance">
-            <Select value={boolVal(t.important)} onChange={(v) => patch({ important: parseBool(v) })} options={boolOpts} />
-          </Field>
-          <Field label="Urgency">
-            <Select value={boolVal(t.urgent)} onChange={(v) => patch({ urgent: parseBool(v) })} options={boolOpts} />
-          </Field>
-          <Field label="Due date">
-            <DrawerDatePicker value={t.due} onChange={(v) => patch({ due: v })} />
-          </Field>
-          <Field label="Scheduled">
-            <DrawerDatePicker value={t.scheduled} onChange={(v) => patch({ scheduled: v })} />
-          </Field>
-          <Field label="Repeats">
-            <Select
-              value={t.recurrence?.freq || ''}
-              onChange={(v) =>
-                patch({
-                  recurrence: v
-                    ? {
-                        freq: v as Recurrence['freq'],
-                        interval: t.recurrence?.interval || 1,
-                        // Keep a set end across a frequency change; if it
-                        // is now before the next occurrence the stored-end
-                        // error below surfaces it instead of silently
-                        // dropping the user's end date.
-                        ...(t.recurrence?.endsOn ? { endsOn: t.recurrence.endsOn } : {}),
-                      }
-                    : null,
-                })
-              }
-              options={[
-                ['', 'Never'],
-                ['daily', 'Daily'],
-                ['weekly', 'Weekly'],
-                ['monthly', 'Monthly'],
-              ]}
-            />
-          </Field>
-          {t.recurrence ? (
-            <Field label="Repeat every">
-              <TextInput
-                value={String(t.recurrence.interval)}
-                onChange={(v) => {
-                  const n = Math.max(1, Math.min(365, parseInt(v, 10) || 1));
-                  if (n !== t.recurrence?.interval) patch({ recurrence: t.recurrence ? { ...t.recurrence, interval: n } : null });
-                }}
-                type="number"
-                min="1"
-                max="365"
-              />
-            </Field>
-          ) : null}
-          {/* Slice 12 (D-21): ONE end-date control, the existing §3.23
-              DatePicker reused through the lazy DrawerDatePicker — the
-              drawer stays lazy, no new first-paint dependency. Empty =
-              no end (the pre-Slice-12 behaviour: recur forever). */}
-          {t.recurrence ? (
-            <Field label="Repeat ends">
-              <DrawerDatePicker
-                value={t.recurrence.endsOn || ''}
-                onChange={(v) => {
-                  // Narrow once: the closure runs later, after the outer
-                  // `{t.recurrence ? …}` narrowing has expired.
-                  const r = t.recurrence;
-                  if (!r) return;
-                  if (!v) {
-                    // Clearing the end: drop the key entirely, back to
-                    // "no end" — do not store an empty string.
-                    setEndsError(null);
-                    const rest: Recurrence = { freq: r.freq, interval: r.interval };
-                    patch({ recurrence: rest });
-                    return;
-                  }
-                  const err = validateRecurrenceEnd(t, v);
-                  if (err) {
-                    // Invalid: show the error and keep the typed value in
-                    // the picker. Do NOT patch — the stored end stays
-                    // valid and no instance is lost.
-                    setEndsError(err);
-                    return;
-                  }
-                  setEndsError(null);
-                  patch({ recurrence: { ...r, endsOn: v } });
-                }}
-              />
-            </Field>
-          ) : null}
-        </div>
-        {endsErrorShown ? (
-          <span id="drawer-ends-error" role="alert" className="error-text">
-            {endsErrorShown}
-          </span>
-        ) : null}
-        <div className="drawer-priority">
-          <span className={`priority-pill ${quadrant(t)}`}>{labelQ(quadrant(t))}</span>
-          <span className="muted">Priority is independent of status.</span>
-        </div>
-        <Field label="Description">
-          <textarea
-            key={t.id + 'desc'}
-            defaultValue={t.description}
-            rows={4}
-            placeholder="Add context…"
-            aria-invalid={!!descError}
-            aria-describedby={descError ? 'drawer-desc-error' : undefined}
-            onChange={(e) => {
-              if (descError && !validateTaskDescription(e.target.value)) setDescError(null);
-            }}
-            onBlur={(e) => {
-              const err = validateTaskDescription(e.target.value);
-              if (err) {
-                setDescError(err);
-                return;
-              }
-              setDescError(null);
-              if (e.target.value !== t.description) patch({ description: e.target.value });
-            }}
-          />
-        </Field>
-        {descError ? (
-          <span id="drawer-desc-error" role="alert" className="error-text">
-            {descError}
-          </span>
-        ) : null}
-        {t.status === 'waiting' ? (
-          <Field label="Waiting reason">
-            <input defaultValue={t.waitingReason} onBlur={(e) => patch({ waitingReason: e.target.value })} placeholder="What are you waiting for?" />
-          </Field>
-        ) : null}
-        <div className="section-line">
-          <h3>Checklist</h3>
-          <small>{`${t.checklist.filter((c) => c.done).length}/${t.checklist.length}`}</small>
-        </div>
-        {t.checklist.map((c) => (
-          <div key={c.id} className="check-row">
-            <label>
-              <input
-                type="checkbox"
-                checked={c.done}
-                onChange={(e) => patch({ checklist: t.checklist.map((x) => (x.id === c.id ? { ...x, done: e.target.checked } : x)) })}
-              />
-              <span className={c.done ? 'strike' : ''}>{c.title}</span>
-            </label>
-            <Button className="icon-button" icon="x" ariaLabel="Remove checklist item" onClick={() => patch({ checklist: t.checklist.filter((x) => x.id !== c.id) })} />
-          </div>
-        ))}
-        <form
-          className="inline-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = e.currentTarget.elements.namedItem('item');
-            if (!f || !('value' in f)) return;
-            const input = f as unknown as HTMLInputElement;
-            const next = addChecklistItem(t, input.value);
-            if (next !== t.checklist) {
-              patch({ checklist: next });
-              input.value = '';
-            }
-          }}
-        >
-          <input name="item" placeholder="Add checklist item" aria-label="Checklist item" />
-          <button className="button" type="submit">
-            <Icon name="plus" />
-            Add
-          </button>
-        </form>
-        <div className="section-line">
-          <h3>Resources</h3>
-          <Button className="text-button" icon="plus" onClick={() => openModal({ type: 'link', owner: 'task', id: t.id, title: '', url: '' })}>
-            Add link
-          </Button>
-        </div>
-        {t.links.map((l) => (
-          <LinkRow key={l.id} link={l} onRemove={() => patch({ links: t.links.filter((x) => x.id !== l.id) })} />
-        ))}
-        <label className="check-row">
-          <input type="checkbox" checked={t.pinned} onChange={(e) => patch({ pinned: e.target.checked })} />
-          Pin to focus
-        </label>
-        {t.inbox ? (
-          <Button className="button primary" onClick={() => move(t.id, 'todo')}>
-            Move to board
-          </Button>
-        ) : null}
-      </div>
-      <div className="drawer-footer">
-        <Button className="button primary" icon="check" onClick={() => move(t.id, t.status === 'done' ? 'todo' : 'done')}>
-          {t.status === 'done' ? 'Reopen' : 'Complete'}
-        </Button>
-        <Button
-          className="button"
-          icon="archive"
-          onClick={() => {
-            // Slice 17 (G-04): only close when the edit applied — an
-            // invalid workspace leaves the drawer open with the task intact.
-            if (patch({ archivedAt: stamp() }, 'Task archived')) closeDetail();
-          }}
-        >
-          Archive
-        </Button>
-        <Button className="button danger" onClick={() => askDelete('task', t.id)}>
-          Delete
-        </Button>
-      </div>
-    </Drawer>
-  );
+import { COPY } from '../../copy.mjs';
+import {childrenOf,childProgress,taskPlan,reorderSubtasks} from '../../task-hierarchy.mjs';
+import {sourcePosition} from './task-navigation.mjs';
+import {validateTaskTitle} from './validate-drawer.mjs';
+import {Suspense,lazy,useEffect,useRef,useState} from 'react';
+import type {ComponentProps} from 'react';
+import {ACTORS,GATES,OVERSIGHTS,STATUSES,addChecklistItem,effectiveActor,effectiveGoalForTask,fieldWriterLabel,isOverdue,isAgentOwnedActor,patchWorkflowTask,quadrant,stamp,today,taskGoalChoice,toCheck,turnLabel,turnBucketOf,validateRecurrenceEnd} from '../../domain.mjs';
+import type {Task,Status,Recurrence,Workspace} from '../../schema.js';
+import {useAxis} from '../../state/axis.js';
+import {Button,Drawer,Field,Select} from '../../components/ui/index.js';
+import {IdentityGlyph,useIdentityRegistry} from '../../components/Identity.js';
+import {PERSONAL_IDENTITY} from '../../identity/registry.mjs';
+import {LinkRow} from '../../components/rows.js';
+import {boolOpts,boolVal,dateLabel,labelQ,parseBool,pretty,statusLabel} from '../../components/format.js';
+import {OwnersEditor} from '../owners/OwnersEditor.js';
+import {promotionBlock} from '../inbox/inbox-contract.mjs';
+import {checklistPatch,controlValue,domainValue,drawerPatchAllowed,drawerRelationshipsAllowed,drawerPrimary,drawerWindow,matchesFields,normalizedText,recurrenceDraft,recurrenceValue,textErrors,textSnapshot} from './drawer-contract.mjs';
+const PlanningDates=lazy(()=>import('../dates/PlanningDates.js').then(m=>({default:m.PlanningDates})));
+const DatePicker=lazy(()=>import('../../components/ui/DatePicker.js').then(m=>({default:m.DatePicker})));
+// Domain values stay unchanged; Radix never receives an empty item value.
+function DrawerSelect({value,options,onChange,...rest}:ComponentProps<typeof Select>){return <Select {...rest} value={controlValue(value)} options={options.map(([v,l])=>[controlValue(v),l] as const)} onChange={v=>{const decoded=domainValue(v);if(decoded!==null)onChange(decoded)}}/>}
+export function TaskDrawer(){const {data,detail,remote,authInfo}=useAxis();const t=data.tasks.find(x=>x.id===detail);return t?<TaskWorkspace key={`${remote?'cloud':'local'}:${authInfo?.email??''}:${t.id}`} task={t}/>:null;}
+export function TaskWorkspace({task:t,page=false}:{task:Task,page?:boolean}){
+ const {data,modal,closeDetail,commit,move,promoteInbox,setTurn,askDelete,openModal,navigateTo,openTaskPage,taskSource,createSubtask}=useAxis();
+ const p=data.projects.find(x=>x.id===t.projectId),g=effectiveGoalForTask(t,data.projects,data.goals??[]).goal,ids=useIdentityRegistry(data.projects,data.goals??[]);
+ const identity=p?ids.projects.get(p.id):PERSONAL_IDENTITY,archived=!!t.archivedAt,actorMode=data.settings?.actorModel==='on',agentOwned=isAgentOwnedActor(t.actor??p?.actor??null);
+ const [text,setText]=useState(()=>textSnapshot(t)),[base,setBase]=useState(()=>textSnapshot(t)),[rec,setRec]=useState(()=>recurrenceDraft(t.recurrence)),[recBase,setRecBase]=useState(()=>({recurrence:t.recurrence,expectedDate:t.expectedDate,due:t.due}));
+ const [editText,setEditText]=useState(false),[childTitle,setChildTitle]=useState(''),[allChildren,setAllChildren]=useState(false);
+ const [checkItem,setCheckItem]=useState(''),[allChecks,setAllChecks]=useState(false),[allLinks,setAllLinks]=useState(false),[confirm,setConfirm]=useState(false),[notice,setNotice]=useState('');
+ const root=useRef<HTMLDivElement>(null),discardKeep=useRef<HTMLButtonElement>(null),lastFocus=useRef<HTMLElement|null>(null);
+ const textDirty=JSON.stringify(text)!==JSON.stringify(base),recDirty=JSON.stringify(rec)!==JSON.stringify(recurrenceDraft(recBase.recurrence)),textConflict=textDirty&&!matchesFields(t,base),recConflict=recDirty&&!matchesFields(t,recBase),errors=textErrors(text),invalidText=Object.values(errors).some(Boolean);
+ const recResult=recurrenceValue(rec);const recError=recResult.error??(recResult.value?validateRecurrenceEnd({...t,recurrence:recResult.value as Recurrence},rec.endsOn):null);
+ useEffect(()=>{if(!textDirty){setText(textSnapshot(t));setBase(textSnapshot(t))}},[t.title,t.description,t.waitingReason]);
+ useEffect(()=>{if(!recDirty){setRec(recurrenceDraft(t.recurrence));setRecBase({recurrence:t.recurrence,expectedDate:t.expectedDate,due:t.due})}},[t.recurrence,t.expectedDate,t.due]);
+ const dirty=()=>textDirty||recDirty||!!checkItem.trim()||!!childTitle.trim()||!!root.current?.querySelector('[data-editor-dirty="true"]');
+ useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty()){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[textDirty,recDirty,checkItem,childTitle]);
+ useEffect(()=>{const el=root.current;if(el)el.inert=confirm;if(confirm)discardKeep.current?.focus();return()=>{if(el)el.inert=false}},[confirm]);
+ const patch=(v:Partial<Task>,message='Task updated',expected:Partial<Task>={})=>{const ok=commit((w:Workspace)=>{const current=w.tasks.find(x=>x.id===t.id);if(!current||!drawerPatchAllowed(current,expected,v)||!drawerRelationshipsAllowed(w,current,v))return w;const tasks=patchWorkflowTask(w.tasks,t.id,v);return tasks===w.tasks?w:{...w,tasks}},message,true,true);setNotice(ok?'Change accepted locally.':'Change not accepted. Review the current record and try again.');return ok};
+ const requestClose=()=>{if(modal||confirm)return;if(dirty()){lastFocus.current=document.activeElement as HTMLElement;setConfirm(true)}else closeDetail()};
+ const permit=()=>{if(dirty()){setNotice('Save or cancel outstanding drafts before this action.');if(page)requestAnimationFrame(()=>root.current?.querySelector<HTMLElement>('.task-page-notice')?.focus());return false}return true};
+ const saveText=()=>{if(archived||invalidText||!textDirty||textConflict)return;const next=normalizedText(text);if(patch(next,'Task text updated',base)){setBase(next);setText(next);setEditText(false)}};
+ const resetText=()=>{const next=textSnapshot(t);setText(next);setBase(next);setEditText(false)};
+ const saveRec=()=>{if(archived||recError||recConflict||!recDirty)return;const next=recResult.value as Recurrence|null;if(patch({recurrence:next},'Recurrence updated',recBase)){setRecBase({...recBase,recurrence:next});setRec(recurrenceDraft(next))}};
+ const resetRec=()=>{setRec(recurrenceDraft(t.recurrence));setRecBase({recurrence:t.recurrence,expectedDate:t.expectedDate,due:t.due})};
+ const pair=(label:string,list:string[][]):Array<readonly [string,string]>=>[['',label],...list.map(([v,l])=>[v,l] as const)];
+ const goalChoice=t.goalOptOut?'none':t.goalId?'goal:'+t.goalId:'inherit';
+ const goalOptions:Array<readonly [string,string]>=[['inherit',p?.goalId?`From project: ${p.name}`:'Follow project goal'],['none',t.goalOptOut?'No goal (overrides project goal)':p?.goalId?'No goal — not even the project goal':'No goal'],...(data.goals??[]).filter(x=>!x.archivedAt&&x.lifecycle!=='dropped').map(x=>['goal:'+x.id,(x.parentId?'— ':'')+x.title] as const)];
+ if(t.goalId&&!goalOptions.some(x=>x[0]===goalChoice))goalOptions.push([goalChoice,g?`${g.title} (unavailable for new links)`:'Goal unavailable']);
+ const projectOptions:Array<readonly [string,string]>=[['','Personal'],...data.projects.filter(x=>x.status!=='archived').map(x=>[x.id,x.name] as const)];if(t.projectId&&!projectOptions.some(x=>x[0]===t.projectId))projectOptions.push([t.projectId,p?`${p.name} (archived)`:'Project unavailable']);
+ const sectionOptions:Array<readonly [string,string]>=[['','Unsectioned'],...(p?.sections??[]).map(x=>[x.id,x.name] as const)];if(t.sectionId&&!sectionOptions.some(x=>x[0]===t.sectionId))sectionOptions.push([t.sectionId,'Section unavailable']);
+ const changeGoal=(v:string)=>{if(v===goalChoice)return;const choice=v==='inherit'?{type:'inherit' as const}:v==='none'?{type:'none' as const}:{type:'goal' as const,goalId:v.slice(5)};patch(taskGoalChoice(t,p??null,choice),v==='inherit'?'Task follows the project goal':v==='none'?(p?.goalId?'Task will not follow the project goal':'Task unlinked from goal'):`Task linked to ${data.goals?.find(x=>x.id===v.slice(5))?.title??'goal'}`,{goalId:t.goalId,goalOptOut:t.goalOptOut,milestoneId:t.milestoneId,projectId:t.projectId})};
+ const primary=drawerPrimary(t),block=t.inbox?promotionBlock(t,data.projects):null,done=t.checklist.filter(c=>c.done).length;
+ const jump=(name:string)=>{const section=root.current?.querySelector<HTMLDetailsElement>(`details[data-drawer-group="${name}"]`);if(section){section.open=true;section.querySelector<HTMLElement>('summary')?.focus({preventScroll:true});section.scrollIntoView({block:'start'});}};
+ const runPrimary=()=>{if(!permit())return;if(primary==='restore')patch({archivedAt:null},'Task restored',{archivedAt:t.archivedAt});else if(primary==='promote'){if(!promoteInbox(t.id))setNotice('Move not accepted. Review the current assignment.')}else if(!move(t.id,primary==='reopen'?'todo':'done'))setNotice('Move not accepted. Review the current task.')};
+ const changeChecklist=(next:Task['checklist'])=>patch({checklist:next},'Checklist updated',{checklist:t.checklist});
+ const children=page?childrenOf(data.tasks,t.id):[],childCounts=page?childProgress(data.tasks,t.id):null,plan=page?taskPlan(t,data.tasks):null;
+ const activeChildIds=children.filter(c=>!c.archivedAt).map(c=>c.id);
+ const moveChild=(id:string,direction:number)=>{if(!permit())return;const ok=commit(w=>{const tasks=reorderSubtasks(w.tasks,t.id,activeChildIds,id,direction);return tasks===w.tasks?w:{...w,tasks}},'Subtask order updated',true,true);if(!ok)setNotice('Subtask order changed. Review the current list before reordering.')};
+ const parent=page&&t.parentId?data.tasks.find(x=>x.id===t.parentId):null;
+ const position=page?sourcePosition(taskSource,t.id,data.tasks):null;
+ const go=(id:string)=>{if(permit())openTaskPage(id)};
+ const returnSource=()=>{if(permit())navigateTo(taskSource?.path??'/board')};
+ const primaryLabel=primary==='restore'?'Restore':primary==='promote'?'Move to To do':primary==='reopen'?'Reopen':'Complete';
+ const writerNote=(field:string,extra?:string)=>{const w=fieldWriterLabel(t,field);const note=w?`Last written by ${w}`:undefined;return extra&&note?`${extra} · ${note}`:extra||note};
+ useEffect(()=>{if(page)root.current?.querySelector<HTMLElement>('h1')?.focus({preventScroll:true})},[page,t.id]);
+ useEffect(()=>{if(!page||!position)return;const onKey=(e:KeyboardEvent)=>{if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||modal||confirm)return;if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;const el=document.activeElement as HTMLElement|null;if(el&&(el.matches('input,textarea,select,button,[contenteditable="true"],[role="combobox"],[role="listbox"]')||el.closest('[role="dialog"],[role="menu"],[role="listbox"]')))return;if(dirty())return;const target=e.key==='ArrowLeft'?position.previous:position.next;if(target){e.preventDefault();openTaskPage(target)}};window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey)},[page,position,modal,confirm,textDirty,recDirty,checkItem,childTitle,openTaskPage]);
+ const resourceSection=<div className="task-page-resources-slot"><details className="drawer-group" data-drawer-group="resources"><summary>{COPY.entity.links} <span>{t.links.length} links</span></summary><div className="drawer-group-content">{!archived?<Button className="button small" icon="plus" onClick={()=>openModal({type:'link',owner:'task',id:t.id,title:'',url:''})}>{COPY.action.addLink}</Button>:null}{drawerWindow(t.links,allLinks).map((l:Task['links'][number])=><LinkRow key={l.id} link={l} onRemove={archived?undefined:()=>patch({links:t.links.filter(x=>x.id!==l.id)},'Link removed',{links:t.links})}/>)}{t.links.length>20?<Button onClick={()=>setAllLinks(!allLinks)}>{allLinks?'Show first 20':`Show all ${t.links.length} links`}</Button>:null}{!t.links.length?<p className="muted">No links yet.</p>:null}</div></details></div>;
+ const body=<div className={page?'task-drawer-final task-page-editor':'drawer-body task-drawer-final'} ref={root}>
+ {page?<nav className="task-source-nav" aria-label="Task navigation"><Button className="button" onClick={returnSource}>Back to {taskSource?.label??'Board'}</Button>{position?<><span className="muted">{position.position} of {position.total}</span><Button disabled={!position.previous} onClick={()=>position.previous&&go(position.previous)}>Previous</Button><Button disabled={!position.next} onClick={()=>position.next&&go(position.next)}>Next</Button></>:null}</nav>:null}
+ {page&&notice?<p className="task-page-notice" tabIndex={-1} role="status">{notice}</p>:null}
+ <div className={page?'task-page-head':'drawer-head-contents'}>
+ <div className="drawer-context-line">{identity?<IdentityGlyph identity={identity} size={22}/>:null}<span dir="auto">{p?.name??(t.projectId?'Project unavailable':'Personal')}{p?.sections.find(s=>s.id===t.sectionId)?.name?` / ${p.sections.find(s=>s.id===t.sectionId)?.name}`:''}</span>{(!page||archived||t.inbox)?<span className="drawer-state-label">{archived?'Archived':t.inbox?'Inbox':statusLabel(t.status)}</span>:null}</div>
+ {page?<div className="task-page-title-line"><h1 tabIndex={-1} dir="auto">{t.title}</h1>{!archived?<Button onClick={()=>{if(textDirty&&editText){setNotice('Save or cancel text edits before hiding the editor.');return;}setEditText(!editText);if(!editText)requestAnimationFrame(()=>root.current?.querySelector<HTMLTextAreaElement>('.drawer-title')?.focus())}}>{editText?'Hide editor':'Edit text'}</Button>:null}</div>:null}
+ {(!page||editText||textDirty)?<label className="drawer-title-label"><span className="ui-visually-hidden">Task title</span><textarea className="drawer-title" aria-label="Task title" value={text.title} disabled={archived} rows={2} dir="auto" aria-invalid={!!errors.title} aria-describedby={errors.title?'drawer-title-error':undefined} onChange={e=>setText({...text,title:e.target.value})}/></label>:null}
+ {errors.title?<p className="error-text" id="drawer-title-error" role="alert">{errors.title}</p>:null}
+ <div className="drawer-summary drawer-priority"><span className={`priority-pill ${quadrant(t)}`}>{labelQ(quadrant(t))}</span>{actorMode?<span>Next move: {turnLabel(turnBucketOf(t,p,g)??(t.status==='backlog'?'Not started':'none'))}</span>:null}<Button className="button small" ariaPressed={t.pinned} disabled={archived} onClick={()=>patch({pinned:!t.pinned},t.pinned?'Task unpinned':'Task pinned',{pinned:t.pinned})}>{t.pinned?'Pinned':'Pin to focus'}</Button></div>
+ {page?<div className="task-page-facts-final"><div><span>Expected</span><strong>{plan?.date?<time dateTime={plan.date}>{dateLabel(plan.date)}</time>:'Not set'}</strong>{plan?.from==='children'?<small>From {plan.count} {plan.count===1?'subtask':'subtasks'}</small>:null}</div><div><span>Deadline</span><strong className={(!archived&&isOverdue(t,today()))?'overdue':undefined}>{t.deadline?<time dateTime={t.deadline}>{dateLabel(t.deadline)}</time>:'Not set'}{(!archived&&isOverdue(t,today()))?' · Overdue':''}</strong></div><div><span>Goal</span><strong dir="auto">{g?.title??'No goal'}</strong></div>{childCounts&&childCounts.total>0?<div><span>Subtasks</span><strong>{childCounts.done} of {childCounts.total} done</strong></div>:null}</div>:null}
+ {page?<div className="task-page-execution"><Button className="button primary" disabled={!!block&&primary==='promote'} onClick={runPrimary}>{primaryLabel}</Button></div>:null}
+ {archived?<p className="drawer-note">Archived record · restore before editing.</p>:t.inbox?<p className="drawer-note">Captured work. Move to To do before completing it.{block?` ${block}`:''}</p>:<Field label="Task status" hint={writerNote('status')}><DrawerSelect value={t.status} options={STATUSES} onChange={v=>{if(permit()&&!move(t.id,v as Status))setNotice('Move not accepted.')}}/></Field>}
+ {actorMode&&t.status==='done'&&!archived?<p className="drawer-note">{toCheck(t)?<>Agent completion has not been checked. <Button className="text-button" onClick={()=>{if(permit())patch({verification:'verified'},'Marked as checked',{status:t.status,verification:t.verification})}}>I checked it</Button></>:t.verification==='verified'?'Verified completion.':'Completion recorded; no verification claim.'}</p>:null}
+ </div><nav className="drawer-jump" aria-label="Quick edit sections">{[["context","Context"],["owners","Owners"],["dates","Dates"],["resources","Links"]].map(([id,label])=><Button key={id} className="button small" onClick={()=>jump(id)}>{label}</Button>)}</nav><div className={page?'task-page-columns':'drawer-columns'}><div className={page?'task-page-work-column':'drawer-work-column'}><section className="drawer-work" aria-label="Work">{page?<h2>Work</h2>:<h3>Work</h3>}{page&&!editText&&!textDirty?<div className="task-page-description" dir="auto">{t.description||'No description recorded.'}</div>:<Field label="Description"><textarea rows={3} dir="auto" value={text.description} disabled={archived} placeholder="Add context…" onChange={e=>setText({...text,description:e.target.value})} aria-invalid={!!errors.description} aria-describedby={errors.description?'drawer-desc-error':undefined}/></Field>}{errors.description?<p className="error-text" id="drawer-desc-error" role="alert">{errors.description}</p>:null}
+ {t.status==='waiting'?<Field label="Waiting on" error={errors.waitingReason}><textarea rows={2} value={text.waitingReason} disabled={archived} placeholder="What are you waiting for?" onChange={e=>setText({...text,waitingReason:e.target.value})}/></Field>:null}
+ {textConflict?<p role="alert" className="error-text">Task text changed since editing began. Reload before saving.</p>:null}{textDirty?<div className="drawer-draft-actions"><span className="muted">Text draft · not saved</span><Button className="button primary" disabled={archived||invalidText||textConflict} onClick={saveText}>Save text</Button><Button onClick={resetText}>{textConflict?'Reload text':'Cancel text edits'}</Button></div>:null}
+ <div className="section-line">{page?<h2>Checklist</h2>:<h3>Checklist</h3>}<small>{done}/{t.checklist.length} done</small></div>{t.checklist.length?<div className="drawer-check-track" role="meter" aria-label="Checklist progress" aria-valuemin={0} aria-valuemax={t.checklist.length} aria-valuenow={done}><span style={{width:`${100*done/t.checklist.length}%`}}/></div>:<p className="muted">No checklist items.</p>}
+ {drawerWindow(t.checklist,allChecks).map((c:Task['checklist'][number])=><div key={c.id} className="check-row"><label><input type="checkbox" checked={c.done} disabled={archived} onChange={e=>changeChecklist(checklistPatch(t.checklist,{type:'toggle',id:c.id,done:e.target.checked}))}/><span dir="auto" className={c.done?'strike':''}>{c.title}</span></label>{!archived?<Button className="icon-button" icon="x" ariaLabel={`Remove checklist item: ${c.title}`} onClick={()=>changeChecklist(checklistPatch(t.checklist,{type:'remove',id:c.id}))}/>:null}</div>)}
+ {t.checklist.length>20?<Button onClick={()=>setAllChecks(!allChecks)}>{allChecks?'Show first 20':`Show all ${t.checklist.length} checklist items`}</Button>:null}
+ {!archived?<form className="inline-form" onSubmit={e=>{e.preventDefault();const next=addChecklistItem(t,checkItem);if(next!==t.checklist&&changeChecklist(next))setCheckItem('')}}><input value={checkItem} onChange={e=>setCheckItem(e.target.value)} placeholder="Add checklist item" aria-label="Checklist item"/><Button type="submit" disabled={!checkItem.trim()} icon="plus">Add</Button></form>:null}</section>
+ {page?<section className="task-subtasks" aria-label="Subtasks"><div className="section-line"><h2>{t.parentId?'Parent task':'Subtasks'}</h2>{!t.parentId&&childCounts?<small>{childCounts.done} of {childCounts.total} done{childCounts.archived?` · ${childCounts.archived} archived`:''}</small>:null}</div>{t.parentId?<><p className="muted">One subtask level. A subtask cannot have a subtask.</p>{parent?<Button onClick={()=>go(parent.id)}>{parent.title}</Button>:<p role="alert">Parent task unavailable.</p>}</>:<>{children.length?drawerWindow(children,allChildren).map((c:Task)=><div className="task-child-row" key={c.id}><button type="button" className="task-child-link" onClick={()=>go(c.id)} dir="auto">{c.title}</button><span>{c.archivedAt?'Archived':c.inbox?'Inbox':statusLabel(c.status)}</span>{!archived&&!c.archivedAt?<div className="task-child-actions"><Button className="icon-button" ariaLabel={`Move ${c.title} earlier among subtasks`} disabled={activeChildIds.indexOf(c.id)<=0} onClick={()=>moveChild(c.id,-1)}>↑</Button><Button className="icon-button" ariaLabel={`Move ${c.title} later among subtasks`} disabled={activeChildIds.indexOf(c.id)>=activeChildIds.length-1} onClick={()=>moveChild(c.id,1)}>↓</Button></div>:null}</div>):<p className="muted">No subtasks yet. Add an independent task beneath this one.</p>}{children.length>20?<Button onClick={()=>setAllChildren(!allChildren)}>{allChildren?'Show first 20':`Show all ${children.length} subtasks`}</Button>:null}{!archived?<form className="inline-form" onSubmit={e=>{e.preventDefault();if(validateTaskTitle(childTitle))return;if(createSubtask(t.id,childTitle)){setChildTitle('');setNotice('Subtask accepted locally.')}else setNotice('Subtask not accepted. Check the parent, project and workspace task limit.')}}><input aria-label="Subtask title" placeholder="Name a subtask" aria-invalid={!!childTitle&&!!validateTaskTitle(childTitle)} value={childTitle} onChange={e=>setChildTitle(e.target.value)}/><Button type="submit" disabled={!!validateTaskTitle(childTitle)}>Add subtask</Button></form>:null}{childTitle&&validateTaskTitle(childTitle)?<p role="alert" className="error-text">{validateTaskTitle(childTitle)}</p>:null}</>}</section>:null}
+ {page?resourceSection:null}</div><aside className={page?'task-page-context-column':'drawer-context-column'} aria-label="Task context"><details className="drawer-group" data-drawer-group="context"><summary>Context and priority <span>{p?.name??'Personal'}</span></summary><div className="drawer-group-content"><div className="drawer-fields"><Field label="Project"><DrawerSelect disabled={archived} value={t.projectId??''} options={projectOptions} onChange={v=>{if(permit()&&(v||null)!==t.projectId)patch({projectId:v||null,sectionId:null,...(!t.goalId&&!t.goalOptOut&&p?.goalId!==data.projects.find(x=>x.id===v)?.goalId?{milestoneId:null}:{})},'Project assignment updated',{projectId:t.projectId,sectionId:t.sectionId,goalId:t.goalId,milestoneId:t.milestoneId})}}/></Field>{p?<Field label="Section"><DrawerSelect disabled={archived} value={t.sectionId??''} options={sectionOptions} onChange={v=>patch({sectionId:v||null},'Section updated',{projectId:t.projectId,sectionId:t.sectionId})}/></Field>:null}<Field label="Goal" hint={writerNote('goalId')}><DrawerSelect disabled={archived} value={goalChoice} options={goalOptions} onChange={changeGoal}/></Field><p className="drawer-goal-serves">{g?`Serves: ${g.title}${!t.goalId&&p?` (from project ${p.name})`:''}`:t.goalId?'Goal unavailable':'No goal — this task stands alone.'}{t.goalId&&!g&&!archived?<Button className="text-button" onClick={()=>patch({goalId:null,milestoneId:null},'Link removed',{goalId:t.goalId})}>Remove link</Button>:null}</p><Field label="Importance"><DrawerSelect disabled={archived} value={boolVal(t.important)} options={boolOpts} onChange={v=>patch({important:parseBool(v)},'Priority updated',{important:t.important})}/></Field><Field label="Urgency"><DrawerSelect disabled={archived} value={boolVal(t.urgent)} options={boolOpts} onChange={v=>patch({urgent:parseBool(v)},'Priority updated',{urgent:t.urgent})}/></Field></div><p className="muted">Priority is independent of status.</p>{page&&(p||g)?<div className="task-related-actions">{p?<Button onClick={()=>{if(permit())navigateTo(`/projects/${encodeURIComponent(p.id)}`)}}>Open project</Button>:null}{g?<Button onClick={()=>{if(permit())navigateTo(`/goals/${encodeURIComponent(g.id)}`)}}>Open goal</Button>:null}</div>:null}{page&&t.milestoneId?<p className="muted">Milestone · {data.milestones?.find(m=>m.id===t.milestoneId)?.title??'Unavailable'}</p>:null}</div></details>
+ <details className="drawer-group" data-drawer-group="owners" open={page||undefined}><summary>Responsibility <span>{actorMode?'Owners and next move':'Owners'}</span></summary><div className="drawer-group-content"><OwnersEditor entityKind="task" entityId={t.id}/>{actorMode?<section className="ownership" aria-label="Who does this work"><h3>Who does this</h3>{!archived&&!t.inbox&&t.status!=='done'?<Field label="Next-move override" hint="Unassigned and To check are derived."><DrawerSelect value={t.turnOverride??''} options={[["","Follow actor / status"],["me","Mine"],["agent","Agent"],["outside","Outside"],["blocked","Blocked"]]} onChange={v=>{if(!setTurn(t.id,v||null))setNotice('Next move not accepted.')}}/></Field>:null}<Field label="Who" hint={t.gate||t.oversight?'Changing to a non-agent actor clears local oversight and gate.':undefined}><DrawerSelect disabled={archived} value={t.actor??''} options={pair(`Follow default: ${effectiveActor({...t,actor:null},p,g)??'Unassigned'}`,ACTORS)} onChange={v=>patch({actor:(v||null) as Task['actor'],...(isAgentOwnedActor(v||p?.actor||null)?{}:{oversight:null,gate:null})},'Actor updated',{actor:t.actor,oversight:t.oversight,gate:t.gate,projectId:t.projectId})}/></Field><Field label="Oversight" hint={writerNote('oversight',!agentOwned?'Set an explicit agent or paired actor to edit oversight':undefined)}><DrawerSelect disabled={archived||!agentOwned} value={t.oversight??''} options={pair(p?.oversight?`From project: ${p.oversight}`:'None set',OVERSIGHTS)} onChange={v=>patch({oversight:(v||null) as Task['oversight']},'Oversight updated',{oversight:t.oversight,actor:t.actor})}/></Field><Field label="Gate" hint={writerNote('gate')}><DrawerSelect disabled={archived||!agentOwned} value={t.gate??''} options={pair('None',GATES)} onChange={v=>patch({gate:(v||null) as Task['gate']},'Gate updated',{gate:t.gate,actor:t.actor})}/></Field></section>:null}</div></details>
+ <details className="drawer-group" data-drawer-group="dates" open={page||undefined}><summary>Planning and recurrence <span>{recDirty?'Draft not saved':t.recurrence?pretty(t.recurrence.freq):'Dates'}</span></summary><div className="drawer-group-content"><Suspense fallback={<p role="status">Loading planning dates…</p>}><PlanningDates entityKind="task" entityId={t.id}/></Suspense><Field label="Repeats"><DrawerSelect disabled={archived} value={rec.freq} options={pair('Never',[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']])} onChange={v=>setRec({...rec,freq:v})}/></Field>{rec.freq?<><Field label="Repeat every"><input disabled={archived} inputMode="numeric" value={rec.interval} onChange={e=>setRec({...rec,interval:e.target.value})}/></Field><Field label="Repeat ends"><Suspense fallback={<input value={rec.endsOn} readOnly aria-label="Repeat ends"/>}><DatePicker draftMode disabled={archived} value={rec.endsOn} aria-label="Repeat ends" onChange={v=>setRec({...rec,endsOn:v})}/></Suspense></Field></>:null}{recError?<p role="alert" className="error-text">{recError}</p>:null}{recConflict?<p role="alert" className="error-text">Recurrence or its planning basis changed. Reload before saving.</p>:null}{recDirty?<div className="drawer-draft-actions"><span className="muted">Recurrence draft · not saved</span><Button className="button primary" disabled={archived||!!recError||recConflict} onClick={saveRec}>Save recurrence</Button><Button onClick={resetRec}>{recConflict?'Reload recurrence':'Cancel recurrence edits'}</Button></div>:null}</div></details>
+ 
+ {!page?resourceSection:null}<details className="drawer-group" data-drawer-group="activity"><summary>Record activity <span>Recorded facts</span></summary><div className="drawer-group-content drawer-activity"><p>Created · {t.createdAt.slice(0,10)}</p><p>Last changed · {t.updatedAt.slice(0,10)}</p>{t.completedAt?<p>Completed · {t.completedAt.slice(0,10)}</p>:null}{t.agentActivityAt?<p>Agent activity · {t.agentActivityAt.slice(0,10)}{t.agentName?` · ${t.agentName}`:''}</p>:null}</div></details>
+ </aside></div></div>;
+ const footer=<div className="drawer-footer drawer-final-footer"><div className="drawer-footer-status" role={page?undefined:"status"}>{(page?'':notice)||'Changes to controls apply immediately. Save text and date drafts separately.'}</div>{confirm?<div className="drawer-discard" role="group" aria-label="Discard unsaved changes"><strong>Discard unsaved changes?</strong><p>Previously accepted changes will remain.</p><div><button ref={discardKeep} className="button" onClick={()=>{setConfirm(false);requestAnimationFrame(()=>lastFocus.current?.focus())}}>Keep editing</button><Button className="button danger" onClick={closeDetail}>Discard drafts</Button></div></div>:<><div className="drawer-footer-main"><Button className="button primary" disabled={!!block&&primary==='promote'} onClick={runPrimary}>{primaryLabel}</Button>{!page?<Button onClick={()=>{if(permit())openTaskPage(t.id,true)}}>Open full page</Button>:<Button onClick={returnSource}>Return to {taskSource?.label??'Board'}</Button>}</div>{!archived?<div className="drawer-footer-secondary"><Button className="button small" icon="archive" onClick={()=>{if(permit()&&patch({archivedAt:stamp()},'Task archived',{archivedAt:t.archivedAt})&&!page)closeDetail()}}>{COPY.action.archiveTask}</Button><Button className="button small danger" onClick={()=>{if(permit())askDelete('task',t.id)}}>{COPY.action.deleteTask}</Button></div>:null}</>}</div>;
+ return page?<div className="page task-page-final">{body}{footer}</div>:<Drawer title="TASK DETAILS" inert={!!modal} onClose={requestClose}>{body}{footer}</Drawer>;
 }

@@ -61,7 +61,7 @@ for (const n of [10, 50, 200, 500]) {
     completedAt: i % 5 === 4 ? '2026-12-09T09:00:00Z' : null, archivedAt: null,
   }));
   const seed = { schemaVersion: 1, settings: { doneAgeDays: 30, remindersEnabled: false }, projects: [], tasks };
-  await page.addInitScript((s) => { localStorage.setItem('axis.workspace.v1', JSON.stringify(s)); }, seed);
+  await page.addInitScript((s) => { localStorage.clear(); localStorage.setItem('axis.workspace.v1', JSON.stringify(s)); }, seed);
   await page.addInitScript(() => {
     window.__longTasks = [];
     new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__longTasks.push(e.duration); }).observe({ entryTypes: ['longtask'] });

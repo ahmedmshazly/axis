@@ -1,3 +1,5 @@
+// Historical Phase 4 module/barrel, retained for provenance. Not imported by the OD-61 route tree.
+// Current route source: App.tsx; current guide: pages/how-it-works.tsx. Do not wire legacy routes back in.
 import { Link } from 'react-router-dom';
 import { APP_URL, BRAND_NAME } from '../brand.js';
 import { CtaRow, Lede, PageShell } from './shared.js';

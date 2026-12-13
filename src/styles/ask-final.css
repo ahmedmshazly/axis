@@ -1,0 +1,26 @@
+/* Part 28 Ask source. Shared tokens and existing control vocabulary. */
+.ask-region{position:relative;flex:1 1 100%;min-width:0;display:grid;gap:5px}
+.ask-form{display:flex;gap:5px;min-width:0;align-items:stretch}
+.ask-input-wrap{display:flex;align-items:center;gap:7px;flex:1;min-width:0;border:1px solid var(--control-edge);border-radius:6px;background:var(--surface);padding-inline:9px;min-height:36px}
+.ask-input-wrap svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.ask-form input{border:0;background:transparent;padding:7px 0;min-width:0;max-width:100%;flex:1;font:inherit;color:var(--text)}
+.ask-input-wrap:focus-within{outline:2px solid var(--focus);outline-offset:2px}.ask-form input:focus{outline:0}
+.ask-form button,.ask-result button{font:inherit;color:var(--text);border:1px solid var(--control-edge);background:var(--surface);border-radius:6px;padding:6px 10px;min-height:36px;min-width:30px;cursor:pointer;overflow-wrap:anywhere;max-width:100%}
+.ask-form button[type=submit],.ask-result .ask-primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.ask-result{background:var(--card);border:1px solid var(--control-edge);border-radius:8px;padding:12px;display:grid;gap:9px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ask-result[hidden]{display:none!important}.ask-result p{margin:0;font-size:var(--type-meta);color:var(--muted);line-height:1.5}.ask-result strong{font-size:var(--type-body);line-height:1.4}.ask-result .ask-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.ask-kicker{font-size:var(--type-meta);color:var(--muted)}.ask-result .ask-actions,.ask-result .ask-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}.ask-tags button{font-size:var(--type-meta);text-align:start;display:inline-flex;align-items:center;gap:5px}.ask-tags button>span{min-width:0;overflow-wrap:anywhere}.ask-result .ask-choice{width:100%;display:flex;align-items:center;text-align:start;justify-content:space-between;gap:12px}.ask-choice span{min-width:0}.ask-choice small{font-size:var(--type-meta);color:var(--muted)}.ask-result .ask-dismiss{margin-inline-start:auto}.ask-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.ask-result .ask-count{font-variant-numeric:tabular-nums;font-weight:600;color:var(--text)}.ask-result .ask-literal{font-weight:500}.ask-result .ask-detail{border-top:1px solid var(--border);padding-top:8px}.ask-result .ask-remove{border:0;background:none;min-height:28px;color:var(--muted)}
+@media(min-width:901px){.ask-region{flex:2 1 260px}.ask-result{position:absolute;z-index:19;top:calc(100% + 5px);inset-inline-end:0;width:min(520px,calc(100vw - 244px));max-width:none;box-shadow:var(--shadow-overlay)}}
+@media(max-width:900px){.ask-region{order:-1}.ask-form button,.ask-result button,.ask-input-wrap,.ask-form input{min-height:44px}.ask-form button,.ask-result button,.ask-input-wrap{min-width:44px}.ask-result{padding:10px;gap:8px}.ask-region{flex-basis:100%}.ask-form{flex-wrap:wrap}.ask-input-wrap{flex:1 1 160px}.ask-result .ask-dismiss{margin-inline-start:0}.ask-result .ask-remove{min-height:44px}}
+@media(pointer:coarse){.ask-form button,.ask-result button,.ask-input-wrap,.ask-form input{min-height:44px}.ask-form button,.ask-result button,.ask-input-wrap{min-width:44px}}
+.ask-region {align-self:start;}
+.ask-scroll {display:grid;gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;max-height:min(34dvh,300px);padding:2px;}
+.ask-result .ask-choice{margin-block:2px;}.ask-choice small,.ask-full-name{display:block;overflow-wrap:anywhere;}.ask-applied{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:var(--type-meta);}.ask-applied button,.ask-form .ask-clear{min-height:30px;min-width:30px;font:inherit;}
+.ask-applied button{border:1px solid var(--control-edge);background:var(--surface);color:var(--text);border-radius:5px;padding:4px 8px;cursor:pointer;}
+.ask-form .ask-clear{padding:0;border:0;display:grid;place-items:center;flex:none;}
+.ask-form button:disabled,.ask-result button:disabled{opacity:.65;cursor:not-allowed;}
+@media(max-width:900px){.ask-region{order:-1;flex:1 1 100%;}.ask-scroll{max-height:min(30dvh,260px)}.ask-applied button,.ask-form .ask-clear{min-width:44px;min-height:44px;}}
+@media(pointer:coarse){.ask-applied button,.ask-form .ask-clear{min-width:44px;min-height:44px;}}
+
+.ask-candidate{display:flex;align-items:center;gap:8px;min-width:0}.ask-candidate>.identity-glyph{flex:none}.ask-candidate>span:last-child{min-width:0}
+
+.ask-refusal-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}

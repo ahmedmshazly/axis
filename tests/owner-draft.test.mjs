@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {appendOwner,validateOwners,removeDraftOwner,ownerSignature,storedOwners} from '../src/features/owners/owner-draft.mjs';
+const p={kind:'person',name:'Alex'},a={kind:'agent',name:'Alex'};
+test('normalize whitespace without silently truncating',()=>{assert.deepEqual(appendOwner([],'person','  Review   team  ').owners,[{kind:'person',name:'Review team'}]);assert.match(appendOwner([],'person','x'.repeat(61)).error,/60/)});
+test('typed identity distinguishes same names across types',()=>{assert.equal(appendOwner([p],'agent','Alex').error,'');assert.match(appendOwner([p],'person','alex').error,/already/)});
+test('reject blank and invalid type',()=>{assert.match(appendOwner([],'person','  ').error,/Enter/);assert.match(validateOwners([{kind:'robot',name:'A'}]),/Person or Agent/)});
+test('eight explicit owners maximum',()=>{const list=Array.from({length:8},(_,i)=>({kind:'person',name:'Owner '+i}));assert.match(appendOwner(list,'person','Extra').error,/eight/);assert.equal(validateOwners(list),'')});
+test('draft removal uses row identity and does not mutate input',()=>{const list=[p,a];assert.deepEqual(removeDraftOwner(list,0),[a]);assert.equal(list.length,2)});
+test('empty becomes inherit and null and empty are equivalent',()=>{assert.equal(storedOwners([]),null);assert.equal(ownerSignature([]),ownerSignature(null));assert.notEqual(ownerSignature([p]),ownerSignature([a]))});
+test('Unicode names remain intact and storage returns independent values',()=>{const list=appendOwner([],'person','فريق البحث').owners;assert.equal(list[0].name,'فريق البحث');const stored=storedOwners(list);assert.notEqual(stored[0],list[0])});
+test('rejection retains the exact draft',()=>{const list=[p];assert.equal(appendOwner(list,'person','Alex').owners,list)});

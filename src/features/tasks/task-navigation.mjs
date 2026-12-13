@@ -1,0 +1,5 @@
+/** @typedef {{path:string,ids:string[],label:string}} TaskSource */
+/** @param {string} path @param {string[]} ids @param {string} current @param {string} label @returns {TaskSource|null} */
+export function taskSource(path,ids,current,label){if(!/^\/(board|inbox|focus|decisions|tower|archive|projects(?:\/[^/?#]+)?|goals(?:\/[^/?#]+)?)(?:\?[^#]*)?$/.test(path)||path.includes('\\')||ids.length>5000||!ids.includes(current)||new Set(ids).size!==ids.length)return null;return {path,ids:[...ids],label};}
+/** @param {TaskSource|null|undefined} source @param {string} current @param {import('../../schema.js').Task[]} tasks */
+export function sourcePosition(source,current,tasks){if(!source||!source.ids.includes(current))return null;const archive=source.path.split('?')[0]==='/archive';const eligible=new Set(tasks.filter(t=>t.id===current||(archive?!!t.archivedAt:!t.archivedAt)).map(t=>t.id));const ids=source.ids.filter(id=>eligible.has(id)),i=ids.indexOf(current);return i<0?null:{previous:ids[i-1]??null,next:ids[i+1]??null,position:i+1,total:ids.length};}

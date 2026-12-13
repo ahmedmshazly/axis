@@ -1,6 +1,6 @@
 // Actor & autonomy, slice 0: the schema, the defaults and the validation
 // rules. This file is the contract for everything later slices build on:
-// if a rule here changes, the board, the drawer and the Control Tower all
+// if a rule here changes, the board, the drawer and the Agent activity all
 // change meaning with it.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -161,4 +161,12 @@ test('an empty workspace stays empty through the new defaults', () => {
   assert.equal(out.tasks.length, 0);
   assert.equal(out.projects.length, 0);
   assert.equal(out.settings.actorModel, 'off');
+});
+
+test('task parent hierarchy validates legacy and single-level records, rejects dangling and nested edges',()=>{
+ const parent=t({id:'parent'}),child=t({id:'child',parentId:'parent',subtaskOrder:1024});
+ assert.ok(validateWorkspace(ws({tasks:[parent,child]})));
+ assert.ok(validateWorkspace(ws({tasks:[parent]})));
+ assert.throws(()=>validateWorkspace(ws({tasks:[child]})),/Parent task does not exist/);
+ assert.throws(()=>validateWorkspace(ws({tasks:[parent,child,t({id:'grandchild',parentId:'child'})]})),/A subtask cannot have a subtask/);
 });

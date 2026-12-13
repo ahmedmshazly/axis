@@ -46,7 +46,7 @@
 
 /* Next checkpoint: the card's most useful line (UX spec §5.1a). */
 .goal-next {
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--muted);
   margin-top: 7px;
   overflow-wrap: anywhere;
@@ -66,7 +66,7 @@
 
 .goals-archived > summary {
   cursor: pointer;
-  font: 500 11px/1.4 var(--font-mono);
+  font: 500 var(--type-meta)/1.4 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--faint);
@@ -161,21 +161,21 @@
 .goal-criterion-text,
 .goal-reason-text {
   display: block;
-  font-size: 14px;
+  font-size: var(--type-body);
   line-height: 1.5;
   margin: 4px 0 12px;
 }
 
 .goal-criterion-empty {
   display: block;
-  font-size: 14px;
+  font-size: var(--type-body);
   margin: 4px 0 12px;
 }
 
 .goal-criterion-add {
   color: var(--accent);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 
 .goal-inline-wrap {
@@ -189,7 +189,7 @@
 
 .goal-inline-hint {
   display: block;
-  font-size: 11px;
+  font-size: var(--type-meta);
   color: var(--faint);
   margin-top: 4px;
 }
@@ -197,7 +197,7 @@
 /* Hero meta row: 12px muted, tabular numerals, middot separators; the
    target segment is a button (inline edit), the rest is plain text. */
 .goal-meta {
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   margin: 12px 0 0;
@@ -249,7 +249,7 @@
 }
 
 .goal-section-head h2 {
-  font: 500 11px/1.4 var(--font-mono);
+  font: 500 var(--type-meta)/1.4 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--faint);
@@ -257,7 +257,7 @@
 }
 
 .goal-section-count {
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -265,7 +265,7 @@
 /* Slice 5.7 (§4.3): the direct-scope label on the MILESTONES section —
    "This goal", as opposed to the SUBGOALS section below. */
 .goal-section-scope {
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--faint);
 }
 
@@ -295,19 +295,19 @@
 }
 
 .goal-milestone-title {
-  font-size: 13px;
+  font-size: var(--type-work);
   font-weight: 550;
   overflow-wrap: anywhere;
 }
 
 .goal-milestone-dod {
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--muted);
   overflow-wrap: anywhere;
 }
 
 .goal-milestone-meta {
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -368,7 +368,7 @@
 
 .goal-subgoal-head h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--type-subheading);
   min-width: 0;
   overflow-wrap: anywhere;
   flex: 1;
@@ -389,7 +389,7 @@
 }
 
 .goal-subgoal-lines {
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   margin: 6px 0 0;
@@ -404,7 +404,7 @@
 /* Linked work: two labelled lists, not tabs. Project rows link to the
    project with a done/total task count. */
 .goal-linked-lists h3 {
-  font-size: 13px;
+  font-size: var(--type-work);
   margin: 16px 0 4px;
 }
 
@@ -415,20 +415,20 @@
 }
 
 .goal-work-count {
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   flex: none;
 }
 
 .goal-linked-helper {
-  font-size: 12px;
+  font-size: var(--type-label);
   margin-top: 8px;
 }
 
 /* About: a quiet line, 12px muted. */
 .goal-about h2 {
-  font: 500 11px/1.4 var(--font-mono);
+  font: 500 var(--type-meta)/1.4 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--faint);
@@ -436,7 +436,7 @@
 }
 
 .goal-about p {
-  font-size: 12px;
+  font-size: var(--type-label);
   margin: 0;
 }
 
@@ -445,7 +445,7 @@
    Rows are labels around native radios — keyboard accessible, and the
    whole row is the target. */
 .goal-picker-count {
-  font-size: 12px;
+  font-size: var(--type-label);
   color: var(--muted);
   margin: 8px 0 0;
 }
@@ -461,7 +461,7 @@
 }
 
 .goal-picker-group legend {
-  font: 500 11px/1.4 var(--font-mono);
+  font: 500 var(--type-meta)/1.4 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--faint);
@@ -498,16 +498,16 @@
 }
 
 .goal-picker-row-text small {
-  font-size: 12px;
+  font-size: var(--type-label);
 }
 
 .goal-picker-consequence {
-  font-size: 12px;
+  font-size: var(--type-label);
   margin: 12px 0 0;
 }
 
 .goal-picker-current {
-  font-size: 12px;
+  font-size: var(--type-label);
   margin: 0 0 4px;
 }
 

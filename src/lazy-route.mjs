@@ -46,22 +46,15 @@ export function routeLoader(load, env = {}) {
   return () =>
     load().catch((err) => {
       const at = now();
-      let last = 0;
+      // No automatic reload if the guard cannot be persisted and read back.
+      // In private/restricted storage this would otherwise be an infinite loop.
       try {
-        last = Number(storage()?.getItem(CHUNK_RELOAD_KEY) || 0);
-      } catch {
-        last = 0;
-      }
-      if (shouldReloadChunk(at, last)) {
-        try {
-          storage()?.setItem(CHUNK_RELOAD_KEY, String(at));
-        } catch {
-          /* private mode: reload anyway, the guard just cannot stick */
+        const store = storage();
+        if (store && shouldReloadChunk(at, Number(store.getItem(CHUNK_RELOAD_KEY) || 0))) {
+          store.setItem(CHUNK_RELOAD_KEY, String(at));
+          if (store.getItem(CHUNK_RELOAD_KEY) === String(at)) reload();
         }
-        reload();
-        // The reload takes over; never resolve into a render.
-        return new Promise(() => {});
-      }
+      } catch { /* surface the original error */ }
       throw err;
     });
 }

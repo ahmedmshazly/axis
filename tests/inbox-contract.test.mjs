@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { inboxItems, promotionBlock, sortInbox, nextInboxFocus } from '../src/features/inbox/inbox-contract.mjs';
+const t=(id,patch={})=>({id,title:id,createdAt:'2026-12-01T00:00:00Z',inbox:true,archivedAt:null,projectId:null,important:null,urgent:null,...patch});
+test('capture population excludes archived and promoted tasks',()=>assert.deepEqual(inboxItems([t('a'),t('b',{archivedAt:'now'}),t('c',{inbox:false})]).map(x=>x.id),['a']));
+test('personal and active project promotion permitted',()=>{assert.equal(promotionBlock(t('a'),[]),null);assert.equal(promotionBlock(t('a',{projectId:'p'}),[{id:'p',status:'active'}]),null)});
+test('unavailable project and each inactive state are blocked',()=>{const task=t('a',{projectId:'p'});assert.match(promotionBlock(task,[]),/unavailable/);for(const status of ['archived','on hold','completed'])assert.match(promotionBlock(task,[{id:'p',status}]),new RegExp(status))});
+test('stale, archived and missing source cannot promote again',()=>{for(const task of [null,t('a',{inbox:false}),t('b',{archivedAt:'now'})])assert.match(promotionBlock(task,[]),/no longer/)});
+test('oldest and newest are stable; input order is untouched',()=>{const rows=[t('z',{createdAt:'2026-12-02'}),t('b'),t('a')];assert.deepEqual(sortInbox(rows).map(x=>x.id),['a','b','z']);assert.deepEqual(sortInbox(rows,'newest').map(x=>x.id),['z','a','b']);assert.deepEqual(rows.map(x=>x.id),['z','b','a'])});
+test('title sort supports both directions',()=>{const rows=[t('z',{title:'Alpha'}),t('a',{title:'Zulu'})];assert.deepEqual(sortInbox(rows,'title').map(x=>x.id),['z','a']);assert.deepEqual(sortInbox(rows,'title-desc').map(x=>x.id),['a','z'])});
+test('all four priorities plus partial classification use canonical order',()=>{const rows=[t('u',{important:true}),t('4',{important:false,urgent:false}),t('3',{important:false,urgent:true}),t('2',{important:true,urgent:false}),t('1',{important:true,urgent:true})];assert.deepEqual(sortInbox(rows,'priority').map(x=>x.id),['1','2','3','4','u'])});
+test('deadline and expected are distinct; missing dates sort last',()=>{const rows=[t('a',{due:'2026-12-01'}),t('b',{deadline:'2026-12-03',expectedDate:'2026-12-05'}),t('c',{deadline:'2026-12-01',due:'2026-12-09',expectedDate:'2026-12-02'}),t('d')];assert.deepEqual(sortInbox(rows,'deadline').map(x=>x.id),['c','b','a','d']);assert.deepEqual(sortInbox(rows,'expected').map(x=>x.id),['a','c','b','d'])});
+test('focus chooses next row then previous, otherwise heading',()=>{assert.equal(nextInboxFocus(['a','b','c'],'b'),'c');assert.equal(nextInboxFocus(['a','b'],'b'),'a');assert.equal(nextInboxFocus(['a'],'a'),null);assert.equal(nextInboxFocus(['a'],'b'),null)});

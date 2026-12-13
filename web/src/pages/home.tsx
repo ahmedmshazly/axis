@@ -1,303 +1,110 @@
-// Home. The front door.
-//
-// Copy is the copy lane's, delivered as web/src/content/home.md and kept
-// word for word: the voice guide in web/src/content/voice-guide.md is the
-// house voice for the whole site. The structure around it is the editorial
-// layer: a display line, a fact strip, one plate of the real board, five
-// numbered sections, and a close.
-//
-// Every claim here is true of the shipped app on main: five fixed columns,
-// the Eisenhower matrix, Focus returning the top three with a reason each,
-// projects with sections, recurrence, the Waiting lane, search on Ctrl or
-// Cmd K, JSON and Markdown export, local mode with no account, cloud sync
-// when signed in.
+// OD-61 / Part 63: approved product-first home. No live workspace data.
 import { Link } from 'react-router-dom';
 import { Seo } from '../Seo.js';
 import { APP_URL } from '../brand.js';
-import { Reveal, Stagger } from '../motion/index.js';
-import { markSrc } from './section-mark.js';
 import { routeHead } from '../route-head.js';
-
-const FACTS: Array<{ term: string; line: string }> = [
-  { term: 'Free plan', line: '5 projects and 200 active tasks, with the whole loop included.' },
-  { term: 'No account needed', line: 'Local mode keeps the workspace in this browser, and nothing leaves the machine.' },
-  { term: 'Export, never gated', line: 'Everything out as JSON or Markdown, on any plan, whenever you ask.' },
-];
-
-const MOVES: Array<{ name: string; body: string; to: string; link: string }> = [
-  {
-    name: 'Capture',
-    body: 'Type a title, press Enter. It lands in the Inbox with no project, no date, no decision. Capture is the one moment that must never cost you a form.',
-    to: '/features/inbox',
-    link: 'The Inbox',
-  },
-  {
-    name: 'Sort',
-    body: 'The board has five columns: Backlog, To do, In progress, Waiting, Done. The matrix sorts the same tasks by importance and urgency, in four quadrants you can read at a glance. A task keeps one identity wherever you look at it.',
-    to: '/features/matrix-focus',
-    link: 'The matrix',
-  },
-  {
-    name: 'Focus',
-    body: 'Focus puts the three tasks that most deserve today in front of you, each with a plain reason: overdue by two days, due today, pinned by you. Start at the top. When it is done, the next one is already there.',
-    to: '/features/matrix-focus',
-    link: 'How Focus picks',
-  },
-];
-
-const REST: Array<{ name: string; line: string; to: string }> = [
-  {
-    name: 'Projects',
-    line: 'Related work in one place, with sections inside each project.',
-    to: '/features/projects',
-  },
-  {
-    name: 'Recurrence',
-    line: 'Repeating tasks spawn their own next instance, so the weekly thing stays weekly without being retyped.',
-    to: '/features/recurrence',
-  },
-  {
-    name: 'Waiting',
-    line: 'What is blocked sits in its own column, out of the way of what is not.',
-    to: '/features/board',
-  },
-  {
-    name: 'Search',
-    line: 'Every title, description, checklist item, link and project name, on Ctrl or Cmd K.',
-    to: '/features/search',
-  },
-  {
-    name: 'Export',
-    line: 'JSON or Markdown, in full, at any plan. Your work is not a hostage.',
-    to: '/features/export',
-  },
-];
-
-const LIMITS: Array<{ what: string; line: string }> = [
-  { what: 'Teams', line: 'No sharing, no assigning work to someone else, no team billing.' },
-  { what: 'Scheduling', line: 'No calendar time-blocking, no automatic scheduling, no integrations.' },
-  { what: 'Mobile', line: 'No native app. Axis runs in a browser tab, which is the whole install.' },
-  { what: 'Reminders', line: 'They appear while the app is open, not when it is closed.' },
-  { what: 'Columns', line: 'Five, fixed. A board that lets you design columns is a board you spend the morning designing.' },
-];
+import '../styles/home.css';
 
 const HEAD = routeHead('/');
 
-export function HomePage() {
-  return (
-    <div className="ed">
-      {/* The head tags come from the route table, which is generated from
-          web/src/content/home.md and is what the build writes into the
-          prerendered file. The page does not keep a second copy: the last one
-          drifted and the tab said something the crawler did not. */}
-      <Seo title={HEAD.title} description={HEAD.description} />
+// The persisted site theme is independent of OS preference. CSS chooses the
+// matching generated plate, including in static/JS-off markup. Both variants
+// have the same intrinsic size, so changing theme cannot shift the layout.
+function Plate({ name, alt = '', eager = false }: { name: 'board-study' | 'capture' | 'projects'; alt?: string; eager?: boolean }) {
+  return <span className="home-plate">
+    <img className="home-art-light" src={`/art/figures/${name}.svg`} alt={alt} width={520} height={340} loading={eager ? 'eager' : 'lazy'} />
+    <img className="home-art-dark" src={`/art/figures/dark/${name}.svg`} alt={alt} width={520} height={340} loading={eager ? 'eager' : 'lazy'} />
+  </span>;
+}
 
-      <section className="ed-hero">
-        <div className="ed-wrap">
-          <div className="ed-hero-grid">
-            <div>
-              <p className="ed-eyebrow">A task board for one person</p>
-              {/* No hard breaks: at 1440 they left the word "and" alone on its
-                  own line. The display is set with text-wrap: balance, so it
-                  breaks where the measure is even instead of where a tag says. */}
-              <h1 className="ed-display">A list holds everything and decides nothing.</h1>
-            </div>
-            <div className="ed-hero-side">
-              <p>
-                Capture anything in a second. Sort it by what is important, not what is loudest. Then work on one thing, with the
-                reason it was picked in front of you.
-              </p>
-              <div className="ed-actions">
-                <a className="ed-button ed-button--solid" href={APP_URL}>
-                  Start free
-                </a>
-                <Link className="ed-text-link" to="/demo">
-                  Try the demo
-                </Link>
-              </div>
-            </div>
-          </div>
+function Actions() {
+  return <div className="home-actions">
+    <a className="ed-button ed-button--solid" href={APP_URL}>Start free</a>
+    <Link className="ed-button" to="/demo">Try the demo</Link>
+  </div>;
+}
 
-          <dl className="ed-facts">
-            {FACTS.map((f) => (
-              <div className="ed-fact" key={f.term}>
-                <dt>{f.term}</dt>
-                <dd>{f.line}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="ed-fact-line">
-            One person, one board: no sharing, no assigning, no team billing.
-          </p>
-
-          <figure className="ed-plate">
-            <div className="ed-plate-frame">
-              <img
-                src="/media/01-board.png"
-                alt="The Axis board: a sidebar with Board, Inbox, Projects and Focus, a row of four priority counts, and five columns from Backlog to Done holding tasks with project and priority labels"
-                width={1440}
-                height={1165}
-                loading="eager"
-              />
-            </div>
-            <figcaption>
-              <b>The board</b> Demo data from the app, not a mock-up
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <section className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc('A list holds everything and decides nothing.')} alt="" width={22} height={22} aria-hidden="true" />
-              01
-            </p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">A list holds everything and decides nothing.</h2>
-              <div className="ed-body">
-                <p>
-                  That is the problem with every to-do app you have already tried. The work that shouts gets done; the work that
-                  matters waits until it is on fire. By evening you have finished a lot of the wrong things, and the list is longer
-                  than it was this morning.
-                </p>
-                <p>
-                  Axis adds the part a list leaves out: the decision. Important and urgent are two separate switches, not one
-                  priority field. So important, not urgent has somewhere to live before it becomes a crisis, and urgent, not
-                  important is visible for what it is.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <Reveal as="section" className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc('Three moves, repeated.')} alt="" width={22} height={22} aria-hidden="true" />
-              02
-            </p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">Three moves, repeated.</h2>
-              <Stagger className="ed-moves">
-                {MOVES.map((m, i) => (
-                  <div className="ed-move" key={m.name}>
-                    <p className="ed-mono">{String(i + 1).padStart(2, '0')}</p>
-                    <h3 className="ed-h3">{m.name}</h3>
-                    <p className="ed-move-body">{m.body}</p>
-                    <Link className="ed-text-link" to={m.to}>
-                      {m.link}
-                    </Link>
-                  </div>
-                ))}
-              </Stagger>
-            </div>
-          </div>
-        </div>
-      </Reveal>
-
-      <Reveal as="section" className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc('The rest of it.')} alt="" width={22} height={22} aria-hidden="true" />
-              03
-            </p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">The rest of it.</h2>
-              <div className="ed-rows">
-                {REST.map((r) => (
-                  <Link className="ed-row" to={r.to} key={r.name}>
-                    <span className="ed-row-name">{r.name}</span>
-                    <span className="ed-row-line">{r.line}</span>
-                  </Link>
-                ))}
-              </div>
-              <p className="ed-linkrow">
-                <Link className="ed-text-link" to="/features">
-                  Every feature, one page each
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
-      </Reveal>
-
-      <Reveal as="section" className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc('Where it runs.')} alt="" width={22} height={22} aria-hidden="true" />
-              04
-            </p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">Where it runs.</h2>
-              <div className="ed-body">
-                <p>
-                  In a browser tab. That is the whole install. With no account, it keeps your workspace in that browser and nothing
-                  leaves the machine. Sign in with Google or an email address and the same workspace syncs to your own private
-                  space, so it is there on your next machine.
-                </p>
-                <p>Once it has loaded, it opens without a connection and keeps working, because the data is already on the device.</p>
-              </div>
-              <p className="ed-linkrow">
-                <Link className="ed-text-link" to="/features/local-mode">
-                  Local mode and cloud mode
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
-      </Reveal>
-
-      <div className="ed-wrap">
-        <blockquote className="ed-quote">
-          <p>If any of that is what you need, Axis is the wrong tool, and it is better to know now.</p>
-          <cite>What it does not do</cite>
-        </blockquote>
-      </div>
-
-      <section className="ed-limits ed-wrap">
-        <p className="ed-num">
-              <img className="ed-mark" src={markSrc('What it does not do.')} alt="" width={22} height={22} aria-hidden="true" />
-              05
-            </p>
-        <div>
-          <h2 className="ed-h2">What it does not do.</h2>
-          <ul className="ed-limits-list">
-            {LIMITS.map((l) => (
-              <li key={l.what}>
-                <b>{l.what}</b>
-                <span>{l.line}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="ed-close">
-        <div className="ed-wrap">
-          <h2 className="ed-display">Try it before you decide.</h2>
-          <p className="ed-lede">
-            The demo runs in this page on fictional example data. Type into it, drag a card, complete something. No account, and
-            nothing you type leaves your browser.
-          </p>
-          <div className="ed-actions">
-            <Link className="ed-button ed-button--solid" to="/demo">
-              Try the demo
-            </Link>
-            <a className="ed-text-link" href={APP_URL}>
-              Start free
-            </a>
-          </div>
-          <p className="ed-close-note">
-            Free to use, no card. Pro is $6 a month or $48 a year, after a 14 day trial. <Link to="/pricing">Pricing</Link>
-          </p>
-        </div>
-      </section>
+function MatrixFigure() {
+  return <div className="home-diagram" aria-hidden="true">
+    <span className="home-diagram-label">Priority / example</span>
+    <div className="home-quadrants">
+      <span><b>Do now</b><small>Important · urgent</small></span>
+      <span><b>Plan</b><small>Important · not urgent</small></span>
+      <span><b>Simplify</b><small>Not important · urgent</small></span>
+      <span><b>Reconsider</b><small>Neither</small></span>
     </div>
-  );
+    <span className="home-diagram-note">Unclassified work can stay unclassified.</span>
+  </div>;
+}
+
+function FocusFigure() {
+  return <div className="home-diagram" aria-hidden="true">
+    <span className="home-diagram-label">Focus / example</span>
+    <div className="home-focus-example"><span>01 / Suggested next</span><b>Review the irrigation layout</b><small>Important · deadline today</small></div>
+    <div className="home-watch-example"><b>Date watch</b><small>Confirm planting plan · expected tomorrow</small></div>
+  </div>;
+}
+
+export function HomePage() {
+  return <div className="ed axis-home">
+    <Seo title={HEAD.title} description={HEAD.description} />
+    <section className="home-hero">
+      <div className="ed-wrap home-hero-grid">
+        <div className="home-copy">
+          <p className="home-eyebrow">A personal task board</p>
+          <h1>Know what to do next.</h1>
+          <p className="home-lede">Capture what is on your mind. Sort by importance and urgency. Choose the next thing to do, with a reason.</p>
+          <Actions />
+          <p className="home-small home-trust">Free plan · No account needed for local mode</p>
+        </div>
+        <figure className="home-hero-figure">
+          <div className="home-plate-top"><span className="home-eyebrow">01 / The board</span><span className="home-small">Example workspace</span></div>
+          <Plate name="board-study" alt="Three example tasks in To do, In progress and Waiting. The full workflow also includes Backlog and Done." eager />
+          <figcaption>A detail of the five-column workflow. Illustration, not a live workspace.</figcaption>
+        </figure>
+      </div>
+    </section>
+    <dl className="ed-wrap home-facts">
+      <div><dt>5 projects / 200 tasks</dt><dd>Free plan, active tasks</dd></div>
+      <div><dt>One workspace</dt><dd>One identity for each task</dd></div>
+      <div><dt>Export on any plan</dt><dd>JSON or Markdown</dd></div>
+    </dl>
+    <section className="home-section">
+      <div className="ed-wrap">
+        <p className="home-eyebrow">The working loop</p><h2>From a thought to a next move.</h2>
+        <div className="home-loop">
+          <article><div className="home-loop-title"><span className="home-eyebrow">01</span><h3>Capture</h3></div><div className="home-loop-art"><Plate name="capture" /></div><p>One title is enough. Leave the decisions for later.</p><Link className="home-link" to="/features/inbox">Explore capture</Link></article>
+          <article><div className="home-loop-title"><span className="home-eyebrow">02</span><h3>Sort</h3></div><div className="home-loop-art"><MatrixFigure /></div><p>Importance and urgency are separate. Change your view, not your task. Unclassified work can stay unclassified.</p><Link className="home-link" to="/features/matrix-focus">Explore sort</Link></article>
+          <article><div className="home-loop-title"><span className="home-eyebrow">03</span><h3>Focus</h3></div><div className="home-loop-art"><FocusFigure /></div><p>Up to three actionable recommendations, each with a reason. Expected dates and deadlines have separate meaning; Date watch stays separate.</p><Link className="home-link" to="/features/matrix-focus">Explore focus</Link></article>
+        </div>
+      </div>
+    </section>
+    <section className="home-section">
+      <div className="ed-wrap">
+        <p className="home-eyebrow">The whole workspace</p><h2>Keep context with the work.</h2>
+        <div className="home-split">
+          <div className="home-figure-panel"><Plate name="projects" /></div>
+          <div className="home-ledger">
+            <div><h3>Projects and goals</h3><p>Group work by project and link it to outcomes and milestones. Progress is counted from the work.</p></div>
+            <div><h3>Recurring work</h3><p>Complete a repeating task and its next instance is created, until its recurrence ends.</p></div>
+            <div><h3>Responsibility</h3><p>Record owners and the next move. This is tracking, not shared accounts or automatic agent execution.</p></div>
+            <Link className="home-link" to="/features">See all nine features</Link>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section className="home-section">
+      <div className="ed-wrap">
+        <p className="home-eyebrow">Two ways to use Axis</p><h2>Your work stays yours.</h2>
+        <div className="home-two">
+          <article><h3>In this browser</h3><p>Local mode needs no account. Workspace data stays in browser storage. Export a backup before clearing that storage.</p><Link className="home-link" to="/features/local-mode">Read about local mode</Link></article>
+          <article><h3>With an account</h3><p>Sign in for a private cloud workspace. Sync and recovery depend on service availability. Export is available on any plan.</p><Link className="home-link" to="/security">Read about security</Link></article>
+        </div>
+        <aside className="home-limit"><strong>Know the boundary.</strong><p>No shared workspaces, team billing, automatic scheduling, calendar time-blocking, native mobile app or background reminders. Five workflow columns are fixed.</p></aside>
+      </div>
+    </section>
+    <section className="home-section home-close">
+      <div className="ed-wrap"><p className="home-eyebrow">Try it</p><h2>Start with a single task.</h2><p className="home-lede">Explore fictional work in the demo, or open your own workspace on Free.</p><Actions /></div>
+    </section>
+  </div>;
 }

@@ -9,7 +9,8 @@
 // rivals already use it, including a paid tier of that same name, and
 // axis.com / AXIS software marks belong to Axis Communications). Do not
 // treat this token as a launch decision, and do not invent a new name here.
-export const BRAND_NAME = 'axis.';
+import { SITE_BRAND } from './site-contract.mjs';
+export const BRAND_NAME = SITE_BRAND;
 export const BRAND_TAGLINE = 'Work with direction';
 
 // Both origins are resolved at build time by web/scripts/site-url.mjs, which
@@ -34,11 +35,12 @@ export const SITE_URL =
       ? window.location.origin
       : '';
 
-// The one public address, and the switch that keeps it off the site until it
-// has been tested for delivery. A dead address on a contact page is worse
-// than no contact page, so nothing links to /contact while this is false.
+// The listed public address and display switch. This is not a mailbox-delivery
+// test or a support guarantee. Release acceptance requires separate verification.
 export const CONTACT_EMAIL = 'ahmed@ahmdmshazly.me';
-export const CONTACT_LIVE = true;
+export const CONTACT_LISTED = true;
+/** Compatibility alias; listing does not establish delivery. */
+export const CONTACT_LIVE = CONTACT_LISTED;
 
 // Value proposition (BRAND_GUIDELINES.md §1): a line to be tested, not a
 // proven claim (D-03). It describes the capture → sort → focus loop that

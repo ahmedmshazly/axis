@@ -19,3 +19,45 @@
 @import './styles/states.css';
 @import './styles/ui.css';
 @import './styles/inbox-archive.css';
+
+@import './styles/identity.css';
+
+@import "./styles/task-card.css";
+
+@import "./styles/board-final.css";
+
+@import "./styles/matrix-final.css";
+
+@import "./styles/next-move.css";
+
+@import './styles/filters-final.css';
+
+@import "./styles/ask-final.css";
+
+@import './styles/palette-final.css';
+
+@import "./styles/inbox-final.css";
+
+@import './styles/portfolio-final.css';
+
+@import "./styles/project-detail-final.css";
+
+@import "./styles/goal-portfolio-final.css";
+
+@import './styles/owners-final.css';
+
+@import './styles/dates-final.css';
+
+@import "./styles/capture-final.css";
+
+@import "./styles/drawer-final.css";
+
+@import "./styles/task-page-final.css";
+
+@import './styles/archive-final.css';
+
+@import './styles/preferences-final.css';
+
+@import "./styles/auth-onboarding-final.css";
+
+@import "./styles/bench-final.css";

@@ -223,6 +223,8 @@ export interface AdminApi {
   listAudit: (opts?: { limit?: number; cursor?: string | null }) => Promise<{ entries: AdminAuditEntry[]; nextCursor: string | null }>;
 }
 export interface WorkspaceAdapter {
+  // Only the authenticated UID may identify a recovery draft.
+  draftScope?: string;
   // Slice 18 (D-41/D-48): the adapter debounces + coalesces saves and
   // resolves when the batch is acknowledged (or, on a 429, when the batch
   // is queued for the reset time — with a `notice` carrying the
@@ -238,7 +240,7 @@ export interface WorkspaceAdapter {
   // repaired pending snapshot the delta was computed from), so the
   // provider adopts the other session's work instead of reverting it
   // on the next save. Both may also ride on a rejected save's error.
-  save(workspace: Workspace, revision: number): Promise<{ revision: number; notice?: { message: string }; repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace; rebaseBase?: Workspace }>;
+  save(workspace: Workspace, revision: number): Promise<{ revision: number; notice?: { message: string; queued?: boolean; draftSaved?: boolean }; repairs?: GoalRepairEntry[]; syncedWorkspace?: Workspace; rebaseBase?: Workspace }>;
   // Optional: called after any save lands, including one the adapter sent by
   // itself (a connection that came back, a tab that came back). The provider
   // uses it to clear a banner that said the change did not save. Returns an

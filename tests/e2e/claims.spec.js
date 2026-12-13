@@ -39,7 +39,7 @@ test('local mode sends nothing to another origin', async ({ page }) => {
   // 2. Capture a task through the real path: the New task button, the
   //    title field, Create. Capture files into the Inbox by default.
   const title = `Leak check ${Date.now()}`;
-  await page.getByRole('button', { name: 'New task', exact: true }).click();
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.getByLabel('Task title').fill(title);
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toHaveCount(0);
@@ -47,8 +47,8 @@ test('local mode sends nothing to another origin', async ({ page }) => {
   // 3. Promote it out of the Inbox: the write path a cloud build would send
   //    to the workspace API.
   await page.goto('/inbox');
-  await page.getByRole('button', { name: `Promote ${title} to board`, exact: true }).click();
-  await expect(page.getByRole('button', { name: `Promote ${title} to board`, exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: `Move to To do: ${title}`, exact: true }).click();
+  await expect(page.getByRole('button', { name: `Move to To do: ${title}`, exact: true })).toHaveCount(0);
 
   // 4. Export: the one action that would plausibly reach out to a server.
   await page.goto('/settings');

@@ -168,7 +168,7 @@ export function goalCardLines(workspace, goalId, progress = goalProgress(workspa
   const showMarkAchieved =
     direct.milestones.hasMilestones &&
     direct.milestones.achieved === direct.milestones.total &&
-    progress.lifecycle === 'active';
+    progress.lifecycle === 'active' && !progress.archived;
 
   return {
     outcome,

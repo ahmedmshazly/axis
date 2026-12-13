@@ -25,3 +25,6 @@ for (const f of ['src/domain.mjs','src/theme.mjs','src/export-markdown.mjs','src
   if (r.status !== 0) process.exit(1);
 }
 console.log('Source syntax checks passed');
+
+const copy = spawnSync(process.execPath, ['scripts/check-copy.mjs'], {stdio:'inherit'});
+if (copy.status !== 0) process.exit(1);

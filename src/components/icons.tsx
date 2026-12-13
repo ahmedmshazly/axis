@@ -4,6 +4,7 @@
 // no icon package (DESIGN_SYSTEM.md §2.4).
 const PATHS: Record<string, string> = {
   board: 'M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z',
+  decisions: 'M5 3h14v18H5zM8 8l2 2 4-4M8 15h8',
   inbox: 'M3 4h18v16H3z M3 13h5l2 3h4l2-3h5',
   folder: 'M3 6h7l2 2h9v12H3z',
   search: 'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',

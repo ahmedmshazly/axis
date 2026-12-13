@@ -74,7 +74,8 @@
 }
 
 :root {
-  font: 16px/1.6 var(--font-sans);
+  font: 100%/1.6 var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
 
 * {
@@ -104,7 +105,7 @@ button:focus-visible {
   top: -100px;
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-edge);
   border-radius: var(--radius-md);
   padding: 8px 12px;
   z-index: 10;
@@ -148,7 +149,7 @@ button:focus-visible {
 
 .site-lockup-tagline {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -211,25 +212,25 @@ button:focus-visible {
 }
 
 .page h1 {
-  font-size: 36px;
+  font-size: 2.25rem;
   line-height: 1.2;
   margin: 0 0 16px;
 }
 
 .page h2 {
-  font-size: 24px;
+  font-size: 1.5rem;
   line-height: 1.3;
   margin: 32px 0 12px;
 }
 
 .page h3 {
-  font-size: 18px;
+  font-size: 1.125rem;
   line-height: 1.4;
   margin: 24px 0 8px;
 }
 
 .page-lede {
-  font-size: 20px;
+  font-size: 1.25rem;
   line-height: 1.5;
 }
 
@@ -277,7 +278,7 @@ button:focus-visible {
   width: 100%;
   border-collapse: collapse;
   margin: 0 0 24px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .page th,
@@ -318,7 +319,7 @@ button:focus-visible {
 
 /* Price figures: large, plain, with the proposal label next to them. */
 .price-figure {
-  font-size: 28px;
+  font-size: 1.75rem;
   line-height: 1.2;
   font-weight: 600;
   margin: 0 0 4px;
@@ -326,13 +327,13 @@ button:focus-visible {
 
 .price-note {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 /* Changelog: date groups, newest first, one line per shipped change. */
 .changelog-date {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 
@@ -373,7 +374,7 @@ button:focus-visible {
 .hero-kicker,
 .section-eyebrow {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent);
@@ -408,7 +409,7 @@ button:focus-visible {
 .hero-actions .button {
   min-height: 46px;
   padding: 0 22px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .hero-cta {
@@ -472,7 +473,7 @@ button:focus-visible {
 .loop-num {
   display: block;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   color: var(--accent);
   margin-bottom: 10px;
@@ -508,7 +509,7 @@ button:focus-visible {
 }
 
 .page-home .shot figcaption {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 /* The workspace capture and the phone capture share a row: the wide one keeps
@@ -579,7 +580,7 @@ button:focus-visible {
 .site-footer-limits,
 .site-footer-note {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   max-width: 760px;
   margin: 0 0 8px;
 }
@@ -626,7 +627,7 @@ button:focus-visible {
   }
 
   .page h1 {
-    font-size: 30px;
+    font-size: 1.875rem;
   }
 }
 
@@ -670,7 +671,7 @@ button:focus-visible {
 
 .feature-card h2,
 .feature-card h3 {
-  font-size: 18px;
+  font-size: 1.125rem;
   line-height: 1.3;
   margin: 0 0 8px;
 }
@@ -686,7 +687,7 @@ button:focus-visible {
 /* Mini-renders: presentational fixture-data views (board, matrix, lists). */
 .fixture-note {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   border-left: 2px solid var(--border-strong);
   padding-left: 12px;
 }
@@ -707,7 +708,7 @@ button:focus-visible {
 }
 
 .mini-col h3 {
-  font-size: 15px;
+  font-size: 0.9375rem;
   margin: 0 0 8px;
 }
 
@@ -730,7 +731,7 @@ button:focus-visible {
 
 .mini-task-meta {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .mini-task-done {
@@ -740,13 +741,13 @@ button:focus-visible {
 
 .mini-empty {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   margin: 0;
 }
 
 .mini-note {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .mini-matrix {
@@ -765,13 +766,13 @@ button:focus-visible {
 }
 
 .mini-cell h3 {
-  font-size: 15px;
+  font-size: 0.9375rem;
   margin: 0 0 4px;
 }
 
 .mini-cell-sub {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin: 0 0 8px;
 }
 
@@ -827,12 +828,12 @@ button:focus-visible {
 
 .quad-chip-sub {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .focus-strip {
   background: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-edge);
   border-radius: var(--radius-lg);
   padding: 16px;
   margin: 16px 0;
@@ -841,12 +842,12 @@ button:focus-visible {
 .focus-strip-label {
   font-family: var(--font-mono);
   color: var(--accent);
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin: 0 0 4px;
 }
 
 .focus-strip-title {
-  font-size: 20px;
+  font-size: 1.25rem;
   line-height: 1.4;
   margin: 0 0 8px;
 }
@@ -867,7 +868,7 @@ button:focus-visible {
 }
 
 .limits-box h2 {
-  font-size: 20px;
+  font-size: 1.25rem;
   margin: 0 0 8px;
 }
 
@@ -914,7 +915,7 @@ button:focus-visible {
 
 .page-home .feature-card p {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   margin: 0;
 }
 
@@ -927,7 +928,7 @@ button:focus-visible {
 }
 
 .see-also h2 {
-  font-size: 18px;
+  font-size: 1.125rem;
   margin: 0 0 8px;
 }
 
@@ -945,14 +946,14 @@ button:focus-visible {
 }
 
 .tour-step h2 {
-  font-size: 22px;
+  font-size: 1.375rem;
   margin: 0 0 12px;
 }
 
 /* Demo: local-state-only mini-board. */
 .demo-notice {
   background: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-edge);
   border-radius: var(--radius-md);
   padding: 12px 16px;
 }
@@ -966,7 +967,7 @@ button:focus-visible {
 }
 
 .demo-section h2 {
-  font-size: 22px;
+  font-size: 1.375rem;
   margin: 0 0 12px;
 }
 
@@ -987,7 +988,7 @@ button:focus-visible {
 .demo-form select {
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-edge);
   border-radius: var(--radius-md);
   padding: 10px 12px;
   min-height: 44px;
@@ -1061,13 +1062,13 @@ button:focus-visible {
 
 .demo-move-label {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .demo-move select {
   background: var(--surface2);
   color: var(--text);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-edge);
   border-radius: var(--radius-md);
   padding: 8px;
   min-height: 44px;
@@ -1082,7 +1083,7 @@ button:focus-visible {
   padding: 16px;
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -1123,7 +1124,7 @@ button:focus-visible {
 .shot figcaption {
   margin-top: 8px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
   color: var(--muted);
 }

@@ -1,10 +1,17 @@
 AXIS — Work with direction.
+Canonical production app: https://app.axis.lenu.me/
+Runtime requirement: Node.js 24 LTS (24.x)
 
-1. Extract the ZIP.
-2. In the extracted axis-studio folder, run: npm run preview
-3. Open http://127.0.0.1:4173 in your browser.
-   No npm install needed. Requires Node.js.
-4. For Muse: attach this ZIP and give it prompts/MUSE_MASTER_PROMPT.md.
-5. Read docs/QA_AND_GAPS.md before deployment.
+Quick preview (requires built dist/):
+  npm run preview
+  Open http://127.0.0.1:4173 in your browser.
 
-Local functional prototype. Modern React/Express/Firebase cloud path supplied but not tested or deployed. Synthetic data is provided for exploration. No private credentials included.
+Full install, verify, and build:
+  npm ci --engine-strict
+  npm run check && npm run typecheck && npm test
+  npm run build && npm --workspace web run build
+
+Local preview binds to loopback only and stores synthetic sample data in
+localStorage. No private credentials or live billing keys are included.
+Read README.md, docs/DEPLOYMENT.md, and docs/CONVERGENCE_AUDIT.md before
+deploying to production.

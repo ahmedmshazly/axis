@@ -68,15 +68,15 @@ async function openDetail(page, id = 'g1', title = 'Ship the portfolio site') {
 }
 
 function milestonesSection(page) {
-  return page.locator('section', { has: page.getByRole('heading', { name: 'MILESTONES' }) });
+  return page.locator('section', { has: page.getByRole('heading', { name: 'Milestones', exact: true }) });
 }
 
 function subgoalsSection(page) {
-  return page.locator('section', { has: page.getByRole('heading', { name: 'SUBGOALS' }) });
+  return page.locator('section', { has: page.getByRole('heading', { name: 'Subgoals', exact: true }) });
 }
 
 function linkedSection(page) {
-  return page.locator('section', { has: page.getByRole('heading', { name: 'LINKED WORK' }) });
+  return page.locator('section', { has: page.getByRole('heading', { name: 'Linked work', exact: true }) });
 }
 
 function menuFor(page, title) {
@@ -100,32 +100,32 @@ test('hero: eyebrow, full title, criterion, reason, meta row, no percentages (G1
     ],
   }));
   await openDetail(page);
-  await expect(page.getByText('GOAL', { exact: true })).toBeVisible();
+  await expect(page.locator('.goal-hero .eyebrow').first()).toContainText('GOAL');
   await expect(page.getByRole('heading', { name: 'Ship the portfolio site', exact: true })).toBeVisible();
   await expect(page.getByText('HOW YOU WILL KNOW')).toBeVisible();
   await expect(page.getByText('The site is live and linked from the homepage.')).toBeVisible();
   await expect(page.getByText('WHY THIS MATTERS')).toBeVisible();
   await expect(page.getByText('The portfolio is how clients find me.')).toBeVisible();
   const meta = page.locator('.goal-meta');
-  await expect(meta).toContainText('Target: Jun 30');
-  await expect(meta).toContainText('Created Dec 1, 2026');
-  await expect(meta).toContainText('Direct: 1 of 2');
+  await expect(meta).toContainText('Expected: Jun 30');
+  await expect(page.locator('.goal-about')).toContainText('Created Dec 1, 2026');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('1 of 2 milestones achieved');
   await expect(page.locator('.goal-detail')).not.toContainText('%');
 });
 
-test('hero: no criterion shows the empty copy + Add button; no reason shows no section', async ({ page }) => {
+test('hero: no criterion shows the empty copy + Add button; no reason offers an editor', async ({ page }) => {
   await seed(page, workspace({ goals: [goal()] }));
   await openDetail(page);
   await expect(page.getByText('No success criterion yet. Add one to make this goal checkable.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add success criterion' })).toBeVisible();
-  await expect(page.getByText('WHY THIS MATTERS')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add reason' })).toBeVisible();
 });
 
 test('hero: target passed shows in words; meta omits the combined line for leaf goals', async ({ page }) => {
   await seed(page, workspace({ goals: [goal({ targetDate: '2026-12-01' })] }));
   await openDetail(page);
   const meta = page.locator('.goal-meta');
-  await expect(meta).toContainText('Target passed · Dec 1');
+  await expect(meta).toContainText('Expected date passed · Dec 1');
   await expect(meta).not.toContainText('Including subgoals');
 });
 
@@ -181,7 +181,7 @@ test('milestones: achieve → toast + Undo, reopen → count back, tasks unchang
     `Achieved ${new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date(w.milestones.find((m) => m.id === 'm2').achievedAt))}`,
   );
   await expect(section.getByText(achievedLabel)).toBeVisible();
-  await expect(page.locator('.toast')).toContainText('Milestone achieved — 2 of 4 milestones');
+  await expect(page.locator('.toast')).toContainText('Milestone achieved');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(section).toContainText('1 of 4 achieved');
   await expect(section.getByText(achievedLabel)).toHaveCount(0);
@@ -209,7 +209,7 @@ test('milestones: achieving all never achieves the goal (G04, no auto-achievemen
   await section.getByRole('button', { name: 'Mark achieved Pick the stack' }).click();
   await section.getByRole('button', { name: 'Mark achieved Build the homepage' }).click();
   await expect(section).toContainText('2 of 2 achieved');
-  await expect(page.locator('.goal-hero .state-pill')).toHaveCount(0);
+  await expect(page.locator('.goal-hero .state-pill')).toContainText('Active');
   await menuFor(page, 'Ship the portfolio site').click();
   await expect(page.getByRole('menuitem', { name: 'Mark achieved' })).toBeVisible();
   expect((await storedWorkspace(page)).goals[0].lifecycle).toBe('active');
@@ -309,6 +309,7 @@ test('subgoals: add inline, card shows Direct + Next, nested milestone, no depth
   // No "Add subgoal" inside a subgoal block — one level only.
   await expect(card.getByRole('button', { name: '+ Add subgoal' })).toHaveCount(0);
   // Scoped milestone add inside the subgoal card.
+  await card.locator('summary', {hasText:'Manage milestones'}).click();
   await card.getByRole('button', { name: '+ Add milestone' }).click();
   await card.getByLabel('Milestone title').fill('Edit the post');
   await card.getByRole('button', { name: 'Add milestone' }).click();
@@ -319,11 +320,11 @@ test('subgoals: add inline, card shows Direct + Next, nested milestone, no depth
   await section.getByLabel('Subgoal title').fill('Record the demo');
   await section.getByRole('button', { name: 'Add subgoal' }).click();
   await expect(section.getByText('Record the demo')).toBeVisible();
-  await expect(page.locator('.goal-meta')).toContainText('Including subgoals: 1 of 4');
+  await expect(page.locator('.goal-evidence-summary')).toContainText('1 of 4 milestones achieved');
   // The subgoal's own detail page offers no Add subgoal action.
   await page.goto('/goals/g2');
   await expect(page.getByRole('heading', { name: 'Write the launch post', exact: true })).toBeVisible();
-  await expect(subgoalsSection(page)).toContainText('A subgoal cannot have subgoals of its own.');
+  await expect(subgoalsSection(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: '+ Add subgoal' })).toHaveCount(0);
 });
 
@@ -374,12 +375,12 @@ test('linked work: direct vs inherited lists, project row, link button opens the
   }));
   await openDetail(page);
   const section = linkedSection(page);
-  await expect(section.getByRole('heading', { name: 'Linked directly (3)' })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Tasks linked directly (2)' })).toBeVisible();
   await expect(section.getByText('Direct done')).toBeVisible();
   await expect(section.getByRole('link', { name: 'Portfolio site' })).toBeVisible();
-  await expect(section.getByText('1 of 2 tasks')).toBeVisible();
+  await expect(section.getByText('1 of 2 tasks done · whole project')).toBeVisible();
   await expect(section.getByRole('heading', { name: 'From linked projects (2)' })).toBeVisible();
-  await expect(section.getByText('From project: Portfolio site')).toHaveCount(2);
+  await expect(section.locator('[data-linked-task-id]').filter({hasText:'Portfolio site'})).toHaveCount(2);
   // 5.5: the link button is enabled and opens the picker (the 5.4
   // disabled placeholder is superseded).
   await expect(section.getByRole('button', { name: 'Link a project or task' })).toBeEnabled();
@@ -391,28 +392,28 @@ test('linked work: empty state copy + helper, link button opens the picker', asy
   await seed(page, workspace({ goals: [goal()] }));
   await openDetail(page);
   const section = linkedSection(page);
-  await expect(section.getByText('Nothing linked yet.')).toBeVisible();
-  await expect(section.getByText('Linking does not move or change the work — it only says what the work is for.')).toBeVisible();
+  await expect(section.getByText('No eligible linked tasks yet.')).toBeVisible();
+  await expect(section.getByText('Task filters apply only to linked tasks. Project relationships and outcome evidence remain unfiltered.')).toBeVisible();
   const linkButton = section.getByRole('button', { name: 'Link a project or task' });
   await expect(linkButton).toBeEnabled();
   await linkButton.click();
   await expect(page.getByRole('dialog', { name: 'Link work to Ship the portfolio site' })).toBeVisible();
 });
 
-test('inline editing: title blur-saves, empty title errors and keeps the text', async ({ page }) => {
+test('inline editing: title explicitly saves, empty title errors and keeps the text', async ({ page }) => {
   await seed(page, workspace({ goals: [goal()] }));
   await openDetail(page);
   await page.getByRole('button', { name: 'Ship the portfolio site', exact: true }).click();
   const titleInput = page.getByLabel('Goal title');
   await titleInput.fill('Ship the portfolio site v2');
-  await page.keyboard.press('Tab');
+  await page.getByRole('button', {name:'Save',exact:true}).click();
   await expect(page.getByRole('heading', { name: 'Ship the portfolio site v2', exact: true })).toBeVisible();
   await expect(page.locator('.toast')).toContainText('Goal updated');
   expect((await storedWorkspace(page)).goals[0].title).toBe('Ship the portfolio site v2');
   // Empty title: error shows, the input keeps the (empty) text, nothing saves.
   await page.getByRole('button', { name: 'Ship the portfolio site v2', exact: true }).click();
   await page.getByLabel('Goal title').fill('');
-  await page.keyboard.press('Tab');
+  await page.getByRole('button', {name:'Save',exact:true}).click();
   await expect(page.getByText('Enter a name. A goal needs one.')).toBeVisible();
   await expect(page.getByLabel('Goal title')).toBeVisible();
   expect((await storedWorkspace(page)).goals[0].title).toBe('Ship the portfolio site v2');
@@ -426,13 +427,13 @@ test('inline editing: add a success criterion and a target date', async ({ page 
   await openDetail(page);
   await page.getByRole('button', { name: 'Add success criterion' }).click();
   await page.getByLabel('Success criterion').fill('The site is live and linked from the homepage.');
-  await page.keyboard.press('Tab');
+  await page.getByRole('button', {name:'Save',exact:true}).click();
   await expect(page.getByText('The site is live and linked from the homepage.')).toBeVisible();
   expect((await storedWorkspace(page)).goals[0].successCriterion).toBe('The site is live and linked from the homepage.');
-  await page.getByRole('button', { name: 'No target date' }).click();
-  await page.getByRole('textbox', { name: 'Target date' }).fill('2027-01-15');
-  await page.keyboard.press('Tab');
-  await expect(page.locator('.goal-meta')).toContainText('Target: Jan 15');
+  await page.getByRole('button', { name: 'Edit dates',exact:true }).click();
+  await page.getByRole('textbox', { name: 'Expected date' }).fill('2027-01-15');
+  await page.getByRole('button', {name:'Save dates',exact:true}).click();
+  await expect(page.locator('.goal-meta')).toContainText('Expected: Jan 15');
   expect((await storedWorkspace(page)).goals[0].targetDate).toBe('2027-01-15');
 });
 

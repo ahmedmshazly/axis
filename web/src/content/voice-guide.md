@@ -40,7 +40,7 @@ Also banned: any adjective doing work a fact should do. If you write "fast", say
 
 ## The honesty rule
 
-Every claim must be true of the shipped product, in the code on main, today. If you cannot point at the file or the screen that proves it, cut the sentence or ask.
+Every capability claim must be backed by current source and the approved OD-61 contract. Source delivery is not a verified live deployment. Qualify runtime, billing, security and support claims until their acceptance gates pass.
 
 - Plan caps, prices and trial behaviour: `src/domain.mjs` (PLAN_CAPS), `src/entitlements.mjs` (TRIAL_DAYS, resolvePlan, planCapViolation), `src/features/account/AccountView.tsx`.
 - Feature behaviour: `src/features/`, `src/domain.mjs`, `docs/SRS.md`.
@@ -58,18 +58,22 @@ Use these, and only these, for numbers. Do not round, inflate or invent a neighb
 
 | Fact | Value | Source |
 | --- | --- | --- |
-| Free plan | 5 projects, 200 active tasks, done-age fixed at 30 days | `PLAN_CAPS.free`, `DEFAULT_DONE_AGE_DAYS` |
+| Free plan | 5 projects, 200 active tasks, done-age defaults to 30 days; a previously saved value can be retained after downgrade | `PLAN_CAPS.free`, `DEFAULT_DONE_AGE_DAYS` |
 | Pro plan | 100 projects, 500 active tasks, done-age policy you choose (7, 14, 30 or 90 days, or never) | `PLAN_CAPS.pro`, SettingsView |
-| Price | $6 a month, or $48 a year ($4 a month, $24 less than monthly), in USD | `src/polar.mjs`, pricing page |
-| Trial | 14 days, no card, one per account, started from the account page | `TRIAL_DAYS`, AccountView |
+| Proposed price (sandbox only) | $6 a month, or $48 a year ($4 a month, $24 less than monthly), in USD | `src/polar.mjs`, pricing page |
+| Trial | 14 days, no card, once per eligible account, started from the signed-in account page | `TRIAL_DAYS`, AccountView |
 | Board columns | Backlog, To do, In progress, Waiting, Done. Fixed. | `STATUSES` |
 | Matrix | Important and urgent are independent yes/no switches, four quadrants | `QUADRANTS`, SRS FR-04 |
-| Focus | The three highest scoring actionable tasks, each with a plain reason | `focus()` in `src/domain.mjs` |
-| Search | Command palette on Ctrl or Cmd K, plus title, description, checklist, links, project and section names | SRS FR-16 |
+| Focus | Up to three filtered actionable tasks, each with a reason; separate Date watch; only explicit deadlines become overdue | `focusReading()` in `src/features/focus/focus-contract.mjs` |
+| Search | Command palette searches non-archived tasks, projects and goals independently of current filters; Ask is a separate filter interface | `src/features/search/workspace-index.mjs` |
 | Export | JSON and Markdown, in full, never gated | SRS FR-19 |
 | Sign-in | Google, or email and password with verification and reset; local mode needs no account | SRS FR-22 |
-| Sync limit | 200 writes per user per day, then HTTP 429 with a retry time | `DAILY_WRITE_LIMIT` |
-| Offline | Installable offline shell; cloud sync needs a connection | DELIVERY.md, Slice 5 |
+| Sync limit | 200 writes per limited cloud account per day, then HTTP 429 with a retry time; unlimited entitlement exempt | `DAILY_WRITE_LIMIT` |
+| Offline | Already loaded local work may remain usable; fresh offline launches and background cloud sync are not guaranteed | `docs/STATE_RECOVERY.md`, `/features/local-mode` |
+
+## OD-61 decisions
+
+Use Agent activity, Next move, Owned by, Expected and Deadline according to `docs/COPY.md`. Do not revive the former Control Tower label or Due soon semantics. Counts update immediately. The public demo is a temporary, fictional four-view workspace: title search and project filtering are supported; recurrence, export, dates, persistence and real account operations are not.
 
 ## File format
 
@@ -87,6 +91,6 @@ Body copy. Use ## for section headings, ### for sub-sections.
 Keep paragraphs to three sentences where you can.
 ```
 
-Each file ends with an `## Actions` section listing the buttons and links the page needs, in priority order, each with its destination. Labels there are final copy: the site agent renders them as written.
+Each file ends with an `## Actions` section listing the buttons and links the page needs, in priority order, each with its destination. Labels and destinations are governed by the current route contract and must match delivered behavior. Some authored route copy is a reference for dedicated TSX compositions, not a runtime input.
 
 Numbers in section headings are added by the layout, not typed into the copy.

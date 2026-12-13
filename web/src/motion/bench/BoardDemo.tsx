@@ -3,9 +3,9 @@
 // exists for, so they get the most space here.
 //
 // Nothing in this file is a mock of the board's behaviour. It is the same FLIP
-// primitive and the same Count the app wires in; only the markup is smaller.
+// primitive and the same immediate count contract as the app; only the markup is smaller.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFlip } from '../flip.js';
 import { Count } from '../count.js';
 
@@ -31,16 +31,21 @@ export function BoardDemo() {
   const { capture } = useFlip(boardRef);
   const [cards, setCards] = useState<Card[]>(START);
   const [note, setNote] = useState('');
+  const pendingMove = useRef<number | null>(null);
+  const cancelPending = () => { if (pendingMove.current !== null) window.clearTimeout(pendingMove.current); pendingMove.current = null; };
+  useEffect(() => () => cancelPending(), []);
 
   const lane = (id: Lane) => cards.filter((card) => card.lane === id);
 
   const move = (id: string, to: Lane, label: string) => {
+    cancelPending();
     capture();
     setCards((prev) => prev.map((card) => (card.id === id ? { ...card, lane: to } : card)));
     setNote(label);
   };
 
   const complete = (id: string) => {
+    cancelPending();
     capture();
     setCards((prev) => prev.filter((card) => card.id !== id));
     setNote('The card left in the frame of the click. The cards below it closed the gap and settled.');
@@ -50,10 +55,12 @@ export function BoardDemo() {
   const moveTwice = () => {
     if (!firstBacklog) return;
     const id = firstBacklog.id;
+    cancelPending();
     capture();
     setCards((prev) => prev.map((card) => (card.id === id ? { ...card, lane: 'todo' } : card)));
     setNote('First move in the air. A second one follows in 80ms, before it lands.');
-    window.setTimeout(() => {
+    pendingMove.current = window.setTimeout(() => {
+      pendingMove.current = null;
       capture();
       setCards((prev) => prev.map((card) => (card.id === id ? { ...card, lane: 'done' } : card)));
       setNote('Second move won. The card turned from where it actually was, and it lands in Done with no jump back.');
@@ -64,6 +71,7 @@ export function BoardDemo() {
   const moveWhileScrolling = () => {
     if (!firstBacklog) return;
     const id = firstBacklog.id;
+    cancelPending();
     capture();
     window.scrollBy(0, 80);
     setCards((prev) => prev.map((card) => (card.id === id ? { ...card, lane: 'todo' } : card)));
@@ -71,6 +79,7 @@ export function BoardDemo() {
   };
 
   const reset = () => {
+    cancelPending();
     capture();
     setCards(START);
     setNote('Reset. The cards that came back are new keys, so they arrive with the standard rise.');

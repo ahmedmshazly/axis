@@ -52,15 +52,41 @@ export const POLAR_PRODUCTS = {
   },
 };
 
-// The client refuses any base URL that is not the sandbox (or a
-// loopback test override). A production URL here would be a live-billing
-// accident — fail loudly instead of calling it.
+// The client refuses any base URL that is not the exact Polar sandbox
+// origin/path (or, outside production, an explicitly parsed loopback
+// test override with host 127.0.0.1/localhost, numeric port, and /v1
+// path). Parsed via `new URL()` so userinfo tricks like
+// `http://localhost:x@example.invalid`, extra query/hash fragments,
+// unexpected paths, or production hosts are rejected outright (Q99-08).
 export function polarBaseUrl(env = process.env) {
   const override = typeof env[POLAR_API_BASE_URL_ENV] === 'string' ? env[POLAR_API_BASE_URL_ENV].trim() : '';
   if (!override) return POLAR_API_BASE_URL;
-  if (override === POLAR_API_BASE_URL || override.startsWith('http://127.0.0.1:') || override.startsWith('http://localhost:')) {
-    return override.replace(/\/$/, '');
+  let parsed;
+  try {
+    parsed = new URL(override);
+  } catch {
+    throw new Error(`Polar base URL must be the sandbox (${POLAR_API_BASE_URL}) or a loopback test override; refusing ${override}`);
   }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error(`Polar base URL must not contain credentials, query, or hash; refusing ${override}`);
+  }
+  const normalizedPath = parsed.pathname.replace(/\/+$/, '');
+  const isOfficialSandbox =
+    parsed.protocol === 'https:' &&
+    parsed.hostname === 'sandbox-api.polar.sh' &&
+    parsed.port === '' &&
+    normalizedPath === '/v1';
+  if (isOfficialSandbox) return `${parsed.origin}/v1`;
+  const inProduction = env.NODE_ENV === 'production' || env.VERCEL_ENV === 'production';
+  const isLoopbackHost = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+  const hasNumericPort = /^\d+$/.test(parsed.port);
+  const isAllowedLoopback =
+    !inProduction &&
+    parsed.protocol === 'http:' &&
+    isLoopbackHost &&
+    hasNumericPort &&
+    (normalizedPath === '' || normalizedPath === '/v1');
+  if (isAllowedLoopback) return `${parsed.origin}${normalizedPath}`;
   throw new Error(`Polar base URL must be the sandbox (${POLAR_API_BASE_URL}) or a loopback test override; refusing ${override}`);
 }
 
@@ -102,6 +128,7 @@ async function polarFetch({ fetchImpl, baseUrl, accessToken, method, path, body 
         'Polar-Version': POLAR_API_VERSION,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: 'error',
       signal: AbortSignal.timeout(15000),
     });
   } catch (e) {

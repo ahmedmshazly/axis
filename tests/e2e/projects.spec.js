@@ -31,7 +31,7 @@ test('project card link and ⋯ menu both work from the keyboard', async ({ page
   await page.goto('/projects');
   await card.getByRole('button', { name: 'More actions for Garden Renovation' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menuitem', { name: 'Open', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Open project', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 });
 
@@ -39,8 +39,9 @@ test('project tabs: Arrow/Home/End move and select, Tab enters the panel', async
   await page.goto('/projects/garden');
   await expect(page.getByRole('heading', { name: 'Garden Renovation', exact: true })).toBeVisible();
   const work = page.getByRole('tab', { name: 'Work', exact: true });
-  const resources = page.getByRole('tab', { name: 'Resources', exact: true });
+  const resources = page.getByRole('tab', { name: 'Links', exact: true });
   const notes = page.getByRole('tab', { name: 'Notes', exact: true });
+  const context = page.getByRole('tab', { name: 'Context', exact: true });
   await expect(work).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tabpanel', { name: 'Work' })).toBeVisible();
   await expect(page.locator('#project-tabs-panel-resources')).toBeHidden();
@@ -49,7 +50,7 @@ test('project tabs: Arrow/Home/End move and select, Tab enters the panel', async
   await page.keyboard.press('ArrowRight');
   await expect(resources).toHaveAttribute('aria-selected', 'true');
   await expect(resources).toBeFocused();
-  await expect(page.getByRole('tabpanel', { name: 'Resources' })).toBeVisible();
+  await expect(page.getByRole('tabpanel', { name: 'Links' })).toBeVisible();
   await expect(page.locator('#project-tabs-panel-work')).toBeHidden();
   // Roving tabindex: only the selected tab is tabbable.
   await expect(resources).toHaveAttribute('tabindex', '0');
@@ -61,12 +62,16 @@ test('project tabs: Arrow/Home/End move and select, Tab enters the panel', async
   await page.keyboard.press('Home');
   await expect(work).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('End');
+  await expect(context).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowLeft');
   await expect(notes).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowLeft');
   await expect(resources).toHaveAttribute('aria-selected', 'true');
   // ArrowLeft from the first tab wraps to the last (APG).
   await page.keyboard.press('ArrowLeft');
   await expect(work).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(context).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowLeft');
   await expect(notes).toHaveAttribute('aria-selected', 'true');
   // Tab from the tablist moves into the panel (the notes textarea).
@@ -76,10 +81,10 @@ test('project tabs: Arrow/Home/End move and select, Tab enters the panel', async
 
 test('project tabs: mouse click selects and the panel follows', async ({ page }) => {
   await page.goto('/projects/garden');
-  await page.getByRole('tab', { name: 'Resources', exact: true }).click();
-  await expect(page.getByRole('tab', { name: 'Resources', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', { name: 'Resources' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Project resources' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Links', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Links', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'Links' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Project links' })).toBeVisible();
 });
 
 test('harness Tabs keyboard behaviour matches the product tabs', async ({ page }) => {
@@ -110,6 +115,7 @@ test('G-18: project-page task-row status selects name the task', async ({ page }
   await expect(page.getByRole('combobox', { name: 'Status of Review the irrigation layout' })).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Status of Refine the garden timeline layout' })).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Status of Define the planting zones' })).toHaveCount(1);
+  await page.getByRole('tab', {name:'Context',exact:true}).click();
   await expect(page.getByRole('combobox', { name: 'Project status', exact: true })).toHaveCount(1);
 });
 

@@ -43,7 +43,7 @@ test('markdown export mirrors the fixture workspace', () => {
   for (const p of fixtureWorkspace().projects) assert.ok(md.includes(`## ${p.name}`), `missing project ${p.name}`);
   for (const t of fixtureWorkspace().tasks) assert.ok(md.includes(t.title), `missing task ${t.title}`);
   // Spot checks: status + priority + due date on one line, checklist state, link.
-  assert.ok(md.includes('- [ ] Review the irrigation layout: To do · Do now · Due '));
+  assert.ok(md.includes('- [ ] Review the irrigation layout: To do · Do now · Expected '));
   assert.ok(md.includes('- [x] Measure the bed widths'));
   assert.ok(md.includes('- [ ] Sketch the layout'));
   assert.ok(md.includes('[Seed supplier catalogue](https://example.com/seeds)'));

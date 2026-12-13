@@ -31,6 +31,7 @@ const TABS = [
 export function AdminView() {
   const { remote, adminApi } = useAxis();
   const [gate, setGate] = useState<'loading' | 'admin' | 'non-admin' | 'error'>('loading');
+  const [authorizedApi, setAuthorizedApi] = useState<typeof adminApi>(undefined);
   const [gateError, setGateError] = useState<string | null>(null);
   const [gateAttempt, setGateAttempt] = useState(0);
   const [tab, setTab] = useState<TabId>('overview');
@@ -44,10 +45,14 @@ export function AdminView() {
     if (!adminApi) return;
     let cancelled = false;
     setGate('loading');
+    setAuthorizedApi(undefined);
+    setGateError(null);
+    setOverview(null);
+    setOverviewError(null);
     adminApi
       .getMe()
-      .then(() => {
-        if (!cancelled) setGate('admin');
+      .then((result) => {
+        if (!cancelled) { if (result.isAdmin === true) { setAuthorizedApi(adminApi); setGate('admin'); } else setGate('non-admin'); }
       })
       .catch((e: unknown) => {
         if (cancelled) return;
@@ -66,7 +71,7 @@ export function AdminView() {
   }, [adminApi, gateAttempt]);
 
   useEffect(() => {
-    if (gate !== 'admin' || !adminApi) return;
+    if (gate !== 'admin' || !adminApi || authorizedApi !== adminApi) return;
     let cancelled = false;
     setOverview(null);
     setOverviewError(null);
@@ -82,11 +87,11 @@ export function AdminView() {
     return () => {
       cancelled = true;
     };
-  }, [gate, adminApi, overviewAttempt]);
+  }, [gate, adminApi, authorizedApi, overviewAttempt]);
 
   return (
-    <div className="page narrow">
-      <PageTitle k="08 / ADMIN" title="Admin" sub="Founder console: accounts, plans, and the audit log." />
+    <div className="page narrow preference-page admin-page">
+      <PageTitle k="08 / ADMIN" title="Admin" sub="Founder-only console for accounts, plans and audited operations." />
       {!remote ? (
         <section className="settings-panel" aria-labelledby="admin-local-h">
           <h2 id="admin-local-h">Admin is available in cloud mode only</h2>
@@ -95,7 +100,9 @@ export function AdminView() {
             cloud mode as the founder to use the admin console.
           </p>
         </section>
-      ) : gate === 'loading' ? (
+      ) : !adminApi ? (
+        <section className="settings-panel"><h2>Admin service unavailable</h2><p>No account data can be loaded. Reconnect in cloud mode.</p></section>
+      ) : gate === 'loading' || (gate === 'admin' && authorizedApi !== adminApi) ? (
         <section className="settings-panel">
           <p className="muted">Checking admin access…</p>
         </section>

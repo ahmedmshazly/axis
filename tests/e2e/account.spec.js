@@ -48,14 +48,14 @@ test('Support says there is no channel yet and links to no page that does not ex
 });
 
 test('Security shows the MFA note and no MFA control in local mode', async ({ page }) => {
-  await expect(page.getByText('Two-factor authentication is not available on the current plan.')).toBeVisible();
+  await expect(page.getByText('Two-factor authentication is not available in Axis yet.')).toBeVisible();
   await expect(page.getByRole('button', { name: /two-factor|Enable MFA|Set up MFA/i })).toHaveCount(0);
 });
 
 test('Reminders switch on the portal is the same setting as Settings', async ({ page }) => {
   const sw = page.getByRole('switch', { name: 'Browser notifications while the app is open' });
   await expect(sw).toHaveAttribute('aria-checked', 'false');
-  await expect(page.getByText('Email notifications do not exist yet')).toBeVisible();
+  await expect(page.getByText('No background push or email notifications')).toBeVisible();
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await page.goto('/settings');
@@ -75,7 +75,7 @@ test('Account export downloads one JSON file with account null + full workspace'
   expect(data.workspace.tasks).toHaveLength(15);
   expect(data.workspace.projects).toHaveLength(4);
   expect(data.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  await expect(page.getByRole('status')).toContainText('Account exported');
+  await expect(page.getByRole('status')).toContainText('Export downloaded.');
 });
 
 test('local-mode deletion needs the acknowledgement, then clears the workspace', async ({ page }) => {
@@ -109,7 +109,7 @@ test('doneAgeDays on the free plan shows a Pro note and does not commit', async 
   await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
   await page.getByRole('combobox', { name: 'Archive completed tasks older than', exact: true }).click();
   await page.getByRole('option', { name: '7 days', exact: true }).click();
-  await expect(page.getByText('Done hygiene beyond 30 days is a Pro feature. This change was not saved')).toBeVisible();
+  await expect(page.getByText('Custom archive timing is a Pro feature. This change was not saved')).toBeVisible();
   // The stored value is unchanged: the select still shows 30 days.
   await expect(page.getByRole('combobox', { name: 'Archive completed tasks older than', exact: true })).toContainText('30 days');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('axis.workspace.v1') ?? '{}').settings?.doneAgeDays)).toBe(30);
@@ -119,17 +119,17 @@ test('doneAgeDays on the free plan shows a Pro note and does not commit', async 
   // already-selected value — so there is no in-place dismiss.)
   await page.reload();
   await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
-  await expect(page.getByText('Done hygiene beyond 30 days is a Pro feature.')).toHaveCount(0);
+  await expect(page.getByText('Custom archive timing is a Pro feature.')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('axis.workspace.v1') ?? '{}').settings?.doneAgeDays)).toBe(30);
 });
 
 test('creating the 6th project is blocked inline with the draft kept', async ({ page }) => {
   // Fixture seeds 4 projects; the 5th is allowed, the 6th is not.
-  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  await page.getByRole('button', { name: 'Add project', exact: true }).click();
   await page.getByLabel('Name').fill('Fifth project');
   await page.getByRole('button', { name: 'Create project', exact: true }).click();
   await page.getByRole('heading', { name: 'Fifth project', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  await page.getByRole('button', { name: 'Add project', exact: true }).click();
   await page.getByLabel('Name').fill('Sixth project');
   await page.getByRole('button', { name: 'Create project', exact: true }).click();
   await expect(page.locator('.modal').getByRole('alert')).toContainText("You've reached the free plan limit of 5 projects.");
@@ -179,7 +179,7 @@ test('creating the 201st task is blocked inline with the draft kept', async ({ p
   }, seed);
   await page.goto('/board');
   await page.getByRole('heading', { name: 'Your board' }).waitFor();
-  await page.getByRole('button', { name: 'New task', exact: true }).click();
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.getByLabel('Task title').fill('One task too many');
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
   await expect(page.locator('.modal').getByRole('alert')).toContainText("You've reached the free plan limit of 200 active tasks.");

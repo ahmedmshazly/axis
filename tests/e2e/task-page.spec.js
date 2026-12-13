@@ -1,68 +1,12 @@
-// One task as a page: title, one sentence, facts as sentences, the work, what
-// happened. The test that matters is the one he set: a stranger should read the
-// whole page without seeing a single select box, and change any fact in one click.
+// Part 40 full-route contracts. These replace the obsolete facts-first,
+// blur-save and globally inferred previous/next expectations.
 import { test, expect } from '@playwright/test';
 import { emptyWorkspace, project as mkProject, task as mkTask } from '../../src/domain.mjs';
-
-function seed() {
-  const w = emptyWorkspace();
-  w.settings = { ...w.settings, actorModel: 'on' };
-  w.projects = [mkProject({ id: 'p1', name: 'Lenu', status: 'active', actor: 'agent', owners: [{ kind: 'agent', name: 'Muse' }] })];
-  w.tasks = [
-    mkTask({ id: 't1', title: 'Work third-tier prospect list', projectId: 'p1', status: 'todo', due: '2026-12-20', description: 'The list is the bottleneck. Build it one tier at a time.', owners: [{ kind: 'agent', name: 'Muse' }] }),
-    mkTask({ id: 't2', title: 'Second task', projectId: 'p1', status: 'todo' }),
-  ];
-  return w;
-}
-
-async function open(page, path) {
-  await page.addInitScript((doc) => {
-    if (!localStorage.getItem('axis.workspace.v1')) localStorage.setItem('axis.workspace.v1', doc);
-    localStorage.setItem('axis.firstRun', 'seen');
-  }, JSON.stringify(seed()));
-  await page.goto(path);
-}
-
-test('the page reads as sentences with no control in sight', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  await open(page, '/task/t1');
-  await expect(page.getByRole('heading', { name: 'Work third-tier prospect list' })).toBeVisible();
-  await expect(page.locator('.task-page-sentence')).toContainText('The list is the bottleneck');
-  await expect(page.locator('.task-page-facts')).toContainText('Muse');
-  await expect(page.locator('.task-page-facts')).toContainText('Expected');
-  await expect(page.locator('.task-page-facts')).toContainText('2026-12-20');
-  // The rule he set: nothing to fill in until he asks to fill it in.
-  await expect(page.locator('.task-page select')).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
-test('a fact turns into a control on one click and back again', async ({ page }) => {
-  await open(page, '/task/t1');
-  await page.getByRole('button', { name: 'Change status' }).click();
-  await expect(page.getByLabel('Task status')).toBeVisible();
-  await page.getByLabel('Task status').click();
-  await page.getByRole('option', { name: 'In progress' }).click();
-  await expect(page.locator('.task-page-facts')).toContainText('progress');
-  await page.reload();
-  await expect(page.locator('.task-page-facts')).toContainText('progress');
-});
-
-test('the list position and the arrow keys walk the column', async ({ page }) => {
-  await open(page, '/task/t1');
-  await expect(page.locator('.task-page-pos')).toContainText('of 2');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('heading', { name: 'Second task' })).toBeVisible();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('heading', { name: 'Work third-tier prospect list' })).toBeVisible();
-});
-
-test('an owner can be added from the page, and the card follows', async ({ page }) => {
-  await open(page, '/task/t1');
-  const owners = page.locator('.owners-editor');
-  await owners.getByLabel('Add an owner').fill('Ahmed');
-  await owners.getByRole('button', { name: 'Add owner' }).click();
-  await expect(owners.locator('.owner-chip')).toHaveCount(2);
-  await page.goto('/board');
-  await expect(page.locator('.task-card').filter({ hasText: 'Work third-tier prospect list' }).locator('.card-owners')).toContainText('Muse + Ahmed');
-});
+function seed(){const w=emptyWorkspace();w.settings={...w.settings,actorModel:'on'};w.projects=[mkProject({id:'p1',name:'Lenu',status:'active',actor:'agent',owners:[{kind:'agent',name:'Muse'}]})];w.tasks=[mkTask({id:'t1',title:'Work third-tier prospect list',projectId:'p1',status:'todo',due:'2026-12-20',description:'The list is the bottleneck. Build it one tier at a time.',owners:[{kind:'agent',name:'Muse'}],order:1}),mkTask({id:'t2',title:'Second task',projectId:'p1',status:'todo',order:2})];return w;}
+async function open(page,path){await page.addInitScript(doc=>{if(!localStorage.getItem('axis.workspace.v1'))localStorage.setItem('axis.workspace.v1',doc);localStorage.setItem('axis.firstRun','seen')},JSON.stringify(seed()));await page.goto(path);}
+const taskPage=page=>page.locator('.task-page-final');
+test('direct task route is a page with real work and no invented sequence',async({page})=>{await open(page,'/task/t1');await expect(taskPage(page).getByRole('heading',{name:'Work third-tier prospect list'})).toBeVisible();await expect(taskPage(page).locator('.task-page-description')).toContainText('The list is the bottleneck');await expect(taskPage(page).locator('.task-page-facts-final')).toContainText('Dec 20');await expect(taskPage(page).locator('.task-page-facts-final time[datetime="2026-12-20"]')).toBeVisible();await expect(taskPage(page).getByRole('button',{name:'Next',exact:true})).toHaveCount(0);await expect(page.getByRole('dialog')).toHaveCount(0);});
+test('text requires explicit save and persists; dirty navigation is blocked',async({page})=>{await open(page,'/task/t1');const view=taskPage(page);await view.getByRole('button',{name:'Edit text'}).click();await view.getByRole('textbox',{name:'Task title',exact:true}).fill('Revised prospect list');await view.getByRole('button',{name:'Back to Board'}).click();await expect(view.locator('.task-page-notice')).toContainText('Save or cancel');await view.getByRole('button',{name:'Save text'}).click();await expect(view.getByRole('heading',{name:'Revised prospect list'})).toBeVisible();await page.reload();await expect(view.getByRole('heading',{name:'Revised prospect list'})).toBeVisible();});
+test('board to drawer to full page retains original ordered lane',async({page})=>{await open(page,'/board?view=board');await page.locator('.task-card').getByRole('button',{name:'Work third-tier prospect list',exact:true}).click();await page.getByRole('button',{name:'Open full page'}).click();const view=taskPage(page);await expect(view.locator('.task-source-nav')).toContainText('1 of 2');await view.getByRole('button',{name:'Next',exact:true}).click();await expect(view.getByRole('heading',{name:'Second task'})).toBeVisible();await view.getByRole('button',{name:'Previous',exact:true}).click();await expect(view.getByRole('heading',{name:'Work third-tier prospect list'})).toBeVisible();await view.getByRole('button',{name:'Back to Board'}).click();await expect(page).toHaveURL(/\/board\?view=board/);});
+test('subtask is a persistent full task; nested creation is unavailable',async({page})=>{await open(page,'/task/t1');const view=taskPage(page);await view.getByRole('textbox',{name:'Subtask title'}).fill('Validate source');await view.getByRole('button',{name:'Add subtask',exact:true}).click();await expect(view.locator('.task-subtasks')).toContainText('0 of 1 done');await page.reload();await view.getByRole('button',{name:'Validate source',exact:true}).click();await expect(view.getByRole('heading',{name:'Validate source'})).toBeVisible();await expect(view.getByRole('button',{name:'Add subtask',exact:true})).toHaveCount(0);await expect(view.locator('.task-subtasks')).toContainText('A subtask cannot have a subtask');await view.getByRole('button',{name:'Complete',exact:true}).click();await view.locator('.task-subtasks').getByRole('button',{name:'Work third-tier prospect list'}).click();await expect(view.locator('.task-subtasks')).toContainText('1 of 1 done');});
+test('typed owner editor persists from full task page',async({page})=>{await open(page,'/task/t1');const owners=taskPage(page).locator('.owners-editor');await owners.getByRole('button',{name:'Edit owners'}).click();await owners.getByLabel('Owner name').fill('Review team');await owners.getByRole('button',{name:'Add to draft'}).click();await owners.getByRole('button',{name:'Save owners'}).click();await expect(owners).toContainText('Review team');await page.reload();await expect(owners).toContainText('Review team');});

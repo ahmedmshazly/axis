@@ -10,8 +10,8 @@ import { useFlip } from '../flip.js';
 type FocusCard = { id: string; title: string; reason: string };
 
 const START: FocusCard[] = [
-  { id: 'f1', title: 'Finish the migration plan', reason: 'Important, not urgent, and due tomorrow.' },
-  { id: 'f2', title: 'Reply to the agency', reason: 'Waiting on you since Monday.' },
+  { id: 'f1', title: 'Finish the migration plan', reason: 'Important, not urgent; ready to work.' },
+  { id: 'f2', title: 'Reply to the agency', reason: 'Important and ready for a reply.' },
   { id: 'f3', title: 'Read the billing docs', reason: 'Blocks the pricing page.' },
 ];
 
@@ -22,7 +22,7 @@ const NEXT: FocusCard[] = [
 
 export function FocusDemo() {
   const listRef = useRef<HTMLDivElement | null>(null);
-  const { capture } = useFlip(listRef);
+  const { capture } = useFlip(listRef, { stagger: 60 });
   const [cards, setCards] = useState<FocusCard[]>(START);
   const [pool, setPool] = useState<FocusCard[]>(NEXT);
   const [note, setNote] = useState('');
@@ -34,14 +34,14 @@ export function FocusDemo() {
     const next = pool[0];
     setCards(next ? [...rest, next] : rest);
     if (next) setPool(pool.slice(1));
-    setNote('The finished card left, the two below it rose, and the next one arrived with the standard rise.');
+    setNote('First task finished. The next available task has been selected, if one remains.');
   };
 
   const restart = () => {
     capture();
     setCards(START);
     setPool(NEXT);
-    setNote('Session restarted. Three cards, 60ms apart, in reading order.');
+    setNote('Session restarted with the original three cards.');
   };
 
   return (

@@ -277,7 +277,6 @@ test('D-126: no welcome panel above the board; the first task starts on the firs
   await expect(page.getByRole('heading', { name: 'Welcome to Axis' })).toHaveCount(0);
   // Local mode is the fixture, not a new account: no checklist either.
   await expect(page.locator('.focus-checklist')).toHaveCount(0);
-  await expect(page.locator('.focus-strip')).toBeVisible();
   // Measured before D-126: the first task card sat ~1,030px down at
   // 390x844, below the fold. Removing the panel took it to 836. D-133
   // (one-row priority lens + the lane picker moved onto the view-switch
@@ -332,7 +331,7 @@ test('cloud: the getting-started checklist sits in the strip and ticks as the us
   await expect.poll(() => checklistStates(page)).toEqual([false, false, false]);
 
   // Step 1: capture a task from the top bar (the panel's button is gone).
-  await page.getByRole('button', { name: 'New task', exact: true }).click();
+  await page.locator('.topbar').getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
   await page.getByLabel('Task title').fill('First cloud task');
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
@@ -348,20 +347,23 @@ test('cloud: the getting-started checklist sits in the strip and ticks as the us
   await page.getByRole('button', { name: 'First cloud task', exact: true }).click();
   await page.locator('.drawer').waitFor();
   const revBeforeDue = store.revision;
-  await page.getByRole('textbox', { name: 'Due date', exact: true }).fill('2026-12-15');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('textbox', { name: 'Due date', exact: true })).toHaveValue('2026-12-15');
+  await page.locator('.drawer').getByRole('button', { name: 'Dates', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit dates', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Expected date', exact: true }).fill('2026-12-15');
+  await page.getByRole('button', { name: 'Save dates', exact: true }).click();
+  await expect(page.locator('.planning-dates-final time[datetime="2026-12-15"]')).toBeVisible();
   await waitForFlush(store, revBeforeDue);
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer')).toHaveCount(0);
   await page.getByRole('link', { name: 'Board', exact: true }).click();
   await expect.poll(() => checklistStates(page)).toEqual([true, true, false]);
 
-  // Step 3: complete it from the drawer.
+  // Step 3: promote it from Inbox to To do, then complete it from the drawer.
   await page.getByRole('link', { name: /Inbox/ }).click();
   await page.getByRole('button', { name: 'First cloud task', exact: true }).click();
   await page.locator('.drawer').waitFor();
   const revBeforeDone = store.revision;
+  await page.locator('.drawer-footer').getByRole('button', { name: 'Move to To do', exact: true }).click();
   await page.locator('.drawer-footer').getByRole('button', { name: 'Complete', exact: true }).click();
   await waitForFlush(store, revBeforeDone);
   await page.keyboard.press('Escape');

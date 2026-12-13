@@ -60,3 +60,8 @@
   background:var(--surface2);
   color:var(--text);
 }
+
+.modal-header { gap:12px; align-items:flex-start; }
+.modal-header h2 { min-width:0; overflow-wrap:anywhere; }
+.modal-header>.icon-button { flex:none; }
+.modal-footer { flex-wrap:wrap; }

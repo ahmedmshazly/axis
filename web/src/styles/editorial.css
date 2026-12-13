@@ -13,27 +13,27 @@
 @font-face {
   font-family: "Newsreader";
   font-style: normal;
-  font-weight: 300 700;
+  font-weight: 200 800;
   font-display: swap;
   src: url("/fonts/newsreader-latin-var.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
-  /* Ink: the reading colour. `--text` is the app's ink, which carries a
-     green cast; the site pulls it toward black so long prose reads as ink
-     on paper rather than as interface text. */
-  --ed-ink: color-mix(in srgb, var(--text) 84%, black);
-  --ed-ink-soft: color-mix(in srgb, var(--text) 74%, var(--bg));
-  --ed-ink-faint: color-mix(in srgb, var(--text) 52%, var(--bg));
-  --ed-rule: color-mix(in srgb, var(--text) 15%, var(--bg));
-  --ed-rule-strong: color-mix(in srgb, var(--text) 38%, var(--bg));
+  /* Shared palette aliases. Editorial hierarchy uses readable text roles,
+     not translucent ink; rules remain decorative. */
+  --ed-ink: var(--editorial-ink);
+  --ed-ink-soft: var(--editorial-soft);
+  --ed-ink-faint: var(--editorial-faint);
+  --ed-rule: var(--editorial-rule);
+  --ed-rule-strong: var(--editorial-rule-strong);
   --ed-paper: var(--bg);
-  --ed-paper-lift: color-mix(in srgb, var(--bg) 55%, white);
+  --ed-paper-lift: var(--editorial-lift);
   --ed-accent: var(--accent);
-  --ed-accent-deep: color-mix(in srgb, var(--accent) 82%, black);
+  --ed-accent-deep: var(--editorial-accent-deep);
+  --ed-control-edge: var(--control-edge);
 
-  --ed-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --ed-serif: var(--font-editorial);
   --ed-sans: var(--font-sans);
   --ed-mono: var(--font-mono);
 
@@ -42,24 +42,13 @@
   --ed-h3: clamp(1.15rem, 1.5vw, 1.35rem);
   --ed-body: 1.0625rem;
   --ed-small: 0.9375rem;
-  --ed-label: 0.6875rem;
+  --ed-label: 0.75rem;
 
   --ed-max: 1200px;
   --ed-gutter: clamp(20px, 5.4vw, 88px);
   --ed-measure: 34rem;
   --ed-section-gap: clamp(72px, 9vw, 132px);
   --ed-radius: 2px;
-}
-
-html[data-theme="dark"] {
-  --ed-ink: var(--text);
-  --ed-ink-soft: color-mix(in srgb, var(--text) 78%, var(--bg));
-  --ed-ink-faint: color-mix(in srgb, var(--text) 55%, var(--bg));
-  --ed-rule: color-mix(in srgb, var(--text) 18%, var(--bg));
-  --ed-rule-strong: color-mix(in srgb, var(--text) 42%, var(--bg));
-  --ed-paper-lift: color-mix(in srgb, var(--bg) 72%, white);
-  --ed-accent: var(--accent);
-  --ed-accent-deep: var(--accent);
 }
 
 /* ---------- shell ---------- */
@@ -109,6 +98,7 @@ html[data-theme="dark"] {
 
 .masthead-mark {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-size: 1.6rem;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -197,7 +187,7 @@ html[data-theme="dark"] {
 
 .ed-menu {
   display: none;
-  border: 1px solid var(--ed-rule-strong);
+  border: 1px solid var(--ed-control-edge);
   background: none;
   color: var(--ed-ink);
   font-family: var(--ed-mono);
@@ -228,7 +218,7 @@ html[data-theme="dark"] {
 .ed-eyebrow {
   font-family: var(--ed-mono);
   font-size: var(--ed-label);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--ed-ink-faint);
   margin: 0 0 18px;
@@ -236,9 +226,10 @@ html[data-theme="dark"] {
 
 .ed-display {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-weight: 400;
   font-size: var(--ed-display);
-  line-height: 0.98;
+  line-height: 1.06;
   letter-spacing: -0.025em;
   margin: 0;
   color: var(--ed-ink);
@@ -247,9 +238,10 @@ html[data-theme="dark"] {
 
 .ed-h2 {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-weight: 400;
   font-size: var(--ed-h2);
-  line-height: 1.08;
+  line-height: 1.12;
   letter-spacing: -0.02em;
   margin: 0 0 20px;
   color: var(--ed-ink);
@@ -305,7 +297,7 @@ html[data-theme="dark"] {
 .ed-mono {
   font-family: var(--ed-mono);
   font-size: var(--ed-label);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--ed-ink-faint);
 }
@@ -409,7 +401,7 @@ html[data-theme="dark"] {
 .ed-fact dt {
   font-family: var(--ed-mono);
   font-size: var(--ed-label);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--ed-ink-faint);
   margin: 0 0 6px;
@@ -509,7 +501,7 @@ html[data-theme="dark"] {
   gap: 12px;
   font-family: var(--ed-mono);
   font-size: var(--ed-label);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.10em;
   color: var(--ed-ink-faint);
   padding-top: 10px;
 }
@@ -566,6 +558,7 @@ html[data-theme="dark"] {
 
 .ed-index-name {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-size: 1.35rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -594,6 +587,7 @@ html[data-theme="dark"] {
 
 .ed-quote p {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-size: clamp(1.5rem, 2.8vw, 2.25rem);
   line-height: 1.25;
   letter-spacing: -0.015em;
@@ -608,7 +602,7 @@ html[data-theme="dark"] {
   font-family: var(--ed-mono);
   font-style: normal;
   font-size: var(--ed-label);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--ed-ink-faint);
   margin-top: 20px;
@@ -687,6 +681,7 @@ html[data-theme="dark"] {
 
 .ed-footer-mark {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-size: 1.6rem;
   letter-spacing: -0.02em;
   color: var(--ed-ink);
@@ -708,7 +703,7 @@ html[data-theme="dark"] {
 .ed-footer-col h2 {
   font-family: var(--ed-mono);
   font-size: var(--ed-label);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--ed-ink-faint);
   margin: 4px 0 14px;
@@ -893,6 +888,7 @@ html[data-theme="dark"] {
 
 .ed-row-name {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-size: 1.25rem;
   line-height: 1.2;
   color: var(--ed-ink);
@@ -964,7 +960,7 @@ html[data-theme="dark"] {
 .ed-step-num {
   font-family: var(--ed-mono);
   font-size: var(--ed-label);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.10em;
   color: var(--ed-ink-faint);
   padding-top: 8px;
 }
@@ -986,6 +982,7 @@ html[data-theme="dark"] {
 
 .ed-step-body .ed-h3 {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-size: clamp(1.4rem, 2vw, 1.75rem);
   font-weight: 400;
   letter-spacing: -0.015em;
@@ -1017,7 +1014,7 @@ html[data-theme="dark"] {
 .ed-plan-name {
   font-family: var(--ed-mono);
   font-size: var(--ed-label);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--ed-ink-faint);
   margin: 0 0 18px;
@@ -1025,6 +1022,7 @@ html[data-theme="dark"] {
 
 .ed-price {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-size: clamp(2.6rem, 4.4vw, 3.6rem);
   line-height: 1;
   letter-spacing: -0.03em;
@@ -1144,6 +1142,7 @@ html[data-theme="dark"] {
 
 .ed-address {
   font-family: var(--ed-serif);
+  font-optical-sizing: auto;
   font-size: clamp(1.6rem, 3vw, 2.4rem);
   letter-spacing: -0.02em;
   margin: 28px 0 0;
@@ -1238,8 +1237,13 @@ html[data-theme="dark"] {
   font: inherit;
   color: var(--ed-ink);
   background: var(--ed-paper-lift);
-  border: 1px solid var(--ed-rule-strong);
+  border: 1px solid var(--ed-control-edge);
   border-radius: 2px;
+}
+
+.demo-capture-row input::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
 }
 
 .demo-capture-row input:focus-visible {
@@ -1320,7 +1324,7 @@ html[data-theme="dark"] {
 
 .demo-project {
   font-family: var(--ed-mono);
-  font-size: 0.625rem;
+  font-size: var(--ed-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ed-ink-faint);
@@ -1333,7 +1337,7 @@ html[data-theme="dark"] {
   font-size: 0.75rem;
   color: var(--ed-ink-soft);
   background: var(--ed-paper-lift);
-  border: 1px solid var(--ed-rule);
+  border: 1px solid var(--ed-control-edge);
   border-radius: 2px;
   padding: 4px 6px;
   max-width: 11rem;
@@ -1400,3 +1404,50 @@ html[data-theme="dark"] {
     min-width: 44px;
   }
 }
+
+/* Direction and joining for user-supplied demo text; not an RTL site redesign. */
+.ed [dir="auto"], .ed :lang(ar) { letter-spacing: normal; }
+
+/* OD-61 foundation. Shared shell only; route compositions retain their owning steps. */
+:root {
+  --ed-max: 1232px;
+  --ed-gutter: clamp(16px, 4vw, 56px);
+  --ed-ink-faint: var(--muted);
+}
+.masthead { position: static; background: var(--ed-paper); backdrop-filter: none; }
+.masthead-inner { min-height: 80px; gap: clamp(12px, 2vw, 28px); flex-wrap: wrap; padding-block: 8px; }
+.masthead-mark, .masthead-start, .masthead-nav a, .ed-menu { min-height: 44px; display: inline-flex; align-items: center; }
+.masthead-nav { flex-wrap: wrap; gap: clamp(12px, 1.6vw, 24px); margin-inline-start: auto; margin-left: 0; }
+.masthead-nav a[data-parent="true"], .ed-drawer a[data-parent="true"], .ed-drawer a[aria-current="page"], .ed-footer-col a[data-parent="true"], .ed-footer-col a[aria-current="page"] { text-decoration: underline; text-underline-offset: .25em; }
+.masthead-nav a[aria-current="page"] { border-bottom-color: var(--ed-ink); }
+.masthead-actions { margin-inline-start: auto; flex-shrink: 1; flex-wrap: wrap; gap: 8px; }
+.masthead-start { white-space: normal; background: var(--ed-ink); color: var(--ed-paper); }
+.masthead-start:hover { background: var(--ed-ink); text-decoration: underline; }
+.ed-menu { display: none; justify-content: center; min-width: 44px; }
+.ed-drawer { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 24px; max-width: var(--ed-max); margin-inline: auto; }
+.ed-drawer[hidden] { display: none; }
+.ed-drawer a { min-height: 44px; overflow-wrap: anywhere; }
+.ed-footer-col a { min-height: 44px; display: flex; align-items: center; overflow-wrap: anywhere; }
+.ed-footer-base { letter-spacing: .04em; gap: 16px; align-items: center; }
+.ed-footer-base > span { overflow-wrap: anywhere; }
+.ed-theme { align-items: center; flex-wrap: wrap; letter-spacing: .06em; }
+.ed-theme select { font: inherit; text-transform: none; color: var(--ed-ink); background: var(--ed-paper); border: 1px solid var(--ed-control-edge); padding: 8px; min-height: 44px; max-width: 100%; }
+.site :is(a,button,select,input,textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.site-main:not(.site-main--ed) { padding-inline: var(--ed-gutter); min-width: 0; }
+.site-main--ed { min-width: 0; }
+.site-recovery { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: clamp(24px, 5vw, 80px); align-items: center; padding-block: 32px 48px; }
+.site-recovery-copy { border-top: 1px solid var(--ed-rule-strong); padding-top: 24px; min-width: 0; }
+.site-recovery-copy h2 { font: 500 var(--ed-h2)/1.12 var(--ed-serif); margin: 0 0 12px; }
+.site-recovery-copy p { max-width: 45ch; color: var(--ed-ink-soft); }
+.site-recovery-art { display: block; width: 100%; height: auto; max-width: 400px; color: var(--ed-ink); }
+.site-recovery-rule { stroke: var(--ed-rule-strong); }
+.site-recovery-accent { stroke: var(--ed-accent); }
+.site-recovery .ed-button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 801px) { .masthead-nav { display: flex; } .ed-menu,.ed-drawer { display: none; } }
+@media (max-width: 800px) { .masthead-inner { min-height: 64px; } .masthead-nav { display: none; } .ed-menu { display: inline-flex; } .site-recovery { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 380px) { .ed-drawer { grid-template-columns: minmax(0,1fr); } .masthead-start { padding-inline: 10px; } }
+@media (forced-colors: active) { .masthead-start,.ed-button,.ed-theme select,.ed-menu { border: 1px solid ButtonText; } .site-recovery-art { color: CanvasText; } .site-recovery-rule,.site-recovery-accent { stroke: CanvasText; } }
+@media (prefers-reduced-motion: reduce) { .site *, .site *::before, .site *::after { scroll-behavior: auto !important; transition: none !important; } }
+html[data-motion="reduced"] .site * { transition: none !important; }
+.ed-footer-mark { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+.ed .ed-button--solid:hover { background: var(--ed-ink); text-decoration: underline; }

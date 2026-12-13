@@ -99,5 +99,5 @@ test('the pricing table is still readable at 390px, not clipped', async ({ page 
   expect(ok.pageFits).toBe(true);
   // The price cells are still on screen (in the wrapper or by wrapping).
   await expect(table.getByRole('rowheader', { name: 'Price', exact: true })).toBeVisible();
-  await expect(table.getByRole('cell', { name: '$6 a month or $48 a year', exact: true })).toHaveCount(1);
+  await expect(table.getByRole('cell', { name: '$6 monthly / $48 yearly (proposed)', exact: true })).toHaveCount(1);
 });

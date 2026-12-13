@@ -5,8 +5,7 @@ Short. Read `docs/MOTION.md` for the rules; this is only what to type.
 **Status: wired on branch `motion/app-wiring`** (the board, the drawer, the
 dialog, the scrim and the toast). What follows is what was done, so it can be
 checked rather than trusted, and so the app lane knows what to keep when it
-lands its own depth work on the same screens. Nothing in `web/src/motion/`
-needs editing to make it work.
+lands its own depth work on the same screens. Part 52 updates the shared primitives and count policy; see MOTION.md §11.
 
 ## 1. Once, in the app entry
 
@@ -20,7 +19,7 @@ import '../web/src/motion/motion.css';
 ```
 
 The tokens are already in `src/styles/tokens.css`; `motion.css` aliases them
-(`--m-respond`, `--m-arrive`, `--m-move`, `--m-surface`, `--m-count`) and adds
+(`--m-respond`, `--m-arrive`, `--m-move`, `--m-surface`) and adds
 `--m-move-max`, the two curves, and the reduced-motion rules for both switches.
 
 ## 2. The board: a card moving between lanes
@@ -86,8 +85,7 @@ import { Count } from '../web/src/motion/index.js';
 <Count className="column-count" value={tasks.length} />
 ```
 
-Tabular figures, so the digits do not shift the layout, and the final value is
-announced once. Pass `announce={false}` where an ancestor is already a live
+Tabular figures; the exact value is rendered immediately with no frame loop or delayed announcement. Existing plain text counts need not be migrated. Pass `announce={false}` where an ancestor is already a live
 region covering that number, so it is not read twice.
 
 ## 5. The two cases the board will be tested on

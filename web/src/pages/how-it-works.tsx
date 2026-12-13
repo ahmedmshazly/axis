@@ -1,167 +1,67 @@
-// How it works. Replaces the old /tour and /getting-started pages: one page
-// that walks the loop in the order a person actually meets it, and states
-// what the app needs from them and what it refuses to do.
-import { Link } from 'react-router-dom';
-import { markSrc } from './section-mark.js';
-import { EdPage, EdStep, EdClose } from './ed.js';
+// OD-61 / Part 79: an anchored, text-first six-step guide. No workspace data.
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Seo } from '../Seo.js';
+import { APP_URL } from '../brand.js';
+import { routeHead } from '../route-head.js';
+import { parseDoc, inline, type Block } from '../md.js';
+import raw from '../content/how-it-works.md?raw';
+import '../styles/guide.css';
 
-// The drawn figures (web/src/art/diagrams.mjs, written to web/public/art by
-// render.mjs). Each one shows the product as it actually looks, on the art
-// kit's own example workspace, so the alt text names what is in the drawing
-// rather than describing a mood.
-function Figure({ name, alt }: { name: string; alt: string }) {
-  return (
-    <figure className="ed-figure">
-      <img src={`/art/figures/${name}.svg`} alt={alt} width={520} height={340} loading="lazy" />
-    </figure>
-  );
+const HEAD = routeHead('/how-it-works');
+const { meta, blocks } = parseDoc(raw);
+const sections: { heading: string; body: Block[] }[] = [];
+for (const block of blocks.slice(1)) {
+  if (block.kind === 'h2') sections.push({ heading: block.text, body: [] });
+  else if (block.kind !== 'actions') sections.at(-1)?.body.push(block);
 }
-
+const LINKS = [
+  ['/features/local-mode', 'Local mode'], ['/features/inbox', 'Inbox'], ['/features/board', 'Workflow board'],
+  ['/features/matrix-focus', 'Matrix and Focus'], ['/features/matrix-focus', 'Explore Focus'], ['/features/recurrence', 'Recurring work'],
+] as const;
+const stepId = (index: number) => `step-0${index + 1}`;
+function Reading({ body }: { body: Block[] }) {
+  return <>{body.map((block, i) => block.kind === 'p' ? <p key={i}>{inline(block.text, `guide-${i}`)}</p> : null)}</>;
+}
+function Actions() {
+  const actions = blocks.find(block => block.kind === 'actions');
+  return actions?.kind === 'actions' ? <div className="guide-actions">{actions.items.filter(a => a.href).map((a, i) => {
+    const className = i === 0 ? 'ed-button ed-button--solid' : 'ed-button';
+    return a.href === 'APP_URL' ? <a key={a.label} className={className} href={APP_URL}>{a.label}</a> : <Link key={a.label} className={className} to={a.href!}>{a.label}</Link>;
+  })}</div> : null;
+}
+function Plate({ name }: { name: 'capture' | 'board-study' }) {
+  return <div className="guide-art" aria-hidden="true"><img className="guide-light" src={`/art/figures/${name}.svg`} alt="" width={520} height={340} loading="lazy"/><img className="guide-dark" src={`/art/figures/dark/${name}.svg`} alt="" width={520} height={340} loading="lazy"/></div>;
+}
+function Figure({ index }: { index: number }) {
+  return <figure className="guide-figure">
+    {index === 0 && <div className="guide-diagram"><p className="guide-kicker">Two modes / one workflow</p><div className="guide-mini-grid"><div><strong>Local</strong><p>Browser storage</p><small>No account required</small></div><div><strong>Cloud</strong><p>Private workspace</p><small>Account and service required</small></div></div><p className="guide-note">Export a backup in either mode.</p></div>}
+    {index === 1 && <Plate name="capture"/>}
+    {index === 2 && <Plate name="board-study"/>}
+    {index === 3 && <div className="guide-diagram"><p className="guide-kicker">Priority / independent of status</p><div className="guide-mini-grid guide-matrix"><div><strong>Do now</strong><p>Important + urgent</p></div><div><strong>Plan</strong><p>Important, not urgent</p></div><div><strong>Simplify</strong><p>Urgent, not important</p></div><div><strong>Reconsider</strong><p>Neither</p></div></div><p className="guide-note">Unclassified work stays in Workflow.</p></div>}
+    {index === 4 && <div className="guide-diagram"><p className="guide-kicker">Focus / illustrative reading</p><div className="guide-lead-card"><small>01 / Recommendation</small><strong>Review the print proof</strong><p>Ready to work on</p></div><div className="guide-mini-row">02 · Refine the landing page</div><div className="guide-mini-row">03 · Outline the field guide</div><p className="guide-note">Date watch is a separate reading.</p></div>}
+    {index === 5 && <div className="guide-diagram"><p className="guide-kicker">Recurring work / example</p><div className="guide-mini-grid"><div><small>Completed instance</small><strong>Review weekly notes</strong><p>Done</p></div><div><small>Next instance</small><strong>Review weekly notes</strong><p>Open</p></div></div><p className="guide-note">Completion creates the next instance if the rule allows.</p></div>}
+    <figcaption>{index === 2 ? 'Illustration · Three-lane board detail, not the full five-lane board.' : `Illustration · ${sections[index].heading}`}</figcaption>
+  </figure>;
+}
 export function HowItWorksPage() {
-  return (
-    <EdPage
-      title="How Axis works"
-      description="A web app you open in a tab. Capture, sort, focus. Here is the whole thing, honestly, including what it needs from you and what it will not do."
-      eyebrow="How it works"
-      heading="Six steps, and then it repeats."
-      lede="Axis is a web app. You open it in a browser tab, the same way you open your email. There is nothing to install, nothing to configure first, and no second app that holds the real settings."
-    >
-      <div className="ed-wrap">
-        <div className="ed-steps">
-          <EdStep num="01" title="Open it">
-            <p>
-              Two doors. Start free and sign in with Google or an email address, and your workspace is yours from the first
-              capture, syncing to any other machine you sign in on. Or open local mode with no account at all, and the workspace
-              stays in that browser.
-            </p>
-            <p>
-              Both doors lead to the same board. Local mode is the honest choice if you want to try the thing without an account;
-              cloud mode is the one you want if you use more than one machine.
-            </p>
-          </EdStep>
-          <EdStep num="02" title="Capture">
-            <Figure name="capture" alt="A title field holding the task An idea for a herb bed, with the note Enter to capture above an Inbox of four captured tasks, each marked no project, and the line Nothing is filed yet. Deciding comes later." />
-            <p>
-              Press N. Type what is on your mind. Press Enter. It goes to the Inbox with a title and nothing else: no project, no
-              date, no priority. You have just moved something out of your head and into a list, which is the only part of this
-              that has to be fast.
-            </p>
-          </EdStep>
-          <EdStep num="03" title="Promote it">
-            <p>
-              When you have a minute to decide things, open the Inbox and promote what is there. Give it a project, a column, and
-              two answers: is it important, is it urgent.
-            </p>
-            <p>That is the whole filing system. Two yes-or-no questions and a column.</p>
-          </EdStep>
-          <EdStep num="04" title="Sort what is left">
-            <Figure name="sort" alt="The matrix in four quadrants labelled Do now, Plan, Simplify and Reconsider, each holding example tasks such as Review the irrigation layout and Tidy the garden shed, with the line Important on one axis, urgent on the other." />
-            <p>
-              The board holds everything you have promoted, in five columns. The matrix holds the same tasks by importance and
-              urgency, so you can see the shape of the week: too much in Do now, or a Plan quadrant that has been empty for a
-              month.
-            </p>
-          </EdStep>
-          <EdStep num="05" title="Do one thing">
-            <Figure name="focus" alt="Focus showing one card, Refine the garden timeline layout from Garden Renovation, marked Important and due today, with a Done button and the line Everything else waits outside the card." />
-            <p>
-              Open Focus. Three tasks, in order, each with a reason it is there. Do the first one. Come back when it is done.
-            </p>
-            <p>
-              The reason matters more than the ranking. Overdue by two days tells you something about your week. A score out of a
-              hundred tells you nothing you can act on.
-            </p>
-          </EdStep>
-          <EdStep num="06" title="The day after">
-            <p>
-              Finished tasks move to Done and stay visible for a while, then archive themselves after thirty days, or after
-              whatever you choose on Pro. Archived work is not deleted: search finds it, and the Archive view restores it.
-            </p>
-            <p>
-              Projects hold the work that belongs together. Recurring tasks bring themselves back. The Waiting column holds what is
-              blocked, with the reason on the card.
-            </p>
-          </EdStep>
-        </div>
-      </div>
-
-      <section className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc("What it needs from you.")} alt="" width={22} height={22} aria-hidden="true" />07</p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">What it needs from you.</h2>
-              <div className="ed-body">
-                <p>
-                  A browser. That is it. No extension, no desktop app, no account if you would rather not have one. If you want it
-                  on a phone, it runs in the mobile browser. Once it has loaded, it opens without a connection and keeps
-                  working, because the data is already on the device. It is not a native app, and it does not pretend to be.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc("What it costs.")} alt="" width={22} height={22} aria-hidden="true" />08</p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">What it costs.</h2>
-              <div className="ed-body">
-                <p>
-                  Free is $0, with 5 projects and 200 active tasks and the whole loop. Pro is $6 a month or $48 a year, with 100
-                  projects, 500 tasks and a done-age setting you control. The trial is 14 days, no card, started from your account
-                  page.
-                </p>
-                <p>Export is free on every plan, forever. If you leave, your work leaves with you.</p>
-              </div>
-              <p className="ed-linkrow">
-                <Link className="ed-text-link" to="/pricing">
-                  The two plans
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="ed-section">
-        <div className="ed-wrap">
-          <div className="ed-section-head">
-            <p className="ed-num">
-              <img className="ed-mark" src={markSrc("What it will not do.")} alt="" width={22} height={22} aria-hidden="true" />09</p>
-            <div className="ed-section-body">
-              <h2 className="ed-h2">What it will not do.</h2>
-              <div className="ed-body">
-                <p>
-                  It will not plan your day, share a board, remind you when the tab is closed, sync to your calendar, or run on a
-                  team. It will not guess what you meant. It is a board, a matrix and a focus list, and it is deliberately only
-                  those three things.
-                </p>
-                <p>
-                  If you need a project management platform, this is not one, and it would be a waste of your afternoon to find
-                  that out after signing up.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <EdClose
-        heading="Open a tab and try the loop."
-        lede="Capture one thing, promote it, and let Focus tell you what to do next."
-        secondary={{ to: '/demo', label: 'Try the demo' }}
-        note={
-          <>
-            Free to use, no card. Pro is $6 a month or $48 a year after a 14 day trial. <Link to="/pricing">Pricing</Link>
-          </>
-        }
-      />
-    </EdPage>
-  );
+  const { hash } = useLocation();
+  // Native links handle in-page navigation even without JS. A route-specific
+  // effect also handles an incoming fragment after the lazy route mounts.
+  useEffect(() => {
+    if (!/^#step-0[1-6]$/.test(hash)) return;
+    const target = document.getElementById(hash.slice(1));
+    target?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    target?.focus({ preventScroll: true });
+  }, [hash]);
+  const lede = blocks[0];
+  return <article className="ed axis-guide">
+    <Seo title={HEAD.title} description={HEAD.description}/>
+    <section className="guide-hero"><div className="ed-wrap guide-hero-grid"><div><p className="guide-kicker">How it works / The working loop</p><h1>{meta.h1}</h1>{lede.kind === 'p' && <p className="guide-lede">{inline(lede.text)}</p>}<Actions/></div>
+      <nav className="guide-map" aria-label="Six steps">{sections.slice(0,6).map((section,i) => <a key={section.heading} href={`#${stepId(i)}`}><span className="guide-kicker">0{i+1}</span><strong>{section.heading}</strong><span aria-hidden="true">↓</span></a>)}</nav>
+    </div></section>
+    <div className="ed-wrap guide-steps">{sections.slice(0,6).map((section,i) => <section className="guide-step" key={section.heading} id={stepId(i)} tabIndex={-1} aria-labelledby={`${stepId(i)}-title`}><div className="guide-step-copy"><p className="guide-kicker">Step 0{i+1} / 06</p><h2 id={`${stepId(i)}-title`}>{section.heading}</h2><Reading body={section.body}/><Link className="guide-link" to={LINKS[i][0]}>{LINKS[i][1]}</Link></div><Figure index={i}/></section>)}</div>
+    <section className="guide-band guide-before"><div className="ed-wrap"><p className="guide-kicker">Before you start</p><h2>Know what Axis needs.</h2><div className="guide-two">{sections.slice(6,8).map((s,i)=><section key={s.heading}><h3>{s.heading}</h3><Reading body={s.body}/><Link className="guide-link" to={i===0?'/features/local-mode':'/pricing'}>{i===0?'Local mode details':'Compare plans'}</Link></section>)}</div><section className="guide-limit"><h3>{sections[8].heading}</h3><Reading body={sections[8].body}/></section></div></section>
+    <section className="guide-band guide-close"><div className="ed-wrap"><p className="guide-kicker">Begin anywhere</p><h2>Try one small task.</h2><p className="guide-lede">The demo is a temporary example, not a real workspace. Your real workspace has its own storage and recovery controls.</p><Actions/></div></section>
+  </article>;
 }

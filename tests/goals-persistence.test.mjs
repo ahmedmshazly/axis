@@ -394,7 +394,7 @@ test('export: Markdown gains a Goals section with counts, lifecycle and linked t
   assert.ok(md.includes('## Goals'), md);
   assert.ok(md.includes('Learn Arabic (active) — 1 of 2 milestones achieved'), md);
   assert.ok(md.includes('Success: Hold a 10 minute conversation'), md);
-  assert.ok(md.includes('Target: 2027-06-01'), md);
+  assert.ok(md.includes('Expected: 2027-06-01'), md);
   assert.ok(md.includes('Linked task: Study chapter 3 (To do)'), md);
   assert.ok(md.includes('Finish the course (paused) — 0 of 1 milestones achieved'), md);
   assert.ok(md.includes('### Archived goals'), md);
