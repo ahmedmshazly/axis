@@ -190,7 +190,10 @@ test('500-task search timing (Slice 16 regression bound, ~400 ms Phase Zero obse
   }, seed500());
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible({ timeout: 20000 });
-  await expect(page.locator('.count-label')).toContainText('500 of 500 tasks');
+  // The board opens on five cards per lane, so the toolbar counts what is on
+  // screen out of the board's own total. The search below is what this test
+  // measures; the count it asserts after searching is the match count.
+  await expect(page.locator('.count-label')).toContainText('of 500 tasks');
   const search = page.getByLabel('Search or describe tasks');
   await search.fill('Seed task 250');
   await search.press('Enter');

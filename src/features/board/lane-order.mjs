@@ -20,6 +20,7 @@
 //
 // If this file and the board ever disagree, this file is right.
 import { dateOf, planDateOf, turnBucketOf } from '../../domain.mjs';
+import { cardDay } from './card-presentation.mjs';
 
 /** @typedef {import('../../schema.js').Task} Task */
 
@@ -159,8 +160,12 @@ export function laneLine({ hidden = 0, waitingOnOthers = 0 } = {}) {
  * @param {string} day
  */
 export function doneToday(tasks, day) {
+  // `completedAt` is a UTC instant; `day` is the person's own calendar day
+  // (Cairo). Comparing the first ten characters of the timestamp to `day`
+  // hides everything finished between local midnight and UTC midnight, which
+  // is exactly when this board is read. Convert, then compare.
   const shown = tasks
-    .filter((t) => t.status === 'done' && String(t.completedAt ?? '').slice(0, 10) === day)
+    .filter((t) => t.status === 'done' && t.completedAt && cardDay(new Date(t.completedAt)) === day)
     .sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt)));
   // Finished work has no pressure left to explain, so its sentence is the one
   // true thing about it: it was finished today. Date pressure would otherwise

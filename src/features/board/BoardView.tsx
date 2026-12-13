@@ -270,8 +270,17 @@ export function BoardView() {
     for (const [v] of columns) {
       const ts = columnTasks[v] ?? [];
       const open = !!expanded[`col:${v}`];
-      const doneLane = v === 'done' && !turnLens;
-      const slice = laneSlice(ts, { day, context: laneContext, length: doneLane || open || lane === 'all' ? Number.POSITIVE_INFINITY : laneLength });
+      // Narrowed means the board is already smaller than the whole board:
+      // a filter, a search (settled or still being typed), or a goal chip.
+      const narrowed = filtersActive || !!settledQuery || filtered.length !== denominator;
+      // A search or a filter must be able to find a task finished last week,
+      // so the today-only rule stands aside while one is on.
+      const doneLane = v === 'done' && !turnLens && !narrowed;
+      // A filter or a search is already a narrowing he asked for: the board
+      // then shows every match, because cutting on top of it would hide the
+      // thing he just asked to see. The length control governs the unfiltered
+      // board, which is the one that overwhelms.
+      const slice = laneSlice(ts, { day, context: laneContext, length: doneLane || open || narrowed || lane === 'all' ? Number.POSITIVE_INFINITY : laneLength });
       const chosen = (doneLane ? doneToday(ts, day).shown : slice.shown.map((e) => e.task)).slice().sort((a, b) => a.order - b.order);
       // The cut is the design; the window is a performance guard for very long
       // lanes, and it keeps the "Show all" door it always had. Two doors for
@@ -287,7 +296,7 @@ export function BoardView() {
       };
     }
     return out;
-  }, [columnTasks, columns, day, laneContext, lane, laneLength, expanded, turnLens]);
+  }, [columnTasks, columns, day, laneContext, lane, laneLength, expanded, turnLens, filtersActive, settledQuery, filtered.length, denominator]);
   const shownCardCount = useMemo(() => Object.values(laneViews).reduce((n, v) => n + v.visible.length, 0), [laneViews]);
   const cellTasks = useMemo(() => {
     const byQuadrant: Record<string, Task[]> = {};
