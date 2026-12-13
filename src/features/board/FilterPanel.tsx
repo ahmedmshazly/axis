@@ -1,0 +1,92 @@
+// The detail filters, opened from the bar rather than living beside it: one row
+// per question, the question written on the row, no word in two rows, and the
+// count narrowing live at the foot with no Apply (docs/FILTERS.md §3).
+//
+// It is NOT a side panel. He said he does not want a drawer anywhere, and a
+// filter drawer would be the same shape of mistake: this opens under the
+// controls that opened it, in the flow of the page.
+import { useState } from 'react';
+import { Icon } from '../../components/icons.js';
+import { Button } from '../../components/ui/index.js';
+import type { FilterState } from './filter-types.js';
+
+interface Row {
+  key: keyof FilterState;
+  question: string;
+  options: Array<readonly [string, string]>;
+}
+
+// One row per question. "Whose move" is the lane, which already answers who
+// does the work, so there is no separate actor row (docs/FILTERS.md §3.1).
+export const ROWS: Row[] = [
+  { key: 'turn', question: 'Whose move', options: [['me', 'Mine'], ['agent', 'Agent'], ['outside', 'Outside'], ['unassigned', 'Unassigned'], ['blocked', 'Blocked'], ['check', 'To check']] },
+  { key: 'oversight', question: 'How it is watched', options: [['watched', 'Watched'], ['gated', 'Gated'], ['alone', 'Alone']] },
+  { key: 'gate', question: 'What it cannot pass without you', options: [['money', 'Money'], ['people', 'Real people'], ['send', 'Sending'], ['account', 'Account'], ['safety', 'Safety']] },
+  { key: 'status', question: 'Status', options: [['todo', 'To do'], ['progress', 'In progress'], ['waiting', 'Waiting'], ['backlog', 'Backlog'], ['done', 'Done']] },
+  { key: 'date', question: 'Dates', options: [['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['none', 'No date'], ['any', 'Any date']] },
+  { key: 'flag', question: 'What else it carries', options: [['pinned', 'Pinned'], ['checklist', 'Checklist'], ['links', 'Links'], ['recurring', 'Repeats'], ['no-goal', 'No goal'], ['inbox', 'Inbox']] },
+];
+
+export function FilterPanel({ state, count, onToggle, onClearAll, openCount }: { state: FilterState; count: number; onToggle: (key: keyof FilterState, value: string) => void; onClearAll: () => void; openCount: number }) {
+  const [open, setOpen] = useState(false);
+  const isOn = (key: keyof FilterState, value: string) => Array.isArray(state[key]) && (state[key] as string[]).includes(value);
+  return (
+    <div className="filter-panel">
+      <Button
+        className="button subtle filter-panel-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        icon="filter"
+      >
+        {openCount ? `More filters · ${openCount} on` : 'More filters'}
+      </Button>
+      {open ? (
+        <section className="filter-panel-body" aria-label="More filters">
+          {ROWS.map((row) => (
+            <div className="filter-row" key={String(row.key)}>
+              <span className="filter-row-question">{row.question}</span>
+              <span className="filter-row-chips">
+                {row.options.map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`filter-chip${isOn(row.key, value) ? ' is-on' : ''}`}
+                    aria-pressed={isOn(row.key, value)}
+                    onClick={() => onToggle(row.key, value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </span>
+            </div>
+          ))}
+          <div className="filter-panel-foot">
+            <span className="muted">{count === 1 ? '1 task' : `${count} tasks`}</span>
+            {openCount ? (
+              <Button className="text-button" onClick={onClearAll}>
+                Clear the {openCount === 1 ? 'filter' : `${openCount} filters`}
+              </Button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+/** The chips the bar shows while anything is on, each removable on its own. */
+export function FilterChips({ chips, onRemove }: { chips: Array<{ key: string; value: string; label: string; verb: string }>; onRemove: (key: string, value: string) => void }) {
+  if (!chips.length) return null;
+  return (
+    <div className="filter-chips" aria-label="Filters in use">
+      {chips.map((c) => (
+        <span className="filter-chip is-on" key={`${c.key}:${c.value}`}>
+          <span className="muted">{c.verb}</span> {c.label}
+          <button type="button" className="owner-remove" aria-label={`Remove the ${c.label} filter`} onClick={() => onRemove(c.key, c.value)}>
+            <Icon name="x" size={11} />
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}

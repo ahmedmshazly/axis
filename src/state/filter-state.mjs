@@ -196,6 +196,18 @@ export function matchEntity(entity, s = DEFAULT_FILTERS, ctx = {}) {
   return true;
 }
 
+// The words a chip shows. A chip that reads "whose move me" is a chip that
+// makes him translate, which is the thing this pass exists to remove.
+const CHIP_LABELS = {
+  turn: { me: 'Mine', agent: 'Agent', outside: 'Outside', unassigned: 'Unassigned', blocked: 'Blocked', check: 'To check' },
+  status: { todo: 'To do', progress: 'In progress', waiting: 'Waiting', backlog: 'Backlog', done: 'Done' },
+  oversight: { watched: 'Watched', gated: 'Gated', alone: 'Alone' },
+  gate: { money: 'Money', people: 'Real people', send: 'Sending', account: 'Account', safety: 'Safety' },
+  verification: { claimed: 'Claimed', verified: 'Verified', none: 'Not checked' },
+  date: { overdue: 'Overdue', today: 'Today', week: 'This week', none: 'No date', any: 'Any date' },
+  flag: { pinned: 'Pinned', checklist: 'Checklist', links: 'Links', recurring: 'Repeats', 'no-goal': 'No goal', inbox: 'Inbox' },
+};
+
 /** state -> chips. The renderer has no logic of its own (docs/FILTERS.md §3.3). */
 export function describeFilters(s, ctx = {}) {
   const chips = [];
@@ -208,7 +220,11 @@ export function describeFilters(s, ctx = {}) {
   if (s.priority !== 'all') chips.push({ key: 'priority', value: s.priority, label: s.priority === 'none' ? 'Not ranked' : s.priority.toUpperCase(), verb: 'ranked' });
   if (s.q) chips.push({ key: 'q', value: s.q, label: `"${s.q}"`, verb: 'matching' });
   for (const key of ['turn', 'status', 'owner', 'oversight', 'gate', 'verification', 'date', 'flag']) {
-    for (const value of s[key] ?? []) chips.push({ key, value, label: value, verb: key === 'turn' ? 'whose move' : key === 'owner' ? 'owned by' : key });
+    for (const value of s[key] ?? []) {
+      const label = CHIP_LABELS[key]?.[value] ?? value;
+      const verb = key === 'turn' ? 'whose move' : key === 'owner' ? 'owned by' : key === 'date' ? 'dates' : key;
+      chips.push({ key, value, label, verb });
+    }
   }
   return chips;
 }

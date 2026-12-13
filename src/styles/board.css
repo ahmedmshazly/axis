@@ -835,3 +835,42 @@
 .matrix-cell small {
   display:block;
 }
+
+/* The detail filters: the thing the bar opens, in the flow of the page. One row
+   per question, the question written on the row, the count narrowing live at the
+   foot with no Apply. Not a side panel: he does not want a drawer anywhere. */
+.filter-panel { display: inline-flex; }
+.filter-panel-body {
+  position: absolute;
+  z-index: 20;
+  margin-top: 34px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 12%));
+}
+.filter-row { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; flex-wrap: wrap; }
+.filter-row-question { flex: 0 0 190px; font-size: 11.5px; color: var(--muted); letter-spacing: 0.02em; }
+.filter-row-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.filter-chip.is-on { border-color: var(--text); background: var(--line); font-weight: 500; }
+.filter-panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; font-size: 12px; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 0; }
+@media (max-width: 640px) {
+  .filter-row-question { flex-basis: 100%; }
+  .filter-panel-body { position: static; margin-top: 6px; width: 100%; }
+}

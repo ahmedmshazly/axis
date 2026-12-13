@@ -32,7 +32,9 @@
 //   `aria-label`s and a text drop hint (§3.34).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, lensCounts, matchTask, quadrant, turnBucketOf, turnOf } from '../../domain.mjs';
+import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, lensCounts, matchTask, quadrant, today, turnBucketOf, turnOf } from '../../domain.mjs';
+import { DEFAULT_FILTERS, describeFilters, matchEntity, parseFilters } from '../../state/filter-state.mjs';
+import { FilterChips, FilterPanel } from './FilterPanel.js';
 import { deriveChecklist } from '../../onboarding.mjs';
 import type { Status, Task } from '../../schema.js';
 import { useAxis } from '../../state/axis.js';
@@ -128,6 +130,22 @@ export function BoardView() {
   const showActor = data.settings?.actorModel === 'on';
   const showBacklog = (params.get('backlog') ?? '1') !== '0';
   const showDone = (params.get('done') ?? '1') !== '0';
+  // The detail filters live in the same URL, through the same parser as every
+  // other page will use (docs/FILTERS.md). Only the keys this bar does not
+  // already own are applied here, so a filter cannot be counted twice.
+  const fs = parseFilters(params) as unknown as import('./filter-types.js').FilterState;
+  const detailFilters = {
+    ...DEFAULT_FILTERS,
+    status: fs.status,
+    turn: fs.turn,
+    owner: fs.owner,
+    oversight: fs.oversight,
+    gate: fs.gate,
+    verification: fs.verification,
+    date: fs.date,
+    flag: fs.flag,
+  } as unknown as typeof DEFAULT_FILTERS;
+  const detailOn = fs.status.length + fs.turn.length + fs.owner.length + fs.oversight.length + fs.gate.length + fs.verification.length + fs.date.length + fs.flag.length;
 
   const updateParams = useCallback(
     (patch: Record<string, string | null>) => {
@@ -231,9 +249,14 @@ export function BoardView() {
             (filterGoal === 'none'
               ? effectiveGoalForTask(t, ps, goals).goal == null
               : effectiveGoalForTask(t, ps, goals).goal?.id === filterGoal)) &&
-          matchTask(t, settledQuery, ps),
+          matchTask(t, settledQuery, ps) &&
+          matchEntity(t, detailFilters, {
+            project: ps.find((p) => p.id === t.projectId),
+            goal: effectiveGoalForTask(t, ps, goals).goal,
+            today: today(),
+          }),
       ),
-    [data.tasks, ps, filterProject, filterGoal, goals, settledQuery],
+    [data.tasks, ps, filterProject, filterGoal, goals, settledQuery, detailFilters],
   );
   const filtered = useMemo(() => all.filter((t) => priority === 'all' || quadrant(t) === priority), [all, priority]);
   // G-16: the Hide toggles apply in Matrix view too — the filtered list
@@ -494,6 +517,35 @@ export function BoardView() {
     ],
     [ps],
   );
+  // Detail filters: one handler pair for the panel and the chips, so a chip and
+  // a chip in the panel can never mean two different things.
+  const toggleDetail = useCallback(
+    (key: string, value: string) => {
+      const current = new Set(((fs as unknown as Record<string, string[]>)[key] ?? []).filter(Boolean));
+      if (current.has(value)) current.delete(value);
+      else current.add(value);
+      updateParams({ [key]: current.size ? [...current].join(',') : null });
+    },
+    [fs, updateParams],
+  );
+  const clearDetail = useCallback(() => {
+    updateParams({ status: null, turn: null, owner: null, oversight: null, gate: null, verification: null, date: null, flag: null });
+  }, [updateParams]);
+  const chips = describeFilters(fs as never, { projects: data.projects, goals: data.goals ?? [] });
+  const removeChip = useCallback(
+    (key: string, value: string) => {
+      if (key === 'project') updateParams({ project: null });
+      else if (key === 'goal') updateParams({ goal: null });
+      else if (key === 'priority') updateParams({ priority: null });
+      else if (key === 'q') {
+        setQuery('');
+        updateParams({ q: null });
+      } else toggleDetail(key, value);
+    },
+    [updateParams, toggleDetail],
+  );
+
+
   const priorityOptions: Array<readonly [string, string]> = useMemo(
     () => [
       ['all', 'All priorities'],
@@ -614,6 +666,7 @@ export function BoardView() {
         </p>
       ) : null}
 
+      <FilterChips chips={chips} onRemove={removeChip} />
       <div className="board-toolbar" role="group" aria-label="Filter board">
         <div className="toolbar-left">
           <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} aria-label="Filter projects" />
@@ -649,6 +702,13 @@ export function BoardView() {
             ) : null}
             <kbd aria-hidden="true">Ctrl K</kbd>
           </div>
+          <FilterPanel
+            state={fs}
+            count={matrixTasks.length}
+            openCount={detailOn}
+            onToggle={(key, value) => toggleDetail(String(key), value)}
+            onClearAll={clearDetail}
+          />
           <span className={`muted count-label${settledQuery ? ' searching' : ''}`} aria-live="polite">
             {settledQuery
               ? `${matrixTasks.length} ${matrixTasks.length === 1 ? 'result' : 'results'} for '${settledQuery}'`
