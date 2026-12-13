@@ -44,6 +44,7 @@ export function FilterPanel({
   openCount,
   projects = [],
   onAsk,
+  mine,
 }: {
   state: FilterState;
   count: number;
@@ -52,6 +53,9 @@ export function FilterPanel({
   openCount: number;
   projects?: Array<{ id: string; name: string }>;
   onAsk?: (filters: { turn: string[]; status: string[]; date: string[]; flag: string[]; project: string }) => void;
+  /** How many of the counted tasks are his to move, so the sidebar badge and
+   * this foot cannot look like two answers to the same question. */
+  mine?: number;
 }) {
   const [openRows, setOpenRows] = useState<string[]>([]);
   const [ask, setAsk] = useState('');
@@ -125,7 +129,10 @@ export function FilterPanel({
             </p>
           ) : null}
           <div className="filter-panel-foot">
-            <span className="muted">{count === 1 ? '1 task' : `${count} tasks`}</span>
+            <span className="muted">
+              {`${count === 1 ? '1 task' : `${count} tasks`} on the board`}
+              {typeof mine === 'number' ? ` · ${mine} ${mine === 1 ? 'is' : 'are'} yours to move` : ''}
+            </span>
             {openCount ? (
               <Button className="text-button" onClick={onClearAll}>
                 Clear the {openCount === 1 ? 'filter' : `${openCount} filters`}

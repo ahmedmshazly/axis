@@ -32,7 +32,7 @@
 //   `aria-label`s and a text drop hint (§3.34).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, lensCounts, matchTask, quadrant, today, turnBucketOf, turnOf } from '../../domain.mjs';
+import { QUADRANTS, STATUSES, effectiveGoalForTask, focus, goalDisplayName, lensCounts, matchTask, mineTasks, quadrant, today, turnBucketOf, turnOf } from '../../domain.mjs';
 import { DEFAULT_FILTERS, describeFilters, matchEntity, parseFilters } from '../../state/filter-state.mjs';
 import { FilterChips, FilterPanel, FilterPanelToggle } from './FilterPanel.js';
 import { deriveChecklist } from '../../onboarding.mjs';
@@ -808,6 +808,7 @@ export function BoardView() {
             })
           }
           state={fs}
+          mine={mineTasks(matrixTasks, ps).length}
           count={matrixTasks.length}
           openCount={detailOn}
           onToggle={(key, value) => toggleDetail(String(key), value)}

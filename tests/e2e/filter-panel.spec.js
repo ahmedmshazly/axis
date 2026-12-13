@@ -97,3 +97,27 @@ test('the ask box reads a phrase, and refuses one it cannot', async ({ page }) =
   await expect(page.getByRole('status')).toContainText('did not understand');
   await expect(page).toHaveURL(/status=waiting/);
 });
+
+test('at desktop the panel is a grid and never takes more than a third of the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  // Closed by default: a panel that opens itself hides his board on every visit.
+  await expect(page.getByRole('region', { name: 'More filters' })).toHaveCount(0);
+  await page.getByRole('button', { name: /More filters/ }).click();
+  const box = await page.getByRole('region', { name: 'More filters' }).boundingBox();
+  expect(box && box.height < 800 / 3).toBe(true);
+  // Two questions share a row rather than stacking down one column.
+  const panel = page.getByRole('region', { name: 'More filters' });
+  const first = await panel.getByRole('button', { name: 'Whose move' }).boundingBox();
+  const second = await panel.getByRole('button', { name: 'How it is watched' }).boundingBox();
+  expect(first && second && Math.abs(first.y - second.y) < 4).toBe(true);
+  expect(first && second && second.x > first.x).toBe(true);
+});
+
+test('the panel foot names both numbers: the board, and what is his to move', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /More filters/ }).click();
+  const foot = page.locator('.filter-panel-foot');
+  await expect(foot).toContainText('3 tasks on the board');
+  await expect(foot).toContainText('2 are yours to move');
+});
