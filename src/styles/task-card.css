@@ -9,6 +9,12 @@
 .card-title-row { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px; align-items:start; }
 .task-card .task-title { min-width:0; min-height:24px; padding:2px 0; font-size:var(--type-work); font-weight:600; line-height:1.45; text-align:start; }
 .task-card .task-meta { gap:2px 8px; min-height:0; align-items:center; }
+/* Why this card is in the lane's first screen, in one sentence. It sits
+   directly under the title because that is the question the sentence answers,
+   and it stays quiet: smaller than the meta row, one line, clipped rather than
+   wrapped so a long sentence cannot make one card taller than its neighbours.
+   The full sentence is always in the accessible name via the text itself. */
+.task-card .card-reason { margin:0; font-size:11.5px; line-height:1.35; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* The card's short facts share one wrapping row instead of one line each:
    priority, the dates and the owners. Three short facts stacked as four lines
    made a tall card at 390 for no gain, and the row only wraps when the width

@@ -16,10 +16,14 @@ test('dates are pressure, not a gate: a far deadline still has a sentence', () =
   assert.deepEqual(read({ deadline: '2026-12-11' }), { pressure: PRESSURE.deadlineOverdue, reason: 'Deadline 3 days overdue' });
   assert.deepEqual(read({ deadline: DAY }), { pressure: PRESSURE.deadlineToday, reason: 'Deadline today' });
   assert.deepEqual(read({ deadline: '2026-12-16' }), { pressure: PRESSURE.deadlineSoon, reason: 'Deadline in 2 days' });
-  // 452 days out is not urgent, but it is still on the board and still says why.
+  // A far deadline is not a reason to be near the top, so the card does not
+  // print it: the date stays a fact on the task's own page.
   const far = read({ deadline: '2028-03-11' });
   assert.equal(far.pressure, PRESSURE.nextInLane);
-  assert.equal(far.reason, 'Next in this lane · deadline in 453 days');
+  assert.equal(far.reason, NEXT_IN_LANE);
+  // Inside the pressure horizon the date is the sentence; past it, it is not.
+  assert.equal(read({ deadline: '2026-12-20' }).reason, 'Deadline in 6 days');
+  assert.equal(read({ deadline: '2027-06-01' }).reason, NEXT_IN_LANE);
 });
 
 test('live work outranks undated work, and says which kind of live it is', () => {

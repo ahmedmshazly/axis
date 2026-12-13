@@ -45,6 +45,11 @@
 .board-final .board-lane-empty {font-size:var(--type-meta);color:var(--muted);margin:8px 4px;overflow-wrap:anywhere;}
 .board-final .lens-notice:empty {display:none;}
 .board-final .show-all {white-space:normal;overflow-wrap:anywhere;}
+/* The lane line is a door: it reads as a quiet fact until hovered, then as
+   the button it is. It never looks like a filter, because it changes nothing
+   but what this one lane shows. */
+.board-final .lane-more {justify-self:start;padding:2px 0;font-size:12px;color:var(--muted);background:none;border:0;text-align:start;}
+.board-final .lane-more:hover {color:var(--ink);text-decoration:underline;}
 .board-final .board-lane-picker {display:none;}
 .board-final .board-empty {overflow-wrap:anywhere;}
 @media(max-width:900px) {

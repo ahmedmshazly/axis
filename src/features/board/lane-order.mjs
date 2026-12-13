@@ -24,6 +24,7 @@ import { dateOf, planDateOf, turnBucketOf } from '../../domain.mjs';
 /** @typedef {import('../../schema.js').Task} Task */
 
 // One control at the top of the board. Three lengths, no concept to learn.
+/** @type {[string, string, number][]} */
 export const LANE_LENGTHS = [
   ['five', 'Five per lane', 5],
   ['ten', 'Ten per lane', 10],
@@ -98,7 +99,6 @@ export function taskPressure(task, { day, project = null, goal = null }) {
   if (plan && soon(plan)) return { pressure: PRESSURE.expectedSoon, reason: `Expected ${whenLabel(plan, day)}` };
   if (start && start === day) return { pressure: PRESSURE.startingToday, reason: 'Planned start today' };
   if (task.pinned) return { pressure: PRESSURE.pinned, reason: 'Pinned by you' };
-  if (deadline || plan) return { pressure: PRESSURE.nextInLane, reason: `Next in this lane · ${deadline ? `deadline ${whenLabel(deadline, day)}` : `expected ${whenLabel(plan, day)}`}` };
   return { pressure: PRESSURE.nextInLane, reason: NEXT_IN_LANE };
 }
 

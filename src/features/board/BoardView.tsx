@@ -19,6 +19,7 @@ import { Button, DragList, Select } from '../../components/ui/index.js';
 import type { DragItem, DragRenderApi } from '../../components/ui/index.js';
 import { boardWindow, boardReorder, visibleBoardScope, boardFocusReason, matrixAccounting, matrixSelected, matrixRecoveryPatch, matrixMoveNotice, workflowEmpty, workflowHidden, workflowMoveNotice } from './board-scope.mjs';
 import { NEXT_MOVE_COLUMNS, nextMoveOrder, nextMoveGroups, nextMoveAccounting, nextMoveEmpty, WRITABLE_TURNS } from './next-move.mjs';
+import { laneSlice, laneLine, laneLengthValue, LANE_LENGTHS, doneToday } from './lane-order.mjs';
 import {StateFigure} from '../../components/StateFigure.js';
 import { EmptyState, PageTitle } from '../../components/rows.js';
 import { TaskCard } from './TaskCard.js';
@@ -92,6 +93,11 @@ export function BoardView() {
   const showActor = data.settings?.actorModel === 'on';
   const mineCount = useMemo(() => (showActor ? mineTasks(data.tasks, data.projects, data.goals ?? []).length : 0), [showActor, data.tasks, data.projects, data.goals]);
   const showBacklog = filterState.show.backlog;
+  // The lane length is a board setting, not a filter: it lives in the address
+  // (omitted at the default, like every other default) so a board showing ten
+  // cards is reproducible by the link that produced it.
+  const lane = filterState.lane ?? 'five';
+  const laneLength = laneLengthValue(lane);
   const showDone = filterState.show.done;
 
   const move = useCallback((id: string, status: Status, before?: string | null) => {
@@ -254,6 +260,27 @@ export function BoardView() {
     }
     return byStatus;
   }, [filtered, columns, turnLens, turnBucket]);
+  // One reading per lane, from the module the filter reads too: which cards
+  // make the cut, in the person's own order, with the sentence each card
+  // shows. Selection is by pressure; display stays his order, so dragging a
+  // card still means what it meant before.
+  const laneContext = useCallback((t: Task) => ({ project: t.projectId ? projectById.get(t.projectId) ?? null : null, goal: effectiveGoalForTask(t, ps, goals).goal }), [projectById, ps, goals]);
+  const laneViews = useMemo(() => {
+    const out: Record<string, { visible: Task[]; line: string | null; reason: Map<string, string> }> = {};
+    for (const [v] of columns) {
+      const ts = columnTasks[v] ?? [];
+      const open = !!expanded[`col:${v}`];
+      const doneLane = v === 'done' && !turnLens;
+      const slice = laneSlice(ts, { day, context: laneContext, length: doneLane || open || lane === 'all' ? Number.POSITIVE_INFINITY : laneLength });
+      const visible = (doneLane ? doneToday(ts, day).shown : slice.shown.map((e) => e.task)).slice().sort((a, b) => a.order - b.order);
+      out[v] = {
+        visible,
+        line: doneLane || open || lane === 'all' ? null : laneLine(slice),
+        reason: new Map(slice.shown.map((e) => [e.task.id, e.reason])),
+      };
+    }
+    return out;
+  }, [columnTasks, columns, day, laneContext, lane, laneLength, expanded, turnLens]);
   const cellTasks = useMemo(() => {
     const byQuadrant: Record<string, Task[]> = {};
     for (const [q] of QUADRANTS.slice(0, 4)) {
@@ -342,6 +369,12 @@ export function BoardView() {
   const onOwnerFilter=useCallback((key:string)=>updateParams({owner:filterState.owner.includes(key)?filterState.owner:[...filterState.owner,key]}),[updateParams,filterState.owner]);
   const childrenByParent=useMemo(()=>{const map=new Map<string,Task[]>();for(const t of data.tasks){if(!t.parentId)continue;const list=map.get(t.parentId)??[];list.push(t);map.set(t.parentId,list);}return map},[data.tasks]);
   const openSourceTask=useCallback((id:string)=>{const t=taskById.get(id);if(!t)return;const group=matrix?(cellTasks[quadrant(t)]??[]).filter(x=>!turnLens||turnBucket(x)===turnBucket(t)):columnTasks[turnLens?turnBucket(t)??'':t.status]??[];openDetail(id,group.map(x=>x.id),matrix?'Matrix':'Board');},[taskById,matrix,cellTasks,columnTasks,turnLens,turnBucket,openDetail]);
+  // One sentence per visible card, from the lane reading.
+  const reasonById = useMemo(() => {
+    const out = new Map<string, string>();
+    for (const view of Object.values(laneViews)) for (const [id, reason] of view.reason) out.set(id, reason);
+    return out;
+  }, [laneViews]);
   const renderCard = useCallback(
     (item: DragItem, drag: DragRenderApi) => {
       const t = taskById.get(item.id);
@@ -377,10 +410,11 @@ export function BoardView() {
           onGoalFilter={onGoalChip}
           onOwnerFilter={onOwnerFilter}
           showActor={showActor}
+          reason={reasonById.get(t.id) ?? null}
         />
       );
     },
-    [taskById, projectById, childrenByParent, matrix, draggingId, move, setQuadrant, openSourceTask, askDelete, settledQuery, ps, goals, identities, onGoalChip, showActor, day, turnLens, turnBucket, changeNextMove,onOwnerFilter],
+    [taskById, projectById, childrenByParent, matrix, draggingId, move, setQuadrant, openSourceTask, askDelete, settledQuery, ps, goals, identities, onGoalChip, showActor, day, turnLens, turnBucket, changeNextMove,onOwnerFilter, reasonById],
   );
 
   const onDropColumn = (status: string) => (e: React.DragEvent) => {
@@ -523,8 +557,11 @@ export function BoardView() {
       </div>
       <div className="board-filter-bar unified-filter-bar">
         <AskBox countFor={askCount} onFilters={()=>{setEditKey('');setDetailOpen(true)}}/>
-        <button id="filter-toggle" type="button" className="button" aria-expanded={detailOpen} aria-controls={detailOpen?"filter-detail":undefined} onClick={()=>{if(detailOpen)closeDetails();else{setEditKey('');setDetailOpen(true)}}}>Filters{filters.active.filter((c,i,a)=>!['project','goal','q','priority','slice'].includes(c.key)&&a.findIndex(x=>x.key===c.key)===i).length?` · ${filters.active.filter((c,i,a)=>!['project','goal','q','priority','slice'].includes(c.key)&&a.findIndex(x=>x.key===c.key)===i).length}`:''}</button>
+        <button id="filter-toggle" type="button" className="button" aria-expanded={detailOpen} aria-controls={detailOpen?"filter-detail":undefined} onClick={()=>{if(detailOpen)closeDetails();else{setEditKey('');setDetailOpen(true)}}}>Filters{filters.active.filter((c,i,a)=>!['project','goal','q','priority','slice','lane'].includes(c.key)&&a.findIndex(x=>x.key===c.key)===i).length?` · ${filters.active.filter((c,i,a)=>!['project','goal','q','priority','slice','lane'].includes(c.key)&&a.findIndex(x=>x.key===c.key)===i).length}`:''}</button>
         <DetailFilters count={filtered.length} denominator={denominator} mine={showActor ? mineCount : undefined} editKey={editKey} open={detailOpen} onClose={closeDetails}/>
+        {/* The length is the whole idea, so it sits with the filters he
+            already uses rather than in a settings page: five, ten, or all. */}
+        {!matrix ? <Select value={lane} onChange={(v)=>updateParams({ lane: v === 'five' ? null : v })} options={LANE_LENGTHS.map(([v, l]) => [String(v), String(l)] as [string, string])} aria-label="Cards per lane" /> : null}
         <button type="button" className="button board-filter-toggle" aria-expanded={filtersOpen} aria-controls="board-filters" onClick={()=>setFiltersOpen(v=>!v)}>Project, goal &amp; priority</button>
         {filtersActive ? <Button className="button subtle board-clear" onClick={clearFilters}>{COPY.action.clearFilters}</Button> : null}
       </div>
@@ -719,8 +756,9 @@ export function BoardView() {
             <div ref={kanbanRef} tabIndex={0} role="region" aria-label={turnLens ? "Next move lanes" : "Workflow lanes"} className={`kanban ${density === 'compact' ? 'compact' : ''}`} style={{ '--columns': columns.length } as React.CSSProperties}>
             {columns.map(([v, l]) => {
               const ts = columnTasks[v] ?? [];
-              const visible = columnWindow[v] ?? [];
-              const items = columnWindowItems[v] ?? [];
+              const laneView = laneViews[v];
+              const visible = laneView?.visible ?? columnWindow[v] ?? [];
+              const items = visible.map((t) => ({ id: t.id, label: t.title }));
               return (
                 <section
                   key={v}
@@ -741,7 +779,7 @@ export function BoardView() {
                     )}
                   </div>
                   <div className="column-body">
-                    {ts.length===0 ? <p className="board-lane-empty">{turnLens?(filtersActive?`No matching tasks in ${l}.`:nextMoveEmpty(v)):workflowEmpty(v,eligible.filter(t=>t.status===v).length)}</p> : null}
+                    {ts.length===0 ? <p className="board-lane-empty">{turnLens?(filtersActive?`No matching tasks in ${l}.`:nextMoveEmpty(v)):v==='done'?'Nothing finished today':workflowEmpty(v,eligible.filter(t=>t.status===v).length)}</p> : visible.length===0 && v==='done' ? <p className="board-lane-empty">Nothing finished today</p> : null}
                     <DragList
                       items={items}
                       onReorder={onReorderColumn(v)}
@@ -765,10 +803,13 @@ export function BoardView() {
                         Add task
                       </Button>
                     )}
-                    {ts.length > visible.length ? (
-                      <Button className="button show-all" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))}>
-                        {`Show all ${ts.length} tasks in ${l}`}
-                      </Button>
+                    {/* The line is a door, not a label: it reveals exactly
+                        the cards it counts, in this lane, without touching
+                        the length control. */}
+                    {laneView?.line ? (
+                      <button type="button" className="button show-all lane-more" onClick={() => setExpanded((e) => ({ ...e, [`col:${v}`]: true }))} aria-label={`${laneView.line} in ${l}. Show them`}>
+                        {laneView.line}
+                      </button>
                     ) : null}
                   </div>
                 </section>

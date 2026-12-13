@@ -45,10 +45,13 @@ export interface TaskCardProps {
   onGoalFilter?: (goalId: string) => void;
   /** Actor & autonomy (slice 1): the kill switch. False hides the mark. */
   showActor?: boolean;
+  /** Why this card is in the lane's first screen, in one plain sentence, from
+   * the same reading that chose it (`lane-order.mjs`). Null on the matrix. */
+  reason?: string | null;
   onOwnerFilter?: (key:string)=>void;
 }
 
-function TaskCardInner({ task: t, subtasks, project: p, projectIdentity, goalIdentity, goal, day, view, dragging, dropTarget, drag, move, setQuadrant, openDetail, askDelete, highlight, goalId, goalLabel, onGoalFilter, showActor, nextMove, onChangeNextMove, onOwnerFilter }: TaskCardProps) {
+function TaskCardInner({ task: t, subtasks, project: p, projectIdentity, goalIdentity, goal, day, view, dragging, dropTarget, drag, move, setQuadrant, openDetail, askDelete, highlight, goalId, goalLabel, onGoalFilter, showActor, nextMove, onChangeNextMove, onOwnerFilter, reason }: TaskCardProps) {
   const q = quadrant(t);
   const done = t.checklist.filter((x) => x.done).length;
   const dates = cardDates(t, day,subtasks);
@@ -71,6 +74,7 @@ function TaskCardInner({ task: t, subtasks, project: p, projectIdentity, goalIde
           {highlight ? splitHighlight(t.title, highlight).map((seg, i) => (seg.match ? <mark key={i}>{seg.text}</mark> : <span key={i}>{seg.text}</span>)) : t.title}
         </button>
       </div>
+      {reason ? <p className="card-reason">{reason}</p> : null}
       <div className="task-meta">
         <span className={`priority-pill ${q}`}><span className="tiny-dot" aria-hidden="true" />{labelQ(q)}</span>
         {showActor ? <ActorMark task={t} project={p} goal={goal} /> : null}
