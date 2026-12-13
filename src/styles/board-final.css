@@ -12,9 +12,14 @@
 .board-final .board-filter-toggle {display:none;}
 .board-filter-panel {min-width:0;max-width:100%;margin-bottom:8px;}
 .board-final .priority-grid {grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:8px;}
-.board-final .priority-tile {display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:38px;padding:7px 9px 7px 11px;border-radius:6px;overflow-wrap:anywhere;}
-.board-final .priority-tile strong {font-size:var(--type-label);margin:0;min-width:0;}
-.board-final .priority-count {font-size:var(--type-work);flex:none;color:var(--text);}
+/* The tile is one fact, not two columns: the quadrant name is the caption and
+   the count sits under it. The old `justify-content:space-between` pushed the
+   number and its label to opposite edges of a 200px tile, so a reader crossed
+   an empty expanse to join them. Stacked, the pair reads in one glance at 1280
+   and cannot collide at 768, where the tiles are half as wide. */
+.board-final .priority-tile {display:flex;flex-direction:column-reverse;align-items:flex-start;justify-content:flex-end;gap:1px;min-height:38px;padding:6px 9px 6px 11px;border-radius:6px;overflow-wrap:anywhere;}
+.board-final .priority-tile strong {font-size:var(--type-meta);font-weight:550;color:var(--muted);margin:0;min-width:0;line-height:1.2;}
+.board-final .priority-count {font-size:var(--type-work);flex:none;color:var(--text);line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .board-final .toolbar-left {min-width:0;width:100%;display:flex;flex-wrap:wrap;gap:6px;}
 .board-final .toolbar-left .ui-select-trigger {max-width:100%;min-width:0;}
 .board-final .toolbar-left .board-search {flex:1 1 140px;max-width:100%;min-width:0;}
