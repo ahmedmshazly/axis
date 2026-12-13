@@ -150,19 +150,6 @@ export const activeTask=t=>!t.archivedAt;
 export function progress(tasks,projectId){/** @type {Array<[string, string | null, Status, boolean | null, boolean | null, number?]>} */
 const ts=tasks.filter(t=>activeTask(t)&&t.projectId===projectId);const done=ts.filter(t=>t.status==='done').length;return {done,total:ts.length,percent:ts.length?Math.round(done/ts.length*100):0};}
 export function isActionable(t,projects){const p=projects.find(p=>p.id===t.projectId);return activeTask(t)&&!t.inbox&&!['done','waiting','backlog'].includes(t.status)&&(!p||p.status==='active');}
-/** @param {Task[]} tasks @param {Project[]} projects @param {string} [day] @returns {Array<{task: Task, score: number, reason: string}>} */
-// Slice 12 (F-06/G-14, DESIGN_SYSTEM.md §3.31): every reason is
-// generated from the task's ACTUAL properties — due date, pinned state,
-// scheduled date, status, project — and is true of that task. Quadrant
-// labels as reasons are BANNED: a reason that is just the quadrant
-// ("Important and urgent", "Important", "Urgent") is filler. The
-// quadrant still contributes to the RANKING score (it decides which
-// tasks make the top 3), but it never appears as the displayed reason.
-// When several reasons apply, the most time-specific wins (overdue >
-// due today > scheduled today > pinned > in progress); a task with no
-// distinguishing reason falls back to its due date, then its project —
-// something true and specific, never a bare quadrant label.
-export function focus(tasks,projects,day=today()){return tasks.filter(t=>isActionable(t,projects)).map(t=>{let score=0;const q=quadrant(t);if(q==='q1')score+=40;else if(t.important)score+=20;else if(t.urgent)score+=10;if(t.pinned)score+=100;if(t.due&&t.due<=day)score+=30;if(t.scheduled===day)score+=25;if(t.status==='progress')score+=15;let reason;if(t.due&&t.due<day){const n=daysBetween(t.due,day);reason=`Overdue by ${n} day${n===1?'':'s'}`;}else if(t.due&&t.due===day){reason='Due today';}else if(t.scheduled===day){reason='Scheduled today';}else if(t.pinned){reason='Pinned by you';}else if(t.status==='progress'){reason='In progress';}else if(t.due){reason=`Due ${t.due}`;}else{const p=projects.find(p=>p.id===t.projectId);reason=p?`In ${p.name}`:'Ready to work on';}return {task:t,score,reason};}).sort((a,b)=>b.score-a.score||a.task.order-b.task.order).slice(0,3);}
 /** @param {Task[]} tasks @param {string} id @param {Status} status @param {string | null} [beforeId] @returns {Task[]} */
 export function moveTask(tasks,id,status,beforeId=null){
   if(!STATUSES.some(s=>s[0]===status))return tasks;
@@ -721,7 +708,42 @@ export function nextOpenMilestone(milestones, goalId) {
   })[0];
 }
 /** @param {Task[]} tasks @param {string} [day] @returns {{overdue: Task[], today: Task[], tomorrow: Task[]}} */
-export function dueGroups(tasks,day=today()){const groups={overdue:[],today:[],tomorrow:[]};const [y,m,d]=day.split('-').map(Number);const next=new Date(Date.UTC(y,m-1,d+1)).toISOString().slice(0,10);for(const t of tasks){if(!activeTask(t)||t.status==='done'||!t.due)continue;const g=t.due<day?'overdue':t.due===day?'today':t.due===next?'tomorrow':null;if(g)groups[g].push(t);}for(const g of Object.values(groups))g.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.order-b.order);return groups;}
+/**
+ * The reminder queue, by planning date: past its date, today, tomorrow.
+ * "Its date" is the expected (plan) date, or the deadline when a task has no
+ * plan date, whichever comes first when it has both: the deadline is the
+ * promise, and a promise does not wait for the plan to catch up.
+ * The past bucket is `late`, never `overdue` — overdue is a deadline question
+ * and `reminderTitle` asks it per task (docs/DATES.md).
+ * @param {Task[]} tasks @param {string} [day] @returns {{late: Task[], today: Task[], tomorrow: Task[]}}
+ */
+export function reminderGroups(tasks,day=today()){
+  const groups={late:[],today:[],tomorrow:[]};
+  const [y,m,d]=day.split('-').map(Number);
+  const next=new Date(Date.UTC(y,m-1,d+1)).toISOString().slice(0,10);
+  /** The date this task asks to be reminded about. */
+  const attention=t=>{const plan=recordedPlanDate(t),deadline=t?.deadline||null;if(!plan)return deadline;if(!deadline)return plan;return deadline<plan?deadline:plan;};
+  for(const t of tasks){
+    const when=attention(t);
+    if(!activeTask(t)||t.status==='done'||!when)continue;
+    const g=when<day?'late':when===day?'today':when===next?'tomorrow':null;
+    if(g)groups[g].push(t);
+  }
+  for(const g of Object.values(groups))g.sort((a,b)=>attention(a).localeCompare(attention(b))||a.order-b.order);
+  return groups;
+}
+/**
+ * A reminder's title, in the words the date earns: a passed deadline is
+ * overdue, a passed plan date is late against the plan, and today is expected
+ * today. A plan date is never announced as a missed promise.
+ */
+export function reminderTitle(t,day=today()){
+  const deadline=t?.deadline||null,plan=recordedPlanDate(t);
+  if(deadline&&deadline<day)return 'Axis: deadline overdue';
+  if(deadline&&deadline===day)return 'Axis: deadline today';
+  if(plan&&plan<day)return 'Axis: late against the plan';
+  return 'Axis: expected today';
+}
 /** @param {Workspace} workspace @param {Date | string} [now] @returns {Workspace} */
 export function applyDoneAgePolicy(workspace,now=new Date()){const days=workspace.settings?.doneAgeDays;if(days===null||days===undefined)return workspace;const at=now instanceof Date?now:new Date(now);const cutoff=at.getTime()-days*86400000;let changed=false;const tasks=workspace.tasks.map(t=>{if(t.status==='done'&&!t.archivedAt&&t.completedAt&&Date.parse(t.completedAt)<cutoff){changed=true;return {...t,archivedAt:at.toISOString(),updatedAt:at.toISOString()};}return t;});return changed?{...workspace,tasks}:workspace;}
 /** @returns {Workspace} */

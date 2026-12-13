@@ -13,9 +13,9 @@ import {
   effectiveGoalForTask,
   goalDisplayName,
   nextOpenMilestone,
-  focus,
   fixtureWorkspace,
 } from '../src/domain.mjs';
+import {focusReading} from '../src/features/focus/focus-contract.mjs';
 
 const STAMP = '2026-12-01T09:00:00Z';
 
@@ -162,14 +162,11 @@ test('nextOpenMilestone: milestones of another goal are ignored; none open is nu
 
 // --- Focus ranking is unchanged by goals (UX §5.7) --------------------------
 
-test('focus(): adding goal links changes neither order nor reasons', () => {
+test('focusReading(): adding goal links changes neither order nor reasons', () => {
   const ws = fixtureWorkspace();
-  const plain = focus(ws.tasks, ws.projects, '2026-12-11');
-  const withGoals = focus(
-    ws.tasks.map((t, i) => ({ ...t, goalId: i % 2 === 0 ? 'g1' : null })),
-    ws.projects,
-    '2026-12-11',
-  );
+  const reading = (tasks) => focusReading(tasks, ws.projects, '2026-12-11').recommendations;
+  const plain = reading(ws.tasks);
+  const withGoals = reading(ws.tasks.map((t, i) => ({ ...t, goalId: i % 2 === 0 ? 'g1' : null })));
   assert.deepEqual(
     withGoals.map(({ task, reason, score }) => ({ id: task.id, reason, score })),
     plain.map(({ task, reason, score }) => ({ id: task.id, reason, score })),

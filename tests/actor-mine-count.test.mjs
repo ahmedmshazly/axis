@@ -3,7 +3,8 @@
 // the badge counted tasks in archived projects, which Focus refuses to show.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {focus, mineTasks, turnBucketOf} from '../src/domain.mjs';
+import {mineTasks, turnBucketOf} from '../src/domain.mjs';
+import {focusReading} from '../src/features/focus/focus-contract.mjs';
 
 const task = (id, input = {}) => ({id, title: `Task ${id}`, status: 'todo', order: 1024, checklist: [], links: [], ...input});
 const project = (id, status) => ({id, name: `Project ${id}`, status, sections: []});
@@ -31,7 +32,7 @@ test('the Mine count and Focus agree about archived projects', () => {
     task('b', {actor: 'me', projectId: 'gone', important: true, urgent: true}),
   ];
   const mine = new Set(mineTasks(tasks, projects).map((t) => t.id));
-  for (const {task: t} of focus(tasks, projects)) {
+  for (const {task: t} of focusReading(tasks, projects).recommendations) {
     assert.ok(mine.has(t.id), `Focus showed ${t.id}, which the Mine count does not count`);
   }
 });

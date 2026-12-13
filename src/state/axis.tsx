@@ -32,7 +32,7 @@ import { promotionBlock } from '../features/inbox/inbox-contract.mjs';
 import { changeTurnOverride } from '../features/board/next-move.mjs';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { shellCaptureContext, shellShortcut, restoreShellFocus } from '../shell-navigation.mjs';
-import { activeProjectCount, activeTaskCount, stampFieldWriters, applyDoneAgePolicy, canCreateProject, canCreateTask, completeTask, deleteProject, deleteTask, dueGroups, emptyWorkspace, fixtureWorkspace, moveSection as moveSectionDomain, moveTask, reorderWorkflow, patchWorkflowTask, normalizeWorkspace, pickRestorableCopy, planCaps, project as makeProject, removeSection, setQuadrant as setQuadrantDomain, stamp, task as makeTask, today, turnLabel, validateWorkspace } from '../domain.mjs';
+import { activeProjectCount, activeTaskCount, stampFieldWriters, applyDoneAgePolicy, canCreateProject, canCreateTask, completeTask, deleteProject, deleteTask, emptyWorkspace, fixtureWorkspace, moveSection as moveSectionDomain, moveTask, reorderWorkflow, patchWorkflowTask, normalizeWorkspace, pickRestorableCopy, planCaps, project as makeProject, reminderGroups, reminderTitle, removeSection, setQuadrant as setQuadrantDomain, stamp, task as makeTask, today, turnLabel, validateWorkspace } from '../domain.mjs';
 // Slice 5.2 (§6.5): the provider needs the goal-link repair helpers on
 // the save path (commit and load), so the pure goals module is imported
 // here. Only the pure functions enter the entry chunk — the Goals UI
@@ -1197,12 +1197,16 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
   const checkReminders = useCallback(() => {
     const settings = dataRef.current.settings;
     if (!settings?.remindersEnabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    const { overdue, today: dueToday } = dueGroups(dataRef.current.tasks);
-    for (const t of [...overdue, ...dueToday]) {
+    // The queue is keyed on the planning date, not on `due` alone: a task
+    // dated on its page (expectedDate) used to have no reminder at all, and a
+    // plan date that had passed was announced as overdue, which is the
+    // deadline's word alone (docs/DATES.md).
+    const { late, today: dueToday } = reminderGroups(dataRef.current.tasks);
+    for (const t of [...late, ...dueToday]) {
       if (notifiedRef.current.has(t.id)) continue;
       notifiedRef.current.add(t.id);
       try {
-        const n = new Notification(t.due < today() ? 'Axis: overdue' : 'Axis: due today', { body: t.title });
+        const n = new Notification(reminderTitle(t), { body: t.title });
         n.onclick = () => window.focus();
       } catch {
         // Notification construction can throw (e.g. blocked origin).

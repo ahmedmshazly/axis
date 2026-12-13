@@ -1,10 +1,9 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,focus,moveTask,safeUrl,validateWorkspace,fixtureWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,foldSearch,splitHighlight,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,dueGroups,addChecklistItem,tryRestoreWorkspace,pickRestorableCopy,deleteTask,deleteProject,validateRecurrenceEnd,daysBetween,planCaps,canCreateTask,canCreateProject,activeTaskCount,activeProjectCount} from '../src/domain.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quadrant,task,project,progress,moveTask,safeUrl,validateWorkspace,fixtureWorkspace,emptyWorkspace,today,dateOffset,moveSection,removeSection,matchTask,foldSearch,splitHighlight,isValidCalendarDate,applyDoneAgePolicy,normalizeWorkspace,defaultSettings,setQuadrant,nextOccurrence,spawnRecurrence,completeTask,reminderGroups,reminderTitle,addChecklistItem,tryRestoreWorkspace,pickRestorableCopy,deleteTask,deleteProject,validateRecurrenceEnd,daysBetween,planCaps,canCreateTask,canCreateProject,activeTaskCount,activeProjectCount} from '../src/domain.mjs';
 test('quadrants independent of status and unknown is not false',()=>{for(const [important,urgent,q] of [[true,true,'q1'],[true,false,'q2'],[false,true,'q3'],[false,false,'q4'],[null,true,'none']])assert.equal(quadrant(task({important,urgent,status:'done'})),q);});
 test('movement preserves identity and priority, sets completion',()=>{let t=task({title:'A',important:true,urgent:false,inbox:true});let [m]=moveTask([t],t.id,'done');assert.equal(m.id,t.id);assert.equal(quadrant(m),'q2');assert.equal(m.inbox,false);assert.ok(m.completedAt);assert.equal(moveTask([m],m.id,'todo')[0].completedAt,null);});
 test('reorder without duplicates',()=>{let a=task({title:'A',order:1024}),b=task({title:'B',order:2048});let t=moveTask([a,b],b.id,'todo',a.id);assert.equal(t.length,2);assert.ok(t[1].order<t[0].order);});
 test('project completion excludes archive',()=>{let p=project({name:'P'});assert.deepEqual(progress([task({projectId:p.id,status:'done'}),task({projectId:p.id}),task({projectId:p.id,archivedAt:'now'})],p.id),{done:1,total:2,percent:50});});
 test('project progress edge cases: empty project is 0 of 0, all done is 100% (Slice 11)',()=>{let p=project({name:'P'});assert.deepEqual(progress([],p.id),{done:0,total:0,percent:0});assert.deepEqual(progress([task({projectId:p.id,status:'done'}),task({projectId:p.id,status:'done'})],p.id),{done:2,total:2,percent:100});assert.deepEqual(progress([task({projectId:p.id,status:'done'}),task({projectId:p.id}),task({projectId:p.id}),task({projectId:'other',status:'done'})],p.id),{done:1,total:3,percent:33});});
-test('focus excludes blocked, inbox and archived projects',()=>{let p=project({name:'P',status:'archived'}),a=task({title:'A',pinned:true}),b=task({title:'B',pinned:true,status:'waiting'}),c=task({title:'C',projectId:p.id}),d=task({title:'D',inbox:true});assert.deepEqual(focus([a,b,c,d],[p]).map(x=>x.task.id),[a.id]);});
 test('only safe web URL schemes',()=>{assert.equal(safeUrl('javascript:alert(1)'),null);assert.equal(safeUrl('https://u:p@example.com'),null);assert.equal(safeUrl('https://example.com'),'https://example.com/');});
 test('fixtures validate and missing project rejected',()=>{assert.ok(validateWorkspace(fixtureWorkspace()));assert.ok(validateWorkspace(emptyWorkspace()));assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[task({title:'A',projectId:'missing'})]}));});
 test('Cairo date boundary and day arithmetic',()=>{assert.equal(today('Africa/Cairo',new Date('2026-12-08T22:30:00Z')),'2026-12-09');assert.equal(dateOffset(1,new Date('2026-12-08T22:30:00Z')),'2026-12-10');});
@@ -159,18 +158,35 @@ test('recurrence validation accepts missing recurrence and rejects bad values',(
   assert.throws(()=>validateWorkspace({schemaVersion:1,projects:[],tasks:[bad3]}));
 });
 
-test('due groups split overdue, today and tomorrow and exclude done, archived and dateless',()=>{
+test('reminder groups key on the planning date and exclude done, archived and dateless',()=>{
   const day='2026-12-09';
   const mk=(title,due,status='todo',extra={})=>task({title,due,status,...extra});
-  const tasks=[mk('Overdue','2026-12-08'),mk('Today','2026-12-09'),mk('Tomorrow','2026-12-10'),mk('Later','2026-12-11'),mk('Done overdue','2026-12-01','done',{completedAt:'2026-12-01T09:00:00Z'}),mk('Archived overdue','2026-12-01','todo',{archivedAt:'2026-12-02T00:00:00Z'}),mk('No due',''),mk('Inbox due','2026-12-09','todo',{inbox:true})];
-  const g=dueGroups(tasks,day);
-  assert.deepEqual(g.overdue.map(t=>t.title),['Overdue']);
-  assert.deepEqual(g.today.map(t=>t.title),['Today','Inbox due']);
+  const tasks=[mk('Late','2026-12-08'),mk('Today','2026-12-09'),mk('Tomorrow','2026-12-10'),mk('Later','2026-12-11'),mk('Done late','2026-12-01','done',{completedAt:'2026-12-01T09:00:00Z'}),mk('Archived late','2026-12-01','todo',{archivedAt:'2026-12-02T00:00:00Z'}),mk('No date',''),mk('Inbox today','2026-12-09','todo',{inbox:true})];
+  const g=reminderGroups(tasks,day);
+  assert.deepEqual(g.late.map(t=>t.title),['Late']);
+  assert.deepEqual(g.today.map(t=>t.title),['Today','Inbox today']);
   assert.deepEqual(g.tomorrow.map(t=>t.title),['Tomorrow']);
 });
-test('due groups sort by due date then order',()=>{
+test('a task dated only on its page still reminds, and its words are the plan date\'s',()=>{
+  const day='2026-12-09';
+  // `expectedDate` alone is what the old task page left behind (it cleared
+  // `due`), and it is still the only date many stored rows have.
+  const planned=task({title:'Planned',expectedDate:'2026-12-09'});
+  assert.deepEqual(reminderGroups([planned],day).today.map(t=>t.title),['Planned']);
+  const slipped=task({title:'Slipped',expectedDate:'2026-12-08'});
+  assert.deepEqual(reminderGroups([slipped],day).late.map(t=>t.title),['Slipped']);
+  // A deadline is the promise: it reminds on its own date even when the plan
+  // is later, and it never borrows the plan date's words or the other way round.
+  const promised=task({title:'Promised',expectedDate:'2026-12-20',deadline:'2026-12-09'});
+  assert.deepEqual(reminderGroups([promised],day).today.map(t=>t.title),['Promised']);
+  assert.equal(reminderTitle(slipped,day),'Axis: late against the plan');
+  assert.equal(reminderTitle(promised,day),'Axis: deadline today');
+  assert.equal(reminderTitle(task({title:'Missed',expectedDate:'2026-12-08',deadline:'2026-12-08'}),day),'Axis: deadline overdue');
+  assert.equal(reminderTitle(planned,day),'Axis: expected today');
+});
+test('reminder groups sort by the date that earned the reminder, then order',()=>{
   const a=task({title:'B',due:'2026-12-08',order:2048}),b=task({title:'A',due:'2026-12-07',order:1024}),c=task({title:'C',due:'2026-12-08',order:1024});
-  assert.deepEqual(dueGroups([a,b,c],'2026-12-09').overdue.map(t=>t.title),['A','C','B']);
+  assert.deepEqual(reminderGroups([a,b,c],'2026-12-09').late.map(t=>t.title),['A','C','B']);
 });
 test('settings validation rejects non-boolean reminders flag',()=>{
   assert.throws(()=>validateWorkspace({schemaVersion:1,settings:{doneAgeDays:30,remindersEnabled:'yes'},projects:[],tasks:[]}));
@@ -276,40 +292,6 @@ test('validateRecurrenceEnd rejects an end before the next occurrence',()=>{
   assert.equal(daysBetween('2026-12-10','2026-12-10'),0);
 });
 
-// ---- Slice 12 (F-06/G-14): Focus reasons from actual properties ------
-test('focus reasons come from the task, never the quadrant',()=>{
-  const day='2026-12-10';
-  const reasonOf=(t,projects=[])=>focus([t],projects,day)[0].reason;
-  assert.equal(reasonOf(task({title:'Overdue 2',due:'2026-12-08'})),'Overdue by 2 days');
-  assert.equal(reasonOf(task({title:'Overdue 1',due:'2026-12-09'})),'Overdue by 1 day');
-  assert.equal(reasonOf(task({title:'Today',due:'2026-12-10'})),'Due today');
-  assert.equal(reasonOf(task({title:'Pinned',pinned:true})),'Pinned by you');
-  assert.equal(reasonOf(task({title:'Sched',scheduled:'2026-12-10'})),'Scheduled today');
-  assert.equal(reasonOf(task({title:'Doing',status:'progress'})),'In progress');
-  assert.equal(reasonOf(task({title:'Future',due:'2026-12-20'})),'Due 2026-12-20');
-  const p=project({id:'p',name:'Garden Renovation'});
-  assert.equal(reasonOf(task({title:'Proj',projectId:'p'}),[p]),'In Garden Renovation');
-  assert.equal(reasonOf(task({title:'Plain'})),'Ready to work on');
-  // Most time-specific reason wins when several apply.
-  assert.equal(reasonOf(task({title:'Both',due:'2026-12-08',pinned:true})),'Overdue by 2 days');
-  assert.equal(reasonOf(task({title:'Both',due:'2026-12-10',pinned:true})),'Due today');
-  // No reason is ever a quadrant label, whatever the task's priority is.
-  const banned=['Important and urgent','Important','Urgent','Do now','Plan','Simplify','Reconsider'];
-  const many=[
-    task({title:'Q1',important:true,urgent:true,due:'2026-12-20'}),
-    task({title:'Q2',important:true,urgent:false}),
-    task({title:'Q3',important:false,urgent:true,status:'progress'}),
-    task({title:'Q4',important:false,urgent:false,pinned:true}),
-    task({title:'None',important:null,urgent:null}),
-  ];
-  for(const {reason} of focus(many,[],day)) assert.ok(!banned.includes(reason),`banned reason: ${reason}`);
-  // Ranking still puts a pinned task first even though its reason is not
-  // the quadrant — the quadrant ranks, it does not label.
-  const ranked=focus([task({title:'Overdue Q1',important:true,urgent:true,due:'2026-12-08'}),task({title:'Pinned plain',pinned:true})],[],day);
-  assert.equal(ranked[0].task.title,'Pinned plain');
-  assert.equal(ranked[0].reason,'Pinned by you');
-  assert.equal(ranked[1].reason,'Overdue by 2 days');
-});
 test('plan caps are the D-84 published numbers; unknown plans fall back to free',()=>{
   assert.deepEqual(planCaps('free'),{projects:5,activeTasks:200});
   assert.deepEqual(planCaps('trial'),{projects:100,activeTasks:500});
