@@ -3,7 +3,7 @@
 // two things on two pages.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_FILTERS, describeFilters, matchEntity, parseFilters, serializeFilters} from '../src/state/filter-state.mjs';
+import {DEFAULT_FILTERS, describeFilters, matchEntity, parseFilters, resolveAsk, serializeFilters} from '../src/state/filter-state.mjs';
 import {project, task} from '../src/domain.mjs';
 
 const P = project({id: 'p1', name: 'Lenu', owners: [{kind: 'agent', name: 'Muse'}]});
@@ -58,4 +58,34 @@ test('the chips describe the state in a fixed order and carry their own removal'
   assert.deepEqual(chips.map((c) => c.key), ['project', 'q', 'turn', 'status']);
   assert.equal(chips[0].label, 'Lenu');
   assert.equal(chips[0].value, 'p1');
+});
+
+test('the ask box reads a phrase into the same state the controls set', () => {
+  const projects = [{id: 'p1', name: 'Axis Goals shipped and adopted'}, {id: 'p2', name: 'Lenu customers'}];
+  const mine = resolveAsk('what is waiting on me', {projects});
+  assert.equal(mine.understood, true);
+  assert.deepEqual(mine.filters.turn, ['me'], '"on me" is Mine, and the bare word "me" in "show me" is not');
+  assert.deepEqual(mine.filters.status, ['waiting']);
+  const axis = resolveAsk('axis work this week', {projects});
+  assert.equal(axis.filters.project, 'p1');
+  assert.deepEqual(axis.filters.date, ['week']);
+  // "not started" is not a request for the started ones.
+  const muse = resolveAsk('everything Muse has not started', {projects});
+  assert.deepEqual(muse.filters.turn, ['agent']);
+  assert.deepEqual(muse.filters.status, ['todo']);
+});
+
+test('a phrase it cannot read refuses, names the words, and changes nothing', () => {
+  const r = resolveAsk('show me the purple ones', {projects: []});
+  assert.equal(r.understood, false);
+  assert.deepEqual(r.filters, {turn: [], status: [], date: [], flag: [], project: 'all', owner: []}, 'a refusal carries no filter at all');
+  assert.ok(r.unknown.includes('purple'), 'it says which word it did not know');
+});
+
+test('a word that names two projects asks which one instead of picking', () => {
+  const projects = [{id: 'p1', name: 'Lenu site'}, {id: 'p2', name: 'Lenu customers'}];
+  const r = resolveAsk('lenu work', {projects});
+  assert.equal(r.filters.project, 'all', 'it does not guess between them');
+  assert.equal(r.ambiguous.length, 1);
+  assert.deepEqual(r.ambiguous[0].options.map((o) => o.id), ['p1', 'p2']);
 });

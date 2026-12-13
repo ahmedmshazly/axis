@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Icon } from '../../components/icons.js';
 import { Button } from '../../components/ui/index.js';
 import type { FilterState } from './filter-types.js';
+import { resolveAsk } from '../../state/filter-state.mjs';
 
 interface Row {
   key: keyof FilterState;
@@ -27,8 +28,26 @@ export const ROWS: Row[] = [
   { key: 'flag', question: 'What else it carries', options: [['pinned', 'Pinned'], ['checklist', 'Checklist'], ['links', 'Links'], ['recurring', 'Repeats'], ['no-goal', 'No goal'], ['inbox', 'Inbox']] },
 ];
 
-export function FilterPanel({ state, count, onToggle, onClearAll, openCount }: { state: FilterState; count: number; onToggle: (key: keyof FilterState, value: string) => void; onClearAll: () => void; openCount: number }) {
+export function FilterPanel({
+  state,
+  count,
+  onToggle,
+  onClearAll,
+  openCount,
+  projects = [],
+  onAsk,
+}: {
+  state: FilterState;
+  count: number;
+  onToggle: (key: keyof FilterState, value: string) => void;
+  onClearAll: () => void;
+  openCount: number;
+  projects?: Array<{ id: string; name: string }>;
+  onAsk?: (filters: { turn: string[]; status: string[]; date: string[]; flag: string[]; project: string }) => void;
+}) {
   const [open, setOpen] = useState(false);
+  const [ask, setAsk] = useState('');
+  const [answer, setAnswer] = useState<null | { understood: boolean; unknown: string[]; ambiguous: Array<{ word: string; options: Array<{ id: string; label: string }> }> }>(null);
   const isOn = (key: keyof FilterState, value: string) => Array.isArray(state[key]) && (state[key] as string[]).includes(value);
   return (
     <div className="filter-panel">
@@ -60,6 +79,39 @@ export function FilterPanel({ state, count, onToggle, onClearAll, openCount }: {
               </span>
             </div>
           ))}
+          <div className="filter-row filter-ask">
+            <span className="filter-row-question">Ask for a slice</span>
+            <span className="filter-row-chips">
+              <input
+                type="text"
+                className="owner-add-name"
+                aria-label="Ask for a slice of the board"
+                placeholder="what is waiting on me"
+                value={ask}
+                onChange={(e) => {
+                  setAsk(e.target.value);
+                  setAnswer(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  const r = resolveAsk(ask, { projects });
+                  setAnswer({ understood: r.understood, unknown: r.unknown, ambiguous: r.ambiguous });
+                  if (r.understood && !r.ambiguous.length && onAsk) onAsk(r.filters as { turn: string[]; status: string[]; date: string[]; flag: string[]; project: string });
+                }}
+              />
+            </span>
+          </div>
+          {answer && !answer.understood ? (
+            <p className="filter-ask-refusal" role="status">
+              {`I did not understand ${answer.unknown.length ? answer.unknown.map((w) => `"${w}"`).join(', ') : 'that'}. Nothing was filtered. Try words like "waiting", "overdue", "mine", "Muse", "pinned", or a project name.`}
+            </p>
+          ) : null}
+          {answer && answer.ambiguous.length ? (
+            <p className="filter-ask-refusal" role="status">
+              {`"${answer.ambiguous[0].word}" could be more than one thing: ${answer.ambiguous[0].options.map((o) => o.label).join(', ')}. Say which one and I will narrow it.`}
+            </p>
+          ) : null}
           <div className="filter-panel-foot">
             <span className="muted">{count === 1 ? '1 task' : `${count} tasks`}</span>
             {openCount ? (

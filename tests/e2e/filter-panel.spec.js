@@ -74,3 +74,20 @@ test('clear all takes every detail filter off in one click', async ({ page }) =>
   await expect(page).not.toHaveURL(/turn=|date=/);
   await expect(page.locator('.count-label')).toContainText('3 tasks');
 });
+
+test('the ask box reads a phrase, and refuses one it cannot', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /More filters/ }).click();
+  const ask = page.getByLabel('Ask for a slice of the board');
+  await ask.fill('what is waiting on me');
+  await ask.press('Enter');
+  await expect(page).toHaveURL(/turn=me/);
+  await expect(page).toHaveURL(/status=waiting/);
+  await expect(page.locator('.count-label')).toContainText('1 task');
+
+  // A phrase it cannot read changes nothing and says so.
+  await ask.fill('show me the purple ones');
+  await ask.press('Enter');
+  await expect(page.getByRole('status')).toContainText('did not understand');
+  await expect(page).toHaveURL(/status=waiting/);
+});

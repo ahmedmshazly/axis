@@ -703,6 +703,16 @@ export function BoardView() {
             <kbd aria-hidden="true">Ctrl K</kbd>
           </div>
           <FilterPanel
+            projects={ps.map((p) => ({ id: p.id, name: p.name }))}
+            onAsk={(f) =>
+              updateParams({
+                turn: f.turn.length ? f.turn.join(',') : null,
+                status: f.status.length ? f.status.join(',') : null,
+                date: f.date.length ? f.date.join(',') : null,
+                flag: f.flag.length ? f.flag.join(',') : null,
+                project: f.project !== 'all' ? f.project : null,
+              })
+            }
             state={fs}
             count={matrixTasks.length}
             openCount={detailOn}

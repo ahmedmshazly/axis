@@ -228,3 +228,103 @@ export function describeFilters(s, ctx = {}) {
   }
   return chips;
 }
+
+// The ask box (docs/FILTERS.md §3.2.1): a phrase in his words, resolved to the
+// same filter state the controls set, so the two can never disagree.
+//
+// It refuses rather than guessing. A phrase it cannot read returns
+// `understood: false` with the words it did not know, and changes nothing,
+// because a miss that silently shows the whole board is the same defect as a
+// filter he forgot he set.
+const TURN_WORDS = [
+  // Not the bare word "me": in "show me the ones I started" it is a pronoun,
+  // and a box that reads it as Mine would narrow the board for the wrong reason.
+  [['mine', 'my', 'on me', 'for me', 'assigned to me', 'waiting on me'], 'me'],
+  [['muse', 'agent', 'agents', 'muse\'s'], 'agent'],
+  [['outside', 'someone else', 'third party'], 'outside'],
+  [['unassigned', 'nobody', 'no owner'], 'unassigned'],
+  [['blocked'], 'blocked'],
+  [['to check', 'unchecked'], 'check'],
+];
+const STATUS_WORDS = [
+  [['waiting', 'parked'], 'waiting'],
+  [['in progress', 'progress', 'started'], 'progress'],
+  [['to do', 'todo', 'not started'], 'todo'],
+  [['done', 'finished', 'complete'], 'done'],
+  [['backlog'], 'backlog'],
+];
+const DATE_WORDS = [
+  [['overdue', 'late'], 'overdue'],
+  [['today'], 'today'],
+  [['this week', 'week'], 'week'],
+  [['no date', 'undated'], 'none'],
+];
+const FLAG_WORDS = [
+  [['pinned'], 'pinned'],
+  [['repeating', 'recurring', 'repeats'], 'recurring'],
+  [['with links', 'links'], 'links'],
+  [['with a checklist', 'checklist'], 'checklist'],
+];
+
+function wordsIn(phrase, table) {
+  const hits = [];
+  for (const [words, value] of table) {
+    for (const w of words) {
+      const re = new RegExp(`(^|\\s)${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`, 'i');
+      const m = re.exec(phrase);
+      if (!m) continue;
+      // "everything Muse has NOT STARTED" is not a request for the started ones.
+      // A hit that follows "not" is skipped rather than inverted: this box
+      // narrows, and guessing an exclusion from one word would surprise him.
+      const before = phrase.slice(0, m.index).trimEnd().toLowerCase();
+      if (/(^|\s)not$/.test(before)) continue;
+      hits.push(value);
+      break;
+    }
+  }
+  return hits;
+}
+
+/**
+ * @returns {{understood: boolean, filters: object, unknown: string[], ambiguous: Array<{word: string, options: Array<{id: string, label: string}>}>}}
+ */
+export function resolveAsk(phrase, ctx = {}) {
+  const text = String(phrase ?? '').trim();
+  const filters = { turn: [], status: [], date: [], flag: [], project: 'all', owner: [] };
+  if (!text) return { understood: false, filters, unknown: [], ambiguous: [] };
+
+  filters.turn = wordsIn(text, TURN_WORDS);
+  filters.status = wordsIn(text, STATUS_WORDS);
+  filters.date = wordsIn(text, DATE_WORDS);
+  filters.flag = wordsIn(text, FLAG_WORDS);
+
+  const projects = ctx.projects ?? [];
+  const matchedProjects = projects.filter((p) => {
+    const name = String(p.name ?? '').toLowerCase();
+    return name.length > 2 && text.toLowerCase().includes(name.split(/\s+/)[0]);
+  });
+  const ambiguous = [];
+  if (matchedProjects.length === 1) filters.project = matchedProjects[0].id;
+  else if (matchedProjects.length > 1) {
+    ambiguous.push({
+      word: text,
+      options: matchedProjects.map((p) => ({ id: p.id, label: p.name })),
+    });
+  }
+
+  const understood =
+    filters.turn.length + filters.status.length + filters.date.length + filters.flag.length > 0 ||
+    filters.project !== 'all' ||
+    ambiguous.length > 0;
+
+  // Whatever is left over is named rather than swallowed: the words he used
+  // that this box does not know yet.
+  const known = [...TURN_WORDS, ...STATUS_WORDS, ...DATE_WORDS, ...FLAG_WORDS].flatMap(([words]) => words);
+  const unknown = understood
+    ? []
+    : text
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((w) => w.length > 2 && !known.some((k) => k.includes(w)) && !projects.some((p) => String(p.name).toLowerCase().includes(w)));
+  return { understood, filters, unknown, ambiguous };
+}
