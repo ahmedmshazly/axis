@@ -510,8 +510,8 @@ test('unknown id is "Goal not found", never a redirect', async ({ page }) => {
 
 // Themes (AC-5.4-13). Tokens are the shipped ones (AC-5.3-13).
 const THEMES = [
-  { name: 'dark', theme: 'dark', accent: '#67dbc9', bg: '#0b1015' },
-  { name: 'light', theme: 'light', accent: '#0d685c', bg: '#f6f7f9' },
+  { name: 'dark', theme: 'dark', accent: '#6ce8d6', bg: '#060a0f' },
+  { name: 'light', theme: 'light', accent: '#085c51', bg: '#f4f6f9' },
 ];
 
 for (const { name, theme, accent, bg } of THEMES) {

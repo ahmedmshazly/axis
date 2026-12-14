@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 
 async function openDrawer(page, title = 'Refine the garden timeline layout', path = '/') {
   await page.goto(path);
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: title, exact: true }).click();
   await page.locator('.drawer').waitFor();
   await expect(page.locator('.drawer')).toBeVisible();
@@ -192,7 +192,7 @@ test('shared scrim fix: a Select inside the capture modal is clickable (Slice 8 
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.locator('.modal').waitFor();
   // Slice 19: the capture modal defaults "Capture into Inbox" on

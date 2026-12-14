@@ -16,7 +16,7 @@ function addDays(iso, n) {
 
 async function openDrawer(page, title = 'Review the irrigation layout') {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: title, exact: true }).click();
   await page.locator('.drawer').waitFor();
   await expect(page.getByRole('button', { name: 'Edit dates' })).toBeVisible();
@@ -34,7 +34,7 @@ test('G-14 focus strip shows 3 tasks, each with a reason true of that task', asy
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   const guide = page.locator('.board-guide');
   if (!(await guide.getAttribute('open'))) { if (!(await guide.evaluate(el => el.open))) await guide.locator('summary').click(); }
   const items = page.locator('.focus-item');

@@ -66,8 +66,8 @@ async function storedWorkspace(page) {
 }
 
 async function gotoBoard(page) {
-  await page.goto('/board');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await page.goto('/board?cards=tasks&horizon=all');
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
 }
 
 async function openRefine(page) {
@@ -322,8 +322,8 @@ test('G10 project page GOAL row still works (AC-5.6-10)', async ({ page }) => {
 // --- Screenshots -----------------------------------------------------------------
 
 for (const { name, theme, accent, bg } of [
-  { name: 'dark', theme: 'dark', accent: '#67dbc9', bg: '#0b1015' },
-  { name: 'light', theme: 'light', accent: '#0d685c', bg: '#f6f7f9' },
+  { name: 'dark', theme: 'dark', accent: '#6ce8d6', bg: '#060a0f' },
+  { name: 'light', theme: 'light', accent: '#085c51', bg: '#f4f6f9' },
 ]) {
   test(`themes: board with chip + goal filter at 1280px in ${name}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });

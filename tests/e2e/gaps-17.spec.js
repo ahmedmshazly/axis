@@ -15,7 +15,7 @@ function rectsOverlap(a, b) {
 
 async function openCapture(page) {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
 }
@@ -83,14 +83,14 @@ test('F-13/G-04: empty capture title shows an inline error, keeps the modal open
   await expect(page.locator('[id="' + describedBy + '"]')).toHaveText('Enter a title. A task needs a name.');
   await expect(title).toHaveValue('   ');
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toBeVisible();
-  await expect(page.locator('.task-card', { hasText: 'a task needs a name' })).toHaveCount(0);
+  await expect(page.locator('.sticky-card, .task-card', { hasText: 'a task needs a name' })).toHaveCount(0);
   // Typing a valid title clears the error; submit creates the task.
   await title.fill('Water the seedlings');
   await expect(page.locator('.modal').getByRole('alert')).toHaveCount(0);
   await expect(title).toHaveAttribute('aria-invalid', 'false');
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Capture a task' })).toHaveCount(0);
-  await expect(page.locator('.task-card', { hasText: 'Water the seedlings' })).toHaveCount(1);
+  await expect(page.locator('.sticky-card, .task-card', { hasText: 'Water the seedlings' })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -170,7 +170,7 @@ test('D-126: no welcome panel on a fresh workspace; the board opens on the work'
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   // The panel that used to sit above the board is gone in every mode.
   await expect(page.locator('.first-run')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Welcome to Axis' })).toHaveCount(0);
@@ -181,7 +181,7 @@ test('D-126: no welcome panel on a fresh workspace; the board opens on the work'
   await page.locator('.board-guide summary').click();
   await expect(page.locator('.focus-strip')).toBeVisible();
   // The fixture work is untouched.
-  await expect(page.locator('.task-card', { hasText: 'Review the irrigation layout' })).toHaveCount(1);
+  await expect(page.locator('.sticky-card, .task-card', { hasText: 'Review the irrigation layout' })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -189,7 +189,7 @@ test('D-126: an emptied workspace shows no panel; the empty board keeps its one 
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await expect(page.locator('.first-run')).toHaveCount(0);
   // Clear the samples: the board becomes a real empty state, and it
   // survives a reload.
@@ -218,7 +218,7 @@ test('F-04/G-13: the seeded workspace is fictional — no real product, person o
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   const body = await page.locator('main').innerText();
   for (const leak of ['Trace', 'ahmdmshazly', 'Career', 'Research', 'Content studio']) {
     expect(body).not.toContain(leak);
@@ -238,7 +238,7 @@ test.describe('G-02 mobile toast', () => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
     // 'Review the irrigation layout' is in To do — the column the
     // mobile board shows by default (mobileStatus 'todo').
     await page.getByRole('button', { name: 'Review the irrigation layout', exact: true }).first().click();
@@ -280,7 +280,7 @@ test.describe('G-02 mobile toast at 390px', () => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
     await page.getByRole('button', { name: 'Review the irrigation layout', exact: true }).first().click();
     await page.locator('.drawer').waitFor();
     const archive = page.locator('.drawer-footer').getByRole('button', { name: 'Archive task', exact: true });
@@ -310,7 +310,7 @@ test.describe('G-04 cloud (live only)', () => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   // First edit starts a cloud save (2 s debounce); the second lands
@@ -341,7 +341,7 @@ test.describe('G-04 cloud (live only)', () => {
   // Both edits persist: reload and read them back from the cloud doc.
   await page.waitForTimeout(5000);
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: 'Refine the garden timeline layout, revised', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await expect(page.getByLabel('Description')).toHaveValue('A second edit made while the first save is still in flight.');

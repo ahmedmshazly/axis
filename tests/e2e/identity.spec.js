@@ -2,7 +2,7 @@
 import {test,expect} from '@playwright/test';
 
 test('the same compact project identity follows navigation, board, filter and matrix',async({page})=>{
- await page.goto('/board');
+ await page.goto('/board?cards=tasks&horizon=all');
  const nav=page.locator('.project-nav').filter({hasText:'Garden Renovation'});
  await expect(nav).toBeVisible();
  const glyph=await nav.locator('.identity-glyph').innerHTML();

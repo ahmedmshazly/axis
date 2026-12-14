@@ -23,8 +23,8 @@ test('work with no owner gets its own lane, its own count, and is not counted as
     localStorage.setItem('axis.workspace.v1', doc);
     localStorage.setItem('axis.firstRun', 'seen');
   }, JSON.stringify(seed()));
-  await page.goto('/board?lens=turn');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await page.goto('/board?cards=tasks&lens=turn');
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
 
   const unassigned = page.locator('.kanban-column.turn-unassigned');
   await expect(unassigned).toBeVisible();

@@ -35,7 +35,7 @@ test('delete asks first, removes the task, and returns to the board', async ({ p
   await expect(dialog).toContainText('Work third-tier prospect list');
   await dialog.getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page).toHaveURL(/\/board/);
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   const titles = await page.evaluate(() => {
     const w = JSON.parse(localStorage.getItem('axis.workspace.v1'));
     return w.tasks.map((t) => t.title);

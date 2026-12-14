@@ -238,7 +238,7 @@ async function signInVerified(page, store) {
   await page.getByLabel('Email', { exact: true }).fill('verify-me@example.test');
   await page.getByLabel('Password', { exact: true }).fill('testpass123');
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   return errors;
 }
 

@@ -28,8 +28,8 @@ async function open(page, path) {
 test('the card names the owners, and says when they came from the project', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await open(page, '/board');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await open(page, '/board?cards=tasks&horizon=all');
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   // Owners get their own line on the card, full width, because the mark's row
   // had room for two letters of the name.
   const inherited = page.locator('.task-card').filter({ hasText: 'Inherit the owners' });
@@ -45,7 +45,7 @@ test('the card names the owners, and says when they came from the project', asyn
 });
 
 test('the drawer lists the owners as named chips, with the source when inherited', async ({ page }) => {
-  await open(page, '/board');
+  await open(page, '/board?cards=tasks&horizon=all');
   await page.getByRole('button', { name: 'Inherit the owners', exact: true }).click();
   await expect(page.locator('.drawer')).toBeVisible();
   const row = page.locator('.owners-row');
@@ -73,12 +73,12 @@ test('a task with no owners anywhere says nobody is named, not nothing', async (
 
 test('at 390 the owner name is still whole: the line wraps instead of truncating', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, '/board?lens=turn');
+  await open(page, '/board?cards=tasks&lens=turn');
   const card = page.locator('.task-card').filter({ hasText: 'Owned by Ahmed' }).first();
   await expect(card.locator('.card-owners')).toContainText('Ahmed + Atlas');
   const clipped = await card.locator('.card-owners').evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(clipped).toBeLessThanOrEqual(1);
   // And the lane picker is never blank: a phone shows one lane, and it must be
-  // one the lens actually has.
-  await expect(page.locator('.mobile-lane-pill.active')).toContainText('Mine');
+  // one the lens actually has (preferring the first populated lane).
+  await expect(page.locator('.mobile-lane-pill.active')).toContainText(/Agent|Mine/);
 });

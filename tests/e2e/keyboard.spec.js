@@ -14,7 +14,7 @@ async function seeded(page) {
   }, fixtureWorkspace());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 }
 
 const active = (page) =>

@@ -11,10 +11,33 @@ const rgb=v=>{assert.match(v,/^#[\da-f]{3}(?:[\da-f]{3})?$/i);const n=v.length==
 const lum=a=>a.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
 const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
 const surfaces=['bg','sidebar','surface','surface2','card','lane','accent-soft'];
+const noteColors=['mint','blue','violet','amber','rose','slate'];
+const zoneHeaders=['lane-progress','lane-todo','lane-waiting','lane-backlog','lane-done','quad-q1','quad-q2','quad-q3','quad-q4'];
 for(const [theme,d] of [['light',light],['dark',dark]]){
- test(`${theme}: readable text, status, identity and control palette`,()=>{
-  for(const surface of surfaces){const bg=rgb(get(d,surface));for(const role of ['text','muted','faint','placeholder','accent','status-success','status-danger','status-warning','status-info','editorial-soft','editorial-faint'])assert.ok(ratio(rgb(get(d,role)),bg)>=4.5,`${role} on ${surface}`);for(const role of ['control-edge','focus','mint','blue','violet','amber','rose','slate'])assert.ok(ratio(rgb(get(d,role)),bg)>=3,`${role} on ${surface}`);for(const q of ['q1','q2','q3','q4','none'])assert.ok(ratio(rgb(get(d,q)).map((v,i)=>Math.round(.86*v+.14*rgb(get(d,'text'))[i])),bg)>=4.5,`${q} text on ${surface}`)}
-  assert.ok(ratio(rgb(get(d,'accent')),rgb(get(d,'accent-ink')))>=4.5);
+ test(`${theme}: high-contrast readable text, status, identity and control palette`,()=>{
+  for(const surface of surfaces){
+   const bg=rgb(get(d,surface));
+   assert.ok(ratio(rgb(get(d,'text')),bg)>=7,`${theme} text AAA on ${surface}`);
+   assert.ok(ratio(rgb(get(d,'muted')),bg)>=6,`${theme} muted HC on ${surface}`);
+   for(const role of ['faint','placeholder','accent','status-success','status-danger','status-warning','status-info','editorial-soft','editorial-faint'])assert.ok(ratio(rgb(get(d,role)),bg)>=4.5,`${theme} ${role} on ${surface}`);
+   for(const role of ['control-edge','focus','mint','blue','violet','amber','rose','slate'])assert.ok(ratio(rgb(get(d,role)),bg)>=3,`${theme} ${role} on ${surface}`);
+   for(const q of ['q1','q2','q3','q4','none'])assert.ok(ratio(rgb(get(d,q)).map((v,i)=>Math.round(.86*v+.14*rgb(get(d,'text'))[i])),bg)>=4.5,`${theme} ${q} text on ${surface}`);
+  }
+  assert.ok(ratio(rgb(get(d,'accent')),rgb(get(d,'accent-ink')))>=7,`${theme} accent/accent-ink AAA`);
+ });
+ test(`${theme}: all 6 sticky-note paper palettes & zone header bands meet high contrast`,()=>{
+  for(const color of noteColors){
+   for(const key of [`note-${color}-bg`,`note-${color}-inset`]){
+    const bg=rgb(get(d,key));
+    assert.ok(ratio(rgb(get(d,'text')),bg)>=7,`${theme} text AAA on ${key}`);
+    assert.ok(ratio(rgb(get(d,'muted')),bg)>=5.5,`${theme} muted HC on ${key}`);
+    assert.ok(ratio(rgb(get(d,'faint')),bg)>=4.5,`${theme} faint on ${key}`);
+   }
+  }
+  for(const z of zoneHeaders){
+   const bg=rgb(get(d,`${z}-bg`)), ink=rgb(get(d,`${z}-ink`));
+   assert.ok(ratio(ink,bg)>=4.5,`${theme} ${z}-ink on ${z}-bg`);
+  }
  });
  test(`${theme}: artwork's static palette still matches original shared token roles`,()=>{
   const aliases={paper:'bg',ink:'text',borderStrong:'border-strong',accentInk:'accent-ink',accentSoft:'accent-soft'};

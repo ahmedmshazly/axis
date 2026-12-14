@@ -76,7 +76,7 @@ function linkedSection(page) {
 
 async function openDrawerFor(page, title) {
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: title, exact: true }).click();
   await expect(page.locator('.drawer-footer').getByRole('button', { name: 'Complete', exact: true })).toBeVisible();
 }
@@ -498,7 +498,7 @@ test('G05 board card is not a link editor: no Goal control on the card (AC-5.5-1
     tasks: [task({ id: 't1', title: 'Draft the homepage', goalId: 'g1' })],
   }));
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Goal', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Draft the homepage', exact: true })).toBeVisible();
 });
@@ -506,8 +506,8 @@ test('G05 board card is not a link editor: no Goal control on the card (AC-5.5-1
 // --- Screenshots -------------------------------------------------------------
 
 for (const { name, theme, accent, bg } of [
-  { name: 'dark', theme: 'dark', accent: '#67dbc9', bg: '#0b1015' },
-  { name: 'light', theme: 'light', accent: '#0d685c', bg: '#f6f7f9' },
+  { name: 'dark', theme: 'dark', accent: '#6ce8d6', bg: '#060a0f' },
+  { name: 'light', theme: 'light', accent: '#085c51', bg: '#f4f6f9' },
 ]) {
   test(`themes: picker at 1280px in ${name}`, async ({ page }) => {
     await seedTheme(page, theme);

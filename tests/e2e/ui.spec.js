@@ -149,7 +149,7 @@ test('Command palette: filter settles with a count, Enter runs the action', asyn
 
 test('Ctrl+K opens the palette from the board and Enter opens the task', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox', { name: 'Search workspace' });
   await expect(input).toBeVisible();

@@ -345,7 +345,7 @@ async function signInVerified(page, store) {
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
   // An empty account renders the empty-state h2 too, so the page title is
   // matched exactly (D-126: with no panel above it, both are present).
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   return errors;
 }
 
@@ -362,7 +362,7 @@ test('auth: session persists across reload and into a fresh tab (durable local p
 
   // Simple reload, same tab.
   await page.reload({ waitUntil: 'load' });
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('heading', { name: 'Work with direction.' })).toHaveCount(0);
 
   // Tab closed, then a fresh tab in the same browser (reopen / browser
@@ -376,7 +376,7 @@ test('auth: session persists across reload and into a fresh tab (durable local p
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   await expect(page2.getByRole('heading', { name: 'Work with direction.' })).toHaveCount(0);
   expect(errors).toEqual([]);
   expect(errors2).toEqual([]);
@@ -524,7 +524,7 @@ test('cloud: a new account gets the checklist in the strip, not a panel (mocked)
   await page.reload();
   // The empty workspace renders the empty-state h2 as well, so match the
   // page title exactly (D-125: this fixture is an empty account now).
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await expect(page.locator('.first-run')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -595,7 +595,7 @@ test('cloud: two fast drawer edits both persist in one coalesced PATCH (mocked w
   expect(store.workspace.tasks[0].description).toBe('A second edit made while the first save is still in flight.');
   // Both edits persist across a reload (the mock GET serves the stored doc).
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: 'Mocked garden task, revised', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await expect(page.locator('.drawer').getByLabel('Notes', { exact: true })).toHaveValue('A second edit made while the first save is still in flight.');
@@ -926,7 +926,7 @@ test('cloud: a workspace that will not load says the work is safe and offers Try
 
   // Try again asks the server once more and the app opens.
   await buttons.nth(0).click();
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 20000 });
   expect(errors).toEqual([]);
 });
 
@@ -1042,7 +1042,7 @@ test('cloud: two tabs on one board — the tab saving from an older copy keeps b
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 
   // Tab one saves first: the task is renamed, server revision 3 -> 4.
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
@@ -1084,7 +1084,7 @@ test('cloud: two tabs editing different tasks keep both edits', async ({ page, c
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 
   // Tab one renames the first task.
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
@@ -1112,7 +1112,7 @@ test('cloud: two tabs, one edits a task while the other deletes a different one'
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 
   // Tab one renames the first task.
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
@@ -1146,7 +1146,7 @@ test('cloud: two tabs editing the same task — the replaced version is kept and
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 
   // Tab one renames the task and the server takes it (revision 4).
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();

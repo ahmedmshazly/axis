@@ -89,11 +89,14 @@ function TaskCardInner({
     t.checklist.length > 0 ||
     t.links.length > 0;
 
+  const noteColor = p?.color ?? 'slate';
   return (
     <article
-      className={`task-card ${t.status === 'done' ? 'completed' : ''} ${pickedUp ? 'dragging' : ''} ${dropTarget ? 'drop-target' : ''}`}
+      className={`task-card sticky-task-note note-${noteColor} ${t.status === 'done' ? 'completed' : ''} ${pickedUp ? 'dragging' : ''} ${dropTarget ? 'drop-target' : ''}`}
+      data-note-color={noteColor}
       data-flip-key={t.id}
     >
+      <span className="sticky-task-tape" aria-hidden="true" />
       <div className="card-top">
         <span className="project-label" title={projectName}>
           <IdentityLabel
@@ -313,6 +316,8 @@ function TaskCardInner({
           <div className="card-progress-fill" style={{ width: `${Math.round((progressDone / progressTotal) * 100)}%` }} />
         </div>
       ) : null}
+
+      <span className="sticky-fold" aria-hidden="true" />
     </article>
   );
 }

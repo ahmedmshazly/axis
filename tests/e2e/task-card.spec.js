@@ -5,7 +5,7 @@ async function open(page,mode='on') {
  w.goals=[goal({id:'g1',title:'Release outcome',targetDate:dateOffset(7),owners:[{kind:'person',name:'Review team'}]})];
  w.projects=[project({id:'p1',name:'Example project',status:'active',goalId:'g1'})];
  w.tasks=[task({id:'t1',title:'Legacy planning example',projectId:'p1',status:'todo',due:dateOffset(-2),important:true,urgent:false}),task({id:'t2',title:'Explicit deadline example',projectId:'p1',status:'waiting',expectedDate:dateOffset(-3),deadline:dateOffset(-1),waitingReason:'A long reason requiring confirmation from the source team before the work can proceed',actor:'agent',oversight:'watched',important:true,urgent:true})];
- await page.addInitScript(doc=>{if(!localStorage.getItem('axis.workspace.v1'))localStorage.setItem('axis.workspace.v1',doc);localStorage.setItem('axis.firstRun','seen');},JSON.stringify(w));await page.goto('/board?horizon=all');
+ await page.addInitScript(doc=>{if(!localStorage.getItem('axis.workspace.v1'))localStorage.setItem('axis.workspace.v1',doc);localStorage.setItem('axis.firstRun','seen');},JSON.stringify(w));await page.goto('/board?cards=tasks&horizon=all');
 }
 const card=(page,title)=>page.locator('.task-card').filter({has:page.getByRole('button',{name:title,exact:true})});
 test('card date meaning, inherited goal owner and waiting preview',async({page})=>{

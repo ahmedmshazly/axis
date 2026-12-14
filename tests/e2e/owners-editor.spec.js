@@ -24,7 +24,7 @@ async function open(page, path) {
 }
 
 test('the drawer stages an explicit owner, saves, then restores inheritance', async ({ page }) => {
-  await open(page, '/board');
+  await open(page, '/board?cards=tasks&horizon=all');
   await page.getByRole('button', { name: 'Rename the pricing page', exact: true }).click();
   const row = page.locator('.owners-editor');
   await expect(row).toContainText('Inherited from project: Lenu');
@@ -55,7 +55,7 @@ test('typed duplicate is rejected without changing the draft; cancel discards it
 test('project owners cascade on save and actor mode does not disable accountability',async({page})=>{
   await open(page,'/projects/p1');await page.getByRole('tab',{name:'Context',exact:true}).click();const row=page.locator('.owners-editor');
   await expect(row).toContainText('1 linked task has no owner of its own');await row.getByRole('button',{name:'Edit owners'}).click();await row.getByLabel('Owner name').fill('Ahmed');await row.getByRole('button',{name:'Add to draft'}).click();await row.getByRole('button',{name:'Save owners'}).click();
-  await page.goto('/board');await expect(page.locator('.task-card').filter({hasText:'Rename the pricing page'}).locator('.card-owners')).toContainText('Ahmed');
+  await page.goto('/board?cards=tasks&horizon=all');await expect(page.locator('.task-card').filter({hasText:'Rename the pricing page'}).locator('.card-owners')).toContainText('Ahmed');
 });
 test('goal ownership persists only after save',async({page})=>{
   await open(page,'/goals/g1');const row=page.locator('.owners-editor');await expect(row).toContainText('Unassigned');await row.getByRole('button',{name:'Edit owners'}).click();await row.getByLabel('Owner name').fill('Ahmed');await row.getByRole('button',{name:'Add to draft'}).click();await row.getByRole('button',{name:'Save owners'}).click();await page.reload();await expect(page.locator('.owners-editor')).toContainText('Ahmed');

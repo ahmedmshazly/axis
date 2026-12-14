@@ -233,7 +233,7 @@ test('§7.1 board toolbar at 390px: goal filter reachable without the sidebar, n
     tasks: [task({ title: 'Linked task', goalId: 'g1', projectId: 'p1' })],
   }));
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   // On narrow screens the toolbar filter selects sit inside the collapsible
   // Refine bar to keep the first card above the fold.
   await page.getByRole('button', { name: 'Refine', exact: true }).click();
@@ -248,7 +248,7 @@ test('§7.1 board toolbar at 390px: goal filter reachable without the sidebar, n
   // At 1024px the search input does not collapse below a usable width.
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   const search = page.getByLabel('Search or describe tasks');
   const searchBox = await search.boundingBox();
   expect(searchBox.width).toBeGreaterThanOrEqual(100);
@@ -484,7 +484,7 @@ test('§8.1 board chip click moves focus to the toolbar goal select', async ({ p
     tasks: [task({ title: 'Linked task', goalId: 'g1', projectId: 'p1' })],
   }));
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.locator('.goal-chip').first().click();
   await expect(page.getByRole('combobox', { name: 'Filter goals', exact: true })).toBeFocused();
 });
@@ -675,7 +675,7 @@ test.describe('screenshots', () => {
         tasks: [task({ title: 'Linked task', goalId: 'g1', projectId: 'p1' })],
       }));
       await page.goto('/board');
-      await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
       await page.screenshot({ path: `${EVIDENCE}/board-390-${name}.png` });
     });
     test(`board 1280 ${name}`, async ({ page }) => {
@@ -687,7 +687,7 @@ test.describe('screenshots', () => {
         tasks: [task({ title: 'Linked task', goalId: 'g1', projectId: 'p1' })],
       }));
       await page.goto('/board');
-      await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
       await page.screenshot({ path: `${EVIDENCE}/board-1280-${name}.png` });
     });
     test(`focus 390 ${name}`, async ({ page }) => {

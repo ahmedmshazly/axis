@@ -29,7 +29,7 @@ async function openDialog(page, width) {
   }, fixtureWorkspace());
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Capture a task' });
   await expect(dialog.getByLabel('Task title')).toBeFocused();

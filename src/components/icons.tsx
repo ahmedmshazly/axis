@@ -176,6 +176,27 @@ const GLYPHS: Record<string, ReactNode> = {
   ),
   simplify: <path d="M3 5H21 M6 12H18 M9 19H15" />,
   reconsider: <path d="M4 12A8 8 0 1 1 7 18 M4 5V12H11 M12 8V12L15 15" />,
+  pin: <path d="M12 17V22 M7 4H17L15 10L18 13V15H6V13L9 10L7 4Z" />,
+  scale: (
+    <>
+      <path d="M12 3V20 M5 7H19 M8 20H16" />
+      <path d="M5 7L2.5 13H7.5L5 7Z M19 7L16.5 13H21.5L19 7Z" />
+    </>
+  ),
+  seal: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8.5 12.5L11 15L16 9.5" />
+    </>
+  ),
+  tray: <path d="M4 7H20L21 17A2 2 0 0 1 19 19H5A2 2 0 0 1 3 17L4 7Z M4 13H9L10.5 15H13.5L15 13H20" />,
+  upTop: <path d="M5 5H19 M12 19V9 M7 14L12 9L17 14" />,
+  eye: (
+    <>
+      <path d="M2 12C4.5 7.5 8 5.5 12 5.5C16 5.5 19.5 7.5 22 12C19.5 16.5 16 18.5 12 18.5C8 18.5 4.5 16.5 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof GLYPHS;

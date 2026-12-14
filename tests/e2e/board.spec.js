@@ -5,8 +5,8 @@ import { test, expect } from '@playwright/test';
 test('Move to… keyboard path moves a task between columns (WCAG 2.5.7)', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await page.goto('/board?cards=tasks&horizon=all');
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await expect(page.locator('.kanban-column.status-todo').getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Task actions for Review the irrigation layout' }).click();
   await expect(page.getByRole('menuitem', { name: 'Move to In progress' })).toBeVisible();
@@ -41,8 +41,8 @@ test('Move to… keyboard path moves a task between columns (WCAG 2.5.7)', async
 });
 
 test('Move to… menu moves a task between quadrants in Matrix view', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await page.goto('/board?cards=tasks&horizon=all');
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
   await page.locator('.matrix-grid').waitFor();
   // 'Read the next chapter' is Q2 (important, not urgent).
@@ -54,8 +54,8 @@ test('Move to… menu moves a task between quadrants in Matrix view', async ({ p
 });
 
 test('keyboard drag handle reorders within a column, Esc cancels', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await page.goto('/board?cards=tasks&horizon=all');
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   const todo = page.locator('.kanban-column.status-todo');
   await expect(todo.locator('.task-card').first().getByRole('button', { name: 'Review the irrigation layout', exact: true })).toBeVisible();
   const handle = page.getByRole('button', { name: /Drag Review the irrigation layout/ });
@@ -77,8 +77,8 @@ test('keyboard drag handle reorders within a column, Esc cancels', async ({ page
 });
 
 test('pointer drag moves a task between columns', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await page.goto('/board?cards=tasks&horizon=all');
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   const card = page.locator('.kanban-column.status-todo .task-card', { hasText: 'Review the irrigation layout' });
   const target = page.locator('.kanban-column.status-progress');
   await expect(card).toBeVisible();
@@ -100,8 +100,8 @@ test('pointer drag moves a task between columns', async ({ page }) => {
 });
 
 test('Matrix: Hide done hides done tasks from matrix cells (G-16)', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await page.goto('/board?cards=tasks&horizon=all');
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
   await page.locator('.matrix-grid').waitFor();
   // 'Define the planting zones' is Q2 (important, not urgent); Q2 holds 7
@@ -119,8 +119,8 @@ test('Matrix: Hide done hides done tasks from matrix cells (G-16)', async ({ pag
 
 test('768px: Done lane reachable by direct selector; single-lane width capped', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 900 });
-  await page.goto('/board?horizon=all');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await page.goto('/board?cards=tasks&horizon=all');
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await expect(page.locator('.kanban-column.status-todo')).toBeVisible();
   await page.locator('.mobile-lane-pill', { hasText: 'Done' }).click();
   await expect(page.locator('.kanban-column.status-done')).toBeVisible();
@@ -132,7 +132,7 @@ test('768px: Done lane reachable by direct selector; single-lane width capped', 
 test('touch targets at 390px are all >= 44px (G-05)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await expect(page.locator('.mobile-lane-pill').first()).toBeVisible();
   const small = await page.evaluate(() => {
     const bad = [];
@@ -208,10 +208,10 @@ test('500-task board: windowed render, Show all, Move to… still works', async 
   await page.addInitScript((seed) => {
     localStorage.setItem('axis.workspace.v1', JSON.stringify(seed));
   }, seed500());
-  await page.goto('/board?horizon=all');
+  await page.goto('/board?cards=tasks&horizon=all');
   // 500 tasks load slowly under parallel-suite load; allow 20 s here
   // (the perf script measures the actual load time separately).
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible({ timeout: 20000 });
   await expect(page.locator('.count-label')).toContainText('500 tasks');
   const cards = await page.locator('.task-card').count();
   expect(cards).toBeLessThanOrEqual(210);

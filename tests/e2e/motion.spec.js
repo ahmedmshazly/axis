@@ -26,8 +26,8 @@ async function travelled(page, ms = 600) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/board?horizon=all');
-  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
+  await page.goto('/board?cards=tasks&horizon=all');
+  await page.getByRole('heading', { name: /Studio board|Active runway|Your board/ }).waitFor();
 });
 
 test('a completed task travels to its new lane instead of jumping', async ({ page }) => {

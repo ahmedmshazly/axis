@@ -1,0 +1,1421 @@
+/* Axis 2.5 — Physical Studio Pinboard, Tactile Entity Sticky-Note Stacks,
+   Adaptive Collapsing Edge-Docks, and Architectural Matrix Whiteboard.
+   Zero hex literals: 100% token variables from src/styles/tokens.css + color-mix(). */
+
+/* --- Command Bar Enhancements (Preview Switch & Matrix Card Toggle) --- */
+.studio-board-page .preview-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.studio-board-page .preview-switch-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px 0 7px;
+  color: var(--muted);
+}
+.studio-board-page .preview-switch button,
+.studio-board-page .matrix-cards-switch button {
+  font-size: var(--type-meta);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* --- Physical Studio Board Frame (Dot-Grid Architectural Pinboard) --- */
+.studio-board-frame {
+  position: relative;
+  border: 2px solid var(--board-frame);
+  border-radius: 18px;
+  padding: 14px;
+  background-color: var(--board-surface);
+  background-image: radial-gradient(var(--board-dot) 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+  box-shadow: inset 0 2px 12px var(--board-bevel), var(--shadow-card);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* --- Adaptive Zero-Dead-Space Workflow Lanes Grid --- */
+.board-final .kanban.studio-lanes {
+  grid-template-columns: var(--studio-lane-tracks, repeat(var(--columns, 5), minmax(180px, 1fr)));
+  gap: 12px;
+  align-items: stretch;
+  padding: 2px 0 6px;
+}
+
+/* When only 1 active lane is populated (other lanes collapsed to docks),
+   flow sticky notes in a spacious multi-column grid so cards stay crisp & readable! */
+.board-final .kanban.studio-lanes.single-active-lane .studio-sticky-list ul {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+}
+
+.board-final .kanban.studio-lanes .studio-sticky-list ul {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 8px;
+}
+
+/* --- Zone Color Bindings (Workflow Lanes + Next Move + Matrix Quadrants) --- */
+.studio-lane.status-progress,
+.studio-lane.turn-me {
+  --zone-bg: var(--lane-progress-bg);
+  --zone-bg2: var(--lane-progress-bg2);
+  --zone-ink: var(--lane-progress-ink);
+  --zone-surface: var(--lane-progress-surface);
+  --zone-accent: var(--mint);
+}
+.studio-lane.status-todo,
+.studio-lane.turn-agent {
+  --zone-bg: var(--lane-todo-bg);
+  --zone-bg2: var(--lane-todo-bg2);
+  --zone-ink: var(--lane-todo-ink);
+  --zone-surface: var(--lane-todo-surface);
+  --zone-accent: var(--blue);
+}
+.studio-lane.status-waiting,
+.studio-lane.turn-outside {
+  --zone-bg: var(--lane-waiting-bg);
+  --zone-bg2: var(--lane-waiting-bg2);
+  --zone-ink: var(--lane-waiting-ink);
+  --zone-surface: var(--lane-waiting-surface);
+  --zone-accent: var(--amber);
+}
+.studio-lane.status-backlog,
+.studio-lane.turn-unassigned {
+  --zone-bg: var(--lane-backlog-bg);
+  --zone-bg2: var(--lane-backlog-bg2);
+  --zone-ink: var(--lane-backlog-ink);
+  --zone-surface: var(--lane-backlog-surface);
+  --zone-accent: var(--slate);
+}
+.studio-lane.status-done,
+.studio-lane.turn-check {
+  --zone-bg: var(--lane-done-bg);
+  --zone-bg2: var(--lane-done-bg2);
+  --zone-ink: var(--lane-done-ink);
+  --zone-surface: var(--lane-done-surface);
+  --zone-accent: var(--status-success);
+}
+.studio-lane.turn-blocked {
+  --zone-bg: var(--quad-q1-bg);
+  --zone-bg2: var(--quad-q1-bg2);
+  --zone-ink: var(--quad-q1-ink);
+  --zone-surface: var(--quad-q1-surface);
+  --zone-accent: var(--rose);
+}
+
+.studio-quadrant.q1 {
+  --zone-bg: var(--quad-q1-bg);
+  --zone-bg2: var(--quad-q1-bg2);
+  --zone-ink: var(--quad-q1-ink);
+  --zone-surface: var(--quad-q1-surface);
+  --zone-accent: var(--q1);
+}
+.studio-quadrant.q2 {
+  --zone-bg: var(--quad-q2-bg);
+  --zone-bg2: var(--quad-q2-bg2);
+  --zone-ink: var(--quad-q2-ink);
+  --zone-surface: var(--quad-q2-surface);
+  --zone-accent: var(--q2);
+}
+.studio-quadrant.q3 {
+  --zone-bg: var(--quad-q3-bg);
+  --zone-bg2: var(--quad-q3-bg2);
+  --zone-ink: var(--quad-q3-ink);
+  --zone-surface: var(--quad-q3-surface);
+  --zone-accent: var(--q3);
+}
+.studio-quadrant.q4 {
+  --zone-bg: var(--quad-q4-bg);
+  --zone-bg2: var(--quad-q4-bg2);
+  --zone-ink: var(--quad-q4-ink);
+  --zone-surface: var(--quad-q4-surface);
+  --zone-accent: var(--q4);
+}
+
+/* --- Mounted Sub-Board Lane Panel --- */
+.board-final .kanban-column.studio-lane {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: color-mix(in srgb, var(--zone-surface, var(--lane)) 72%, var(--board-surface));
+  overflow: hidden;
+  min-height: 360px;
+  transition: border-color var(--motion-micro) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+}
+.board-final .kanban-column.studio-lane.drop-target {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* --- Rich Illustrated Color-Banded Zone Header --- */
+.board-final .column-header.studio-lane-header,
+.studio-lane-header,
+.studio-quad-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 6px;
+  padding: 10px 10px;
+  background: linear-gradient(135deg, var(--zone-bg), var(--zone-bg2));
+  color: var(--zone-ink);
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--zone-accent) 85%, var(--zone-ink));
+  overflow: hidden;
+}
+.studio-lane-title-wrap {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.board-final .column-header.studio-lane-header strong,
+.studio-lane-header strong {
+  color: var(--zone-ink);
+  font-size: clamp(11px, 0.88vw, 12.5px);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.zone-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--zone-ink) 16%, transparent);
+  color: inherit;
+  flex: none;
+}
+.zone-watermark {
+  position: absolute;
+  inset-inline-end: 58px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.16;
+  color: var(--zone-ink);
+  pointer-events: none;
+  z-index: 0;
+}
+.studio-quad-header .zone-watermark {
+  inset-inline-end: 82px;
+  opacity: 0.16;
+}
+.studio-lane-actions {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.board-final .studio-lane-header .column-count {
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--zone-ink) 18%, transparent);
+  color: var(--zone-ink);
+  font: 700 10.5px/1.35 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.studio-header-btn {
+  color: var(--zone-ink);
+  background: color-mix(in srgb, var(--zone-ink) 14%, transparent);
+  border-radius: var(--radius-sm);
+  min-width: 28px;
+  min-height: 28px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .studio-header-btn:hover {
+    background: color-mix(in srgb, var(--zone-ink) 26%, transparent);
+    color: var(--zone-ink);
+  }
+}
+
+.studio-lane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.studio-lane-empty-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 24px 14px;
+  border-radius: var(--radius-lg);
+  border: 1.5px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--card) 65%, transparent);
+  overflow: hidden;
+}
+.studio-lane-empty-card .zone-watermark {
+  position: static;
+  transform: none;
+  color: var(--zone-accent, var(--muted));
+  opacity: 0.5;
+  margin-bottom: 2px;
+}
+
+.studio-add-note {
+  margin-top: auto;
+  border: 1.5px dashed var(--border-strong);
+  color: var(--text);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--card) 65%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .studio-add-note:hover {
+    border-style: solid;
+    border-color: var(--accent);
+    background: var(--card);
+    color: var(--accent);
+  }
+}
+
+/* --- Collapsed Empty Vertical Magnetic Edge-Dock (Zero Wasted Space!) --- */
+.board-final .kanban-column.studio-lane.lane-dock {
+  background: var(--board-rail-bg);
+  border: 1.5px dashed var(--board-rail-border);
+  min-height: 360px;
+  width: 56px;
+  padding: 0;
+  align-items: center;
+  justify-content: space-between;
+}
+.board-final .kanban-column.studio-lane.lane-dock.drop-target {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lane-dock-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: 12px 4px;
+  gap: 12px;
+}
+.lane-dock-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  flex: 0 0 auto;
+  padding: 6px 2px 10px;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--motion-micro) var(--ease-out), color var(--motion-micro) var(--ease-out);
+}
+.lane-dock-toggle .zone-emblem {
+  background: color-mix(in srgb, var(--zone-accent) 18%, var(--surface2));
+  color: var(--zone-accent);
+  width: 30px;
+  height: 30px;
+}
+.lane-dock-label {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font: 700 var(--type-meta)/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.lane-dock-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font: 700 var(--type-micro)/1 var(--font-mono);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lane-dock-toggle:hover {
+    background: var(--surface2);
+  }
+}
+.lane-dock-add {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lane-dock-add:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+
+/* ==========================================================================
+   PROJECT / ENTITY STICKY-NOTE STACK CARD (Wide, Tactile, High Contrast)
+   ========================================================================== */
+.sticky-card,
+.sticky-task-note {
+  --note-bg: var(--note-slate-bg);
+  --note-border: var(--note-slate-border);
+  --note-tape: var(--note-slate-tape);
+  --note-fold: var(--note-slate-fold);
+  --note-inset: var(--note-slate-inset);
+  --note-accent: var(--slate);
+}
+.note-mint {
+  --note-bg: var(--note-mint-bg);
+  --note-border: var(--note-mint-border);
+  --note-tape: var(--note-mint-tape);
+  --note-fold: var(--note-mint-fold);
+  --note-inset: var(--note-mint-inset);
+  --note-accent: var(--mint);
+}
+.note-blue {
+  --note-bg: var(--note-blue-bg);
+  --note-border: var(--note-blue-border);
+  --note-tape: var(--note-blue-tape);
+  --note-fold: var(--note-blue-fold);
+  --note-inset: var(--note-blue-inset);
+  --note-accent: var(--blue);
+}
+.note-violet {
+  --note-bg: var(--note-violet-bg);
+  --note-border: var(--note-violet-border);
+  --note-tape: var(--note-violet-tape);
+  --note-fold: var(--note-violet-fold);
+  --note-inset: var(--note-violet-inset);
+  --note-accent: var(--violet);
+}
+.note-amber {
+  --note-bg: var(--note-amber-bg);
+  --note-border: var(--note-amber-border);
+  --note-tape: var(--note-amber-tape);
+  --note-fold: var(--note-amber-fold);
+  --note-inset: var(--note-amber-inset);
+  --note-accent: var(--amber);
+}
+.note-rose {
+  --note-bg: var(--note-rose-bg);
+  --note-border: var(--note-rose-border);
+  --note-tape: var(--note-rose-tape);
+  --note-fold: var(--note-rose-fold);
+  --note-inset: var(--note-rose-inset);
+  --note-accent: var(--rose);
+}
+.note-slate {
+  --note-bg: var(--note-slate-bg);
+  --note-border: var(--note-slate-border);
+  --note-tape: var(--note-slate-tape);
+  --note-fold: var(--note-slate-fold);
+  --note-inset: var(--note-slate-inset);
+  --note-accent: var(--slate);
+}
+
+.sticky-card {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 15px 15px 12px;
+  border-radius: 11px 11px 3px 11px;
+  border: 1.5px solid var(--note-border);
+  background: var(--note-bg);
+  color: var(--text);
+  box-shadow: var(--shadow-sticky);
+  min-width: 0;
+  transform: rotate(var(--sticky-tilt, 0deg));
+  transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), border-color var(--motion-micro) var(--ease-out);
+}
+
+/* Organic pinboard tilt variance */
+.sticky-card.tilt-n2 { --sticky-tilt: -0.6deg; }
+.sticky-card.tilt-n1 { --sticky-tilt: -0.3deg; }
+.sticky-card.tilt-0 { --sticky-tilt: 0deg; }
+.sticky-card.tilt-p1 { --sticky-tilt: 0.35deg; }
+.sticky-card.tilt-p2 { --sticky-tilt: 0.6deg; }
+
+@media (hover: hover) and (pointer: fine) {
+  .sticky-card:hover,
+  .sticky-card:focus-within {
+    transform: rotate(0deg) translateY(-2px);
+    box-shadow: var(--shadow-sticky-hover);
+    z-index: 2;
+  }
+}
+
+/* Physical stacked paper layers peeking underneath projects with queued tasks! */
+.sticky-card[data-stack="1"] {
+  margin-bottom: 5px;
+  box-shadow:
+    0 5px 0 -2px var(--note-bg),
+    0 5px 0 -0.5px var(--note-border),
+    var(--shadow-sticky);
+}
+.sticky-card[data-stack="2"] {
+  margin-bottom: 9px;
+  box-shadow:
+    0 5px 0 -2px var(--note-bg),
+    0 5px 0 -0.5px var(--note-border),
+    0 10px 0 -4px var(--note-bg),
+    0 10px 0 -2.5px var(--note-border),
+    var(--shadow-sticky);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sticky-card[data-stack="1"]:hover,
+  .sticky-card[data-stack="1"]:focus-within {
+    box-shadow:
+      0 6px 0 -2px var(--note-bg),
+      0 6px 0 -0.5px var(--note-border),
+      var(--shadow-sticky-hover);
+  }
+  .sticky-card[data-stack="2"]:hover,
+  .sticky-card[data-stack="2"]:focus-within {
+    box-shadow:
+      0 6px 0 -2px var(--note-bg),
+      0 6px 0 -0.5px var(--note-border),
+      0 12px 0 -4px var(--note-bg),
+      0 12px 0 -2.5px var(--note-border),
+      var(--shadow-sticky-hover);
+  }
+}
+
+.sticky-card.dragging {
+  transform: rotate(1.2deg) scale(1.015);
+  box-shadow: var(--shadow-overlay);
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+  z-index: 6;
+}
+.sticky-card.drop-target {
+  outline: 2px solid var(--accent);
+}
+.compact .sticky-card {
+  padding: 11px 13px 10px;
+  gap: 7px;
+}
+
+/* Top Translucent Washi Tape + Optional Metallic Pinhead */
+.sticky-tape {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.4deg);
+  width: 74px;
+  height: 15px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--note-tape) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--note-border) 35%, transparent);
+  box-shadow: 0 1px 3px rgba(9, 13, 20, 0.14);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.sticky-pin {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Tactile Folded Bottom-Right Corner Curl */
+.sticky-fold {
+  position: absolute;
+  inset-inline-end: -1px;
+  bottom: -1px;
+  width: 17px;
+  height: 17px;
+  background: linear-gradient(
+    135deg,
+    var(--note-fold) 0%,
+    var(--note-fold) 49%,
+    color-mix(in srgb, var(--zone-surface, var(--board-surface)) 82%, var(--board-surface)) 51%,
+    color-mix(in srgb, var(--zone-surface, var(--board-surface)) 82%, var(--board-surface)) 100%
+  );
+  border-top-left-radius: 5px;
+  box-shadow: -2px -2px 4px rgba(9, 13, 20, 0.12);
+  pointer-events: none;
+}
+
+/* Band 1: Entity Header + Progress Bar */
+.sticky-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.sticky-head-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.sticky-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--note-accent);
+}
+.sticky-entity-title,
+.sticky-entity-title-text {
+  margin: 0;
+  font-size: var(--type-subheading);
+  font-weight: 720;
+  line-height: 1.25;
+  color: var(--text);
+  text-align: start;
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sticky-entity-title:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+  }
+}
+.sticky-head-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.sticky-goal-row {
+  display: flex;
+  align-items: center;
+  margin-top: -4px;
+}
+.sticky-goal-chip {
+  font-size: var(--type-micro);
+  padding: 2px 8px;
+  min-height: 22px;
+  max-width: 100%;
+  border: 1px solid color-mix(in srgb, var(--note-border) 55%, transparent);
+  background: color-mix(in srgb, var(--note-inset) 75%, var(--note-bg));
+  color: var(--text);
+}
+.sticky-drag-handle {
+  color: var(--muted);
+}
+
+.sticky-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sticky-progress-track {
+  flex: 1 1 auto;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--note-border) 24%, var(--note-bg));
+  overflow: hidden;
+}
+.sticky-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--note-accent);
+  transition: width var(--motion-progress) var(--ease-out);
+}
+.sticky-progress-label {
+  flex: none;
+  font: 600 var(--type-micro)/1.2 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Band 2: Prominent Recessed NEXT UP Focus Inset */
+.sticky-next-box {
+  display: grid;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: var(--note-inset);
+  border: 1px solid color-mix(in srgb, var(--note-border) 55%, transparent);
+  box-shadow: inset 0 1px 2px rgba(9, 13, 20, 0.05);
+  min-width: 0;
+}
+.sticky-next-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sticky-next-kicker {
+  font: 700 var(--type-micro)/1 var(--font-mono);
+  letter-spacing: 0.09em;
+  color: var(--note-accent);
+}
+.sticky-next-reason {
+  font: 600 var(--type-micro)/1.2 var(--font-sans);
+  color: var(--muted);
+  text-align: end;
+}
+.sticky-next-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+}
+.sticky-next-row .complete-button {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0;
+}
+.sticky-next-title {
+  font-size: var(--type-body);
+  font-weight: 660;
+  line-height: 1.35;
+  color: var(--text);
+  text-align: start;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+}
+.sticky-card.is-all-done .sticky-next-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sticky-next-title:hover {
+    color: var(--accent);
+  }
+}
+
+.sticky-next-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+}
+.sticky-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font: 600 var(--type-micro)/1.35 var(--font-sans);
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  white-space: nowrap;
+}
+.sticky-pill.is-danger {
+  background: var(--status-danger-bg);
+  border-color: var(--q1-border);
+  color: var(--status-danger);
+}
+.sticky-pill.is-warn {
+  background: var(--status-warning-bg);
+  border-color: var(--q3-border);
+  color: var(--status-warning);
+}
+.sticky-pill.pin-pill {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sticky-waiting-line {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--status-warning-bg);
+  border: 1px solid var(--q3-border);
+  color: var(--status-warning);
+  font-size: var(--type-meta);
+  font-weight: 560;
+  line-height: 1.35;
+}
+.sticky-waiting-line svg { flex: none; margin-top: 2px; }
+.sticky-turn-line {
+  margin: 0;
+  font-size: var(--type-meta);
+  color: var(--muted);
+}
+
+/* Band 3: Toggleable Inline "Coming Up" Queue Preview Rows */
+.sticky-coming-section {
+  display: grid;
+  gap: 4px;
+  padding-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--note-border) 35%, transparent);
+}
+.sticky-coming-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 var(--type-micro)/1.2 var(--font-mono);
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  padding: 2px 2px 0;
+}
+.sticky-coming-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.sticky-coming-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 31px;
+  padding: 4px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--note-border) 22%, transparent);
+}
+.sticky-coming-row:last-child {
+  border-bottom: 0;
+}
+.sticky-mini-check {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+}
+.sticky-mini-check::before {
+  width: 15px;
+  height: 15px;
+}
+.sticky-coming-title {
+  text-align: start;
+  font-size: var(--type-label);
+  font-weight: 560;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sticky-coming-title:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+.sticky-coming-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 var(--type-micro)/1.2 var(--font-mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sticky-coming-meta .overdue {
+  color: var(--status-danger);
+}
+.sticky-promote-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sticky-coming-row .sticky-promote-btn {
+    opacity: 0.45;
+    transition: opacity var(--motion-micro) var(--ease-out), background var(--motion-micro) var(--ease-out), color var(--motion-micro) var(--ease-out);
+  }
+  .sticky-coming-row:hover .sticky-promote-btn,
+  .sticky-coming-row:focus-within .sticky-promote-btn {
+    opacity: 1;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--note-inset) 85%, transparent);
+  }
+}
+
+/* Band 4: Sticky Footer (Per-Card Toggle + Stack Trigger + Quick Actions) */
+.sticky-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  padding-inline-end: 16px; /* clears folded paper corner */
+  border-top: 1px solid color-mix(in srgb, var(--note-border) 32%, transparent);
+  flex-wrap: nowrap;
+}
+.sticky-footer-left {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  min-width: 0;
+}
+.sticky-coming-toggle,
+.sticky-stack-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  border: 1px solid color-mix(in srgb, var(--note-border) 60%, transparent);
+  background: color-mix(in srgb, var(--note-inset) 78%, var(--note-bg));
+  color: var(--text);
+  font: 600 var(--type-micro)/1.2 var(--font-sans);
+  white-space: nowrap;
+  transition: background var(--motion-micro) var(--ease-out), border-color var(--motion-micro) var(--ease-out), transform var(--motion-instant) var(--ease-out);
+}
+.sticky-coming-toggle:active,
+.sticky-stack-trigger:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sticky-coming-toggle:hover,
+  .sticky-stack-trigger:hover {
+    background: var(--note-inset);
+    border-color: var(--note-border);
+  }
+}
+.sticky-sole-note {
+  font-size: var(--type-micro);
+  font-weight: 600;
+  color: var(--muted);
+}
+.sticky-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+.sticky-footer-actions .icon-button {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sticky-footer-actions .icon-button:hover {
+    background: color-mix(in srgb, var(--note-inset) 85%, transparent);
+    color: var(--accent);
+  }
+}
+
+/* --- Fanned Stack Popover --- */
+.sticky-stack-popover {
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 0;
+  z-index: var(--layer-popup);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-overlay);
+}
+.sticky-stack-panel {
+  display: grid;
+}
+.sticky-stack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+.sticky-stack-head strong {
+  display: block;
+  font-size: var(--type-work);
+  color: var(--text);
+}
+.sticky-stack-head small {
+  display: block;
+  font: 600 var(--type-micro)/1.3 var(--font-mono);
+  color: var(--muted);
+}
+.sticky-stack-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 10px;
+  max-height: 280px;
+  overflow-y: auto;
+  display: grid;
+}
+.sticky-stack-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.sticky-stack-item:last-child { border-bottom: 0; }
+.sticky-stack-title {
+  text-align: start;
+  font-size: var(--type-label);
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.sticky-stack-title:hover { color: var(--accent); }
+.sticky-stack-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 var(--type-micro)/1.2 var(--font-mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sticky-stack-meta .overdue { color: var(--status-danger); }
+.sticky-stack-footer {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  background: var(--surface);
+}
+
+/* --- Cohesive Sticky-Note Harmony on Individual Task Cards (`Tasks` mode) --- */
+.task-card.sticky-task-note {
+  position: relative;
+  background: color-mix(in srgb, var(--note-bg) 52%, var(--card));
+  border: 1.5px solid color-mix(in srgb, var(--note-border) 55%, var(--border));
+  border-radius: 10px 10px 3px 10px;
+  box-shadow: var(--shadow-card);
+  padding-top: 14px;
+}
+.compact .task-card.sticky-task-note {
+  padding-top: 9px;
+}
+.task-card.sticky-task-note .project-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.task-card.sticky-task-note .identity-label {
+  max-width: 100%;
+  overflow: hidden;
+}
+.task-card.sticky-task-note .identity-name {
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+.task-card.sticky-task-note .card-actions {
+  flex: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .task-card.sticky-task-note .card-quick-snooze,
+  .task-card.sticky-task-note .drag-handle {
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    opacity: 0;
+  }
+  .task-card.sticky-task-note:hover .card-quick-snooze,
+  .task-card.sticky-task-note:hover .drag-handle,
+  .task-card.sticky-task-note:focus-within .card-quick-snooze,
+  .task-card.sticky-task-note:focus-within .drag-handle {
+    width: 26px;
+    min-width: 26px;
+    opacity: 1;
+  }
+}
+.sticky-task-tape {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 9px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--note-tape) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--note-border) 35%, transparent);
+  pointer-events: none;
+}
+.task-card.sticky-task-note .sticky-fold {
+  width: 13px;
+  height: 13px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .task-card.sticky-task-note:hover {
+    border-color: var(--note-border);
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
+/* ==========================================================================
+   PHYSICAL ARCHITECTURAL MATRIX WHITEBOARD (Engraved Axes + Collapsing Docks)
+   ========================================================================== */
+.studio-matrix-frame {
+  padding: 14px 16px 16px 10px;
+}
+.studio-matrix-top-axis {
+  display: grid;
+  grid-template-columns: 34px repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.studio-axis-tick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 var(--type-meta)/1 var(--font-mono);
+  letter-spacing: 0.14em;
+  color: var(--text);
+}
+.studio-axis-tick::before,
+.studio-axis-tick::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1.5px;
+  background: var(--border-strong);
+  margin-inline: 10px;
+}
+.studio-matrix-body {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+.studio-matrix-left-axis {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 12px;
+}
+.studio-axis-vertical {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font: 700 var(--type-micro)/1 var(--font-mono);
+  letter-spacing: 0.13em;
+  color: var(--text);
+}
+.studio-axis-vertical span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+.studio-axis-vertical::before,
+.studio-axis-vertical::after {
+  content: '';
+  width: 1.5px;
+  flex: 1 1 auto;
+  background: var(--border-strong);
+  margin-block: 8px;
+}
+
+.matrix-final .matrix-grid.studio-matrix-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.matrix-final .matrix-cell.studio-quadrant {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 14px;
+  border: 1.5px solid var(--priority-border, var(--border));
+  background: color-mix(in srgb, var(--zone-surface, var(--lane)) 78%, var(--board-surface));
+  overflow: hidden;
+  min-height: 180px;
+}
+.matrix-final .matrix-cell.studio-quadrant.drop-target {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.matrix-final .matrix-cell.studio-quadrant .studio-quad-header {
+  margin: 0;
+  padding: 11px 14px;
+}
+.matrix-final .matrix-cell.studio-quadrant .studio-quad-header .matrix-heading h2 {
+  color: var(--zone-ink);
+  font-size: var(--type-subheading);
+  font-weight: 720;
+}
+.matrix-final .matrix-cell.studio-quadrant .studio-quad-header .matrix-heading small,
+.matrix-final .matrix-cell.studio-quadrant .studio-quad-header .matrix-count {
+  color: color-mix(in srgb, var(--zone-ink) 88%, transparent);
+}
+.studio-quad-controls {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.matrix-final .studio-quad-header .matrix-return {
+  background: color-mix(in srgb, var(--zone-ink) 16%, transparent);
+  color: var(--zone-ink);
+  border: 1px solid color-mix(in srgb, var(--zone-ink) 32%, transparent);
+  font-weight: 600;
+}
+.studio-quad-body {
+  padding: 14px;
+  flex: 1 1 auto;
+}
+.matrix-final .studio-quadrant .studio-sticky-list ul {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 275px), 1fr));
+  gap: 14px;
+  padding-top: 6px;
+}
+
+/* Collapsed Empty Matrix Quadrant Magnetic Dock Strip */
+.matrix-final .matrix-cell.studio-quadrant.is-collapsed-quad {
+  min-height: 68px;
+  align-self: start;
+  border-style: dashed;
+  border-color: var(--priority-border, var(--board-rail-border));
+  background: var(--board-rail-bg);
+}
+.studio-quad-dock {
+  width: 100%;
+  height: 100%;
+}
+.studio-quad-dock-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 14px;
+  text-align: start;
+  color: var(--text);
+  overflow: hidden;
+  cursor: pointer;
+  transition: background var(--motion-micro) var(--ease-out);
+}
+.studio-quad-dock-btn .zone-emblem {
+  width: 34px;
+  height: 34px;
+  background: var(--priority-bg, var(--surface2));
+  color: var(--priority, var(--text));
+  border: 1px solid var(--priority-border, var(--border));
+}
+.studio-quad-dock-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.studio-quad-dock-copy h2 {
+  margin: 0;
+  font-size: var(--type-work);
+  font-weight: 700;
+  color: var(--text);
+}
+.studio-quad-dock-copy .matrix-count {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  font-weight: 600;
+  color: var(--muted);
+  margin-inline-start: 4px;
+}
+.studio-quad-dock-copy small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--type-meta);
+  color: var(--muted);
+}
+.studio-quad-dock-btn .zone-watermark {
+  color: var(--priority, var(--muted));
+  opacity: 0.28;
+}
+@media (hover: hover) and (pointer: fine) {
+  .studio-quad-dock-btn:hover {
+    background: var(--priority-bg, var(--surface2));
+  }
+}
+
+/* --- Reduced Motion Compliance --- */
+@media (prefers-reduced-motion: reduce) {
+  .sticky-card,
+  .sticky-card:hover,
+  .sticky-card:focus-within {
+    transform: none;
+  }
+}
+html[data-motion="reduced"] .sticky-card,
+html[data-motion="reduced"] .sticky-card:hover,
+html[data-motion="reduced"] .sticky-card:focus-within {
+  transform: none;
+}
+
+/* --- Responsive Mobile & Tablet Adjustments --- */
+@media (max-width: 900px) {
+  .studio-board-page .page-head {
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+  .studio-board-page .board-command-bar {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .studio-board-page .board-mode-controls {
+    gap: 8px;
+  }
+  .studio-board-page .mobile-lane-strip {
+    margin-bottom: 8px;
+  }
+  .studio-board-frame {
+    padding: 10px;
+    border-radius: 14px;
+  }
+  .board-final .kanban.studio-lanes {
+    display: block;
+    grid-template-columns: none;
+  }
+  .board-final .kanban-column.studio-lane {
+    display: none;
+    min-height: 0;
+  }
+  .board-final .kanban-column.studio-lane.mobile-visible {
+    display: flex;
+  }
+  .matrix-final .matrix-cell.studio-quadrant:not(.matrix-current) {
+    display: none;
+  }
+  .board-final .kanban-column.studio-lane.lane-dock {
+    width: 100%;
+    min-height: 0;
+  }
+  .lane-dock-inner {
+    flex-direction: row;
+    padding: 12px 14px;
+  }
+  .lane-dock-toggle {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 4px 6px;
+  }
+  .lane-dock-label {
+    writing-mode: horizontal-tb;
+    letter-spacing: 0.06em;
+  }
+  .studio-board-page .preview-switch {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  }
+  .studio-board-page .preview-switch button,
+  .studio-board-page .matrix-cards-switch button {
+    min-height: 44px;
+  }
+  .studio-matrix-top-axis,
+  .studio-matrix-left-axis {
+    display: none;
+  }
+  .studio-matrix-body {
+    display: block;
+  }
+  .studio-matrix-frame {
+    padding: 10px;
+  }
+  .matrix-final .matrix-grid.studio-matrix-grid {
+    display: block;
+  }
+  .sticky-card {
+    --sticky-tilt: 0deg;
+    transform: none;
+  }
+  .sticky-coming-row {
+    min-height: 44px;
+  }
+  .sticky-entity-title,
+  .sticky-next-title,
+  .sticky-coming-title {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .sticky-next-row .complete-button,
+  .sticky-mini-check,
+  .sticky-coming-toggle,
+  .sticky-stack-trigger,
+  .sticky-promote-btn,
+  .sticky-footer-actions .icon-button,
+  .studio-header-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .sticky-coming-toggle,
+  .sticky-stack-trigger {
+    padding: 6px 12px;
+  }
+  .sticky-goal-row .goal-chip {
+    max-width: 120px;
+    min-height: 44px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobile-lane-pill .zone-emblem {
+    width: 20px;
+    height: 20px;
+    background: transparent;
+  }
+  .mobile-lane-pill.is-empty-lane:not(.active) {
+    opacity: 0.72;
+    border-style: dashed;
+  }
+}
+
+@media (pointer: coarse) {
+  .sticky-coming-toggle,
+  .sticky-stack-trigger,
+  .sticky-promote-btn,
+  .sticky-footer-actions .icon-button,
+  .studio-header-btn,
+  .lane-dock-add {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

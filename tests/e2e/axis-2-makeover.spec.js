@@ -6,33 +6,24 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Axis 2.0 Workspace Makeover', () => {
-  test('Active Runway defaults to 3 active lanes, shows capacity & Coming Later shelf, and pulls tasks in', async ({ page }) => {
+  test('Studio board defaults to project sticky notes, switches cleanly to Tasks and Matrix, and opens capacity popover', async ({ page }) => {
     await page.goto('/board');
-    await expect(page.locator('#board-page-heading')).toHaveText('Active runway');
+    await expect(page.locator('#board-page-heading')).toHaveText('Studio board');
 
-    // Only 3 active runway lanes shown by default (To do, In progress, Waiting)
-    await expect(page.locator('.kanban-column')).toHaveCount(3);
+    // Entity sticky notes shown by default (one per project/entity) + capacity pill
+    await expect(page.locator('.sticky-card').first()).toBeVisible();
     await expect(page.locator('.load-pill')).toBeVisible();
 
     // Open capacity popover & tune horizon window
     await page.locator('.load-pill').click();
     await expect(page.locator('.runway-settings-popover')).toBeVisible();
     await page.locator('.runway-settings-popover').getByRole('button', { name: '7d', exact: true }).click();
-    await expect(page.locator('.page-title .subtitle')).toContainText('Next 7 days');
     await page.keyboard.press('Escape');
 
-    // Expand Coming Later shelf & pull a task into runway
-    const shelf = page.locator('.runway-later-shelf');
-    await expect(shelf).toBeVisible();
-    await shelf.locator('button').first().click();
-    const pullBtn = shelf.getByRole('button', { name: 'Pull into runway' }).first();
-    await expect(pullBtn).toBeVisible();
-    await pullBtn.click();
-    await expect(page.locator('.toast')).toContainText(/Pulled into|runway|today/i);
-
-    // Switch to All work (5 lanes) and Matrix
-    await page.getByRole('button', { name: 'All work board view', exact: true }).click();
+    // Switch to Tasks sticky view (5 lanes) and Matrix whiteboard
+    await page.getByRole('button', { name: 'All tasks board view', exact: true }).click();
     await expect(page.locator('.kanban-column')).toHaveCount(5);
+    await expect(page.locator('.task-card.sticky-task-note').first()).toBeVisible();
     await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
     await expect(page.locator('.matrix-grid')).toBeVisible();
   });
@@ -56,7 +47,7 @@ test.describe('Axis 2.0 Workspace Makeover', () => {
   });
 
   test('Task Drawer unifies debounced auto-save, effort pills, priority tiles, and inline subtasks', async ({ page }) => {
-    await page.goto('/board');
+    await page.goto('/board?cards=tasks&horizon=all');
     await page.locator('.task-card .task-title').first().click();
     const drawer = page.locator('.drawer');
     await expect(drawer).toBeVisible();

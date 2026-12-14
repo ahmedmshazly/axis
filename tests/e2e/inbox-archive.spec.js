@@ -53,10 +53,10 @@ function makeProject(overrides) {
 async function seed(page, tasks, projects = []) {
   const raw = JSON.stringify({ schemaVersion: 1, settings: { doneAgeDays: 30, remindersEnabled: false }, tasks, projects });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   await page.evaluate((raw) => localStorage.setItem('axis.workspace.v1', raw), raw);
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
 }
 
 test('inbox: Promote moves the task to the board, counts update, persists', async ({ page }) => {
@@ -217,7 +217,7 @@ test('F-11: footer counts are live — no stale sample-data claim after clearing
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Studio board|Active runway|Your board/ })).toBeVisible();
   // Fixture workspace: 15 active tasks, 0 archived — the footer says so, and
   // never claims sample data is present once the data changes.
   await expect(page.getByTestId('workspace-footer')).toContainText('15 active tasks');
