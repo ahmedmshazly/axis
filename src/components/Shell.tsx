@@ -44,14 +44,19 @@ function NavItem({ to, icon, label, count, countScope, onNavigate }: { to: strin
 const BrandWordmark = memo(function BrandWordmark() {
   return (
     <div className="brand-lockup">
-      <img
-        src="/verdant/brand/axis-horizontal-reverse.svg"
-        alt="Axis"
-        width={110}
-        height={38}
-        className="brand-wordmark-img"
-      />
-      <small>WORK WITH DIRECTION</small>
+      <span className="brand-mark-tile" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 100 100" fill="none">
+          <path
+            d="M 8,83 L 39,17 Q 43,8 52,8 Q 61,8 65,17 L 95,82 Q 98,89 89,89 L 76,89 Q 70,89 67,83 L 61,70 H 41 L 35,83 Q 32,89 25,89 H 14 Q 5,89 8,83 Z M 41,57 H 63 L 52,34 Z"
+            fill="currentColor"
+            fillRule="evenodd"
+          />
+        </svg>
+      </span>
+      <span className="brand-name-group">
+        <span className="brand-name">axis<span className="brand-dot">.</span></span>
+        <span className="brand-tagline">Work with direction</span>
+      </span>
     </div>
   );
 });
@@ -217,7 +222,7 @@ export function Sidebar() {
             <NavLink onClick={onNavigate} to={`/projects/${p.id}`} title={p.name} aria-label={identities.projects.get(p.id)!.short === p.name ? p.name : `${identities.projects.get(p.id)!.short} — ${p.name}`} className={({ isActive }) => `nav-item project-nav${isActive ? ' active' : ''}`}>
               <span className="nav-label">
                 <ProjectIdentity identity={identities.projects.get(p.id)!} name={p.name} />
-                {p.favorite ? <span className="favorite" aria-label="Favourite">★</span> : null}
+                {p.favorite ? <span className="favorite" aria-label="Favorite"><Icon name="star" size={13} /></span> : null}
               </span>
             </NavLink>
           </div>
@@ -265,6 +270,50 @@ export function Topbar() {
         </Button>
       </div>
     </header>
+  );
+}
+
+export function MobileBottomNav() {
+  const { data, menu, setMenu, openCapture } = useAxis();
+  const { pathname } = useLocation();
+  const inboxCount = useMemo(() => data.tasks.filter((t) => t.inbox && !t.archivedAt).length, [data.tasks]);
+  const { projectId, inbox } = shellCaptureContext(pathname, data.projects);
+  return (
+    <nav className="mobile-bottom-nav" aria-label="Quick workspace navigation">
+      <NavLink to="/focus" end className={({ isActive }) => `mobile-tab${isActive ? ' active' : ''}`} onMouseEnter={() => prefetchRoute('/focus')}>
+        <Icon name="target" size={19} />
+        <span>Focus</span>
+      </NavLink>
+      <NavLink to="/board" end className={({ isActive }) => `mobile-tab${isActive ? ' active' : ''}`} onMouseEnter={() => prefetchRoute('/board')}>
+        <Icon name="board" size={19} />
+        <span>Board</span>
+      </NavLink>
+      <button
+        type="button"
+        className="mobile-tab-capture"
+        aria-label="Quick capture"
+        onClick={() => openCapture('todo', projectId, null, inbox)}
+      >
+        <Icon name="plus" size={20} />
+      </button>
+      <NavLink to="/inbox" end className={({ isActive }) => `mobile-tab${isActive ? ' active' : ''}`} onMouseEnter={() => prefetchRoute('/inbox')}>
+        <span className="mobile-tab-icon-wrap">
+          <Icon name="inbox" size={19} />
+          {inboxCount > 0 ? <span className="mobile-tab-badge" aria-label={`${inboxCount} captured`}>{inboxCount > 99 ? '99+' : inboxCount}</span> : null}
+        </span>
+        <span>Inbox</span>
+      </NavLink>
+      <button
+        type="button"
+        className={`mobile-tab${menu ? ' active' : ''}`}
+        aria-label="More views"
+        aria-expanded={menu}
+        onClick={() => setMenu(!menu)}
+      >
+        <Icon name="menu" size={19} />
+        <span>More</span>
+      </button>
+    </nav>
   );
 }
 

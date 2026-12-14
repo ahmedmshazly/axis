@@ -80,6 +80,8 @@ export const CadenceSchema = z.enum(['silent', 'milestone', 'exceptions']);
 export const TurnSchema = z.enum(['me', 'agent', 'outside', 'blocked']);
 export const VerificationSchema = z.enum(['claimed', 'verified']);
 export const ActorModelSchema = z.enum(['off', 'on']);
+export const EffortSchema = z.enum(['xs', 's', 'm', 'l', 'xl']);
+export const EnergySchema = z.enum(['deep', 'steady', 'light']);
 
 export const ResourceSchema = z.object({ id, title: short, url: z.string().refine((v) => !!safeUrl(v)) }).strict();
 export const SectionSchema = z.object({ id, name: short }).strict();
@@ -169,6 +171,12 @@ export const TaskSchema = z.object({
   // strings a person reads, not a workflow.
   decisionOptions: z.array(z.string().trim().min(1).max(120)).max(4).nullable().optional(),
   decisionAnswer: z.string().trim().max(120).nullable().optional(),
+  // Horizon & Heaviness (Axis 2.0): optional effort/duration/energy/snooze
+  // fields powering intelligent runway surfacing and daily capacity budgeting.
+  effort: EffortSchema.nullable().optional(),
+  estimatedMinutes: z.number().int().min(5).max(4800).nullable().optional(),
+  energy: EnergySchema.nullable().optional(),
+  deferUntil: date.nullable().optional(),
   owners,
   fieldWriters: FieldWritersSchema,
   ...dates,
@@ -211,6 +219,11 @@ export const SettingsSchema = z.object({
   // Who this browser's saves are stamped as, for the per-field writer map.
   // Free text like `agentName`; absent means the map says "you".
   writerName: z.string().trim().min(1).max(60).nullable().optional(),
+  // Horizon & Heaviness defaults (Axis 2.0): daily focused capacity budget,
+  // active runway window in days, and user IANA timezone (defaults to browser).
+  dailyCapacityMinutes: z.number().int().min(60).max(720).optional(),
+  horizonDays: z.number().int().min(1).max(30).optional(),
+  timezone: z.string().trim().min(1).max(80).nullable().optional(),
 }).strict();
 
 export const WorkspaceSchema = z.object({

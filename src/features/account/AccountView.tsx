@@ -12,6 +12,7 @@
 // Email notifications do not exist yet; the Reminders switch below is
 // the same setting Settings owns (single source, same storage).
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAxis } from '../../state/axis.js';
 import { Button, Field, TextInput } from '../../components/ui/index.js';
 import { SectionLinks, WorkspaceReminders } from '../settings/PreferenceSections.js';
@@ -504,7 +505,7 @@ export function AccountView() {
               </div>
             ) : (
               <p>
-                You sign in with Google, so there is no password to change here. Add email sign-in in <a href="/settings">Settings</a> to set a
+                You sign in with Google, so there is no password to change here. Add email sign-in in <Link to="/settings#email-sign-in">Settings</Link> to set a
                 password.
               </p>
             )}
@@ -575,8 +576,8 @@ export function AccountView() {
           <p>No account here. This workspace lives in this browser only. Sign in from cloud mode to manage security.</p>
         )}
         <h3>Two-factor authentication</h3>
-        <p>
-          Two-factor authentication is not available in Axis yet. There is no setting to enable it here.
+        <p className="muted">
+          Two-factor authentication is not available in Axis yet. If you sign in with Google, your Google account’s 2FA protects your sign-in.
         </p>
       </section>
 
@@ -657,20 +658,12 @@ export function AccountView() {
         )}
       </section>
 
-      <section className="settings-panel" aria-labelledby="account-support-h">
-        <h2 id="account-support-h">Support</h2>
-        <p>There is no support channel yet: no email, chat, or ticket system. No help pages are published.</p>
-        <p className="muted">
-          Until there is, Export account above is how you get a copy of your data. Help pages will be linked from here once they exist, not before.
-        </p>
-      </section>
-
       <section className="settings-panel" aria-labelledby="account-billing-h">
         <h2 id="account-billing-h">Billing</h2>
         {shownPlan === 'unlimited' && !(billing && billing.provider === 'polar' && billing.subscription) ? (
           <p>Unlimited owner account. No subscription is needed and nothing is charged.</p>
         ) : !accountApi ? (
-          <p>Billing is in sandbox testing. No live billing yet, no payment method stored, no invoices.</p>
+          <p className="muted">Billing is in sandbox testing. No live billing yet, no payment method stored, no invoices.</p>
         ) : billingLoading && !billing ? (
           <p>Checking billing status…</p>
         ) : billingError && !billing ? (
@@ -682,8 +675,7 @@ export function AccountView() {
           <>
             {billingSuccess && (
               <p>
-                Returned from checkout. Payment status is not confirmed by this redirect. Sandbox Pro access activates only once Polar confirms the test subscription; the plan
-                changes from a verified webhook, not from this redirect.
+                Returned from checkout. Payment status is not confirmed by this redirect. Note: the plan changes from a verified webhook, not from this redirect.
               </p>
             )}
             <p>
@@ -692,7 +684,7 @@ export function AccountView() {
               {billing.subscription.currentPeriodEnd ? `, current period ends ${formatDate(billing.subscription.currentPeriodEnd)}` : ''}.
               {billing.subscription.cancelAtPeriodEnd ? ' It ends at the current period and will not renew.' : ''}
             </p>
-            <p className="muted">Sandbox test mode: no real payment is taken. Proposed Pro pricing is $6 a month or $48 a year.</p>
+            <p className="muted">Sandbox testing: no real charge is made. Planned Pro pricing is $6/month or $48/year.</p>
             <Button onClick={() => void openPortal()} disabled={billingBusy}>
               Manage test subscription
             </Button>
@@ -702,12 +694,11 @@ export function AccountView() {
           <>
             {billingSuccess && (
               <p>
-                Returned from checkout. Payment status is not confirmed by this redirect. Sandbox Pro access activates only once Polar confirms the test subscription; the plan
-                changes from a verified webhook, not from this redirect.
+                Returned from checkout. Payment status is not confirmed by this redirect. Note: the plan changes from a verified webhook, not from this redirect.
               </p>
             )}
             <p>
-              Proposed Pro pricing is $6 a month or $48 a year. A free 14-day trial is available once per eligible account. Sandbox test mode: no real payment is taken.
+              Proposed Pro pricing is $6 a month or $48 a year. A free 14-day trial is available once per eligible account. Sandbox testing — no live payment is taken.
             </p>
             <div className="row-actions">
               <Button onClick={() => void subscribe('monthly')} disabled={billingBusy}>
@@ -720,8 +711,15 @@ export function AccountView() {
             {billingError && <p role="alert">{billingError}</p>}
           </>
         ) : (
-          <p>Billing is in sandbox testing. No live billing yet, no payment method stored, no invoices.</p>
+          <p className="muted">Billing is in sandbox testing. No live billing yet, no payment method stored, no invoices.</p>
         )}
+      </section>
+
+      <section className="settings-panel" aria-labelledby="account-support-h">
+        <h2 id="account-support-h">Support</h2>
+        <p className="muted">
+          There is no support channel yet and no help pages are published inside the app. Export a full backup anytime above.
+        </p>
       </section>
     </div>
   );

@@ -9,12 +9,10 @@
 .axis-pricing .pricing-eyebrow { margin-bottom: .65rem; }
 .axis-pricing .pricing-lede { font-size: clamp(1rem,1.6vw,1.2rem); color: var(--muted); line-height: 1.5; margin-top: .75rem; max-width: 65ch; }
 .pricing-hero { padding-block: clamp(1.5rem,3.5vw,3rem) 2rem; }
-.pricing-notice { margin-top: 1.2rem; padding: .9rem 1.15rem; border: 1px solid var(--border); border-inline-start: 4px solid var(--ember); border-radius: var(--radius-lg); background: var(--card); font-size: .9rem; line-height: 1.55; box-shadow: var(--shadow-card); }
+.pricing-notice { margin-top: 1.2rem; padding: .95rem 1.2rem; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); font-size: .9rem; line-height: 1.55; box-shadow: var(--shadow-card); }
 .pricing-plans { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.15rem; margin-top: 1.15rem; }
 .pricing-plan { min-width: 0; display: grid; gap: .75rem; align-content: start; padding: clamp(1.15rem,2.4vw,1.9rem); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); box-shadow: var(--shadow-card); }
-.pricing-pro { border-top: 4px solid var(--accent); background-color: var(--card); background-image: url("/verdant/materials/light/grove-glow.svg"); background-size: cover; background-position: right top; }
-html[data-theme="dark"] .pricing-pro { background-image: url("/verdant/materials/dark/grove-glow.svg"); }
-@media (forced-colors: active), print { .pricing-pro { background-image: none; } }
+.pricing-pro { border-color: var(--accent); background: linear-gradient(180deg, var(--accent-soft) 0%, var(--card) 34%); }
 .pricing-plan header { display: flex; gap: .65rem; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
 .axis-pricing .pricing-plan h2 { font-size: 1.8rem; }
 .axis-pricing .pricing-price { font: 700 clamp(2.5rem,4.4vw,3.75rem)/1 var(--font-display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
@@ -40,7 +38,7 @@ html[data-theme="dark"] .pricing-pro { background-image: url("/verdant/materials
 .pricing-table tbody td { color: var(--muted); }
 .axis-pricing .pricing-note { margin-top: 1rem; font-size: .86rem; color: var(--muted); line-height: 1.55; max-width: 94ch; }
 .pricing-panels { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; margin-top: 1.4rem; }
-.pricing-panels article { padding: 1.25rem; background: var(--card); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); min-width: 0; }
+.pricing-panels article { padding: 1.25rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); min-width: 0; }
 .pricing-panels article p:last-child { margin-top: .65rem; font-size: .94rem; color: var(--muted); line-height: 1.55; }
 #trial { scroll-margin-block-start: 1rem; }
 #trial:target { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -60,5 +58,5 @@ html[data-theme="dark"] .pricing-pro { background-image: url("/verdant/materials
   .pricing-plans { row-gap: .6rem; }
   .pricing-section { padding-block: clamp(1.8rem,3vw,3rem); }
 }
-.axis-pricing .ed-button--solid:hover { background: var(--accent); color: var(--accent-ink); }
+.axis-pricing .ed-button--solid:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-ink); text-decoration: none; }
 @media (forced-colors: active) { .axis-pricing .ed-button--solid:hover { background: ButtonFace; color: ButtonText; } }

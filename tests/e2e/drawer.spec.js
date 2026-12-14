@@ -5,13 +5,11 @@
 // under a confirmation). Runs against the built bundle in local mode.
 import { test, expect } from '@playwright/test';
 
-async function openDrawer(page, title = 'Refine the garden timeline layout') {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+async function openDrawer(page, title = 'Refine the garden timeline layout', path = '/') {
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: title, exact: true }).click();
   await page.locator('.drawer').waitFor();
-  // The DatePicker chunk loads lazily; wait for its calendar button so the
-  // date inputs below are the real pickers, not the read-only fallback.
   await expect(page.locator('.drawer')).toBeVisible();
 }
 
@@ -27,8 +25,7 @@ test('G-02 toast placement: toast docks left with the drawer open and never cove
   // Trigger a toast while the drawer stays open: change the task status.
   // ('Refine the garden timeline layout' starts In progress, so move it to a
   // different status — selecting the current value fires no change.)
-  await page.getByRole('combobox', { name: 'Task status', exact: true }).click();
-  await page.getByRole('option', { name: 'To do', exact: true }).click();
+  await page.locator('.drawer-status-bar').getByRole('button', { name: 'To do', exact: true }).click();
   const toast = page.locator('.toast');
   await expect(toast).toBeVisible();
   await expect(toast).toContainText('Moved to To do');
@@ -55,7 +52,7 @@ test('G-04 empty title: inline error appears, input keeps its value, nothing is 
   const title = page.getByLabel('Task title');
   await title.fill('');
   // Blur by moving to the description field.
-  await page.getByLabel('Description').click();
+  await page.locator('.drawer').getByLabel('Notes', { exact: true }).click();
   // NOTE: role="alert" is naming-prohibited (ARIA 1.2) — Chromium computes
   // its accessible name as "" and a screen reader announces its *text* via
   // the assertive live region, not a name. So locate by role (scoped to
@@ -80,7 +77,7 @@ test('G-04 oversized title: 501 characters rejected, value kept, nothing is save
   const title = page.getByLabel('Task title');
   const long = 'x'.repeat(501);
   await title.fill(long);
-  await page.getByLabel('Description').click();
+  await page.locator('.drawer').getByLabel('Notes', { exact: true }).click();
   await expect(page.locator('.drawer').getByRole('alert')).toContainText('500 characters or fewer');
   await expect(title).toHaveValue(long);
   await page.reload();
@@ -94,7 +91,6 @@ test('G-04 bad date: 2026-02-30 rejected with an error, input keeps its value', 
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openDrawer(page);
-  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
   await page.getByRole('button',{name:'Edit dates',exact:true}).click();
   const due = page.getByRole('textbox', { name: 'Expected date', exact: true });
   const before = await due.inputValue();
@@ -108,7 +104,6 @@ test('G-04 bad date: 2026-02-30 rejected with an error, input keeps its value', 
   await page.reload();
   await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
   await page.getByRole('button',{name:'Edit dates',exact:true}).click();
   await expect(page.getByRole('textbox', { name: 'Expected date', exact: true })).toHaveValue(before);
   expect(errors).toEqual([]);
@@ -118,7 +113,6 @@ test('G-04 valid typed date echoes as ISO: 2026-12-10 is accepted', async ({ pag
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openDrawer(page);
-  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
   await page.getByRole('button',{name:'Edit dates',exact:true}).click();
   const due = page.getByRole('textbox', { name: 'Expected date', exact: true });
   await due.fill('2026-12-10');
@@ -129,7 +123,6 @@ test('G-04 valid typed date echoes as ISO: 2026-12-10 is accepted', async ({ pag
   await page.reload();
   await page.getByRole('button', { name: 'Refine the garden timeline layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
   await page.getByRole('button',{name:'Edit dates',exact:true}).click();
   await expect(page.getByRole('textbox', { name: 'Expected date', exact: true })).toHaveValue('2026-12-10');
   expect(errors).toEqual([]);
@@ -174,7 +167,7 @@ test('G-10 checklist: add an item, it appears and persists after reload, no page
 
 test('one overlay at a time: delete confirmation leaves the drawer inert; Cancel restores it', async ({ page }) => {  const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await openDrawer(page, 'Tidy the garden shed');
+  await openDrawer(page, 'Tidy the garden shed', '/board?horizon=all');
   await page.locator('.drawer-footer').getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   expect(await page.evaluate(() => document.querySelector('.drawer')?.inert)).toBe(true);
@@ -199,7 +192,7 @@ test('shared scrim fix: a Select inside the capture modal is clickable (Slice 8 
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.locator('.modal').waitFor();
   // Slice 19: the capture modal defaults "Capture into Inbox" on

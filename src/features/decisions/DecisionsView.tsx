@@ -11,9 +11,9 @@ const GATE_LABEL:Record<string,string>=Object.fromEntries(GATES);
 const LABEL={gate:'Approval',check:'Verification',blocked:'Blocked',question:'Question'};
 const BATCH=20;
 export function DecisionsView(){
- const filters=useFilters();const {data,commit,openDetail,navigateTo}=useAxis();
+ const filters=useFilters();const {data,commit,patchTask,openDetail,navigateTo}=useAxis();
  const showActor=data.settings?.actorModel==='on';
- const [limit,setLimit]=useState(BATCH),[notice,setNotice]=useState('');
+ const [limit,setLimit]=useState(BATCH),[notice,setNotice]=useState(''),[freeform,setFreeform]=useState<Record<string,string>>({});
  const countRef=useRef<HTMLParagraphElement>(null),focusAfter=useRef(false);
  const projects=useMemo(()=>new Map(data.projects.map(p=>[p.id,p])),[data.projects]);
  const queue=useMemo(()=>decisionsFor(data.tasks,projects,data.goals??[]),[data.tasks,projects,data.goals]);
@@ -58,6 +58,7 @@ export function DecisionsView(){
      </div>
      <div className="decision-response"><p>{description}{customGate?' Each option authorizes proceeding. Keep pending if none is acceptable.':''}</p>
       <div className="decision-actions">{[...new Set(d.options)].map(choice=><Button key={choice} className="button" onClick={()=>answer(d,choice)}>{customGate?`Authorize: ${choice}`:choice}</Button>)}
+      {!d.options.length&&d.kind==='blocked'?<form className="inline-form" onSubmit={e=>{e.preventDefault();const val=(freeform[t.id]??'').trim();if(!val)return;if(patchTask(t.id,{decisionAnswer:val,turnOverride:null,status:t.status==='waiting'?'todo':t.status,waitingReason:''},'Blocker resolved')){setFreeform(prev=>({...prev,[t.id]:''}));}}}><input value={freeform[t.id]??''} onChange={e=>setFreeform(prev=>({...prev,[t.id]:e.target.value}))} placeholder="Record decision to unblock…" aria-label={`Decision answer for ${t.title}`}/><Button type="submit" className="button primary small" disabled={!(freeform[t.id]??'').trim()}>Unblock</Button></form>:null}
       {customGate?<Button onClick={()=>setNotice(`${t.title}: Kept pending. No approval recorded.`)}>Keep pending</Button>:null}
       <Button className="button subtle decision-open" ariaLabel={`Open task: ${t.title}`} onClick={()=>open(t.id)}>{COPY.action.openTask}</Button></div>
      </div>

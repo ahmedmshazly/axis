@@ -1,4 +1,8 @@
 /* Archive: a calm recovery ledger, not a destructive management console. */
+.archive-search-box { flex:1 1 240px; display:flex; align-items:center; gap:8px; padding:0 11px; min-height:36px; border:1px solid var(--control-edge); border-radius:var(--radius-sm); background:var(--card); color:var(--muted); }
+.archive-search-box input { border:0; padding:6px 0; flex:1; min-width:0; background:transparent; }
+.archive-search-box input:focus-visible { outline:none; }
+.archive-chip.goal { background:var(--q2-bg); color:var(--q2); }
 .archive-page {max-width:1120px;min-width:0;}
 .archive-page .page-title{margin-bottom:24px}
 .archive-summary,.archive-ledger{border:1px solid var(--border);background:var(--card);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);min-width:0;}

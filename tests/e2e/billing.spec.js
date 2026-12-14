@@ -257,7 +257,7 @@ async function signInVerified(page, store, billing) {
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
   // Exact match: the page header and the board's own headings are
   // separate landmarks, and a loose match could catch a section heading.
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   return errors;
 }
 

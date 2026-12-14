@@ -187,7 +187,8 @@ export function createApp(env = process.env) {
   // or ''; timestamps are ISO instants or null.
   const goal = GoalSchema.extend({id, title: short, reason: text, successCriterion: text, parentId: id.nullable(), targetDate: date, createdAt: time, updatedAt: time, achievedAt: time.nullable(), archivedAt: time.nullable()}).strict();
   const milestone = MilestoneSchema.extend({id, goalId: id, title: short, definitionOfDone: text, targetDate: date, createdAt: time, updatedAt: time, achievedAt: time.nullable()}).strict();
-  const workspace = WorkspaceSchema.extend({settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional(), actorModel: z.enum(['off', 'on']).optional(), staleAfterHours: z.number().int().min(1).max(720).optional()}).strict().optional(), tasks: z.array(task).max(500), projects: z.array(project).max(100), goals: z.array(goal).max(100).optional(), milestones: z.array(milestone).max(500).optional()}).strict();
+  const apiSettings = z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional(), actorModel: z.enum(['off', 'on']).optional(), staleAfterHours: z.number().int().min(1).max(720).optional(), writerName: z.string().trim().min(1).max(60).nullable().optional(), dailyCapacityMinutes: z.number().int().min(60).max(720).optional(), horizonDays: z.number().int().min(1).max(30).optional(), timezone: z.string().trim().min(1).max(80).nullable().optional()}).strict();
+  const workspace = WorkspaceSchema.extend({settings: apiSettings.optional(), tasks: z.array(task).max(500), projects: z.array(project).max(100), goals: z.array(goal).max(100).optional(), milestones: z.array(milestone).max(500).optional()}).strict();
   const payload = z.object({workspace, revision: z.number().int().nonnegative()}).strict();
   // Slice 18 (D-41): the delta body. All four entity lists are required
   // (the adapter always sends all four, empty when nothing changed);
@@ -206,7 +207,7 @@ export function createApp(env = process.env) {
     deleteGoalIds: z.array(id).max(100).optional().default([]),
     upsertMilestones: z.array(milestone).max(500).optional().default([]),
     deleteMilestoneIds: z.array(id).max(500).optional().default([]),
-    settings: z.object({doneAgeDays: z.number().int().min(0).max(365).nullable(), remindersEnabled: z.boolean().optional(), actorModel: z.enum(['off', 'on']).optional(), staleAfterHours: z.number().int().min(1).max(720).optional()}).strict().optional(),
+    settings: apiSettings.optional(),
   }).strict();
   const patchPayload = z.object({baseRevision: z.number().int().nonnegative(), changes, idempotencyKey: z.string().max(128).optional()}).strict();
 

@@ -25,7 +25,7 @@ test('stale chunk: one 404 on a route chunk reloads once and lands on the route'
     return route.continue();
   });
   await page.goto(`${BASE}/inbox`);
-  await expect(page.getByRole('heading', { name: 'What needs a decision?', exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole('heading', { name: 'This screen could not be drawn.' })).toHaveCount(0);
   expect(requests, 'the chunk is asked for once, then again after the reload').toBe(2);
 });

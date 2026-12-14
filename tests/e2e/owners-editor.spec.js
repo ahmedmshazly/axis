@@ -26,7 +26,6 @@ async function open(page, path) {
 test('the drawer stages an explicit owner, saves, then restores inheritance', async ({ page }) => {
   await open(page, '/board');
   await page.getByRole('button', { name: 'Rename the pricing page', exact: true }).click();
-  await page.locator('.drawer').getByRole('button', { name: 'Owners', exact: true }).click();
   const row = page.locator('.owners-editor');
   await expect(row).toContainText('Inherited from project: Lenu');
   await row.getByRole('button', {name:'Edit owners'}).click();
@@ -40,7 +39,6 @@ test('the drawer stages an explicit owner, saves, then restores inheritance', as
   const card=page.locator('.task-card').filter({hasText:'Rename the pricing page'});
   await expect(card.locator('.card-owners')).toContainText('Ahmed');
   await card.getByRole('button',{name:'Rename the pricing page',exact:true}).click();
-  await page.locator('.drawer').getByRole('button', { name: 'Owners', exact: true }).click();
   await row.getByRole('button',{name:'Edit owners'}).click();
   await row.getByRole('button',{name:'Remove Ahmed (person) from draft'}).click();
   await expect(row).toContainText('Inherited from project: Lenu');
@@ -49,7 +47,6 @@ test('the drawer stages an explicit owner, saves, then restores inheritance', as
 });
 test('typed duplicate is rejected without changing the draft; cancel discards it', async ({page})=>{
   await open(page,'/board');await page.getByRole('button',{name:'Rename the pricing page',exact:true}).click();
-  await page.locator('.drawer').getByRole('button', { name: 'Owners', exact: true }).click();
   const row=page.locator('.owners-editor');await row.getByRole('button',{name:'Edit owners'}).click();
   await row.getByLabel('Type',{exact:true}).selectOption('agent');await row.getByLabel('Owner name').fill('Muse');await row.getByRole('button',{name:'Add to draft'}).click();
   await row.getByLabel('Owner name').fill('muse');await row.getByRole('button',{name:'Add to draft'}).click();await expect(row.getByRole('alert')).toContainText('already an owner');
@@ -64,5 +61,5 @@ test('goal ownership persists only after save',async({page})=>{
   await open(page,'/goals/g1');const row=page.locator('.owners-editor');await expect(row).toContainText('Unassigned');await row.getByRole('button',{name:'Edit owners'}).click();await row.getByLabel('Owner name').fill('Ahmed');await row.getByRole('button',{name:'Add to draft'}).click();await row.getByRole('button',{name:'Save owners'}).click();await page.reload();await expect(page.locator('.owners-editor')).toContainText('Ahmed');
 });
 test('drawer owner editor remains accessible when actor mode is off',async({page})=>{
-  const w=seed();w.settings.actorModel='off';await page.addInitScript(doc=>{localStorage.setItem('axis.workspace.v1',doc);localStorage.setItem('axis.firstRun','seen')},JSON.stringify(w));await page.goto('/board');await page.getByRole('button',{name:'Rename the pricing page',exact:true}).click();await page.locator('.drawer').getByRole('button',{name:'Owners',exact:true}).click();await expect(page.locator('.owners-editor')).toBeVisible();await expect(page.getByRole('region',{name:'Who does this work'})).toHaveCount(0);
+  const w=seed();w.settings.actorModel='off';await page.addInitScript(doc=>{localStorage.setItem('axis.workspace.v1',doc);localStorage.setItem('axis.firstRun','seen')},JSON.stringify(w));await page.goto('/board');await page.getByRole('button',{name:'Rename the pricing page',exact:true}).click();await page.locator('[data-drawer-group="owners"] summary').click();await expect(page.locator('.owners-editor')).toBeVisible();await expect(page.getByRole('region',{name:'Who does this work'})).toHaveCount(0);
 });

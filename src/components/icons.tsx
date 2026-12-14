@@ -113,10 +113,41 @@ const GLYPHS: Record<string, ReactNode> = {
   ),
   waiting: (
     <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7V12L16 15" />
+      <path d="M6 3H18 M6 21H18 M8 3V7L12 12L16 7V3 M8 21V17L12 12L16 17V21" />
     </>
   ),
+  zap: <path d="M13 2L4 14H12L11 22L20 10H12L13 2Z" />,
+  layers: (
+    <>
+      <path d="M12 3L3 8L12 13L21 8L12 3Z" />
+      <path d="M3 13L12 18L21 13" />
+      <path d="M3 17L12 22L21 17" />
+    </>
+  ),
+  snooze: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9 9H15L9 15H15" />
+    </>
+  ),
+  play: <path d="M7 5L19 12L7 19V5Z" />,
+  pause: <path d="M7 5H10V19H7Z M14 5H17V19H14Z" />,
+  compass: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15.5 8.5L13.5 13.5L8.5 15.5L10.5 10.5L15.5 8.5Z" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M4 6H20 M4 12H20 M4 18H20" />
+      <circle cx="9" cy="6" r="2" fill="var(--card, currentColor)" />
+      <circle cx="15" cy="12" r="2" fill="var(--card, currentColor)" />
+      <circle cx="11" cy="18" r="2" fill="var(--card, currentColor)" />
+    </>
+  ),
+  up: <path d="M12 19V5 M5 12L12 5L19 12" />,
+  'down-arrow': <path d="M12 5V19 M5 12L12 19L19 12" />,
   sparkle: <path d="M12 2Q13 10 22 12Q13 13 12 22Q11 13 2 12Q11 10 12 2Z" />,
   leaf: <path d="M4 20Q3 5 20 3Q23 17 10 19Q7 19 4 20 M4 20L16 8" />,
   shield: <path d="M12 2L21 6V12Q21 18 12 22Q3 18 3 12V6Z M8 12L11 15L16 9" />,

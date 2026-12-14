@@ -5,7 +5,7 @@ description: Three practical examples of a personal Axis workspace for independe
 h1: One person, three kinds of week.
 ---
 
-Different work, the same working loop. Capture what arrives, separate what matters from what is urgent, and keep a record of what is moving or waiting. Axis is designed for the person responsible for organising their own work.
+Different work, the same working loop. Capture what arrives, separate what matters from what is urgent, and keep a record of what is moving or waiting. Axis is built for the person responsible for organizing their own work.
 
 ## Freelancers
 

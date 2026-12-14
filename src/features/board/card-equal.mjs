@@ -1,7 +1,7 @@
 // Compare every render input and event callback. Correctness takes precedence
 // over skipping paints; unstable drag callbacks require integrated profiling.
 import { actorSignature } from '../../domain.mjs';
-export const COMPARED_PROPS = ['task','subtasks','project','goal','day','view','dragging','dropTarget','highlight','goalId','goalLabel','showActor','move','setQuadrant','openDetail','askDelete','onGoalFilter','nextMove','onChangeNextMove','onOwnerFilter'];
+export const COMPARED_PROPS = ['task','subtasks','project','goal','day','view','dragging','dropTarget','highlight','goalId','goalLabel','showActor','move','setQuadrant','openDetail','askDelete','onGoalFilter','nextMove','onChangeNextMove','onOwnerFilter','onSnooze','effortLabel','runwayTag'];
 const IDENTITY_FIELDS = ['object','modifier','hue','tone','short','goal'];
 export const COMPARED_PARTIAL_PROPS = {drag:['active','dropTarget','handleProps','moveEarlier','moveLater'],projectIdentity:IDENTITY_FIELDS,goalIdentity:IDENTITY_FIELDS};
 export const IGNORED_PROPS = [];

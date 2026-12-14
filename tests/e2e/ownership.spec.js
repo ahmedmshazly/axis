@@ -29,7 +29,7 @@ test('the card names the owners, and says when they came from the project', asyn
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await open(page, '/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   // Owners get their own line on the card, full width, because the mark's row
   // had room for two letters of the name.
   const inherited = page.locator('.task-card').filter({ hasText: 'Inherit the owners' });
@@ -80,5 +80,5 @@ test('at 390 the owner name is still whole: the line wraps instead of truncating
   expect(clipped).toBeLessThanOrEqual(1);
   // And the lane picker is never blank: a phone shows one lane, and it must be
   // one the lens actually has.
-  await expect(page.locator('.mobile-status .ui-select-trigger')).toContainText('Mine');
+  await expect(page.locator('.mobile-lane-pill.active')).toContainText('Mine');
 });

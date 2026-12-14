@@ -2,22 +2,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The product screenshots already live in media/ at the repository root, where
-// the app's docs use them. The website needs them under its own public
-// directory to serve them, so copy just the ones the pages reference instead
-// of keeping a second copy in git. Runs before both dev and build.
+// Copy the real Axis 2.0 product screenshots from media/ at repo root into
+// web/public/media so both dev and build serve crisp light, dark, and mobile shots.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const from = path.resolve(here, '..', '..', 'media');
 const to = path.resolve(here, '..', 'public', 'media');
 
-// Only the shots the pages actually use. Adding one here means adding a page
-// reference too, so the site never ships a screenshot nothing points at.
 const SHOTS = [
   '01-board.png',
+  '01-board-dark.png',
   '02-projects.png',
+  '02-projects-dark.png',
   '03-project-workspace.png',
+  '03-project-workspace-dark.png',
+  '04-today-light.png',
+  '04-today-dark.png',
   '06-mobile-board.png',
+  '06-mobile-board-dark.png',
 ];
 
 fs.mkdirSync(to, { recursive: true });

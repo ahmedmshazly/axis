@@ -1,10 +1,10 @@
 import {test,expect} from '@playwright/test';
-test('capture, promote, persist after real reload',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();await page.getByRole('button',{name:'Add task',exact:true}).click();await page.getByLabel('Task title').fill('A new task');await page.getByRole('button',{name:'Create task'}).click();await page.locator('.nav-item').filter({hasText:'Inbox'}).click();await page.getByRole('button',{name:'Move to To do: A new task',exact:true}).click();await page.locator('.nav-item').filter({hasText:'Board'}).click();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();});
-test('project task priority stays independent',async({page})=>{await page.goto('/');await page.getByRole('link',{name:'Projects',exact:true}).click();await page.locator('.project-card').filter({hasText:'Garden Renovation'}).click();await page.locator('.row-title').filter({hasText:'Review the irrigation layout'}).click();await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();await page.getByRole('combobox',{name:'Importance',exact:true}).click();await page.getByRole('option',{name:'No',exact:true}).click();await page.getByRole('combobox',{name:'Urgency',exact:true}).click();await page.getByRole('option',{name:'Yes',exact:true}).click();await expect(page.locator('.drawer-priority')).toContainText('Simplify');await expect(page.getByRole('combobox',{name:'Task status',exact:true})).toContainText('To do');});
-test('mobile no horizontal page overflow',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();});
+test('capture, promote, persist after real reload',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();await page.getByRole('button',{name:'Add task',exact:true}).click();await page.getByLabel('Task title').fill('A new task');await page.getByRole('button',{name:'Create task'}).click();await page.locator('.nav-item').filter({hasText:'Inbox'}).click();await page.getByRole('button',{name:'Move to To do: A new task',exact:true}).click();await page.locator('.nav-item').filter({hasText:'Board'}).click();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'A new task',exact:true})).toBeVisible();});
+test('project task priority stays independent',async({page})=>{await page.goto('/');await page.getByRole('link',{name:'Projects',exact:true}).click();await page.locator('.project-card').filter({hasText:'Garden Renovation'}).click();await page.locator('.row-title').filter({hasText:'Review the irrigation layout'}).click();await page.locator('.drawer-priority-grid').getByRole('button',{name:'Simplify',exact:true}).click();await expect(page.locator('.drawer-priority-grid').getByRole('button',{name:'Simplify',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.locator('.drawer-status-bar').getByRole('button',{name:'To do',exact:true})).toHaveAttribute('aria-pressed','true');});
+test('mobile no horizontal page overflow',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/');await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();});
 test('checklist adding: empty input is a no-op, filled input appears and persists, no page error',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
+  await page.goto('/');await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button',{name:'Refine the garden timeline layout',exact:true}).click();
   await page.locator('.drawer').waitFor();
   await expect(page.locator('.drawer')).toContainText('1/3');
@@ -25,17 +25,17 @@ test('corrupt workspace shows error, Restore returns the preserved data, copy is
   const good={schemaVersion:1,settings:{doneAgeDays:30,remindersEnabled:false},projects:[{id:'p1',name:'Restore project',description:'',objective:'',notes:'',color:'mint',status:'active',favorite:false,target:'',sections:[],links:[],createdAt:'2026-12-09T00:00:00.000Z',updatedAt:'2026-12-09T00:00:00.000Z'}],tasks:[{id:'t1',title:'Restorable task',description:'',projectId:'p1',sectionId:null,status:'todo',important:true,urgent:false,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:1024,createdAt:'2026-12-09T00:00:00.000Z',updatedAt:'2026-12-09T00:00:00.000Z',completedAt:null,archivedAt:null}]};
   const goodRaw=JSON.stringify(good);
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
+  await page.goto('/');await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await page.evaluate(({goodRaw})=>{localStorage.setItem('axis.workspace.v1','{this is not json!!!');localStorage.setItem('axis.workspace.v1.corrupt.1000000000000',goodRaw);},{goodRaw});
   await page.reload();await expect(page.getByRole('heading',{name:'Your saved data couldn’t be read.'})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Your board'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toHaveCount(0);
   await expect(page.getByRole('alert').first()).toContainText('The unreadable data was copied');
   expect(await page.evaluate(()=>document.activeElement?.tagName)).toBe('H1');
   const before=await page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('axis.workspace.v1.corrupt.'))out[k]=localStorage.getItem(k);}return out;});
   expect(Object.keys(before).length).toBeGreaterThanOrEqual(2);
   expect(before['axis.workspace.v1.corrupt.1000000000000']).toBe(goodRaw);
   await page.getByRole('button',{name:'Restore it',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
+  await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await expect(page.getByRole('button',{name:'Restorable task',exact:true})).toBeVisible();
   const after=await page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('axis.workspace.v1.corrupt.'))out[k]=localStorage.getItem(k);}return out;});
   expect(after).toEqual(before);
@@ -46,7 +46,7 @@ test('corrupt workspace shows error, Restore returns the preserved data, copy is
 });
 test('corrupt workspace with no readable copy: Restore reports it, Start fresh empties the board, copy is kept',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
+  await page.goto('/');await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await page.evaluate(()=>{localStorage.setItem('axis.workspace.v1','{this is not json!!!');});
   await page.reload();await expect(page.getByRole('heading',{name:'Your saved data couldn’t be read.'})).toBeVisible();
   const before=await page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('axis.workspace.v1.corrupt.'))out[k]=localStorage.getItem(k);}return out;});
@@ -56,18 +56,18 @@ test('corrupt workspace with no readable copy: Restore reports it, Start fresh e
   await expect(page.getByText('That saved copy could not be read either.')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Your saved data couldn’t be read.'})).toBeVisible();
   await page.getByRole('button',{name:'Start fresh',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Your board',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await expect(page.locator('.count-label')).toContainText('0 tasks');
   const after=await page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('axis.workspace.v1.corrupt.'))out[k]=localStorage.getItem(k);}return out;});
   expect(after).toEqual(before);
   await page.reload();
-  await expect(page.getByRole('heading',{name:'Your board',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await expect(page.getByRole('heading',{name:'Your saved data couldn’t be read.'})).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 test('delete task from drawer: confirmation names it, Cancel keeps it, confirm deletes it',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
+  await page.goto('/board?horizon=all');await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button',{name:'Tidy the garden shed',exact:true}).click();
   await page.locator('.drawer').waitFor();
   await page.locator('.drawer-footer').getByRole('button',{name:'Delete task',exact:true}).click();
@@ -91,7 +91,7 @@ test('delete task from drawer: confirmation names it, Cancel keeps it, confirm d
 });
 test('delete task from board card menu',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
+  await page.goto('/board?horizon=all');await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button',{name:'Task actions for Tidy the garden shed'}).click();
   await page.getByRole('menuitem',{name:'Delete task'}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
@@ -103,7 +103,7 @@ test('delete task from board card menu',async({page})=>{
 });
 test('delete project from project card menu deletes the project and its tasks',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
+  await page.goto('/');await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('link',{name:'Projects',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Projects',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'More actions for Book Club'}).click();
@@ -121,7 +121,7 @@ test('delete project from project card menu deletes the project and its tasks',a
 });
 test('delete archived task from Archive',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto('/');await expect(page.getByRole('heading',{name:'Your board'})).toBeVisible();
+  await page.goto('/board?horizon=all');await expect(page.getByRole('heading',{ name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button',{name:'Tidy the garden shed',exact:true}).click();
   await page.locator('.drawer').waitFor();
   await page.locator('.drawer-footer').getByRole('button',{name:'Archive task',exact:true}).click();

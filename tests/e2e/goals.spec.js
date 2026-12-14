@@ -96,7 +96,7 @@ test('board first paint fetches no Goals chunk; entry has no Goals strings (AC-5
   page.on('request', (req) => fetched.push(req.url()));
   await seed(page, workspace());
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   expect(fetched.filter((u) => u.includes('GoalsView'))).toEqual([]);
   // Build-output inspection: the largest index-*.js is the entry chunk.
   const dir = path.join('dist', 'assets');
@@ -114,7 +114,7 @@ test('board first paint fetches no Goals chunk; entry has no Goals strings (AC-5
 test('nav Goals link opens the overview (AC-5.3-3)', async ({ page }) => {
   await seed(page, workspace());
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('link', { name: 'Goals', exact: true }).click();
   await expect(page).toHaveURL(/\/goals$/);
   await expect(page.getByRole('heading', { name: 'Goals', exact: true })).toBeVisible();
@@ -411,8 +411,8 @@ test('keyboard: card menu opens and Pause runs from the keyboard (AC-5.3-14)', a
 // (light-theme redesign 2dfdde1), not the UX spec's `#216d59` — the shell
 // introduces no accent of its own; see the acceptance file.
 const THEMES = [
-  { name: 'dark', theme: 'dark', accent: '#c3e1c5', bg: '#0b211c' },
-  { name: 'light', theme: 'light', accent: '#17634c', bg: '#f4f1e9' },
+  { name: 'dark', theme: 'dark', accent: '#67dbc9', bg: '#0b1015' },
+  { name: 'light', theme: 'light', accent: '#0d685c', bg: '#f6f7f9' },
 ];
 
 for (const { name, theme, accent, bg } of THEMES) {

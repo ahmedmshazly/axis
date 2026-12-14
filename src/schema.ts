@@ -12,6 +12,8 @@ import {
   ActorSchema,
   CadenceSchema,
   ChecklistItemSchema,
+  EffortSchema,
+  EnergySchema,
   GateSchema,
   GoalLifecycleSchema,
   GoalSchema,
@@ -37,6 +39,8 @@ export {
   ActorSchema,
   CadenceSchema,
   ChecklistItemSchema,
+  EffortSchema,
+  EnergySchema,
   GoalLifecycleSchema,
   GateSchema,
   OversightSchema,
@@ -57,6 +61,8 @@ export {
 };
 
 export type Status = z.infer<typeof StatusSchema>;
+export type Effort = z.infer<typeof EffortSchema>;
+export type Energy = z.infer<typeof EnergySchema>;
 export type Actor = z.infer<typeof ActorSchema>;
 export type Oversight = z.infer<typeof OversightSchema>;
 export type Gate = z.infer<typeof GateSchema>;

@@ -1,5 +1,5 @@
-// Axis Verdant canonical mark — Folded Ember Ribbon "A" (Pack 01).
-// Preserves exact canonical source geometry from packs/axis-verdant-pack-01/vector/mark/.
+// Axis 2.0 canonical mark — Architectural Folded Verdigris Ribbon "A".
+// Crisp centered 100x100 geometry rendered in Deep Verdigris & Luminous Teal on Obsidian tile.
 import { group, rect, attrs, escapeText } from './svg.mjs';
 import { palette } from './palette.mjs';
 
@@ -14,14 +14,14 @@ function foldedRibbon(idPrefix = 'axm') {
   return (
     `<defs>` +
     `<clipPath id="${clip}"><path d="${SILHOUETTE}" clip-rule="evenodd"/></clipPath>` +
-    `<linearGradient id="${grad}" x1="0" y1="1" x2=".8" y2="0"><stop stop-color="#E45D2D"/><stop offset="1" stop-color="#FFAA56"/></linearGradient>` +
+    `<linearGradient id="${grad}" x1="0" y1="1" x2=".85" y2="0"><stop stop-color="#0D685C"/><stop offset="1" stop-color="#67DBC9"/></linearGradient>` +
     `</defs>` +
     `<g clip-path="url(#${clip})">` +
-    `<path d="${SILHOUETTE}" fill="#F47838" fill-rule="evenodd"/>` +
+    `<path d="${SILHOUETTE}" fill="#179382" fill-rule="evenodd"/>` +
     `<path d="M0 100 0 0 66 0 31 100Z" fill="url(#${grad})"/>` +
-    `<path d="M52 8Q61 8 65 17L100 96H73L43 32Z" fill="#FFB963"/>` +
-    `<path d="M35 70 43 52 60 55 67 70Z" fill="#C84D23" opacity=".7"/>` +
-    `<path d="M41 57H63L70 70H35Z" fill="#F47838"/>` +
+    `<path d="M52 8Q61 8 65 17L100 96H73L43 32Z" fill="#7CE2D1"/>` +
+    `<path d="M35 70 43 52 60 55 67 70Z" fill="#094E45" opacity=".75"/>` +
+    `<path d="M41 57H63L70 70H35Z" fill="#179382"/>` +
     `</g>`
   );
 }
@@ -63,10 +63,10 @@ export function markSvg({
   })}>${title ? `<title>${escapeText(title)}</title>` : ''}${body}</svg>`;
 }
 
-// Forest tile (#0B3028) carrying the canonical Folded Ember Ribbon "A" mark.
+// Obsidian slate tile (#0F1722) carrying the canonical Architectural Verdigris "A" mark.
 export function markPlate({
   size = 64,
-  plate = 'forest',
+  plate = 'obsidian',
   title = 'Axis',
   palette: mode = 'css',
   cut = 'auto',
@@ -74,7 +74,7 @@ export function markPlate({
 } = {}) {
   void cut;
   const p = palette(mode);
-  const tile = plate === 'ink' ? p.ink : (p.shell || '#0B3028');
+  const tile = plate === 'paper' ? p.paper : '#0F1722';
   const scale = maskable ? (size * 0.62) / GRID : (size * 0.72) / GRID;
   const offset = (size - GRID * scale) / 2;
   const body = foldedRibbon(`axp-${size}-${maskable ? 'm' : 's'}`);

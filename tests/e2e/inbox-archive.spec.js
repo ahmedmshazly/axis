@@ -53,17 +53,17 @@ function makeProject(overrides) {
 async function seed(page, tasks, projects = []) {
   const raw = JSON.stringify({ schemaVersion: 1, settings: { doneAgeDays: 30, remindersEnabled: false }, tasks, projects });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.evaluate((raw) => localStorage.setItem('axis.workspace.v1', raw), raw);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
 }
 
 test('inbox: Promote moves the task to the board, counts update, persists', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/inbox');
-  await expect(page.getByRole('heading', { name: 'What needs a decision?', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
   // Fixture workspace has exactly one inbox task.
   await expect(page.getByRole('list',{name:'Inbox tasks'})).toContainText('An idea for a herb bed');
   await expect(page.getByTestId('inbox-count')).toContainText('1 task waiting');
@@ -71,15 +71,15 @@ test('inbox: Promote moves the task to the board, counts update, persists', asyn
   await page.getByRole('button', { name: 'Move to To do: An idea for a herb bed', exact: true }).click();
   await expect(page.getByTestId('inbox-count')).toContainText('0 tasks waiting');
   await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('0 captured tasks');
-  await expect(page.getByRole('heading', { name: 'Inbox is empty' })).toBeVisible();
-  // Exactly one Capture task button on the page (the header action, §4.3).
-  await expect(page.getByRole('button', { name: 'Capture task', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Inbox zero' })).toBeVisible();
+  // Header + empty-state capture action stays clearly available.
+  await expect(page.getByRole('button', { name: 'Add task', exact: true }).first()).toBeVisible();
   await page.locator('.nav-item').filter({ hasText: 'Board' }).click();
   await expect(page.getByRole('button', { name: 'An idea for a herb bed', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'An idea for a herb bed', exact: true })).toBeVisible();
   await page.goto('/inbox');
-  await expect(page.getByRole('heading', { name: 'Inbox is empty' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inbox zero' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -217,7 +217,7 @@ test('F-11: footer counts are live — no stale sample-data claim after clearing
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   // Fixture workspace: 15 active tasks, 0 archived — the footer says so, and
   // never claims sample data is present once the data changes.
   await expect(page.getByTestId('workspace-footer')).toContainText('15 active tasks');
@@ -233,7 +233,7 @@ test('F-11: footer counts are live — no stale sample-data claim after clearing
   await expect(page.getByTestId('workspace-footer')).toContainText('0 archived');
   await expect(page.locator('a.nav-item', { hasText: 'Inbox' }).locator('small')).toHaveText('0 captured tasks');
   await page.goto('/inbox');
-  await expect(page.getByRole('heading', { name: 'Inbox is empty' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inbox zero' })).toBeVisible();
   await expect(page.getByTestId('inbox-count')).toContainText('0 tasks waiting');
   await page.reload();
   await expect(page.getByTestId('workspace-footer')).toContainText('0 active tasks');
@@ -245,7 +245,7 @@ test('Inbox promotion guard preserves held work and review remains reachable', a
  await page.goto('/inbox');
  await expect(page.getByRole('button',{name:'Move to To do: Held capture'})).toBeDisabled();
  await expect(page.getByText('Project is on hold. Review the assignment first.')).toBeVisible();
- await page.getByRole('button',{name:'Review Held capture'}).click();
+ await page.getByRole('button',{name:'Held capture',exact:true}).click();
  await expect(page.getByRole('combobox',{name:'Project',exact:true})).toBeVisible();
 });
 test('Inbox promotion focuses another captured item and preserves classification',async({page})=>{

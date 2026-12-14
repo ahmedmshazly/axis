@@ -9,6 +9,7 @@ test('the same compact project identity follows navigation, board, filter and ma
  const task=page.locator('.task-card').filter({hasText:'Review the irrigation layout'});
  await expect(task.locator('.project-label')).toContainText('Garden Renovation');
  expect(await task.locator('.project-label .identity-glyph').innerHTML()).toBe(glyph);
+ await page.getByRole('button',{name:'Refine',exact:true}).click();
  await page.getByRole('combobox',{name:'Filter projects'}).click();
  const option=page.getByRole('option',{name:'Garden Renovation',exact:true});
  expect(await option.locator('.identity-glyph').innerHTML()).toBe(glyph);

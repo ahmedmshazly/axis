@@ -13,7 +13,8 @@
 .axis-solutions .ed-button{justify-content:center;text-align:center;}
 .solution-band{padding-block:clamp(2rem,4.5vw,4rem);border-top:1px solid var(--border);}
 .solution-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:1.4rem;}
-.solution-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);background:var(--card);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);overflow:hidden;}
+.solution-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);background:var(--card);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);overflow:hidden;transition:border-color var(--motion-micro) var(--ease-out),box-shadow var(--motion-micro) var(--ease-out),transform var(--motion-micro) var(--ease-out);}
+@media(hover:hover) and (pointer:fine){.solution-card:hover{border-color:var(--accent);box-shadow:var(--shadow-lift);transform:translateY(-2px);}}
 .solution-card-body{display:flex;flex-direction:column;gap:.75rem;padding:1.1rem;flex:1;}
 .solution-card-body p{line-height:1.6;}
 .axis-solutions .solution-link{display:flex;align-items:center;width:fit-content;color:var(--ed-accent-deep);font-weight:600;text-decoration:underline;text-underline-offset:.2em;}
@@ -29,8 +30,8 @@
 .solution-story-row strong{font-size:.96rem;line-height:1.4;}
 .solution-story-row .solution-state{color:var(--ed-accent-deep);}
 .solution-note{font-size:.83rem;line-height:1.5;color:var(--muted);}
-.story-freelancers .solution-story-row:first-child,.story-students .solution-story-row:nth-child(2){border-inline-start:3px solid var(--ed-accent-deep);}
-.story-solo .solution-story-row:nth-child(2){border-inline-start:3px solid var(--ed-accent-deep);}
+.story-freelancers .solution-story-row:first-child,.story-students .solution-story-row:nth-child(2){border-color:var(--accent);background:var(--accent-soft);}
+.story-solo .solution-story-row:nth-child(2){border-color:var(--accent);background:var(--accent-soft);}
 .solution-story figcaption{font-size:.85rem;line-height:1.6;color:var(--muted);margin-top:1rem;}
 .solution-fit{background:var(--surface2);}
 .solution-fit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1.4rem;}

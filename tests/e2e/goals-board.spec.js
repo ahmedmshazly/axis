@@ -67,10 +67,16 @@ async function storedWorkspace(page) {
 
 async function gotoBoard(page) {
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
+}
+
+async function openRefine(page) {
+  const btn = page.getByRole('button', { name: 'Refine', exact: true });
+  if (await btn.getAttribute('aria-expanded') !== 'true') await btn.click();
 }
 
 async function selectGoalFilter(page, optionName) {
+  await openRefine(page);
   await page.getByRole('combobox', { name: 'Filter goals', exact: true }).click();
   await page.getByRole('option', { name: optionName, exact: true }).click();
 }
@@ -151,7 +157,7 @@ test('G10 goal filter via the toolbar: No goal, All goals, URL, and leaving the 
   await selectGoalFilter(page, 'Ship the portfolio');
   await expect(page).toHaveURL(/goal=g1/);
   await page.getByRole('link', { name: 'Focus', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Focus' })).toBeVisible();
+  await expect(page.locator('#focus-heading')).toBeVisible();
   await page.getByRole('link', { name: 'Board', exact: true }).click();
   await expect(page).toHaveURL(/goal=g1/);
   await expect(countLine(page)).toContainText('1 of 2 tasks');
@@ -173,6 +179,7 @@ test('G10 goal filter intersects with the project filter; empty intersection is 
     ],
   }));
   await gotoBoard(page);
+  await openRefine(page);
   await page.getByRole('combobox', { name: 'Filter projects', exact: true }).click();
   await page.getByRole('option', { name: 'Portfolio site', exact: true }).click();
   await selectGoalFilter(page, 'Ship the portfolio');
@@ -182,6 +189,7 @@ test('G10 goal filter intersects with the project filter; empty intersection is 
   await expect(page.getByRole('button', { name: 'Edit the about page', exact: true })).toHaveCount(0);
   // A goal with no board tasks at all: honest empty state + recovery.
   await selectGoalFilter(page, 'Second goal');
+  await openRefine(page);
   await page.getByRole('combobox', { name: 'Filter projects', exact: true }).click();
   await page.getByRole('option', { name: 'Blog', exact: true }).click();
   await expect(countLine(page)).toContainText('0 of 3 tasks');
@@ -203,8 +211,8 @@ test('G10 goal filter applies to Matrix cells and to the priority tile counts (A
   await gotoBoard(page);
   await selectGoalFilter(page, 'Ship the portfolio');
   // Priority tiles count over the goal-filtered set, not the whole board.
-  await expect(page.getByRole('button', { name: /Do now · Q1, 1 tasks/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Plan · Q2, 1 tasks/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /1 task Do now/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /1 task Plan/ })).toBeVisible();
   await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
   await expect(page.locator('.matrix-cell')).toHaveCount(4);
   await expect(page.locator('.matrix-cell', { hasText: 'Draft the homepage' })).toHaveCount(1);
@@ -227,7 +235,7 @@ test('G11 Focus shows "Serves: <goal> — <next milestone>" with a goal link; no
     ],
   }));
   await page.goto('/focus');
-  await expect(page.getByRole('heading', { name: 'Focus' })).toBeVisible();
+  await expect(page.locator('#focus-heading')).toBeVisible();
   const serves = page.locator('.focus-serves');
   await expect(serves).toHaveCount(1);
   await expect(serves.first()).toContainText('Serves:');
@@ -273,23 +281,23 @@ test('G11 completing from Focus completes the task only — milestone count unch
 
 // --- Inbox + project page (verify, no new surface) ------------------------------
 
-test('G10/G11 inbox: capture retains no goal field, Inbox shows goal context, drawer link still works (AC-5.6-9)', async ({ page }) => {
+test('G10/G11 inbox: capture keeps goal collapsed by default, Inbox shows goal context when linked, drawer link still works (AC-5.6-9)', async ({ page }) => {
   await seed(page, workspace({
     goals: [goal()],
     tasks: [task({ id: 't1', title: 'Captured idea', inbox: true })],
   }));
   await page.goto('/inbox');
-  await expect(page.getByRole('heading', { name: 'What needs a decision?' })).toBeVisible();
-  await expect(page.getByRole('list',{name:'Inbox tasks'})).toContainText('No goal');
-  await page.getByRole('button', { name: 'Capture task', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+  await expect(page.getByRole('list',{name:'Inbox tasks'})).toContainText('Captured idea');
+  await expect(page.getByRole('list',{name:'Inbox tasks'})).not.toContainText('Goal:');
+  await page.locator('.page-title').getByRole('button', { name: 'Add task', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('combobox', { name: 'Goal', exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('combobox', { name: 'Goal', exact: true })).toBeHidden();
   await page.keyboard.press('Escape');
   // The captured task can still be linked from the drawer afterwards.
   await page.locator('.row-title', { hasText: 'Captured idea' }).click();
   const drawer = page.locator('.drawer');
-  await drawer.getByRole('button', { name: 'Context', exact: true }).click();
   await expect(drawer.locator('.drawer-goal-serves')).toContainText('No goal — this task stands alone.');
   await drawer.getByRole('combobox', { name: 'Goal', exact: true }).click();
   await page.getByRole('option', { name: 'Ship the portfolio' }).click();
@@ -314,8 +322,8 @@ test('G10 project page GOAL row still works (AC-5.6-10)', async ({ page }) => {
 // --- Screenshots -----------------------------------------------------------------
 
 for (const { name, theme, accent, bg } of [
-  { name: 'dark', theme: 'dark', accent: '#c3e1c5', bg: '#0b211c' },
-  { name: 'light', theme: 'light', accent: '#17634c', bg: '#f4f1e9' },
+  { name: 'dark', theme: 'dark', accent: '#67dbc9', bg: '#0b1015' },
+  { name: 'light', theme: 'light', accent: '#0d685c', bg: '#f6f7f9' },
 ]) {
   test(`themes: board with chip + goal filter at 1280px in ${name}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });

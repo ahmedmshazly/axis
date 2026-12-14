@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 test('portfolio counts are task counts, not percentages, and links are separate from menus',async({page})=>{
  await page.goto('/projects?filters=1');
  const cards=page.locator('.portfolio-card');await expect(cards.first()).toBeVisible();
- await expect(cards.first().locator('.portfolio-progress')).toContainText(/\d+ of \d+ tasks completed/);
+ await expect(cards.first().locator('.portfolio-progress')).toContainText(/\d+ \/ \d+ done/);
  expect(await cards.first().innerText()).not.toMatch(/\d+%/);
  await expect(cards.first().getByRole('link')).toHaveCount(1);
  expect(await cards.first().locator('a button,button a').count()).toBe(0);

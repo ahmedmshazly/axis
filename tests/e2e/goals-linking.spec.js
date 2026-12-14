@@ -76,7 +76,7 @@ function linkedSection(page) {
 
 async function openDrawerFor(page, title) {
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: title, exact: true }).click();
   await expect(page.locator('.drawer-footer').getByRole('button', { name: 'Complete', exact: true })).toBeVisible();
 }
@@ -247,13 +247,12 @@ test('G05 attach task from drawer: Goal field after Project, Serves line states 
     tasks: [task({ id: 't1', title: 'Draft the homepage', projectId: 'p1' })],
   }));
   await openDrawerFor(page, 'Draft the homepage');
-  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('No goal — this task stands alone.');
-  // Field order in the grid: Project, then Goal, then Importance.
+  // Field order in the grid: Project, then Goal; Priority uses the visual quick-picker.
   const labels = await page.locator('.drawer-fields .field > span').allTextContents();
   expect(labels.indexOf('Project')).toBeGreaterThan(-1);
   expect(labels.indexOf('Goal')).toBeGreaterThan(labels.indexOf('Project'));
-  expect(labels.indexOf('Importance')).toBeGreaterThan(labels.indexOf('Goal'));
+  await expect(page.locator('.drawer-priority-grid')).toBeVisible();
   await page.getByRole('combobox', { name: 'Goal', exact: true }).click();
   await page.getByRole('option', { name: 'Ship the portfolio site' }).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('Serves: Ship the portfolio site');
@@ -268,7 +267,6 @@ test('G05 drawer inherited value is labelled as inherited (AC-5.5-7)', async ({ 
     tasks: [task({ id: 't1', title: 'Draft the homepage', projectId: 'p1' })],
   }));
   await openDrawerFor(page, 'Draft the homepage');
-  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
   await expect(page.getByRole('combobox', { name: 'Goal', exact: true })).toContainText('From project: Portfolio site');
   await expect(page.locator('.drawer-goal-serves')).toContainText('Serves: Ship the portfolio site (from project Portfolio site)');
 });
@@ -312,7 +310,6 @@ test('G06 moving a task keeps its direct link; Serves line names it (AC-5.5-9)',
     tasks: [task({ id: 't1', title: 'Draft the homepage', projectId: 'p1', goalId: 'g1' })],
   }));
   await openDrawerFor(page, 'Draft the homepage');
-  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('Serves: Ship the portfolio site');
   await page.getByRole('combobox', { name: 'Project', exact: true }).click();
   await page.getByRole('option', { name: 'Blog' }).click();
@@ -329,7 +326,6 @@ test('G06 opt-out: drawer No goal overrides the project goal, excluded from the 
   await openDetail(page);
   await expect(linkedSection(page).getByRole('heading', { name: 'From linked projects (1)' })).toBeVisible();
   await openDrawerFor(page, 'Draft the homepage');
-  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
   await page.getByRole('combobox', { name: 'Goal', exact: true }).click();
   await page.getByRole('option', { name: 'No goal — not even the project' }).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('No goal — this task stands alone.');
@@ -473,7 +469,6 @@ test('G07 dangling task link: drawer shows Goal unavailable + Remove link, never
     tasks: [task({ id: 't1', title: 'Draft the homepage', goalId: 'missing-goal' })],
   }));
   await openDrawerFor(page, 'Draft the homepage');
-  await page.locator('.drawer').getByRole('button',{name:'Context',exact:true}).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('Goal unavailable');
   await page.locator('.drawer-goal-serves').getByRole('button', { name: 'Remove link' }).click();
   await expect(page.locator('.drawer-goal-serves')).toContainText('No goal — this task stands alone.');
@@ -503,7 +498,7 @@ test('G05 board card is not a link editor: no Goal control on the card (AC-5.5-1
     tasks: [task({ id: 't1', title: 'Draft the homepage', goalId: 'g1' })],
   }));
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Goal', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Draft the homepage', exact: true })).toBeVisible();
 });
@@ -511,8 +506,8 @@ test('G05 board card is not a link editor: no Goal control on the card (AC-5.5-1
 // --- Screenshots -------------------------------------------------------------
 
 for (const { name, theme, accent, bg } of [
-  { name: 'dark', theme: 'dark', accent: '#c3e1c5', bg: '#0b211c' },
-  { name: 'light', theme: 'light', accent: '#17634c', bg: '#f4f1e9' },
+  { name: 'dark', theme: 'dark', accent: '#67dbc9', bg: '#0b1015' },
+  { name: 'light', theme: 'light', accent: '#0d685c', bg: '#f6f7f9' },
 ]) {
   test(`themes: picker at 1280px in ${name}`, async ({ page }) => {
     await seedTheme(page, theme);

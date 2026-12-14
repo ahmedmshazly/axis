@@ -30,7 +30,7 @@ import { validateLinkUrl, validateShortName } from '../features/forms/validate-f
 const CommandPalette = lazy(() => import('./ui/CommandPalette.js').then((m) => ({ default: m.CommandPalette })));
 
 export function Modals() {
-  const { modal, modalPatch, closeModal, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, openCapture, toggleTheme, data, dismissFirstRun } =
+  const { modal, modalPatch, openModal, closeModal, createProject, confirmDelete, commit, patchTask, patchProject, navigateTo, openDetail, openCapture, toggleTheme, data, dismissFirstRun } =
     useAxis();
   const {scope,state:filterState}=useFilters();
   const {pathname}=useLocation();
@@ -95,12 +95,10 @@ export function Modals() {
           <Field label="Description">
             <TextArea value={m.description || ''} onChange={(v) => set({ description: v })} rows={2} />
           </Field>
-          {m.type === 'editProject' ? (
-            <Field label="Objective">
-              <TextArea value={m.objective || ''} onChange={(v) => set({ objective: v })} rows={2} />
-            </Field>
-          ) : null}
-          {m.type === 'editProject' ? <p className="muted">Planning dates are edited in the project's Context tab.</p> : null}
+          <Field label="Objective">
+            <TextArea value={m.objective || ''} onChange={(v) => set({ objective: v })} rows={2} placeholder="What does success look like for this project?" />
+          </Field>
+          {m.type === 'editProject' ? <p className="muted">Planning dates and linked goal can also be updated in the project Context tab.</p> : null}
           <Field label="Accent">
             <Select value={m.color ?? 'mint'} onChange={(v) => set({ color: v as typeof m.color })} options={COLORS.map((c) => [c, pretty(c)] as readonly [string, string])} />
           </Field>
@@ -244,12 +242,12 @@ export function Modals() {
             ? (() => {
                 const obj = data.tasks.find((t) => t.id === m.id);
                 if (!obj) return false;
-                return patchTask(m.id as string, { links: [...obj.links, item] }, 'Resource added');
+                return patchTask(m.id as string, { links: [...obj.links, item] }, 'Link added');
               })()
             : (() => {
                 const obj = data.projects.find((p) => p.id === m.id);
                 if (!obj) return false;
-                return patchProject(m.id as string, { links: [...obj.links, item] }, 'Resource added');
+                return patchProject(m.id as string, { links: [...obj.links, item] }, 'Link added');
               })();
         // Slice 17 (G-04): only close when the save applied.
         if (done) closeModal();
@@ -288,6 +286,50 @@ export function Modals() {
                 },
               },
               {
+                id: 'new-project',
+                label: 'Add project',
+                icon: 'folder', aliases:'create new project',
+                run: () => {
+                  openModal({ type: 'project', name: '', description: '', objective: '', color: 'mint' });
+                },
+              },
+              {
+                id: 'runway-mode',
+                label: 'Board: Active Runway (next few days)',
+                icon: 'compass', aliases:'horizon calm filter upcoming',
+                run: () => {
+                  closeModal();
+                  navigateTo(`/board?${filterURL('', patchFilters(filterState, { view: 'board', horizon: 'runway' }))}`);
+                },
+              },
+              {
+                id: 'all-work-mode',
+                label: 'Board: All work (full Kanban)',
+                icon: 'layers', aliases:'everything backlog done full',
+                run: () => {
+                  closeModal();
+                  navigateTo(`/board?${filterURL('', patchFilters(filterState, { view: 'board', horizon: 'all' }))}`);
+                },
+              },
+              {
+                id: 'filter-heavy',
+                label: 'Filter: Heavy & multi-day work',
+                icon: 'zap', aliases:'effort large xl big rocks',
+                run: () => {
+                  closeModal();
+                  navigateTo(`/board?${filterURL('', patchFilters(filterState, { view: 'board', effort: ['l', 'xl'] }))}`);
+                },
+              },
+              {
+                id: 'filter-quick',
+                label: 'Filter: Quick wins (15–45m)',
+                icon: 'clock', aliases:'effort small xs fast',
+                run: () => {
+                  closeModal();
+                  navigateTo(`/board?${filterURL('', patchFilters(filterState, { view: 'board', effort: ['xs', 's'] }))}`);
+                },
+              },
+              {
                 id: 'toggle-theme',
                 label: 'Toggle theme',
                 icon: 'sun', aliases:'light dark appearance',
@@ -298,21 +340,21 @@ export function Modals() {
               },
               ...(
                 [
+                  ['focus', 'Go to Focus (Today)', '/focus'],
                   ['board', 'Go to Board', '/board'],
                   ['matrix', 'Go to Matrix', '/board?view=matrix'],
+                  ['inbox', 'Go to Inbox', '/inbox'],
+                  ['projects', 'Go to Projects', '/projects'],
                   ['goals', 'Go to Goals', '/goals'],
                   ...(data.settings?.actorModel==='on' ? [['decisions','Go to Decisions','/decisions'],['tower','Go to Agent activity','/tower']] : []),
-                  ['account','Go to Account','/account'],
-                  ['inbox', 'Go to Inbox', '/inbox'],
-                  ['focus', 'Go to Focus', '/focus'],
-                  ['projects', 'Go to Projects', '/projects'],
                   ['archive', 'Go to Archive', '/archive'],
                   ['settings', 'Go to Settings', '/settings'],
+                  ['account','Go to Account','/account'],
                 ] as Array<[string, string, string]>
               ).map(([id, label, path]) => ({
                 id,
                 label,
-                icon: ({board:'board',matrix:'grid',goals:'goal',decisions:'decisions',tower:'grid',inbox:'inbox',focus:'target',projects:'folder',archive:'archive',settings:'settings'} as Record<string,string>)[id]||'arrow',
+                icon: ({board:'board',matrix:'grid',goals:'goal',decisions:'decisions',tower:'control-tower',inbox:'inbox',focus:'target',projects:'folder',archive:'archive',settings:'settings',account:'lock'} as Record<string,string>)[id]||'arrow',
                 run: () => {
                   closeModal();
                   navigateTo(id==='board'||id==='matrix'?`/board?${filterURL('',patchFilters(filterState,{view:id==='matrix'?'matrix':'board'}))}`:path);

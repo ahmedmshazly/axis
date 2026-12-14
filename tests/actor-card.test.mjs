@@ -109,7 +109,7 @@ test('every card prop is classified for the memo comparator', () => {
   const classified = [...COMPARED_PROPS, ...Object.keys(COMPARED_PARTIAL_PROPS), ...IGNORED_PROPS].sort();
   assert.deepEqual(classified, props, 'a card prop is not classified for the memo comparator');
   assert.equal(new Set(classified).size, classified.length, 'no prop may be classified twice');
-  assert.deepEqual([...COMPARED_PROPS].sort(), ['askDelete','day','dragging','dropTarget','goal','goalId','goalLabel','highlight','move','nextMove','onChangeNextMove','onGoalFilter','onOwnerFilter','openDetail','project','setQuadrant','showActor','subtasks','task','view']);
+  assert.deepEqual([...COMPARED_PROPS].sort(), ['askDelete','day','dragging','dropTarget','effortLabel','goal','goalId','goalLabel','highlight','move','nextMove','onChangeNextMove','onGoalFilter','onOwnerFilter','onSnooze','openDetail','project','runwayTag','setQuadrant','showActor','subtasks','task','view']);
   assert.deepEqual(Object.keys(COMPARED_PARTIAL_PROPS), ['drag', 'projectIdentity', 'goalIdentity']);
 });
 

@@ -1,0 +1,21 @@
+{
+  "name": "Axis — Personal Task Workspace",
+  "short_name": "axis.",
+  "description": "A calm, effort-aware personal task workspace. Capture fast, focus on your next few days, and finish what matters.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#0d685c",
+  "icons": [
+    {
+      "src": "/art/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/art/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

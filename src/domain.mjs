@@ -90,7 +90,7 @@ export function lensCounts(tasks){
   return counts;
 }
 /** @param {Partial<Task>} [input] @returns {Task} */
-export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,decisionOptions:null,decisionAnswer:null,owners:null,fieldWriters:null,expectedDate:null,startDate:null,deadline:null,...input};}
+export function task(input={}){return {id:uid(),title:'',description:'',projectId:null,sectionId:null,status:'todo',important:null,urgent:null,due:'',scheduled:'',checklist:[],links:[],waitingReason:'',inbox:false,pinned:false,recurrence:null,order:Date.now(),createdAt:stamp(),updatedAt:stamp(),completedAt:null,archivedAt:null,goalId:null,milestoneId:null,goalOptOut:false,actor:null,oversight:null,gate:null,verification:null,turnOverride:null,agentActivityAt:null,agentName:null,decisionOptions:null,decisionAnswer:null,effort:null,estimatedMinutes:null,energy:null,deferUntil:null,owners:null,fieldWriters:null,expectedDate:null,startDate:null,deadline:null,...input};}
 /** @param {Task} t @param {string} title @returns {ChecklistItem[]} */
 export function addChecklistItem(t,title){const v=(title||'').trim();if(!v)return t.checklist;return [...t.checklist,{id:uid(),title:v,done:false}];}
 export function tryRestoreWorkspace(raw){return validateWorkspace(JSON.parse(raw));}
@@ -533,7 +533,7 @@ export function isStale(t,p,settings,now=new Date(),g=null){
 // in MARK_IGNORED, and `tests/actor-card.test.mjs` fails until it is — the
 // guard against a badge that silently stops updating when a field is added.
 export const MARK_TASK_FIELDS=['actor','oversight','gate','verification','turnOverride','agentName','status','title','projectId','owners','waitingReason'];
-export const MARK_IGNORED_TASK=['id','parentId','subtaskOrder','description','sectionId','important','urgent','due','scheduled','checklist','links','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer','fieldWriters','expectedDate','startDate','deadline'];
+export const MARK_IGNORED_TASK=['id','parentId','subtaskOrder','description','sectionId','important','urgent','due','scheduled','checklist','links','inbox','pinned','recurrence','order','createdAt','updatedAt','completedAt','archivedAt','goalId','milestoneId','goalOptOut','agentActivityAt','decisionOptions','decisionAnswer','effort','estimatedMinutes','energy','deferUntil','fieldWriters','expectedDate','startDate','deadline'];
 export const MARK_PROJECT_FIELDS=['id','name','actor','oversight','agentName','owners'];
 export const MARK_IGNORED_PROJECT=['identity','description','objective','notes','color','status','favorite','target','sections','links','createdAt','updatedAt','archivedAt','goalId','cadence','fieldWriters','expectedDate','startDate','deadline'];
 /** A compact signature of everything the mark renders from. */
@@ -608,7 +608,14 @@ export function normalizeWorkspace(w){if(!w||typeof w!=='object'||Array.isArray(
     if(next.decisionOptions&&next.decisionAnswer&&!next.decisionOptions.includes(next.decisionAnswer))next.decisionAnswer=null;
     return next;
   });
-  return {...migrated,tasks:actorTasks,projects,settings:{doneAgeDays,remindersEnabled,actorModel,staleAfterHours}};
+  const nextSettings={doneAgeDays,remindersEnabled,actorModel,staleAfterHours};
+  if(s&&typeof s==='object'){
+    if(typeof s.writerName==='string'&&s.writerName.trim())nextSettings.writerName=s.writerName.trim().slice(0,60);
+    if(Number.isInteger(s.dailyCapacityMinutes)&&s.dailyCapacityMinutes>=60&&s.dailyCapacityMinutes<=720)nextSettings.dailyCapacityMinutes=s.dailyCapacityMinutes;
+    if(Number.isInteger(s.horizonDays)&&s.horizonDays>=1&&s.horizonDays<=30)nextSettings.horizonDays=s.horizonDays;
+    if(typeof s.timezone==='string'&&s.timezone.trim())nextSettings.timezone=s.timezone.trim().slice(0,80);
+  }
+  return {...migrated,tasks:actorTasks,projects,settings:nextSettings};
 }
 // Slice 5.1 (Goals, contracts §6.1): the delete-goal blocker predicate.
 // Pure — it lists what blocks deleting a goal; it deletes nothing.
@@ -787,21 +794,21 @@ export function fixtureWorkspace() {
     }),
   ];
   const ts = [
-    ['Review the watering schedule', 'garden', 'backlog', true, false],
-    ['Outline the next phrase list', 'language', 'backlog', true, false],
-    ['Find a book for next month', 'books', 'backlog', false, false],
-    ['Review the irrigation layout', 'garden', 'todo', true, true, 0],
-    ['Prepare discussion notes', 'books', 'todo', true, true, 1],
-    ['Read the next chapter', 'language', 'todo', true, false, 4],
-    ['Organize the tool shelf', 'studio', 'todo', false, true, 2],
-    ['Refine the garden timeline layout', 'garden', 'progress', true, true, 0],
-    ['Draft the workshop outline', 'studio', 'progress', true, false, 3],
-    ['Wait for the book delivery', 'books', 'waiting', true, false],
-    ['Confirm the workshop date', 'studio', 'waiting', false, true],
-    ['Define the planting zones', 'garden', 'done', true, false],
-    ['Collect useful phrases', 'language', 'done', true, false],
-    ['Tidy the garden shed', null, 'backlog', null, null],
-    ['An idea for a herb bed', null, 'todo', null, null],
+    ['Review the watering schedule', 'garden', 'backlog', true, false, undefined, 's', 'light'],
+    ['Outline the next phrase list', 'language', 'backlog', true, false, undefined, 's', 'steady'],
+    ['Find a book for next month', 'books', 'backlog', false, false, undefined, 'xs', 'light'],
+    ['Review the irrigation layout', 'garden', 'todo', true, true, 0, 'm', 'deep'],
+    ['Prepare discussion notes', 'books', 'todo', true, true, 1, 's', 'steady'],
+    ['Read the next chapter', 'language', 'todo', true, false, 4, 'l', 'deep'],
+    ['Organize the tool shelf', 'studio', 'todo', false, true, 2, 'xs', 'light'],
+    ['Refine the garden timeline layout', 'garden', 'progress', true, true, 0, 'm', 'deep'],
+    ['Draft the workshop outline', 'studio', 'progress', true, false, 3, 'l', 'deep'],
+    ['Wait for the book delivery', 'books', 'waiting', true, false, undefined, 'xs', 'light'],
+    ['Confirm the workshop date', 'studio', 'waiting', false, true, undefined, 'xs', 'light'],
+    ['Define the planting zones', 'garden', 'done', true, false, undefined, 'm', 'deep'],
+    ['Collect useful phrases', 'language', 'done', true, false, undefined, 's', 'steady'],
+    ['Tidy the garden shed', null, 'backlog', null, null, undefined, 'm', 'light'],
+    ['An idea for a herb bed', null, 'todo', null, null, undefined, 'xs', 'light'],
   ];
   return {
     schemaVersion: 1,
@@ -817,6 +824,8 @@ export function fixtureWorkspace() {
         important: x[3],
         urgent: x[4],
         due: x[5] === undefined ? '' : dateOffset(x[5]),
+        effort: x[6] ?? null,
+        energy: x[7] ?? null,
         order: (i + 1) * 1024,
         inbox: i === 14,
         completedAt: x[2] === 'done' ? stamp() : null,

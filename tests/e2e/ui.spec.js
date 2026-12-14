@@ -149,7 +149,7 @@ test('Command palette: filter settles with a count, Enter runs the action', asyn
 
 test('Ctrl+K opens the palette from the board and Enter opens the task', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox', { name: 'Search workspace' });
   await expect(input).toBeVisible();
@@ -229,7 +229,7 @@ test('G-18: Task status and Project status are distinct, no bare Status', async 
   await page.getByRole('tab',{name:'Work',exact:true}).click();
   await page.locator('.row-title').filter({ hasText: 'Review the irrigation layout' }).click();
   await expect(page.locator('.drawer')).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'Task status', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('group', { name: 'Task status', exact: true })).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Project status', exact: true, includeHidden:true })).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Status', exact: true })).toHaveCount(0);
 });

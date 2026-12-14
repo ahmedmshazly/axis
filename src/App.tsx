@@ -11,7 +11,7 @@ import { FilterProvider } from './features/filters/use-filters.js';
 import { RetainedFilters } from './features/filters/FilterControls.js';
 import { AxisProvider, useAxis } from './state/axis.js';
 import type { AxisProps } from './state/axis.js';
-import { CorruptError, Sidebar, Topbar } from './components/Shell.js';
+import { CorruptError, MobileBottomNav, Sidebar, Topbar } from './components/Shell.js';
 import { Button } from './components/ui/index.js';
 import { Icon } from './components/icons.js';
 import { Modals } from './components/Modals.js';
@@ -308,6 +308,7 @@ function Shell() {
           </span>
         </footer>
       </main>
+      <MobileBottomNav />
       <TaskDrawer />
       <Modals />
       {toast ? (

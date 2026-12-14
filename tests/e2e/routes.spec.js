@@ -6,12 +6,12 @@ import { test, expect } from '@playwright/test';
 test('root redirects to board', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/board$/);
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
 });
 
 test('direct navigation to board, settings and a project page', async ({ page }) => {
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await page.goto('/projects/garden');
@@ -54,5 +54,5 @@ test('refresh on a filtered board URL keeps the filters', async ({ page }) => {
 test('unknown route redirects to board', async ({ page }) => {
   await page.goto('/no-such-view');
   await expect(page).toHaveURL(/\/board$/);
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
 });

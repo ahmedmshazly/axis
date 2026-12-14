@@ -17,7 +17,8 @@ import { useFilters } from '../filters/use-filters.js';
 // inference anywhere on these screens.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { stamp, today, effectiveOwners, ownerKey } from '../../domain.mjs';
+import { stamp, effectiveOwners, ownerKey } from '../../domain.mjs';
+import { localToday } from '../../horizon.mjs';
 import { allGoalProgress, targetState } from '../../goals-progress.mjs';
 import { useAxis } from '../../state/axis.js';
 import { Button, Dialog, DropdownMenu, Select } from '../../components/ui/index.js';
@@ -379,8 +380,8 @@ export function DeleteGoalConfirm({ goal, onClose, onDeleted }: {
 export function GoalsView() {
   const f=useFilters(),{data,commit}=useAxis(),navigate=useNavigate();
   const [form,setForm]=useState<{mode:'create'|'edit';goal?:Goal|null}|null>(null),[deleting,setDeleting]=useState<Goal|null>(null);
-  const [sort,setSort]=useState('updated'),[status,setStatus]=useState('all'),[filterOpen,setFilterOpen]=useState(false),[day,setDay]=useState(()=>today());
-  useEffect(()=>{const refresh=()=>setDay(today());const timer=window.setInterval(refresh,30000);window.addEventListener('focus',refresh);return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
+  const [sort,setSort]=useState('updated'),[status,setStatus]=useState('all'),[filterOpen,setFilterOpen]=useState(false),[day,setDay]=useState(()=>localToday(data.settings));
+  useEffect(()=>{const refresh=()=>setDay(localToday(data.settings));refresh();const timer=window.setInterval(refresh,30000);window.addEventListener('focus',refresh);return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh)}},[data.settings]);
   const goals=data.goals??[], identities=useIdentityRegistry(data.projects,goals);
   const plans=useMemo(()=>workspacePlans(data),[data]);
   const progressById=useMemo(()=>allGoalProgress(data,day),[data,day]);
@@ -406,7 +407,6 @@ export function GoalsView() {
       <Button id="filter-toggle" className="button" ariaExpanded={filterOpen} ariaControls={filterOpen?'goal-portfolio-filters':undefined} onClick={()=>setFilterOpen(!filterOpen)}>Filters{f.active.length?` · ${f.active.length}`:''}</Button>
     </div>{filterOpen?<div className="portfolio-filter-grid" id="goal-portfolio-filters">
       <label><span>Search goals</span><input id="goal-portfolio-q" type="search" placeholder="Title, reason or criterion…" value={f.state.q} onChange={e=>f.patch({q:e.target.value})}/></label>
-      <label><span>Goal</span><select id="goal-portfolio-goal" value={f.state.goal} onChange={e=>f.patch({goal:e.target.value})}><option value="all">{COPY.filter.anyGoal}</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}{g.archivedAt?' (archived)':''}</option>)}{f.state.goal!=='all'&&!goals.some(g=>g.id===f.state.goal)?<option value={f.state.goal}>{f.state.goal==='none'?'No goal (not a goal entity)':'Unavailable goal'}</option>:null}</select></label>
       <label><span>Linked project</span><select id="goal-portfolio-project" value={f.state.project} onChange={e=>f.patch({project:e.target.value})}><option value="all">{COPY.filter.anyProject}</option>{data.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}{f.state.project!=='all'&&!data.projects.some(p=>p.id===f.state.project)?<option value={f.state.project}>{f.state.project==='personal'?'Personal (not a project entity)':'Unavailable project'}</option>:null}</select></label>
       <label><span>Add owner filter</span><select id="goal-portfolio-owner" value="" onChange={e=>{if(e.target.value)f.patch({owner:[...new Set([...f.state.owner,e.target.value])]})}}><option value="">Choose accountability</option><option value="none" disabled={f.state.owner.includes('none')}>Unassigned</option>{[...owners].sort((a,b)=>a[1].localeCompare(b[1])).map(([v,l])=><option key={v} value={v} disabled={f.state.owner.includes(v)}>{l}</option>)}</select></label>
     </div>:null}<FilterChips onEdit={key=>{if(!f.unsupported.includes(key))edit(key);else document.getElementById('filter-toggle')?.focus()}}/>

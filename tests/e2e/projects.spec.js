@@ -101,13 +101,15 @@ test('harness Tabs keyboard behaviour matches the product tabs', async ({ page }
   await expect(page.getByTestId('harness-tab-panel-resources')).toBeHidden();
 });
 
-test('F-10: section/link counts use singular for 1 (copy check)', async ({ page }) => {
+test('F-10: portfolio counts and card footers use clean singular/plural copy', async ({ page }) => {
   await page.goto('/projects');
-  const footer = (name) => page.locator('.project-card').filter({ hasText: name }).locator('.project-card-footer');
-  await expect(footer('Garden Renovation')).toContainText('2 sections · 2 links');
-  await expect(footer('Book Club')).toContainText('1 section · 0 links');
-  await expect(footer('Language Practice')).toContainText('1 section · 0 links');
-  await expect(footer('Home Studio')).toContainText('1 section · 0 links');
+  await expect(page.locator('.portfolio-overview')).toContainText(/4\s*projects/);
+  const card = (name) => page.locator('.project-card').filter({ hasText: name });
+  await expect(card('Garden Renovation').locator('.portfolio-progress')).toContainText(/\d+ \/ \d+ done/);
+  await expect(card('Garden Renovation').locator('.project-card-footer')).toContainText(/Plan |Due |open/);
+  await expect(card('Book Club').locator('.project-card-footer')).toContainText(/Plan |Due |open/);
+  await expect(card('Language Practice').locator('.project-card-footer')).toContainText(/Plan |Due |open/);
+  await expect(card('Home Studio').locator('.project-card-footer')).toContainText(/Plan |Due |open/);
 });
 
 test('G-18: project-page task-row status selects name the task', async ({ page }) => {

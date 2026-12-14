@@ -345,7 +345,7 @@ async function signInVerified(page, store) {
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
   // An empty account renders the empty-state h2 too, so the page title is
   // matched exactly (D-126: with no panel above it, both are present).
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   return errors;
 }
 
@@ -362,7 +362,7 @@ test('auth: session persists across reload and into a fresh tab (durable local p
 
   // Simple reload, same tab.
   await page.reload({ waitUntil: 'load' });
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('heading', { name: 'Work with direction.' })).toHaveCount(0);
 
   // Tab closed, then a fresh tab in the same browser (reopen / browser
@@ -376,7 +376,7 @@ test('auth: session persists across reload and into a fresh tab (durable local p
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   await expect(page2.getByRole('heading', { name: 'Work with direction.' })).toHaveCount(0);
   expect(errors).toEqual([]);
   expect(errors2).toEqual([]);
@@ -524,7 +524,7 @@ test('cloud: a new account gets the checklist in the strip, not a panel (mocked)
   await page.reload();
   // The empty workspace renders the empty-state h2 as well, so match the
   // page title exactly (D-125: this fixture is an empty account now).
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await expect(page.locator('.first-run')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -563,10 +563,10 @@ test('cloud: two fast drawer edits both persist in one coalesced PATCH (mocked w
   // 2 s debounce window, so they must coalesce into one batch.
   const title = page.getByLabel('Task title');
   await title.fill('Mocked garden task, revised');
-  await page.getByLabel('Description').click();
-  const desc = page.getByLabel('Description');
+  const desc = page.locator('.drawer').getByLabel('Notes', { exact: true });
+  await desc.click();
   await desc.fill('A second edit made while the first save is still in flight.');
-  await page.getByRole('button', { name: 'Save text', exact: true }).click();
+  await desc.blur();
   // No hold, no refusal: the drawer stays open and both fields keep
   // their text while the batch is pending.
   // The pending-write notice used to live in a status strip above the page.
@@ -595,10 +595,10 @@ test('cloud: two fast drawer edits both persist in one coalesced PATCH (mocked w
   expect(store.workspace.tasks[0].description).toBe('A second edit made while the first save is still in flight.');
   // Both edits persist across a reload (the mock GET serves the stored doc).
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: 'Mocked garden task, revised', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
-  await expect(page.getByLabel('Description')).toHaveValue('A second edit made while the first save is still in flight.');
+  await expect(page.locator('.drawer').getByLabel('Notes', { exact: true })).toHaveValue('A second edit made while the first save is still in flight.');
   expect(errors).toEqual([]);
 });
 
@@ -617,10 +617,10 @@ test('cloud: a hung PATCH times out, shows the save banner, and Try again saves 
   await page.locator('.drawer').waitFor();
   const title = page.getByLabel('Task title');
   await title.fill('Mocked garden task, revised after a hang');
-  await page.getByLabel('Description').click();
-  const desc = page.getByLabel('Description');
+  const desc = page.locator('.drawer').getByLabel('Notes', { exact: true });
+  await desc.click();
   await desc.fill('A second edit made while the first save is hung.');
-  await page.getByRole('button', { name: 'Save text', exact: true }).click();
+  await desc.blur();
   // The first PATCH is in flight and held open: exactly one PATCH, and no
   // second one while it hangs.
   await expect.poll(() => store.patchBodies.length).toBe(1, { timeout: 10000 });
@@ -926,7 +926,7 @@ test('cloud: a workspace that will not load says the work is safe and offers Try
 
   // Try again asks the server once more and the app opens.
   await buttons.nth(0).click();
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 20000 });
   expect(errors).toEqual([]);
 });
 
@@ -1042,13 +1042,13 @@ test('cloud: two tabs on one board — the tab saving from an older copy keeps b
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 
   // Tab one saves first: the task is renamed, server revision 3 -> 4.
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await page.getByLabel('Task title').fill('Renamed in tab one');
-  await page.getByRole('button', { name: 'Save text', exact: true }).click();
+  await page.getByLabel('Task title').blur();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
   expect(store.workspace.tasks[0].title).toBe('Renamed in tab one');
 
@@ -1084,20 +1084,20 @@ test('cloud: two tabs editing different tasks keep both edits', async ({ page, c
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 
   // Tab one renames the first task.
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await page.getByLabel('Task title').fill('Renamed first');
-  await page.getByRole('button', { name: 'Save text', exact: true }).click();
+  await page.getByLabel('Task title').blur();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
 
   // Tab two, still on revision 3, renames the second task.
   await page2.getByRole('button', { name: 'Second task', exact: true }).first().click();
   await page2.locator('.drawer').waitFor();
   await page2.getByLabel('Task title').fill('Renamed second');
-  await page2.getByRole('button', { name: 'Save text', exact: true }).click();
+  await page2.getByLabel('Task title').blur();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(5);
 
   await expect(page2.locator('.error-banner')).toHaveCount(0);
@@ -1112,13 +1112,13 @@ test('cloud: two tabs, one edits a task while the other deletes a different one'
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 
   // Tab one renames the first task.
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await page.getByLabel('Task title').fill('Kept and renamed');
-  await page.getByRole('button', { name: 'Save text', exact: true }).click();
+  await page.getByLabel('Task title').blur();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
 
   // Tab two, still on revision 3, deletes the second task.
@@ -1146,13 +1146,13 @@ test('cloud: two tabs editing the same task — the replaced version is kept and
   await mockAuth(page2, 'signin-verified');
   mockWorkspace(page2, store);
   await page2.goto(BASE, { waitUntil: 'load' });
-  await expect(page2.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page2.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 
   // Tab one renames the task and the server takes it (revision 4).
   await page.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page.locator('.drawer').waitFor();
   await page.getByLabel('Task title').fill('Tab one version');
-  await page.getByRole('button', { name: 'Save text', exact: true }).click();
+  await page.getByLabel('Task title').blur();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(4);
   expect(store.workspace.tasks[0].title).toBe('Tab one version');
 
@@ -1160,7 +1160,7 @@ test('cloud: two tabs editing the same task — the replaced version is kept and
   await page2.getByRole('button', { name: 'Mocked garden task', exact: true }).first().click();
   await page2.locator('.drawer').waitFor();
   await page2.getByLabel('Task title').fill('Tab two version');
-  await page2.getByRole('button', { name: 'Save text', exact: true }).click();
+  await page2.getByLabel('Task title').blur();
   await expect.poll(() => store.revision, { timeout: 15000 }).toBe(5);
   // Last save wins, as documented.
   expect(store.workspace.tasks[0].title).toBe('Tab two version');

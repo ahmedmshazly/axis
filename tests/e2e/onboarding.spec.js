@@ -243,7 +243,7 @@ async function signInVerified(page, store) {
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
   // An empty account renders the empty-state h2 as well, so the page title
   // is matched exactly (D-126: with no panel above it, both are present).
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   return errors;
 }
 
@@ -271,7 +271,7 @@ test('D-126: no welcome panel above the board; the first task starts on the firs
   // first screen, not below a preamble.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(LOCAL);
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   // The panel is gone in every mode.
   await expect(page.locator('.first-run')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Welcome to Axis' })).toHaveCount(0);
@@ -347,7 +347,6 @@ test('cloud: the getting-started checklist sits in the strip and ticks as the us
   await page.getByRole('button', { name: 'First cloud task', exact: true }).click();
   await page.locator('.drawer').waitFor();
   const revBeforeDue = store.revision;
-  await page.locator('.drawer').getByRole('button', { name: 'Dates', exact: true }).click();
   await page.getByRole('button', { name: 'Edit dates', exact: true }).click();
   await page.getByRole('textbox', { name: 'Expected date', exact: true }).fill('2026-12-15');
   await page.getByRole('button', { name: 'Save dates', exact: true }).click();
@@ -374,7 +373,7 @@ test('cloud: the getting-started checklist sits in the strip and ticks as the us
   await expect(page.locator('.focus-checklist')).toHaveCount(0);
   await expect(page.locator('.first-run')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await expect(page.locator('.first-run')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

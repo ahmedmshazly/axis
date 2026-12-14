@@ -34,7 +34,7 @@ test('local mode sends nothing to another origin', async ({ page }) => {
 
   // 1. The app opens with no account and no sign-in.
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
 
   // 2. Capture a task through the real path: the New task button, the
   //    title field, Create. Capture files into the Inbox by default.
@@ -62,14 +62,14 @@ test('local mode sends nothing to another origin', async ({ page }) => {
 
 test('offline: the installed shell opens the board with no connection', async ({ page, context }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   // The shell is only useful once a service worker controls the page; the
   // first load registers it and claims the clients.
   await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 20000 });
   await context.setOffline(true);
   try {
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   } finally {
     await context.setOffline(false);
   }
@@ -82,11 +82,11 @@ test.describe('offline without a service worker', () => {
 
   test('the offline reload shows nothing, which is what the service worker prevents', async ({ page, context }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
     await context.setOffline(true);
     try {
       await page.reload().catch(() => {});
-      await expect(page.getByRole('heading', { name: 'Your board' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toHaveCount(0);
     } finally {
       await context.setOffline(false);
     }

@@ -233,10 +233,10 @@ test('§7.1 board toolbar at 390px: goal filter reachable without the sidebar, n
     tasks: [task({ title: 'Linked task', goalId: 'g1', projectId: 'p1' })],
   }));
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   // On narrow screens the toolbar filter selects sit inside the collapsible
-  // "Project, goal & priority" disclosure to keep the first card above the fold.
-  await page.getByRole('button', { name: /Project, goal & priority/ }).click();
+  // Refine bar to keep the first card above the fold.
+  await page.getByRole('button', { name: 'Refine', exact: true }).click();
   const filter = page.getByRole('combobox', { name: 'Filter goals' });
   await expect(filter).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBe(true);
@@ -248,7 +248,7 @@ test('§7.1 board toolbar at 390px: goal filter reachable without the sidebar, n
   // At 1024px the search input does not collapse below a usable width.
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   const search = page.getByLabel('Search or describe tasks');
   const searchBox = await search.boundingBox();
   expect(searchBox.width).toBeGreaterThanOrEqual(100);
@@ -263,7 +263,7 @@ test('§7.1 Focus Serves line wraps at 390px (never truncates)', async ({ page }
     tasks: [task({ id: 't1', title: 'Draft the homepage', goalId: 'g1', pinned: true })],
   }));
   await page.goto('/focus');
-  await expect(page.getByRole('heading', { name: 'Focus', exact: true })).toBeVisible();
+  await expect(page.locator('#focus-heading')).toBeVisible();
   const serves = page.locator('.focus-serves').first();
   await expect(serves).toContainText('Serves: Ship the portfolio site with a very long name that keeps going — Next: Publish the case study with an equally long milestone title here');
   await expect(serves).toHaveCSS('white-space', 'normal');
@@ -484,9 +484,9 @@ test('§8.1 board chip click moves focus to the toolbar goal select', async ({ p
     tasks: [task({ title: 'Linked task', goalId: 'g1', projectId: 'p1' })],
   }));
   await page.goto('/board');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.locator('.goal-chip').first().click();
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Filter goals');
+  await expect(page.getByRole('combobox', { name: 'Filter goals', exact: true })).toBeFocused();
 });
 
 test('§8.4 keyboard walkthrough: create a goal, add + achieve a milestone, hear the toasts, land on detail with focus on #main', async ({ page }) => {
@@ -675,7 +675,7 @@ test.describe('screenshots', () => {
         tasks: [task({ title: 'Linked task', goalId: 'g1', projectId: 'p1' })],
       }));
       await page.goto('/board');
-      await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
       await page.screenshot({ path: `${EVIDENCE}/board-390-${name}.png` });
     });
     test(`board 1280 ${name}`, async ({ page }) => {
@@ -687,7 +687,7 @@ test.describe('screenshots', () => {
         tasks: [task({ title: 'Linked task', goalId: 'g1', projectId: 'p1' })],
       }));
       await page.goto('/board');
-      await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
       await page.screenshot({ path: `${EVIDENCE}/board-1280-${name}.png` });
     });
     test(`focus 390 ${name}`, async ({ page }) => {
@@ -699,7 +699,7 @@ test.describe('screenshots', () => {
         tasks: [task({ id: 't1', title: 'Draft the homepage', goalId: 'g1', pinned: true })],
       }));
       await page.goto('/focus');
-      await expect(page.getByRole('heading', { name: 'Focus', exact: true })).toBeVisible();
+      await expect(page.locator('#focus-heading')).toBeVisible();
       await page.screenshot({ path: `${EVIDENCE}/focus-390-${name}.png` });
     });
     test(`focus 1280 ${name}`, async ({ page }) => {
@@ -711,7 +711,7 @@ test.describe('screenshots', () => {
         tasks: [task({ id: 't1', title: 'Draft the homepage', goalId: 'g1', pinned: true })],
       }));
       await page.goto('/focus');
-      await expect(page.getByRole('heading', { name: 'Focus', exact: true })).toBeVisible();
+      await expect(page.locator('#focus-heading')).toBeVisible();
       await page.screenshot({ path: `${EVIDENCE}/focus-1280-${name}.png` });
     });
   }

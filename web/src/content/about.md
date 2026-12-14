@@ -20,7 +20,7 @@ A planned date is not a deadline. Waiting is not active work. A failed save is n
 
 ## A deliberately personal tool
 
-Axis is designed for individual work, not shared team boards, native mobile apps or an agent execution platform. The Free plan includes the working loop. Pro adds capacity and configurable archive timing; prices are proposed and billing is sandbox-only.
+Axis is built for individual work, not shared team boards, native mobile apps or an agent execution platform. The Free plan includes the working loop. Pro adds capacity and configurable archive timing; prices are proposed and billing is sandbox-only.
 
 ## Where to check the work
 

@@ -47,14 +47,14 @@ const results = [];
 await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
 await page.evaluate(() => localStorage.setItem('axis.theme', 'dark'));
 await page.reload({ waitUntil: 'networkidle' });
-await page.getByRole('heading', { name: 'Your board' }).waitFor({ timeout: 10000 });
+await page.locator('#board-page-heading').waitFor({ timeout: 10000 });
 results.push(await runAxe('board-dark'));
 await page.getByRole('button', { name: 'Matrix view', exact: true }).click();
 await page.locator('.matrix-grid').waitFor();
 results.push(await runAxe('matrix-dark'));
-await page.locator('.view-switch').getByRole('button', { name: 'Board view', exact: true }).click();
+await page.getByRole('button', { name: 'Active runway view', exact: true }).click();
 await page.locator('.nav-item').filter({ hasText: 'Inbox' }).click();
-await page.getByRole('heading', { name: 'What needs a decision?' }).waitFor();
+await page.getByRole('heading', { name: 'Inbox', exact: true }).waitFor();
 results.push(await runAxe('inbox-dark'));
 await page.locator('.nav-item').filter({ hasText: 'Projects' }).click();
 await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
@@ -71,7 +71,7 @@ await page.getByRole('button', { name: 'Open full page', exact: true }).click();
 await page.locator('.task-page-final').waitFor();
 results.push(await runAxe('task-page-dark'));
 await page.locator('.nav-item').filter({ hasText: 'Focus' }).click();
-await page.getByRole('heading', { name: 'Focus', exact: true }).waitFor();
+await page.locator('#focus-heading').waitFor();
 results.push(await runAxe('focus-dark'));
 await page.locator('.nav-item').filter({ hasText: 'Archive' }).click();
 await page.getByRole('heading', { name: 'Archive', exact: true }).waitFor();
@@ -96,10 +96,10 @@ await page.keyboard.press('Escape');
 // Light theme board (Slice 7: reload keeps the current route, so go
 // back to the board first — the old class always rebooted to the board).
 await page.locator('.nav-item').filter({ hasText: 'Board' }).click();
-await page.getByRole('heading', { name: 'Your board' }).waitFor();
+await page.locator('#board-page-heading').waitFor();
 await page.evaluate(() => localStorage.setItem('axis.theme', 'light'));
 await page.reload({ waitUntil: 'networkidle' });
-await page.getByRole('heading', { name: 'Your board' }).waitFor({ timeout: 10000 });
+await page.locator('#board-page-heading').waitFor({ timeout: 10000 });
 results.push(await runAxe('board-light'));
 // Account portal, light theme (Phase 5, D-84).
 await page.locator('.nav-item').filter({ hasText: 'Account' }).click();
@@ -174,10 +174,10 @@ for (const theme of ['light', 'dark']) {
   results.push(await runAxe(`goals-modal-${theme}`));
   await page.keyboard.press('Escape');
   await page.goto('http://127.0.0.1:4173/board?goal=g1');
-  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  await page.locator('#board-page-heading').waitFor();
   results.push(await runAxe(`goals-board-${theme}`));
   await page.goto('http://127.0.0.1:4173/focus');
-  await page.getByRole('heading', { name: 'Focus', exact: true }).waitFor();
+  await page.locator('#focus-heading').waitFor();
   results.push(await runAxe(`goals-focus-${theme}`));
 }
 

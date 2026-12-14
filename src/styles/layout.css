@@ -6,64 +6,71 @@
   grid-template-columns:228px minmax(0,1fr);
 }
 
-/* One scroll container, with all routes in their existing order.
-   Verdant Deep Forest Shell with subtle Canopy atmosphere. */
+/* Harmonious Tonal Mineral Rail (Light) / Obsidian Rail (Dark). */
 .sidebar {
   height:100dvh;
   position:sticky;
   top:0;
   display:flex;
   flex-direction:column;
-  padding:14px 12px 10px;
+  padding:16px 12px 12px;
   background-color:var(--shell);
-  background-image:url("/verdant/materials/light/sidebar-canopy.svg");
-  background-size:cover;
-  background-position:bottom center;
-  background-repeat:no-repeat;
   color:var(--shell-text);
   border-inline-end:1px solid var(--shell-border);
+  overflow:hidden;
+  z-index:var(--layer-sidebar);
+}
+.sidebar > * { flex-shrink:0; }
+.sidebar > .sidebar-scroll {
+  flex:1 1 auto;
+  min-height:0;
   overflow-y:auto;
   overscroll-behavior:contain;
   scrollbar-width:thin;
   scrollbar-color:var(--shell-border) transparent;
-  z-index:10;
 }
-html[data-theme="dark"] .sidebar {
-  background-image:url("/verdant/materials/dark/sidebar-canopy.svg");
-}
-@media (forced-colors:active), print {
-  .sidebar { background-image:none; }
-}
-.sidebar > * { flex-shrink:0; }
 .brand {
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:8px;
-  margin:2px 6px 12px;
+  margin:0 4px 14px;
 }
-.brand-lockup { display:flex; flex-direction:column; align-items:flex-start; }
-.brand-wordmark-img {
-  display:block;
-  width:104px;
-  height:36px;
-  object-fit:contain;
-}
-.brand strong {
-  display:block;
-  font-size:2.07142857rem;
-  line-height:1;
-  letter-spacing:-1.2px;
-  font-weight:660;
+.brand-lockup {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  text-decoration:none;
   color:var(--shell-text);
 }
-.brand strong span { color:var(--shell-ember); }
-.brand small {
-  display:block;
-  font:500 var(--type-micro)/1.3 var(--font-mono);
-  letter-spacing:.7px;
+.brand-mark-tile {
+  width:28px;
+  height:28px;
+  border-radius:var(--radius-sm);
+  display:grid;
+  place-items:center;
+  flex:none;
+  background:var(--accent);
+  color:var(--accent-ink);
+}
+.brand-name-group {
+  display:flex;
+  flex-direction:column;
+  line-height:1.1;
+}
+.brand-name {
+  font-size:1.2rem;
+  font-weight:700;
+  letter-spacing:-0.03em;
+  color:var(--shell-text);
+}
+.brand-name .brand-dot {
+  color:var(--accent);
+}
+.brand-tagline {
+  font:500 var(--type-micro)/1.25 var(--font-sans);
   color:var(--shell-faint);
-  margin-top:4px;
+  margin-top:2px;
 }
 .sidebar .nav-close,.nav-scrim { display:none; }
 .sidebar .icon-button { color:var(--shell-muted); }
@@ -162,8 +169,8 @@ html[data-theme="dark"] .sidebar {
 .project-nav-wrap { display:flex; align-items:center; }
 .project-nav { min-height:28px; min-width:0; padding-block:4px; }
 .sidebar .identity-glyph[data-kind="project"] {
-  background:var(--shell-text);
-  border-color:transparent;
+  background:var(--card);
+  border-color:var(--border);
 }
 html[data-theme="dark"] .sidebar .identity-glyph[data-kind="project"] {
   background:var(--shell-surface);
@@ -184,6 +191,11 @@ html[data-theme="dark"] .sidebar .identity-glyph[data-kind="project"] {
 }
 .sidebar-footer .icon-button { margin-inline-start:auto; flex:none; }
 
+/* Mobile bottom navigation bar — hidden on desktop, thumb-reachable on phones/tablets. */
+.mobile-bottom-nav {
+  display:none;
+}
+
 .main {
   min-width:0;
   display:flex;
@@ -196,7 +208,9 @@ html[data-theme="dark"] .sidebar .identity-glyph[data-kind="project"] {
   display:flex;
   align-items:center;
   justify-content:space-between;
-  background:color-mix(in srgb, var(--card) 84%, var(--bg));
+  background:color-mix(in srgb, var(--bg) 86%, var(--card));
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
   border-bottom:1px solid var(--border);
   padding:0 28px;
   gap:12px;

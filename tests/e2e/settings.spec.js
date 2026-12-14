@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test('skip link is the first Tab stop and Enter moves focus to #main (G-06)', async ({ page }) => {
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
   await page.keyboard.press('Tab');
   const first = await page.evaluate(() => document.activeElement?.className);
   expect(first).toContain('skip-link');
@@ -29,7 +29,7 @@ test('Theme System follows the OS live, with no reload', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('axis.theme', 'system'));
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
   // Live switch: the app follows the OS while it stays open.
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -118,7 +118,7 @@ test('JSON export still works', async ({ page }) => {
 
 test('Density Compact does not reduce font sizes or touch targets (§1.4)', async ({ page }) => {
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
   const before = await page.evaluate(() => {
     const title = document.querySelector('.task-title');
     const card = document.querySelector('.task-card');
@@ -134,7 +134,7 @@ test('Density Compact does not reduce font sizes or touch targets (§1.4)', asyn
   await page.getByRole('radio', { name: 'Compact' }).check();
   expect(await page.evaluate(() => localStorage.getItem('axis.density'))).toBe('compact');
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
   const after = await page.evaluate(() => {
     const title = document.querySelector('.task-title');
     const card = document.querySelector('.task-card');
@@ -168,6 +168,6 @@ test('Clear workspace needs the §3.29 acknowledgement, then clears', async ({ p
   await confirm.click();
   await expect(page.getByRole('status')).toContainText('Workspace cleared');
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board', exact: true }).waitFor();
+  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
   expect(await page.locator('.task-card').count()).toBe(0);
 });

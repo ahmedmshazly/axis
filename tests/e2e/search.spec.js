@@ -30,7 +30,7 @@ test('palette opens from every view via Ctrl+K; Esc closes', async ({ page }) =>
 
 test('palette arrows move the active option; Enter opens the task; count announced on settle', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox', { name: 'Search workspace' });
   await input.fill('Refine');
@@ -52,7 +52,7 @@ test('palette arrows move the active option; Enter opens the task; count announc
 
 test('palette no-results Enter opens an unsaved capture draft', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox', { name: 'Search workspace' });
   await input.fill('zz-no-such-task');
@@ -67,7 +67,7 @@ test('palette no-results Enter opens an unsaved capture draft', async ({ page })
 
 test('palette Toggle theme action switches the theme', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   const before = await page.evaluate(() => document.documentElement.dataset.theme);
   // D-129: the app opens light now, so the toggle's first press must land on dark.
   expect(before).toBe('light');
@@ -84,8 +84,8 @@ test('palette Toggle theme action switches the theme', async ({ page }) => {
 test('board search shows count + mark highlighting; Clear restores the board', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await page.goto('/board?horizon=all');
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   const search = page.getByLabel('Search or describe tasks');
   await expect(search).toBeVisible();
   // The board loads with focus on the page, not in the search box (§3.15).
@@ -110,8 +110,8 @@ test('board search shows count + mark highlighting; Clear restores the board', a
 });
 
 test('board search typing and interpretation do not filter until application', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await page.goto('/board?horizon=all');
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   const search = page.getByLabel('Search or describe tasks');
   const count = page.locator('.count-label');
   await expect(count).toContainText('14 of 14 tasks');
@@ -126,8 +126,8 @@ test('board search typing and interpretation do not filter until application', a
 });
 
 test('board search no-results state + Clear search recovery', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await page.goto('/board?horizon=all');
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   const search = page.getByLabel('Search or describe tasks');
   await search.fill('zzz-no-match');
   await search.press('Enter');
@@ -142,8 +142,8 @@ test('board search no-results state + Clear search recovery', async ({ page }) =
 });
 
 test('board search query is in the URL and survives reload (G-17)', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await page.goto('/board?horizon=all');
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   const search=page.getByLabel('Search or describe tasks');
   await search.fill('timeline');
   await search.press('Enter');
@@ -152,7 +152,7 @@ test('board search query is in the URL and survives reload (G-17)', async ({ pag
   await expect(page).toHaveURL(/q=timeline/);
   await expect(page.locator('.count-label')).toContainText("4 of 14 tasks");
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await expect(page.getByLabel('Search or describe tasks')).toHaveValue('timeline');
   await expect(page.locator('.count-label')).toContainText("4 of 14 tasks");
 });
@@ -188,8 +188,8 @@ test('500-task search timing (Slice 16 regression bound, ~400 ms Phase Zero obse
   await page.addInitScript((seed) => {
     localStorage.setItem('axis.workspace.v1', JSON.stringify(seed));
   }, seed500());
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible({ timeout: 20000 });
+  await page.goto('/board?horizon=all');
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 20000 });
   await expect(page.locator('.count-label')).toContainText('500 of 500 tasks');
   const search = page.getByLabel('Search or describe tasks');
   await search.fill('Seed task 250');

@@ -14,7 +14,7 @@ async function seeded(page) {
   }, fixtureWorkspace());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
 }
 
 const active = (page) =>
@@ -88,7 +88,7 @@ test('keyboard: capture, find it in the inbox, open it and rename it without a m
   }
   expect(onInbox).toBe(true);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'What needs a decision?', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
 
   let opened = false;
   for (let i = 0; i < 40; i += 1) {
@@ -106,7 +106,7 @@ test('keyboard: capture, find it in the inbox, open it and rename it without a m
   const title = page.getByLabel('Task title');
   await title.focus();
   await title.fill('Keyboard only task, renamed');
-  await page.getByRole('button', { name: 'Save text', exact: true }).click();
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer')).toHaveCount(0);
   await expect(page.getByText('Keyboard only task, renamed').first()).toBeVisible();

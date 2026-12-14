@@ -18,9 +18,17 @@
 .feature-intents .feature-kicker {margin:0;}
 .feature-band {padding-block:clamp(2rem,4.5vw,4rem);border-top:1px solid var(--border);scroll-margin-top:6rem;}
 .feature-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:1.4rem;}
-.feature-card {display:flex;flex-direction:column;min-width:0;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);overflow:hidden;}
+.feature-card {display:flex;flex-direction:column;min-width:0;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);overflow:hidden;transition:border-color var(--motion-micro) var(--ease-out),box-shadow var(--motion-micro) var(--ease-out),transform var(--motion-micro) var(--ease-out);}
+@media(hover:hover) and (pointer:fine){.feature-card:hover{border-color:var(--border-strong);box-shadow:var(--shadow-lift);transform:translateY(-2px);}}
 .feature-card-body {display:flex;flex-direction:column;gap:.65rem;padding:1.1rem;flex:1;}
 .feature-card-body p {line-height:1.55;}
+.axis-features .feature-small {font:400 .78rem/1.45 var(--ed-mono);color:var(--ed-accent-deep);background:var(--accent-soft);padding:.4rem .6rem;border-radius:var(--radius-sm);}
+.feature-shot {padding:.65rem;background:var(--card);border:1px solid var(--border-strong);box-shadow:var(--shadow-lift);}
+.feature-shot-frame {border-radius:calc(var(--radius-xl) - 6px);overflow:hidden;border:1px solid var(--border);}
+.feature-shot-frame img {display:block;width:100%;height:auto;}
+.feature-shot-dark {display:none !important;}
+html[data-theme="dark"] .feature-shot-light {display:none !important;}
+html[data-theme="dark"] .feature-shot-dark {display:block !important;}
 .axis-features .feature-link {display:flex;align-items:center;gap:.5rem;width:fit-content;color:var(--ed-accent-deep);font-weight:600;text-decoration:underline;text-underline-offset:.2em;}
 .feature-card-body .feature-link {margin-top:auto;}
 .feature-figure {padding:1.15rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-xl);min-width:0;}
@@ -39,13 +47,13 @@
 .figure-compact .feature-diagram-index {display:none;}
 /* A family of distinct visual metaphors: sequence, board, quadrants, tree,
    milestone evidence, calendar sequence, locator, formats, storage. */
-.figure-inbox .feature-diagram-row:nth-child(2),.figure-recurrence .feature-diagram-row:nth-child(3),.figure-goals .feature-diagram-row:nth-child(5) {border-inline-start:3px solid var(--accent);}
+.figure-inbox .feature-diagram-row:nth-child(2),.figure-recurrence .feature-diagram-row:nth-child(3),.figure-goals .feature-diagram-row:nth-child(5) {border-color:var(--accent);background:var(--accent-soft);}
 .figure-board:not(.figure-compact) .feature-diagram {grid-template-columns:repeat(5,minmax(0,1fr));}
 .figure-board:not(.figure-compact) .feature-diagram-row {min-height:8rem;}
 .figure-board .feature-diagram-row:nth-child(5) .feature-diagram-value {text-decoration:line-through;}
 .figure-matrix-focus .feature-diagram {grid-template-columns:repeat(2,minmax(0,1fr));}
 .figure-matrix-focus .feature-diagram-row:nth-child(n+5) {grid-column:1/-1;}
-.figure-matrix-focus .feature-diagram-row:nth-child(1),.figure-matrix-focus .feature-diagram-row:nth-child(6) {border-inline-start:3px solid var(--accent);}
+.figure-matrix-focus .feature-diagram-row:nth-child(1),.figure-matrix-focus .feature-diagram-row:nth-child(6) {border-color:var(--accent);background:var(--accent-soft);}
 .figure-projects .feature-diagram-row:nth-child(2),.figure-projects .feature-diagram-row:nth-child(3),.figure-goals .feature-diagram-row:nth-child(2) {margin-inline-start:.9rem;}
 .figure-goals .feature-diagram {grid-template-columns:repeat(2,minmax(0,1fr));}
 .figure-goals .feature-diagram-row:nth-child(1),.figure-goals .feature-diagram-row:nth-child(2),.figure-goals .feature-diagram-row:nth-child(5) {grid-column:1/-1;}

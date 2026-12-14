@@ -11,35 +11,37 @@
   min-height:36px;
   padding:7px 13px;
   white-space:nowrap;
-  transition:background var(--motion-micro) ease,border-color var(--motion-micro) ease,color var(--motion-micro) ease,transform var(--motion-micro) var(--ease-settle);
+  transition:background var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out),color var(--motion-micro) var(--ease-out),transform var(--motion-micro) var(--ease-out);
 }
 
-.button:active:not(:disabled),.icon-button:active:not(:disabled) {
-  transform:scale(.98);
+.button:active:not(:disabled),.icon-button:active:not(:disabled),.text-button:active:not(:disabled) {
+  transform:scale(.97);
 }
 
 .button {
   background:var(--card);
   border:1px solid var(--border);
-  box-shadow:var(--shadow-card);
 }
 
-.button:hover,.icon-button:hover {
-  background:var(--surface-hover);
-  border-color:var(--border-strong);
+@media (hover:hover) and (pointer:fine) {
+  .button:hover,.icon-button:hover {
+    background:var(--surface-hover);
+    border-color:var(--border-strong);
+  }
 }
 
 .button.primary {
   background:var(--accent);
   color:var(--accent-ink);
   border-color:var(--accent);
-  box-shadow:var(--shadow-card);
 }
 
-.button.primary:hover {
-  background:var(--accent-hover);
-  border-color:var(--accent-hover);
-  filter:none;
+@media (hover:hover) and (pointer:fine) {
+  .button.primary:hover {
+    background:var(--accent-hover);
+    border-color:var(--accent-hover);
+    filter:none;
+  }
 }
 
 .button.subtle {

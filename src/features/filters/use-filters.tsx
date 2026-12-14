@@ -2,14 +2,14 @@ import {createContext,useContext,useEffect,useMemo,useRef,useCallback,useState} 
 import type {ReactNode} from 'react';
 import {useLocation,useNavigate} from 'react-router-dom';
 import {useAxis} from '../../state/axis.js';
-import {today} from '../../domain.mjs';
+import {localToday} from '../../horizon.mjs';
 import {snapshot,storageKey,serializeFilters,filterURL,patchFilters,activeFilters,unsupportedKeys,clearFilters,removeFilter,matchFacts,openingTier,explicitFilters} from './filter-state.mjs';
 import {observeGuard,startGuardCommit,guardAllows,matchFilterState} from './ask-transaction.mjs';
 import {taskFacts,entityFacts} from './filter-facts.mjs';
 import type {Task,Project,Goal} from '../../schema.js';
 const read=(key:string|null)=>{try{return key?localStorage.getItem(key):null}catch{return null}};
 const write=(key:string|null,value:string)=>{try{if(key)localStorage.setItem(key,value)}catch{/* unavailable storage is session-only */}};
-export type FilterState={project:string;goal:string;priority:string;q:string;status:string[];turn:string[];owner:string[];oversight:string[];gate:string[];verification:string[];date:string[];flag:string[];view:string;lens:string;show:{backlog:boolean;done:boolean};slice:string|null};
+export type FilterState={project:string;goal:string;priority:string;q:string;status:string[];effort:string[];turn:string[];owner:string[];oversight:string[];gate:string[];verification:string[];date:string[];flag:string[];view:string;lens:string;horizon:string;show:{backlog:boolean;done:boolean};slice:string|null};
 type Context = {scope:string|null;revision:number; ready:boolean; guardedPatch:(revision:number,p:Record<string,string|string[]|null>)=>number|null; guardedRestore:(revision:number,s:FilterState)=>boolean; matchState:(t:Task,s:FilterState,withoutPriority?:boolean)=>boolean; state:FilterState; ignored:ReturnType<typeof snapshot>['ignored']; unsupported:string[]; active:ReturnType<typeof activeFilters>; patch:(p:Record<string,string|string[]|null>,replace?:boolean)=>void; clear:()=>void; remove:(key:string,value:string)=>void; match:(t:Task,withoutPriority?:boolean)=>boolean; matchCollection:(t:Project|Goal,kind:'project'|'goal')=>boolean; facts:Map<string,ReturnType<typeof taskFacts>>; sliceIds:Set<string>; proposeSlice:boolean; dismissSlice:()=>void};
 const FiltersContext=createContext<Context|null>(null);
 export function FilterProvider({scope,children}:{scope:string|null;children:ReactNode}){
@@ -18,7 +18,7 @@ export function FilterProvider({scope,children}:{scope:string|null;children:Reac
  const parsed=useMemo(()=>snapshot(location.search,memory),[location.search,memory]);
  const state=parsed.state as unknown as FilterState; const latest=useRef(state);latest.current=state;
  const actorOn=data.settings?.actorModel==='on';const unsupported=useMemo(()=>unsupportedKeys(location.pathname,actorOn),[location.pathname,actorOn]);
- const [day,setDay]=useState(()=>today());useEffect(()=>{const update=()=>setDay(today());const timer=window.setInterval(update,30000);window.addEventListener('focus',update);return()=>{window.clearInterval(timer);window.removeEventListener('focus',update)}},[]);
+ const [day,setDay]=useState(()=>localToday(data.settings));useEffect(()=>{const update=()=>setDay(localToday(data.settings));const timer=window.setInterval(update,30000);window.addEventListener('focus',update);return()=>{window.clearInterval(timer);window.removeEventListener('focus',update)}},[data.settings]);
  const facts=useMemo(()=>new Map(data.tasks.map(t=>[t.id,taskFacts(t,data,day)])),[data.tasks,data.projects,data.goals,day]);
  const sliceIds=useMemo(()=>{const projectById=new Map<string,Project>(data.projects.map(p=>[p.id,p]));const eligible=data.tasks.filter(t=>!t.archivedAt&&!t.inbox&&(!t.projectId||!['archived','on hold','completed'].includes(projectById.get(t.projectId)?.status??'')));return new Set<string>(openingTier(eligible.map(t=>facts.get(t.id)!)).map((f:{id:string})=>f.id))},[data.tasks,data.projects,facts]);
  const guard=useRef<ReturnType<typeof observeGuard>|null>(null);

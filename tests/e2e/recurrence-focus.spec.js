@@ -16,10 +16,9 @@ function addDays(iso, n) {
 
 async function openDrawer(page, title = 'Review the irrigation layout') {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   await page.getByRole('button', { name: title, exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await page.locator('.drawer').getByRole('button', { name: 'Dates', exact:true }).click();
   await expect(page.getByRole('button', { name: 'Edit dates' })).toBeVisible();
 }
 
@@ -35,7 +34,7 @@ test('G-14 focus strip shows 3 tasks, each with a reason true of that task', asy
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible();
   const guide = page.locator('.board-guide');
   if (!(await guide.getAttribute('open'))) { if (!(await guide.evaluate(el => el.open))) await guide.locator('summary').click(); }
   const items = page.locator('.focus-item');
@@ -79,7 +78,6 @@ test('D-19 end before the next occurrence is rejected with an inline error', asy
   await page.reload();
   await page.getByRole('button', { name: 'Review the irrigation layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
   await setRepeatsDaily(page);
   await expect(page.getByRole('textbox', { name: 'Repeat ends', exact: true })).toHaveValue('');
   expect(errors).toEqual([]);
@@ -100,7 +98,6 @@ test('D-19 a valid end date saves and persists after reload', async ({ page }) =
   await page.reload();
   await page.getByRole('button', { name: 'Review the irrigation layout', exact: true }).click();
   await page.locator('.drawer').waitFor();
-  await page.locator('.drawer').getByRole('button',{name:'Dates',exact:true}).click();
   await expect(page.getByRole('button', { name: 'Choose repeat ends' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Repeat ends', exact: true })).toHaveValue(end);
   // The stored recurrence still carries the end (and no `endsAfter`).

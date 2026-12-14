@@ -29,7 +29,7 @@ async function openDialog(page, width) {
   }, fixtureWorkspace());
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Capture a task' });
   await expect(dialog.getByLabel('Task title')).toBeFocused();
@@ -80,7 +80,7 @@ test('every dropdown in Add task opens above the dialog and takes the click at 1
 
     // The rest of the selects, including Section, which only exists once the
     // chosen project has sections.
-    for (const name of ['Task status', 'Section', 'Priority', 'Goal', 'Owner type']) {
+    for (const name of ['Task status', 'Section', 'Cognitive energy', 'Goal', 'Owner type']) {
       const trigger = dialog.getByRole('combobox', { name, exact: true });
       await trigger.scrollIntoViewIfNeeded();
       await trigger.click();
@@ -104,18 +104,18 @@ test('every dropdown in Add task opens above the dialog and takes the click at 1
 test('a dropdown closes on Escape without closing the dialog, and focus returns to its trigger', async ({ page }) => {
   const dialog = await openDialog(page, 1280);
   await dialog.getByRole('button', { name: /Add details/ }).click();
-  const priority = dialog.getByRole('combobox', { name: 'Priority', exact: true });
+  const energy = dialog.getByRole('combobox', { name: 'Cognitive energy', exact: true });
 
   // Keyboard only: open with ArrowDown, move with ArrowDown, close with Escape.
-  await priority.focus();
+  await energy.focus();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('listbox')).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(dialog).toBeVisible();
-  await expect(priority).toBeFocused();
-  await expect(priority).toHaveAttribute('aria-expanded', 'false');
+  await expect(energy).toBeFocused();
+  await expect(energy).toHaveAttribute('aria-expanded', 'false');
 
   // A second Escape, with the list already gone, still closes the dialog.
   await page.keyboard.press('Escape');

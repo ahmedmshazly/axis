@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 test('sidebar Account nav opens the portal with all sections', async ({ page }) => {
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
   await page.getByRole('link', { name: 'Account', exact: true }).click();
   await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
   for (const section of ['Overview', 'Plan & usage', 'Security', 'Notifications', 'Data', 'Support', 'Billing']) {
@@ -88,7 +88,7 @@ test('local-mode deletion needs the acknowledgement, then clears the workspace',
   await confirm.click();
   await page.getByRole('heading', { name: 'Local data deleted', exact: true }).waitFor();
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board', exact: true }).waitFor();
+  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
   expect(await page.locator('.task-card').count()).toBe(0);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('axis.workspace.v1') ?? 'null'));
   expect(stored.tasks).toHaveLength(0);
@@ -108,7 +108,7 @@ test('doneAgeDays on the free plan shows a Pro note and does not commit', async 
   await page.goto('/settings');
   await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
   await page.getByRole('combobox', { name: 'Archive completed tasks older than', exact: true }).click();
-  await page.getByRole('option', { name: '7 days', exact: true }).click();
+  await page.getByRole('option', { name: /7 days/ }).click();
   await expect(page.getByText('Custom archive timing is a Pro feature. This change was not saved')).toBeVisible();
   // The stored value is unchanged: the select still shows 30 days.
   await expect(page.getByRole('combobox', { name: 'Archive completed tasks older than', exact: true })).toContainText('30 days');
@@ -178,7 +178,7 @@ test('creating the 201st task is blocked inline with the draft kept', async ({ p
     localStorage.setItem('axis.firstRun', 'seen');
   }, seed);
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.getByLabel('Task title').fill('One task too many');
   await page.getByRole('button', { name: 'Create task', exact: true }).click();

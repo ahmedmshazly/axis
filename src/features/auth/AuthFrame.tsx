@@ -1,35 +1,35 @@
 import type { ReactNode } from 'react';
 
-/** All signed-out and access-recovery states share one calm Verdant frame. */
+/** All signed-out and access-recovery states share one calm Mineral frame. */
 export function AuthFrame({ title, text, children }: { title: string; text: string | null; children?: ReactNode }) {
   return (
     <main className="auth-shell">
       <div className="auth-layout">
         <aside className="auth-context" aria-label="About Axis">
           <div className="auth-brand">
-            <img
-              src="/verdant/brand/axis-horizontal-reverse.svg"
-              alt="Axis"
-              width={116}
-              height={40}
-              className="auth-wordmark-img"
-            />
+            <span className="brand-mark-tile" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 100 100" fill="none">
+                <path
+                  d="M 8,83 L 39,17 Q 43,8 52,8 Q 61,8 65,17 L 95,82 Q 98,89 89,89 L 76,89 Q 70,89 67,83 L 61,70 H 41 L 35,83 Q 32,89 25,89 H 14 Q 5,89 8,83 Z M 41,57 H 63 L 52,34 Z"
+                  fill="currentColor"
+                  fillRule="evenodd"
+                />
+              </svg>
+            </span>
+            <span className="brand-name">axis<span className="brand-dot">.</span></span>
           </div>
           <div className="auth-context-body">
-            <span className="auth-kicker">A workspace for deliberate work</span>
             <p className="auth-statement">
-              Give every task
-              <br />a direction.
+              Work with direction,
+              <br />not overwhelm.
             </p>
-            <p>Capture what matters, organise it around your goals, and see what needs your attention next.</p>
+            <p>
+              Axis weighs task effort against deadlines so your board shows only the next few days of meaningful work.
+            </p>
           </div>
-          <div className="auth-seed" aria-hidden="true">
-            <img src="/verdant/seed/dark/seed-welcome.svg" alt="" width={68} height={68} loading="eager" />
-          </div>
-          <p className="auth-context-foot">Capture · Organise · Act</p>
+          <p className="auth-context-foot">Capture · Weigh · Execute</p>
         </aside>
         <section className="auth-card" aria-labelledby="auth-heading">
-          <span className="auth-kicker auth-access-label">Workspace access</span>
           <h1 id="auth-heading">{title}</h1>
           {text ? <p className="auth-intro">{text}</p> : null}
           {children}

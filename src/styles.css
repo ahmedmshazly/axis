@@ -15,7 +15,6 @@
 @import './styles/drawer.css';
 @import './styles/modal.css';
 @import './styles/overlays.css';
-@import './styles/responsive.css';
 @import './styles/states.css';
 @import './styles/ui.css';
 @import './styles/inbox-archive.css';
@@ -61,3 +60,4 @@
 @import "./styles/auth-onboarding-final.css";
 
 @import "./styles/bench-final.css";
+@import './styles/responsive.css';

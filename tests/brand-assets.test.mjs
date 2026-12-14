@@ -17,8 +17,8 @@ test('canonical folded ribbon favicon is shared across app and website', () => {
   for (const f of ['public/brand/favicon.svg', 'web/public/brand/favicon.svg', 'web/public/art/favicon.svg']) {
     assert.equal(fs.readFileSync(f, 'utf8'), svg);
   }
-  assert.match(svg, /#F47838/);
-  assert.match(svg, /#0b3028/i);
+  assert.match(svg, /#67DBC9/i);
+  assert.match(svg, /#0F1722/i);
 });
 
 test('maskable icon has full bleed and the folded ribbon within the safe circle', () => {

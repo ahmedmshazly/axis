@@ -1,13 +1,14 @@
 // Shared route, navigation and metadata contract. No DOM or browser dependency.
 import { ROUTES } from './routes.mjs';
 export const SITE_BRAND = 'axis.';
-export const MENU_QUERY = '(max-width: 800px)';
+export const MENU_QUERY = '(max-width: 900px)';
 export const PRIMARY_NAV = [
   { to: '/features', label: 'Features' }, { to: '/how-it-works', label: 'How it works' },
+  { to: '/solutions', label: 'Solutions' }, { to: '/demo', label: 'Demo' },
   { to: '/pricing', label: 'Pricing' }, { to: '/about', label: 'About' },
 ];
 export const FOOTER = [
-  { heading: 'Product', links: [...PRIMARY_NAV.slice(0, 3), { to: '/demo', label: 'Demo' }, { to: '/solutions', label: 'Solutions' }] },
+  { heading: 'Product', links: [{ to: '/features', label: 'Features' }, { to: '/how-it-works', label: 'How it works' }, { to: '/pricing', label: 'Pricing' }, { to: '/demo', label: 'Demo' }, { to: '/solutions', label: 'Solutions' }] },
   { heading: 'The site', links: [{ to: '/about', label: 'About' }, { to: '/writing', label: 'Writing' }, { to: '/contact', label: 'Contact' }, { to: '/faq', label: 'Questions' }, { to: '/changelog', label: 'Changelog' }] },
   { heading: 'Fine print', links: [{ to: '/security', label: 'Security' }, { to: '/privacy', label: 'Privacy' }, { to: '/terms', label: 'Terms' }] },
 ];

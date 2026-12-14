@@ -361,7 +361,7 @@ async function signInAsAdmin(page, opts = {}) {
   await page.getByRole('button', { name: 'Sign in with email', exact: true }).click();
   // Exact: the empty mocked workspace also renders an h2 "Your board
   // is empty" next to the h1, which would be a strict-mode violation.
-  await expect(page.getByRole('heading', { name: 'Your board', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Active runway|Your board/ })).toBeVisible({ timeout: 15000 });
   await page.goto(BASE + 'admin');
   await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible({ timeout: 15000 });
   return { store, errors };
@@ -379,7 +379,7 @@ test('local mode shows the honest cloud-only state, and Admin is not in the nav'
 
 test('local mode board has no Admin sidebar entry', async ({ page }) => {
   await page.goto('/board');
-  await page.getByRole('heading', { name: 'Your board' }).waitFor();
+  await page.getByRole('heading', { name: /Active runway|Your board/ }).waitFor();
   await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Account', exact: true })).toHaveCount(1);
 });

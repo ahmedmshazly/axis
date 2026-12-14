@@ -27,9 +27,38 @@ const GROUPS: { id: string; title: string; description: string; slugs: FeatureSl
 ];
 const titleFor = (slug: FeatureSlug) => parseDoc(RAW[slug]).meta.title ?? slug;
 
+const FEATURE_SHOTS: Partial<Record<FeatureSlug, { light: string; dark: string; alt: string }>> = {
+  board: {
+    light: '/media/01-board.png',
+    dark: '/media/01-board-dark.png',
+    alt: 'Axis Active Runway workflow board showing workload capacity, effort tags, and coming later shelf.',
+  },
+  'matrix-focus': {
+    light: '/media/04-today-light.png',
+    dark: '/media/04-today-dark.png',
+    alt: 'Axis Today Command Center with spotlight next action, focus timer, and daily workload bar.',
+  },
+  projects: {
+    light: '/media/02-projects.png',
+    dark: '/media/02-projects-dark.png',
+    alt: 'Axis Projects portfolio with remaining effort hours and next task previews.',
+  },
+};
+
 function FeatureFigure({ slug, compact = false }: { slug: FeatureSlug; compact?: boolean }) {
   const f = FEATURE_FIGURES[slug];
-  // A compact overview is a detail of the illustration, not a full product screenshot.
+  const shot = !compact ? FEATURE_SHOTS[slug] : undefined;
+  if (shot) {
+    return (
+      <figure className={`feature-figure feature-shot figure-${slug}`}>
+        <div className="feature-shot-frame">
+          <img className="feature-shot-light" src={shot.light} alt={shot.alt} width={1440} height={900} loading="lazy" decoding="async" />
+          <img className="feature-shot-dark" src={shot.dark} alt={shot.alt} width={1440} height={900} loading="lazy" decoding="async" />
+        </div>
+        <figcaption>{f.caption}</figcaption>
+      </figure>
+    );
+  }
   const rows = compact ? f.rows.slice(0, slug === 'matrix-focus' ? 4 : 3) : f.rows;
   return <figure className={`feature-figure figure-${slug}${compact ? ' figure-compact' : ''}`} aria-hidden={compact || undefined}>
     <div className="feature-figure-head"><span>{f.title}</span><span>Example</span></div>

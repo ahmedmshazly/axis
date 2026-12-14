@@ -868,7 +868,7 @@ export function AxisProvider({ initial, revision: revisionProp = 0, remote, sign
             : `You've reached the ${planProp} plan limit of ${cap} projects. Archive or delete a project to make room.`,
       };
     }
-    const p = makeProject({ name: m.name.trim(), description: m.description || '', color: m.color || 'mint' });
+    const p = makeProject({ name: m.name.trim(), description: m.description || '', objective: m.objective || '', color: m.color || 'mint' });
     if (commit((w) => ({ ...w, projects: [...w.projects, p] }), 'Project created', true)) {
       closeModal();
       navigateTo(`/projects/${p.id}`);

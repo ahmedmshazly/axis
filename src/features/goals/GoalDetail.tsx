@@ -26,8 +26,9 @@ import {
   STATUSES,
   quadrant,
   stamp,
-  dateOf, planDateOf, isOverdue, today,
+  dateOf, planDateOf, isOverdue,
 } from '../../domain.mjs';
+import { localToday } from '../../horizon.mjs';
 import { OwnersEditor } from '../owners/OwnersEditor.js';
 import {
   activeWorkTasks,
@@ -317,12 +318,8 @@ function MilestoneRow({
           {cue ? <span className={cue === 'Target date passed' ? 'goal-cue-passed' : 'goal-cue'}> · {cue}</span> : null}
         </span>
       </div>
-      {!readOnly ? <><Button className="icon-button" ariaLabel={`Move ${milestone.title} up`} disabled={isFirst} onClick={() => onMove(milestone, -1)}>
-        ↑
-      </Button>
-      <Button className="icon-button" ariaLabel={`Move ${milestone.title} down`} disabled={isLast} onClick={() => onMove(milestone, 1)}>
-        ↓
-      </Button>
+      {!readOnly ? <><Button className="icon-button" icon="up" ariaLabel={`Move ${milestone.title} up`} disabled={isFirst} onClick={() => onMove(milestone, -1)} />
+      <Button className="icon-button" icon="down-arrow" ariaLabel={`Move ${milestone.title} down`} disabled={isLast} onClick={() => onMove(milestone, 1)} />
       <DropdownMenu triggerLabel={`Milestone menu for ${milestone.title}`} items={menuItems} /></> : null}
     </li>
   );
@@ -825,7 +822,7 @@ function GoalTaskRow({ task: t, source, otherGoalTitle, identities }: { task: Ta
       </div>
       <span className={`priority-pill ${q}`}>{priorityName(q)}</span>
       {t.inbox?<Button onClick={()=>openDetail(t.id)}>Review Inbox task</Button>:<Select value={t.status} onChange={(v) => move(t.id, v as Status)} options={STATUSES} aria-label={`Status of ${t.title}`} />}
-      <span className="goal-work-dates">{deadline?<span className={isOverdue(t,today())?'goal-cue-passed':''}>Deadline · {dateLabel(deadline)}{isOverdue(t,today())?' · overdue':''}</span>:null}{expected?<span>Expected · {dateLabel(expected)}</span>:null}</span>
+      <span className="goal-work-dates">{deadline?<span className={isOverdue(t,localToday(data.settings))?'goal-cue-passed':''}>Deadline · {dateLabel(deadline)}{isOverdue(t,localToday(data.settings))?' · overdue':''}</span>:null}{expected?<span>Expected · {dateLabel(expected)}</span>:null}</span>
       <DropdownMenu
         triggerLabel={`More actions for ${t.title}`}
         items={[
@@ -919,8 +916,8 @@ function LinkedWork({ goal }: { goal: Goal }) {
   return (
     <div className="goal-linked-lists">
       <div className="goal-linked-tools unified-filter-bar"><strong>{directTasks.length+inheritedTasks.length} of {total} linked tasks</strong><Button ariaExpanded={quickOpen} ariaControls={quickOpen?'goal-quick-filters':undefined} onClick={()=>setQuickOpen(!quickOpen)}>Quick filters</Button><Button id="filter-toggle" ariaExpanded={filterOpen} ariaControls={filterOpen?'filter-detail':undefined} onClick={()=>{setEditKey('');setFilterOpen(!filterOpen)}}>Filters{filters.active.length?` · ${filters.active.length}`:''}</Button><DetailFilters count={directTasks.length+inheritedTasks.length} denominator={total} editKey={editKey} open={filterOpen} onClose={(restore=true)=>{setFilterOpen(false);if(restore)requestAnimationFrame(()=>document.getElementById('filter-toggle')?.focus())}}/></div>
-      <FilterChips onEdit={key=>{if(['q','project','goal','priority'].includes(key)){setQuickOpen(true);requestAnimationFrame(()=>document.getElementById(`goal-filter-${key}`)?.focus());}else{setEditKey(key);setFilterOpen(true)}}}/>{filters.active.length?<Button className="text-button" onClick={filters.clear}>Clear all filters</Button>:null}{filters.ignored.length?<p className="filter-note">Some malformed filter values were ignored.</p>:null}{filters.active.some(c=>filters.unsupported.includes(c.key))?<p className="filter-note">Filters marked Not used are retained but not applied.</p>:null}
-      {quickOpen?<div id="goal-quick-filters" className="detail-filter-grid"><label>Search task text<input id="goal-filter-q" type="search" value={filters.state.q} onChange={e=>filters.patch({q:e.target.value})}/></label><label>Project<select id="goal-filter-project" value={filters.state.project} onChange={e=>filters.patch({project:e.target.value})}><option value="all">{COPY.filter.anyProject}</option><option value="personal">Personal</option>{data.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}{!['all','personal'].includes(filters.state.project)&&!data.projects.some(p=>p.id===filters.state.project)?<option value={filters.state.project}>Project unavailable</option>:null}</select></label><label>Goal<select id="goal-filter-goal" value={filters.state.goal} onChange={e=>filters.patch({goal:e.target.value})}><option value="all">{COPY.filter.anyGoal}</option><option value="none">No goal</option>{data.goals?.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}{!['all','none'].includes(filters.state.goal)&&!data.goals?.some(g=>g.id===filters.state.goal)?<option value={filters.state.goal}>Goal unavailable</option>:null}</select></label><label>Priority<select id="goal-filter-priority" value={filters.state.priority} onChange={e=>filters.patch({priority:e.target.value})}><option value="all">{COPY.filter.anyPriority}</option>{['q1','q2','q3','q4','none'].map(q=><option key={q} value={q}>{priorityName(q)}</option>)}</select></label></div>:null}
+      <FilterChips onEdit={key=>{if(['q','project','priority'].includes(key)){setQuickOpen(true);requestAnimationFrame(()=>document.getElementById(`goal-filter-${key}`)?.focus());}else{setEditKey(key);setFilterOpen(true)}}}/>{filters.active.length?<Button className="text-button" onClick={filters.clear}>Clear all filters</Button>:null}{filters.ignored.length?<p className="filter-note">Some malformed filter values were ignored.</p>:null}{filters.active.some(c=>filters.unsupported.includes(c.key))?<p className="filter-note">Filters marked Not used are retained but not applied.</p>:null}
+      {quickOpen?<div id="goal-quick-filters" className="detail-filter-grid"><label>Search task text<input id="goal-filter-q" type="search" value={filters.state.q} onChange={e=>filters.patch({q:e.target.value})}/></label><label>Project<select id="goal-filter-project" value={filters.state.project} onChange={e=>filters.patch({project:e.target.value})}><option value="all">{COPY.filter.anyProject}</option><option value="personal">Personal</option>{data.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}{!['all','personal'].includes(filters.state.project)&&!data.projects.some(p=>p.id===filters.state.project)?<option value={filters.state.project}>Project unavailable</option>:null}</select></label><label>Priority<select id="goal-filter-priority" value={filters.state.priority} onChange={e=>filters.patch({priority:e.target.value})}><option value="all">{COPY.filter.anyPriority}</option>{['q1','q2','q3','q4','none'].map(q=><option key={q} value={q}>{priorityName(q)}</option>)}</select></label></div>:null}
       {total===0?<p className="muted">No eligible linked tasks yet.</p>:directTasks.length+inheritedTasks.length===0?<p className="muted">No linked tasks match these filters.</p>:null}
       <p className="muted goal-linked-helper">Task filters apply only to linked tasks. Project relationships and outcome evidence remain unfiltered.</p>
       <Button

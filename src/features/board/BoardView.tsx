@@ -25,6 +25,17 @@ import { TaskCard } from './TaskCard.js';
 import { focusReading } from '../focus/focus-contract.mjs';
 import { cardDay } from './card-presentation.mjs';
 import { registerCapture, useFlip } from '../../../web/src/motion/index.js';
+import {
+  EFFORT_LEVELS,
+  classifyHorizon,
+  computeDailyLoad,
+  horizonDaysOf,
+  dailyCapacityOf,
+  localToday,
+  resolveUserTimezone,
+  shiftIsoDate,
+} from '../../horizon.mjs';
+import { Popover } from '../../components/ui/index.js';
 
 
 // Windowing (§3.33): start windowing above this many visible tasks; each
@@ -36,18 +47,21 @@ const COLUMN_WINDOW = 40;
 const TURN_COLUMNS: Array<readonly [string, string]> = [...NEXT_MOVE_COLUMNS];
 
 export function BoardView() {
-  const { data, density, move: moveTask, reorder: reorderTask, setQuadrant: setQuadrantTask, setTurn, navigateTo, openCapture, openDetail, askDelete, remote, firstRun } = useAxis();
+  const { data, density, move: moveTask, reorder: reorderTask, setQuadrant: setQuadrantTask, setTurn, patchTask, commit, navigateTo, openCapture, openDetail, askDelete, remote, firstRun } = useAxis();
   const filters=useFilters();
   const {state:filterState,patch:updateParams}=filters;
-  const [day, setDay] = useState(cardDay);
+  const [day, setDay] = useState(() => localToday(data.settings));
   useEffect(() => {
-    const refresh = () => setDay(cardDay());
+    const refresh = () => setDay(localToday(data.settings));
+    refresh();
     const timer = window.setInterval(refresh, 30_000);
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
-  }, []);
+  }, [data.settings]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [runwayPopoverOpen, setRunwayPopoverOpen] = useState(false);
+  const [laterOpen, setLaterOpen] = useState(false);
   const [mobileStatus, setMobileStatus] = useState('todo');
   const [matrixSelection, setMatrixSelection] = useState<{priority:string,q:string} | null>(null);
   const [matrixNotice, setMatrixNotice] = useState('');
@@ -91,8 +105,37 @@ export function BoardView() {
   // exactly as it was before the feature existed.
   const showActor = data.settings?.actorModel === 'on';
   const mineCount = useMemo(() => (showActor ? mineTasks(data.tasks, data.projects, data.goals ?? []).length : 0), [showActor, data.tasks, data.projects, data.goals]);
-  const showBacklog = filterState.show.backlog;
-  const showDone = filterState.show.done;
+  const runwayActive = !matrix && !showActor && (filterState.horizon ?? 'runway') === 'runway' && !filterState.q.trim() && filterState.priority === 'all' && filterState.status.length === 0;
+  const showBacklog = runwayActive ? false : filterState.show.backlog;
+  const showDone = runwayActive ? false : filterState.show.done;
+  const horizonDays = horizonDaysOf(data.settings);
+  const capacityMinutes = dailyCapacityOf(data.settings);
+  const userTimezone = resolveUserTimezone(data.settings);
+
+  const updateHorizonSettings = useCallback((patch: { horizonDays?: number; dailyCapacityMinutes?: number }) => {
+    commit((w) => ({
+      ...w,
+      settings: { ...(w.settings ?? { doneAgeDays: 30, remindersEnabled: false, actorModel: 'off', staleAfterHours: 72 }), ...patch },
+    }), 'Runway preferences updated');
+  }, [commit]);
+
+  const snoozeTask = useCallback((id: string) => {
+    capture();
+    patchTask(id, { deferUntil: shiftIsoDate(day, 1) }, 'Task snoozed until tomorrow');
+  }, [capture, patchTask, day]);
+
+  const pullIntoRunway = useCallback((t: Task) => {
+    capture();
+    patchTask(
+      t.id,
+      {
+        startDate: day,
+        deferUntil: null,
+        status: t.status === 'backlog' ? 'todo' : t.status,
+      },
+      'Pulled into active runway',
+    );
+  }, [capture, patchTask, day]);
 
   const move = useCallback((id: string, status: Status, before?: string | null) => {
     const focused = document.activeElement as HTMLElement | null;
@@ -163,10 +206,29 @@ export function BoardView() {
   // G-16 rule: Hide toggles were dead in Matrix until fixed, and the goal
   // filter must not repeat that mistake.
   const eligible = useMemo(() => data.tasks.filter(t => !t.archivedAt && !t.inbox && (!t.projectId || !['archived', 'on hold', 'completed'].includes(projectById.get(t.projectId)?.status ?? ''))), [data.tasks, projectById]);
+  const childrenByParent=useMemo(()=>{const map=new Map<string,Task[]>();for(const t of data.tasks){if(!t.parentId)continue;const list=map.get(t.parentId)??[];list.push(t);map.set(t.parentId,list);}return map},[data.tasks]);
+  const horizonById = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof classifyHorizon>>();
+    for (const t of eligible) map.set(t.id, classifyHorizon(t, childrenByParent.get(t.id), day, data.settings));
+    return map;
+  }, [eligible, childrenByParent, day, data.settings]);
+  const dailyLoad = useMemo(() => computeDailyLoad(eligible, childrenByParent, day, data.settings), [eligible, childrenByParent, day, data.settings]);
   const all = useMemo(()=>eligible.filter(t=>filters.match(t,true)),[eligible,filters.match]);
+  const runwayFiltered = useMemo(() => {
+    if (!runwayActive) return { shown: all, later: [] as Task[] };
+    const shown: Task[] = [];
+    const later: Task[] = [];
+    for (const t of all) {
+      if (t.status === 'done') continue;
+      const h = horizonById.get(t.id);
+      if (h?.inRunway && t.status !== 'backlog') shown.push(t);
+      else later.push(t);
+    }
+    return { shown, later };
+  }, [runwayActive, all, horizonById]);
   const turnLens = showActor && lens === 'turn';
-  const scope = useMemo(()=>visibleBoardScope(all, {showBacklog,showDone,matrix,turnLens}, turnBucket, quadrant),[all,showBacklog,showDone,matrix,turnLens,turnBucket]);
-  const baselineScope=useMemo(()=>visibleBoardScope(eligible,{showBacklog,showDone,matrix,turnLens},turnBucket,quadrant),[eligible,showBacklog,showDone,matrix,turnLens,turnBucket]);
+  const scope = useMemo(()=>visibleBoardScope(runwayFiltered.shown, {showBacklog,showDone,matrix,turnLens}, turnBucket, quadrant),[runwayFiltered.shown,showBacklog,showDone,matrix,turnLens,turnBucket]);
+  const baselineScope=useMemo(()=>visibleBoardScope(eligible,{showBacklog:filterState.show.backlog,showDone:filterState.show.done,matrix,turnLens},turnBucket,quadrant),[eligible,filterState.show.backlog,filterState.show.done,matrix,turnLens,turnBucket]);
   const denominator=baselineScope.renderable.length;
   const askCount=(s:FilterState)=>{const matches=eligible.filter(t=>filters.matchState(t,s));const scoped=visibleBoardScope(matches,{showBacklog,showDone,matrix,turnLens},turnBucket,quadrant);return {matching:scoped.renderable.length,denominator,excluded:matches.length-scoped.renderable.length}};
   const filtered:Task[]=useMemo(()=>scope.renderable.filter((t:Task)=>priority==='all'||quadrant(t)===priority),[scope,priority]);
@@ -323,10 +385,15 @@ export function BoardView() {
       updateParams({ goal: goalId });
       const focusSelect = () => {
         const el = document.querySelector('button[aria-label="Filter goals"]') as HTMLElement | null;
-        if (el) el.focus();
-        return !!el;
+        if (el && el.offsetParent !== null) {
+          el.focus();
+          return document.activeElement === el;
+        }
+        return false;
       };
-      if (!focusSelect()) window.setTimeout(focusSelect, 150);
+      requestAnimationFrame(() => {
+        if (!focusSelect()) window.setTimeout(focusSelect, 160);
+      });
     },
     [updateParams],
   );
@@ -340,18 +407,20 @@ export function BoardView() {
   },[capture,setTurn]);
 
   const onOwnerFilter=useCallback((key:string)=>updateParams({owner:filterState.owner.includes(key)?filterState.owner:[...filterState.owner,key]}),[updateParams,filterState.owner]);
-  const childrenByParent=useMemo(()=>{const map=new Map<string,Task[]>();for(const t of data.tasks){if(!t.parentId)continue;const list=map.get(t.parentId)??[];list.push(t);map.set(t.parentId,list);}return map},[data.tasks]);
   const openSourceTask=useCallback((id:string)=>{const t=taskById.get(id);if(!t)return;const group=matrix?(cellTasks[quadrant(t)]??[]).filter(x=>!turnLens||turnBucket(x)===turnBucket(t)):columnTasks[turnLens?turnBucket(t)??'':t.status]??[];openDetail(id,group.map(x=>x.id),matrix?'Matrix':'Board');},[taskById,matrix,cellTasks,columnTasks,turnLens,turnBucket,openDetail]);
   const renderCard = useCallback(
     (item: DragItem, drag: DragRenderApi) => {
       const t = taskById.get(item.id);
       if (!t) return null;
-      // Slice 5.6: the chip's goal comes from the same entry-safe
-      // derivation as the filter — direct link, else inherited, else no
-      // chip at all (absence stays visually quiet).
       const resolved = effectiveGoalForTask(t, ps, goals);
       const goalIdentity = resolved.goal ? identities.goals.get(resolved.goal.id) : undefined;
       const goalLabel = resolved.goal ? goalDisplayName(resolved.goal, goals) : null;
+      const hInfo = horizonById.get(t.id);
+      const effortLabel = hInfo && (!hInfo.effort.inferred || t.effort || t.estimatedMinutes) ? hInfo.effort.short : null;
+      const runwayTag =
+        hInfo && hInfo.isHeavy && hInfo.bucket === 'now' && hInfo.daysUntilTarget != null && hInfo.daysUntilTarget > 0
+          ? `Start now · ${hInfo.daysUntilTarget}d left`
+          : null;
       return (
         <TaskCard
           task={t}
@@ -376,11 +445,14 @@ export function BoardView() {
           goalLabel={goalLabel}
           onGoalFilter={onGoalChip}
           onOwnerFilter={onOwnerFilter}
+          onSnooze={snoozeTask}
+          effortLabel={effortLabel}
+          runwayTag={runwayTag}
           showActor={showActor}
         />
       );
     },
-    [taskById, projectById, childrenByParent, matrix, draggingId, move, setQuadrant, openSourceTask, askDelete, settledQuery, ps, goals, identities, onGoalChip, showActor, day, turnLens, turnBucket, changeNextMove,onOwnerFilter],
+    [taskById, projectById, childrenByParent, horizonById, matrix, draggingId, move, setQuadrant, openSourceTask, askDelete, settledQuery, ps, goals, identities, onGoalChip, showActor, day, turnLens, turnBucket, changeNextMove, onOwnerFilter, snoozeTask],
   );
 
   const onDropColumn = (status: string) => (e: React.DragEvent) => {
@@ -468,27 +540,115 @@ export function BoardView() {
   return (
     <div className={`page board-page board-final${matrix?' matrix-final':''}${turnLens?' next-move-final':''}`}>
       <PageTitle
-        k="01 / EXECUTION"
-        title={matrix ? "Your matrix" : "Your board"}
+        title={matrix ? 'Your matrix' : runwayActive ? 'Active runway' : 'Your board'}
         headingId="board-page-heading"
-        sub=""
+        sub={runwayActive ? `Next ${horizonDays} ${horizonDays === 1 ? 'day' : 'days'} weighted by effort and deadlines` : ''}
         actions={
-          <div className="date-chip">
-            <Icon name="calendar" />
-            {new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date())}
+          <div className="board-header-meta">
+            <Popover
+              open={runwayPopoverOpen}
+              onOpenChange={setRunwayPopoverOpen}
+              mode="trigger"
+              contentClassName="ui-popover-content runway-settings-popover"
+              anchor={
+                <button
+                  type="button"
+                  className={`load-pill load-${dailyLoad.status}`}
+                  title="Adjust runway window and daily capacity"
+                >
+                  <span className="load-dot" aria-hidden="true" />
+                  <span>{dailyLoad.plannedLabel} / {dailyLoad.capacityLabel}</span>{' '}
+                  <span className="load-status-word">{dailyLoad.statusLabel}</span>
+                </button>
+              }
+            >
+              <div className="runway-settings-card">
+                <div className="runway-settings-head">
+                  <strong>Runway &amp; daily capacity</strong>
+                  <small>Heavy tasks automatically surface earlier based on effort.</small>
+                </div>
+                <div className="runway-setting-group">
+                  <span>Runway window</span>
+                  <div className="runway-preset-row">
+                    {[1, 3, 7, 14].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        className={`runway-preset-btn${horizonDays === d ? ' active' : ''}`}
+                        onClick={() => updateHorizonSettings({ horizonDays: d })}
+                      >
+                        {d}d
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="runway-setting-group">
+                  <span>Daily focused budget</span>
+                  <div className="runway-preset-row">
+                    {[120, 180, 240, 360].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`runway-preset-btn${capacityMinutes === m ? ' active' : ''}`}
+                        onClick={() => updateHorizonSettings({ dailyCapacityMinutes: m })}
+                      >
+                        {m / 60}h
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {dailyLoad.deferCandidate ? (
+                  <div className="runway-overload-tip">
+                    <p>Today looks full. Snooze <strong>{dailyLoad.deferCandidate.task.title}</strong> to tomorrow?</p>
+                    <Button
+                      className="button small"
+                      onClick={() => {
+                        snoozeTask(dailyLoad.deferCandidate!.task.id);
+                        setRunwayPopoverOpen(false);
+                      }}
+                    >
+                      Snooze to tomorrow
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </Popover>
+            <div className="date-chip">
+              <Icon name="calendar" size={14} />
+              {new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric', timeZone: userTimezone }).format(new Date())}
+            </div>
           </div>
         }
       />
 
-
-      <div className="board-modebar">
-        <div className="board-mode-controls">          <div className="view-switch">
-            {/* Slice 19 (G-18): the sidebar nav already has a "Board" link,
-                so the view-switch buttons are "Board view" / "Matrix view". */}
-            <Button className={!matrix ? 'selected' : ''} icon="board" ariaLabel="Board view" ariaPressed={!matrix} onClick={() => updateParams({ view: 'board' })}>
-              Board
+      <div className="board-command-bar">
+        <div className="board-mode-controls">
+          <div className="view-switch" role="group" aria-label="Board mode">
+            <Button
+              className={!matrix && (filterState.horizon ?? 'runway') === 'runway' ? 'selected' : ''}
+              icon="compass"
+              ariaLabel="Active runway view"
+              ariaPressed={!matrix && (filterState.horizon ?? 'runway') === 'runway'}
+              onClick={() => updateParams({ view: 'board', horizon: 'runway' })}
+            >
+              Runway
             </Button>
-            <Button className={matrix ? 'selected' : ''} icon="grid" ariaLabel="Matrix view" ariaPressed={matrix} onClick={() => updateParams({ view: 'matrix' })}>
+            <Button
+              className={!matrix && filterState.horizon === 'all' ? 'selected' : ''}
+              icon="board"
+              ariaLabel="All work board view"
+              ariaPressed={!matrix && filterState.horizon === 'all'}
+              onClick={() => updateParams({ view: 'board', horizon: 'all' })}
+            >
+              All work
+            </Button>
+            <Button
+              className={matrix ? 'selected' : ''}
+              icon="grid"
+              ariaLabel="Matrix view"
+              ariaPressed={matrix}
+              onClick={() => updateParams({ view: 'matrix' })}
+            >
               Matrix
             </Button>
           </div>
@@ -519,47 +679,124 @@ export function BoardView() {
             </div>
           ) : null}
         </div>
-        <span className="board-match-count count-label" aria-live="polite">{filtered.length} of {denominator} tasks{matrix?` · ${matrixCounts.total} in context`:''}</span>
+
+        <div className="board-filter-bar unified-filter-bar">
+          <AskBox countFor={askCount} onFilters={() => { setEditKey(''); setDetailOpen(true); }} />
+          <button
+            type="button"
+            className={`button board-quick-filters-btn${filtersOpen ? ' selected' : ''}`}
+            aria-expanded={filtersOpen}
+            aria-controls="board-filters"
+            onClick={() => setFiltersOpen((v) => !v)}
+          >
+            <Icon name="sliders" size={14} />
+            <span>Refine</span>
+          </button>
+          <button
+            id="filter-toggle"
+            type="button"
+            className="button"
+            aria-expanded={detailOpen}
+            aria-controls={detailOpen ? 'filter-detail' : undefined}
+            onClick={() => {
+              if (detailOpen) closeDetails();
+              else {
+                setEditKey('');
+                setDetailOpen(true);
+              }
+            }}
+          >
+            Filters
+            {filters.active.filter((c, i, a) => !['project', 'goal', 'q', 'priority', 'slice'].includes(c.key) && a.findIndex((x) => x.key === c.key) === i).length
+              ? ` · ${filters.active.filter((c, i, a) => !['project', 'goal', 'q', 'priority', 'slice'].includes(c.key) && a.findIndex((x) => x.key === c.key) === i).length}`
+              : ''}
+          </button>
+          <DetailFilters count={filtered.length} denominator={denominator} mine={showActor ? mineCount : undefined} editKey={editKey} open={detailOpen} onClose={closeDetails} />
+          {filtersActive ? (
+            <Button className="button subtle board-clear" onClick={clearFilters}>
+              {COPY.action.clearFilters}
+            </Button>
+          ) : null}
+          <span className="board-match-count count-label" aria-live="polite">
+            {runwayActive && !filtersActive && runwayFiltered.later.length > 0
+              ? `${filtered.length} in runway · ${runwayFiltered.later.length} later`
+              : `${filtered.length} of ${denominator} tasks${matrix ? ` · ${matrixCounts.total} in context` : ''}`}
+          </span>
+        </div>
       </div>
-      <div className="board-filter-bar unified-filter-bar">
-        <AskBox countFor={askCount} onFilters={()=>{setEditKey('');setDetailOpen(true)}}/>
-        <button id="filter-toggle" type="button" className="button" aria-expanded={detailOpen} aria-controls={detailOpen?"filter-detail":undefined} onClick={()=>{if(detailOpen)closeDetails();else{setEditKey('');setDetailOpen(true)}}}>Filters{filters.active.filter((c,i,a)=>!['project','goal','q','priority','slice'].includes(c.key)&&a.findIndex(x=>x.key===c.key)===i).length?` · ${filters.active.filter((c,i,a)=>!['project','goal','q','priority','slice'].includes(c.key)&&a.findIndex(x=>x.key===c.key)===i).length}`:''}</button>
-        <DetailFilters count={filtered.length} denominator={denominator} mine={showActor ? mineCount : undefined} editKey={editKey} open={detailOpen} onClose={closeDetails}/>
-        <button type="button" className="button board-filter-toggle" aria-expanded={filtersOpen} aria-controls="board-filters" onClick={()=>setFiltersOpen(v=>!v)}>Project, goal &amp; priority</button>
-        {filtersActive ? <Button className="button subtle board-clear" onClick={clearFilters}>{COPY.action.clearFilters}</Button> : null}
-      </div>
-      <div id="board-filters" className={`board-filter-panel ${filtersOpen?'is-open':''}`} role="group" aria-label="Filter board">
-          {!matrix ? <div className="priority-grid" aria-label="Priority filters">
-            {QUADRANTS.map(([q,l,d]) => { const n = q==='none'?quadrantCounts.unclassified:quadrantCounts[q] ?? 0; return <button type="button" key={q} className={`priority-tile ${q} ${priority === q ? 'selected' : ''}`} aria-pressed={priority===q} onClick={()=>updateParams({priority:priority===q?'all':q})} aria-label={`${n} ${n===1?'task':'tasks'} ${l} — ${priorityName(q)}. ${d}. Filter board.`}><span className="priority-count">{n} {n===1?'task':'tasks'}</span> <strong>{l}</strong></button>; })}
+
+      <div id="board-filters" className={`board-filter-panel ${filtersOpen ? 'is-open' : ''}`} role="group" aria-label="Filter board">
+        {!matrix ? (
+          <div className="priority-grid" aria-label="Priority filters">
+            {QUADRANTS.map(([q, l, d]) => {
+              const n = q === 'none' ? quadrantCounts.unclassified : quadrantCounts[q] ?? 0;
+              return (
+                <button
+                  type="button"
+                  key={q}
+                  className={`priority-tile ${q} ${priority === q ? 'selected' : ''}`}
+                  aria-pressed={priority === q}
+                  onClick={() => updateParams({ priority: priority === q ? 'all' : q })}
+                  aria-label={`${n} ${n === 1 ? 'task' : 'tasks'} ${l} — ${priorityName(q)}. ${d}. Filter board.`}
+                >
+                  <span className="priority-count">{n} {n === 1 ? 'task' : 'tasks'}</span> <strong>{l}</strong>
+                </button>
+              );
+            })}
           </div>
-        : null}
+        ) : null}
         <div className="board-filter-controls">
-        <div className="toolbar-left">
-          <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} renderOption={(v, label) => { const identity = identities.projects.get(v); return identity ? <IdentityLabel identity={identity} fullName={label} suffix={label.endsWith(' (archived)') ? ' (archived)' : ''}/> : label; }} aria-label="Filter projects" />
-          {/* Slice 5.6 (UX §5.6): goal filter — after projects, before
-              priorities, following the hierarchy goal → project → priority. */}
-          <Select value={filterGoal} onChange={(v) => updateParams({ goal: v })} options={goalOptions} renderOption={(v, label) => { const identity = identities.goals.get(v); return identity ? <IdentityLabel identity={identity} fullName={label} suffix={label.endsWith(' (archived)') ? ' (archived)' : ''}/> : label; }} aria-label="Filter goals" />
-          <Select value={priority} onChange={(v) => updateParams({ priority: v })} options={priorityOptions} aria-label="Filter priorities" />
-        </div>
-        <div className="board-visibility">          <Button
-            className="button subtle backlog-toggle" ariaPressed={showBacklog}
-            onClick={() => {
-              updateParams({ backlog: showBacklog ? '0' : null });
-              if (showBacklog && mobileStatus === 'backlog') setMobileStatus('todo');
-            }}
-          >
-            {visibilityLabel('Backlog', showBacklog)}
-          </Button>
-          <Button
-            className="button subtle backlog-toggle" ariaPressed={showDone}
-            onClick={() => {
-              updateParams({ done: showDone ? '0' : null });
-              if (showDone && mobileStatus === 'done') setMobileStatus('todo');
-            }}
-          >
-            {visibilityLabel('Done', showDone)}
-          </Button>
-        </div>
+          <div className="toolbar-left">
+            <Select value={filterProject} onChange={(v) => updateParams({ project: v })} options={projectOptions} renderOption={(v, label) => { const identity = identities.projects.get(v); return identity ? <IdentityLabel identity={identity} fullName={label} suffix={label.endsWith(' (archived)') ? ' (archived)' : ''} /> : label; }} aria-label="Filter projects" />
+            <Select value={filterGoal} onChange={(v) => updateParams({ goal: v })} options={goalOptions} renderOption={(v, label) => { const identity = identities.goals.get(v); return identity ? <IdentityLabel identity={identity} fullName={label} suffix={label.endsWith(' (archived)') ? ' (archived)' : ''} /> : label; }} aria-label="Filter goals" />
+            <Select value={priority} onChange={(v) => updateParams({ priority: v })} options={priorityOptions} aria-label="Filter priorities" />
+            <div className="effort-filter-row" role="group" aria-label="Filter by effort">
+              {EFFORT_LEVELS.map((e) => {
+                const active = filterState.effort.includes(e.id);
+                return (
+                  <button
+                    key={e.id}
+                    type="button"
+                    className={`effort-filter-chip${active ? ' active' : ''}`}
+                    aria-pressed={active}
+                    onClick={() =>
+                      updateParams({
+                        effort: active
+                          ? filterState.effort.filter((x) => x !== e.id)
+                          : [...filterState.effort, e.id],
+                      })
+                    }
+                  >
+                    {e.short}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {!runwayActive ? (
+            <div className="board-visibility">
+              <Button
+                className="button subtle backlog-toggle"
+                ariaPressed={showBacklog}
+                onClick={() => {
+                  updateParams({ backlog: showBacklog ? '0' : null });
+                  if (showBacklog && mobileStatus === 'backlog') setMobileStatus('todo');
+                }}
+              >
+                {visibilityLabel('Backlog', showBacklog)}
+              </Button>
+              <Button
+                className="button subtle backlog-toggle"
+                ariaPressed={showDone}
+                onClick={() => {
+                  updateParams({ done: showDone ? '0' : null });
+                  if (showDone && mobileStatus === 'done') setMobileStatus('todo');
+                }}
+              >
+                {visibilityLabel('Done', showDone)}
+              </Button>
+            </div>
+          ) : null}
         </div>
       </div>
       <FilterChips onEdit={editFilter}/>
@@ -581,7 +818,7 @@ export function BoardView() {
       </div> : null}
       <div className={matrix?'matrix-utility':'board-guide-wrap'}>
       {matrix && matrixCounts.unclassified>0 ? <button id="matrix-recover" type="button" className="button matrix-recover" onClick={recoverUnclassified} aria-label={`${matrixCounts.unclassified} unclassified · Workflow — inspect unclassified tasks in scope`}>{matrixCounts.unclassified} unclassified · Workflow</button> : null}
-      <details className="board-guide" open={((showChecklist && firstRun) || isTrulyEmpty) || undefined}>
+      <details className="board-guide" open={(showChecklist || isTrulyEmpty) || undefined}>
         <summary>Start here · {recs.length}{matrix?'':' suggestions'}{turnLens?' · Lens guide':''}{showChecklist ? ' · Getting started' : ''}</summary>
         {turnLens ? <p className="next-lens-note">Next move uses Workflow status, then rank. Reorder in Workflow. Unassigned is derived from actor and owners; To check comes from claimed completion. Change responsibility from the task menu. A gate does not grant permission or automatically change responsibility.</p> : matrix ? <p className="matrix-order-note">Ordering uses Workflow status ranks. Use the Workflow board for precise ordering across tasks of the same status.</p> : null}
         <div className="focus-strip">
@@ -626,11 +863,23 @@ export function BoardView() {
       </div>
       {matrix ? <div className="matrix-feedback"><p role="status" className="matrix-status">{matrixNotice}</p>{matrixNotice && priority!=='all'?<Button className="text-button" onClick={()=>updateParams({priority:null})}>Clear priority filter</Button>:null}</div> : null}
 
-      {!matrix ? <div className="mobile-status board-lane-picker">
-        <Button className="icon-button" ariaLabel="Previous lane" disabled={columns[0][0]===laneStatus} onClick={()=>setMobileStatus(columns[Math.max(0,columns.findIndex(([v])=>v===laneStatus)-1)][0])}>‹</Button>
-        <Select value={laneStatus} onChange={setMobileStatus} options={columns.map(([v,l])=>[v,`${l} · ${columnTasks[v]?.length??0}`] as const)} aria-label="Lane" />
-        <Button className="icon-button" ariaLabel="Next lane" disabled={columns[columns.length-1][0]===laneStatus} onClick={()=>setMobileStatus(columns[Math.min(columns.length-1,columns.findIndex(([v])=>v===laneStatus)+1)][0])}>›</Button>
-      </div> : null}
+      {!matrix ? (
+        <div className="mobile-status board-lane-picker" role="tablist" aria-label="Board lanes">
+          {columns.map(([v, l]) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={laneStatus === v}
+              className={`mobile-lane-pill${laneStatus === v ? ' active' : ''}`}
+              onClick={() => setMobileStatus(v)}
+            >
+              <span>{l}</span>
+              <span className="mobile-lane-count">{columnTasks[v]?.length ?? 0}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
 
 
       {isTrulyEmpty ? (
@@ -777,6 +1026,60 @@ export function BoardView() {
             </div>
             {canScrollRight ? <div className="kanban-fade" aria-hidden="true" /> : null}
           </div>
+
+          {runwayActive && runwayFiltered.later.length > 0 ? (
+            <section className="runway-later-shelf" aria-label="Tasks coming later">
+              <button
+                type="button"
+                className="runway-later-toggle"
+                aria-expanded={laterOpen}
+                onClick={() => setLaterOpen((v) => !v)}
+              >
+                <span className="runway-later-summary">
+                  <Icon name="layers" size={15} />
+                  <strong>{runwayFiltered.later.length} {runwayFiltered.later.length === 1 ? 'task' : 'tasks'} tucked away for later</strong>
+                  <span className="muted">Backlog, snoozed, and work beyond your {horizonDays}-day runway</span>
+                </span>
+                <span className="runway-later-actions">
+                  <span className="runway-later-chevron">{laterOpen ? 'Hide' : 'Peek'}</span>
+                </span>
+              </button>
+              {laterOpen ? (
+                <div className="runway-later-body">
+                  <ul className="runway-later-list">
+                    {runwayFiltered.later.slice(0, 12).map((t) => {
+                      const h = horizonById.get(t.id);
+                      const proj = t.projectId ? projectById.get(t.projectId) : null;
+                      return (
+                        <li key={t.id} className="runway-later-row">
+                          <div className="runway-later-info">
+                            <button type="button" className="runway-later-title" onClick={() => openSourceTask(t.id)} dir="auto">
+                              {t.title}
+                            </button>
+                            <span className="runway-later-meta">
+                              {proj ? proj.name : 'Personal'}
+                              {h?.effort ? ` · ${h.effort.short}` : ''}
+                              {h?.reason ? ` · ${h.reason}` : ''}
+                            </span>
+                          </div>
+                          <Button className="button small" onClick={() => pullIntoRunway(t)}>
+                            Pull into runway
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {runwayFiltered.later.length > 12 ? (
+                    <div className="runway-later-footer">
+                      <Button className="button subtle" onClick={() => updateParams({ view: 'board', horizon: 'all' })}>
+                        View all {runwayFiltered.later.length} tasks in All work
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
         </div>
       )}
     </div>

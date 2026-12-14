@@ -83,6 +83,18 @@ body {
   margin:0;
   background:var(--bg);
   color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+}
+
+::selection {
+  background:var(--accent-soft);
+  color:var(--text);
+}
+
+input,textarea {
+  caret-color:var(--accent);
 }
 
 button,input,select,textarea {
@@ -103,8 +115,8 @@ button:disabled {
 }
 
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {
-  outline:2px solid var(--accent);
-  outline-offset:3px;
+  outline:2px solid var(--focus);
+  outline-offset:2px;
 }
 
 /* Skip link (Slice 14, G-06): the first focusable element on every page.
@@ -137,6 +149,8 @@ button,a,input,select,textarea {
 a {
   color:var(--accent);
   text-decoration:none;
+  text-underline-offset:3px;
+  text-decoration-thickness:1px;
 }
 
 a:hover {
@@ -150,14 +164,16 @@ h1,h2,h3,p {
 h1 {
   font-size:var(--type-page);
   line-height:1.15;
-  letter-spacing:-.035em;
-  font-weight:630;
+  letter-spacing:-.03em;
+  font-weight:660;
+  text-wrap:balance;
 }
 
 h2 {
   font-size:var(--type-section);
-  font-weight:610;
+  font-weight:620;
   letter-spacing:-.025em;
+  text-wrap:balance;
 }
 
 h3 {

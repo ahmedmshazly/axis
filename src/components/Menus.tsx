@@ -24,9 +24,9 @@ import { DropdownMenu } from './ui/index.js';
 import type { MenuItemDef } from './ui/index.js';
 import { statusLabel } from './format.js';
 
-function Menu({ kind, id, name }: { kind: 'task' | 'project'; id: string; name: string }) {
-  const { openDetail, navigateTo, askDelete } = useAxis();
-  const items =
+function Menu({ kind, id, name, project }: { kind: 'task' | 'project'; id: string; name: string; project?: Project }) {
+  const { openDetail, navigateTo, askDelete, openModal, patchProject } = useAxis();
+  const items: MenuItemDef[] =
     kind === 'task'
       ? [
           { label: COPY.action.openTask, action: () => openDetail(id) },
@@ -34,6 +34,35 @@ function Menu({ kind, id, name }: { kind: 'task' | 'project'; id: string; name: 
         ]
       : [
           { label: 'Open project', action: () => navigateTo(`/projects/${id}`) },
+          ...(project
+            ? [
+                {
+                  label: 'Edit project',
+                  action: () =>
+                    openModal({
+                      type: 'editProject',
+                      id: project.id,
+                      name: project.name,
+                      description: project.description,
+                      objective: project.objective,
+                      color: project.color,
+                    }),
+                },
+                {
+                  label: project.favorite ? 'Remove favorite' : 'Add to favorites',
+                  action: () => patchProject(project.id, { favorite: !project.favorite }, project.favorite ? 'Removed favorite' : 'Project favorited'),
+                },
+                {
+                  label: project.status === 'archived' ? 'Restore project' : 'Archive project',
+                  action: () =>
+                    patchProject(
+                      project.id,
+                      project.status === 'archived' ? { status: 'active', archivedAt: null } : { status: 'archived', archivedAt: new Date().toISOString() },
+                      project.status === 'archived' ? 'Project restored' : 'Project archived',
+                    ),
+                },
+              ]
+            : []),
           { label: COPY.action.deleteProject, danger: true, action: () => askDelete('project', id) },
         ];
   return <DropdownMenu triggerLabel={`More actions for ${name}`} items={items} />;
@@ -75,5 +104,5 @@ export function TaskMenu({ task, view, onOpen, onDelete, onMoveToStatus, onMoveT
 }
 
 export function ProjectMenu({ project }: { project: Project }) {
-  return <Menu kind="project" id={project.id} name={project.name} />;
+  return <Menu kind="project" id={project.id} name={project.name} project={project} />;
 }
