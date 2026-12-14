@@ -1,6 +1,8 @@
 /* Strategic outcomes collection; distinct from execution portfolio. */
 .goal-portfolio-final{width:100%;max-width:1500px;margin-inline:auto;min-width:0}
-.goal-portfolio-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);margin-bottom:12px}
+.goal-portfolio-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border);border-radius:var(--radius-xl);background-color:var(--card);background-image:url("/verdant/materials/light/grove-glow.svg");background-size:cover;background-position:right center;box-shadow:var(--shadow-card);margin-bottom:14px;overflow:hidden}
+html[data-theme="dark"] .goal-portfolio-summary{background-image:url("/verdant/materials/dark/grove-glow.svg")}
+@media (forced-colors:active), print { .goal-portfolio-summary{background-image:none;box-shadow:none} }
 .goal-portfolio-summary>div{padding:12px 16px;display:flex;flex-direction:column;gap:4px;min-width:0;border-inline-end:1px solid var(--line)}
 .goal-portfolio-summary>div:last-child{border-inline-end:0}
 .goal-portfolio-summary span{font-size:var(--type-meta);color:var(--muted);overflow-wrap:anywhere}
@@ -11,8 +13,8 @@
 .goal-portfolio-group h2{font-size:1.1rem;margin:0;font-weight:650}
 .goal-portfolio-group>header>span{font-size:var(--type-meta);color:var(--muted)}
 .goal-portfolio-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
-.goal-portfolio-final .goal-portfolio-card{padding:14px;min-height:0;min-width:0;border-radius:var(--radius-lg);box-shadow:none;transition:none;gap:0;overflow-wrap:anywhere}
-.goal-portfolio-final .goal-portfolio-card:hover{transform:none;box-shadow:none;border-color:var(--control-edge)}
+.goal-portfolio-final .goal-portfolio-card{padding:16px;min-height:0;min-width:0;border-radius:var(--radius-xl);border:1px solid var(--border);background:var(--card);box-shadow:var(--shadow-card);transition:border-color var(--motion-micro) ease,box-shadow var(--motion-fast) var(--ease-settle);gap:0;overflow-wrap:anywhere}
+.goal-portfolio-final .goal-portfolio-card:hover{transform:none;box-shadow:var(--shadow-card-hover);border-color:var(--border-strong)}
 .goal-card-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
 .goal-state{margin-inline-start:auto;font-size:var(--type-meta);color:var(--muted)}
 .goal-card-heading .menu-wrap{margin:0;flex:none}
@@ -25,8 +27,8 @@
 .goal-evidence{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px;font-size:var(--type-body)}
 .goal-evidence-label{font-size:var(--type-micro);color:var(--muted);font-weight:600;letter-spacing:.02em}
 .goal-milestone-line{font-weight:650;font-size:1.03rem}
-.goal-portfolio-final .progress-track{height:5px;border-radius:2px;background:var(--border);margin:0}
-.goal-portfolio-final .progress-track>div{background:var(--accent);border-radius:2px;transition:none}
+.goal-portfolio-final .progress-track{height:6px;border-radius:var(--radius-full);background:var(--surface2);margin:0}
+.goal-portfolio-final .progress-track>div{background:var(--accent);border-radius:var(--radius-full);transition:none}
 .goal-work-line{font-size:var(--type-meta);color:var(--muted)}
 .goal-rollup,.goal-checkpoint{display:flex;flex-direction:column;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius-md);padding:8px;font-size:var(--type-meta)}
 .goal-checkpoint{background:transparent;border-inline-start:2px solid var(--accent)}

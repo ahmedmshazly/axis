@@ -77,33 +77,45 @@
 
 .q1 {
   --priority:var(--q1);
+  --priority-bg:var(--q1-bg);
+  --priority-border:var(--q1-border);
 }
 
 .q2 {
   --priority:var(--q2);
+  --priority-bg:var(--q2-bg);
+  --priority-border:var(--q2-border);
 }
 
 .q3 {
   --priority:var(--q3);
+  --priority-bg:var(--q3-bg);
+  --priority-border:var(--q3-border);
 }
 
 .q4 {
   --priority:var(--q4);
+  --priority-bg:var(--q4-bg);
+  --priority-border:var(--q4-border);
 }
 
 .none {
   --priority:var(--none);
+  --priority-bg:var(--none-bg);
+  --priority-border:var(--border);
 }
 
 .priority-tile {
-  border:1px solid var(--line);
-  border-radius:10px;
-  padding:10px 13px;
-  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-md);
+  padding:8px 12px;
+  background:var(--card);
+  box-shadow:var(--shadow-card);
   text-align:left;
   min-width:0;
   position:relative;
   overflow:hidden;
+  transition:background var(--motion-micro) ease,border-color var(--motion-micro) ease,box-shadow var(--motion-micro) ease;
 }
 
 .priority-tile:before {
@@ -112,14 +124,20 @@
   left:0;
   top:0;
   bottom:0;
-  width:2px;
+  width:3px;
   background:var(--priority);
-  opacity:.75;
+  opacity:.9;
 }
 
-.priority-tile:hover,.priority-tile.selected {
+.priority-tile:hover {
   border-color:var(--priority);
-  background:var(--surface2);
+  background:color-mix(in srgb,var(--priority-bg,var(--surface2)) 55%,var(--card));
+}
+
+.priority-tile.selected {
+  border-color:var(--priority);
+  background:var(--priority-bg,var(--surface2));
+  box-shadow:none;
 }
 
 .priority-top {
@@ -337,10 +355,10 @@
 
 .view-switch {
   display:flex;
-  background:var(--surface);
-  border:1px solid var(--line);
+  background:var(--surface2);
+  border:1px solid var(--border);
   padding:3px;
-  border-radius:8px;
+  border-radius:var(--radius-md);
 }
 
 .view-switch button,.project-tabs button {
@@ -348,15 +366,17 @@
   align-items:center;
   gap:6px;
   font-size:var(--type-label);
-  padding:5px 9px;
-  border-radius:5px;
+  padding:5px 11px;
+  border-radius:var(--radius-sm);
   color:var(--muted);
+  transition:background var(--motion-micro) ease,color var(--motion-micro) ease,box-shadow var(--motion-micro) ease;
 }
 
 .view-switch button.selected,.project-tabs button.selected {
-  background:var(--accent-soft);
-  color:var(--accent);
-  font-weight:600;
+  background:var(--card);
+  color:var(--text);
+  font-weight:620;
+  box-shadow:var(--shadow-card);
 }
 
 .board-area {
@@ -410,12 +430,11 @@
 .kanban-column {
   min-width:0;
   border:1px solid var(--line);
-  border-radius:10px;
-  /* Five lanes, not five lists in whitespace: the lane sits one step below the
-     page so the cards on it read as objects. */
+  border-radius:var(--radius-xl);
+  /* Five lanes on warm recessed botanical felt so Paper cards read as crisp tactile objects. */
   background:var(--lane);
   min-height:370px;
-  padding:7px;
+  padding:10px 8px;
 }
 
 .column-header {
@@ -753,14 +772,15 @@
 .priority-pill {
   display:inline-flex;
   align-items:center;
-  gap:4px;
+  gap:5px;
   color:var(--priority,var(--muted));
-  color:color-mix(in srgb,var(--priority,var(--muted)) 86%,var(--text));
-  border:1px solid color-mix(in srgb,var(--priority,var(--muted)) 25%,transparent);
-  border-radius:4px;
+  background:var(--priority-bg,var(--surface2));
+  border:1px solid var(--priority-border,var(--line));
+  border-radius:var(--radius-xs);
   font-size:var(--type-meta);
-  line-height:1.3;
-  padding:3px 5px;
+  font-weight:600;
+  line-height:1.35;
+  padding:2px 7px;
   white-space:nowrap;
 }
 
@@ -788,17 +808,21 @@
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:5px;
-  padding:9px 4px;
+  gap:6px;
+  padding:9px 8px;
   font-size:var(--type-meta);
-  color:var(--faint);
-  border-radius:7px;
-  border:1px dashed var(--control-edge);
+  font-weight:550;
+  color:var(--muted);
+  border-radius:var(--radius-md);
+  border:1px dashed var(--border-strong);
+  background:transparent;
   width:100%;
+  transition:background var(--motion-micro) ease,border-color var(--motion-micro) ease,color var(--motion-micro) ease;
 }
 
 .add-card:hover,.add-row:hover {
-  background:var(--surface2);
+  background:var(--card);
+  border-color:var(--accent);
   color:var(--accent);
 }
 

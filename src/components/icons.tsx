@@ -1,46 +1,153 @@
-// Typed icon set (Slice 7). The 29 hand-drawn stroke paths from
-// `src/icons.mjs`, unchanged — one `Icon` component replaces the
-// `icon(React, name, size)` helper. `aria-hidden` by default (§1.6);
-// no icon package (DESIGN_SYSTEM.md §2.4).
-const PATHS: Record<string, string> = {
-  board: 'M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z',
-  decisions: 'M5 3h14v18H5zM8 8l2 2 4-4M8 15h8',
-  inbox: 'M3 4h18v16H3z M3 13h5l2 3h4l2-3h5',
-  folder: 'M3 6h7l2 2h9v12H3z',
-  search: 'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
-  plus: 'M12 5v14M5 12h14',
-  chevron: 'm9 6 6 6-6 6',
-  down: 'm6 9 6 6 6-6',
-  check: 'm5 12 4 4L19 6',
-  calendar: 'M3 6h18v15H3zM7 3v6M17 3v6M3 11h18',
-  target: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
-  settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
-  archive: 'M3 5h18v4H3zM5 9v11h14V9M9 13h6',
-  sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
-  moon: 'M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11z',
-  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  x: 'm6 6 12 12M18 6 6 18',
-  link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
-  arrow: 'M5 12h14m-6-6 6 6-6 6',
-  external: 'M13 4h7v7M20 4l-9 9M10 4H4v16h16v-6',
-  clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2',
-  star: 'm12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
-  menu: 'M4 6h16M4 12h16M4 18h16',
-  list: 'M4 6h2M4 12h2M4 18h2M9 6h11M9 12h11M9 18h11',
-  download: 'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4',
-  repeat: 'M17 2l4 4-4 4M21 6H8a4 4 0 0 0-4 4v1M7 22l-4-4 4-4M3 18h13a4 4 0 0 0 4-4v-1',
-  back: 'M19 12H5m6-6-6 6 6 6',
-  filter: 'M3 6h18M6 12h12M9 18h6',
-  // Slice 5.3 (Goals, UX §2.5): the `goal` icon is a flag on a pole —
-  // a destination / mark. Focus already uses `target` (concentric
-  // circles); two nav items must not share a glyph. Same stroke language
-  // (1.65, round caps/joins), no fill.
-  goal: 'M6 21V3 M6 4h12l-3 4 3 4H6',
-  more: 'M5 12h.1M12 12h.1M19 12h.1',
-  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',
+// Axis Verdant Icon System — Pack 05 unified 24px optical grid (currentColor inline SVGs).
+// Preserves all existing IconName keys while adopting Pack 05 geometry & adding semantic glyphs.
+import type { ReactNode } from 'react';
+
+const GLYPHS: Record<string, ReactNode> = {
+  board: <path d="M3 4H9V20H3Z M11 4H16V15H11Z M18 4H21V18H18Z" />,
+  decisions: <path d="M12 21V10 M12 10L5 3 M12 10L19 3 M5 8V3H10 M14 3H19V8" />,
+  inbox: <path d="M3 5H21L22 15V20H2V15Z M2 15H8L10 17H14L16 15H22" />,
+  folder: <path d="M3 6H10L12 8H21V20H3Z" />,
+  search: (
+    <>
+      <circle cx="10" cy="10" r="6" />
+      <path d="M14.5 14.5L21 21" />
+    </>
+  ),
+  plus: <path d="M12 4V20 M4 12H20" />,
+  chevron: <path d="M9 5L16 12L9 19" />,
+  down: <path d="M5 9L12 16L19 9" />,
+  check: <path d="M5 12L10 17L20 6" />,
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M7 3V8 M17 3V8 M3 10H21 M7 14H9 M12 14H14 M17 14H18 M7 17H9 M12 17H14" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M10 3H14L15 6L17 7L20 6L22 9L19 11V13L22 15L20 18L17 17L15 18L14 21H10L9 18L7 17L4 18L2 15L5 13V11L2 9L4 6L7 7L9 6Z" />
+    </>
+  ),
+  archive: <path d="M3 4H21V8H3Z M5 8V21H19V8 M10 12H14" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2V5 M12 19V22 M2 12H5 M19 12H22 M5 5L7 7 M17 17L19 19 M5 19L7 17 M17 7L19 5" />
+    </>
+  ),
+  moon: <path d="M20 15A9 9 0 1 1 9 4A8 8 0 0 0 20 15Z" />,
+  grid: <path d="M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z" />,
+  x: <path d="M5 5L19 19 M19 5L5 19" />,
+  link: (
+    <g transform="translate(1.7 1.7) scale(.8583)">
+      <path d="M9 15L15 9 M8 17L6 19A3.5 3.5 0 0 1 1 14L7 8A3.5 3.5 0 0 1 12 8 M12 16A3.5 3.5 0 0 0 17 16L22 11A3.5 3.5 0 0 0 17 6L15 8" />
+    </g>
+  ),
+  arrow: <path d="M3 12H21 M14 5L21 12L14 19" />,
+  external: <path d="M13 3H21V11 M21 3L11 13 M10 4H3V21H20V14" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6V12L16 15" />
+    </>
+  ),
+  star: <path d="M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z" />,
+  menu: <path d="M4 6H20 M4 12H20 M4 18H20" />,
+  list: (
+    <>
+      <path d="M8 5H21 M8 12H21 M8 19H21" />
+      <circle cx="4" cy="5" r="1" />
+      <circle cx="4" cy="12" r="1" />
+      <circle cx="4" cy="19" r="1" />
+    </>
+  ),
+  download: <path d="M12 3V16 M7 11L12 16L17 11 M3 18V21H21V18" />,
+  repeat: <path d="M4 9A7 7 0 0 1 16 5L20 9 M20 4V9H15 M20 15A7 7 0 0 1 8 19L4 15 M4 20V15H9" />,
+  back: <path d="M21 12H3 M10 5L3 12L10 19" />,
+  filter: <path d="M3 4H21L14 12V20L10 18V12Z" />,
+  goal: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 12L21 3 M17 3H21V7" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="10" width="14" height="11" rx="2" />
+      <path d="M8 10V7A4 4 0 0 1 16 7V10 M12 14V17" />
+    </>
+  ),
+  // Additional Verdant Pack 05 semantic icons
+  grab: (
+    <>
+      <circle cx="9" cy="5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="19" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="19" r="0.9" fill="currentColor" stroke="none" />
+    </>
+  ),
+  subtasks: <path d="M3 5H7V9H3Z M10 7H21 M5 9V18H8 M8 14H12V18H8Z M15 16H21" />,
+  blocked: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M6 6L18 18" />
+    </>
+  ),
+  waiting: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7V12L16 15" />
+    </>
+  ),
+  sparkle: <path d="M12 2Q13 10 22 12Q13 13 12 22Q11 13 2 12Q11 10 12 2Z" />,
+  leaf: <path d="M4 20Q3 5 20 3Q23 17 10 19Q7 19 4 20 M4 20L16 8" />,
+  shield: <path d="M12 2L21 6V12Q21 18 12 22Q3 18 3 12V6Z M8 12L11 15L16 9" />,
+  cloud: (
+    <g transform="translate(1.7 1.7) scale(.8583)">
+      <path d="M6 19A5 5 0 0 1 5 9A7 7 0 0 1 18 8A5 5 0 0 1 18 19Z" />
+    </g>
+  ),
+  'local-mode': (
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M8 21H16 M12 17V21 M8 10L11 13L16 8" />
+    </>
+  ),
+  'control-tower': <path d="M3 20H21 M5 17V12H8V17 M11 17V8H14V17 M17 17V4H20V17" />,
+  checklist: <path d="M8 5H21 M8 12H21 M8 19H21 M2 5L4 7L6 3 M2 12L4 14L6 10 M2 19L4 21L6 17" />,
+  undo: <path d="M8 4L3 9L8 14 M3 9H14A6 6 0 0 1 14 21" />,
+  trash: <path d="M3 6H21 M8 6V3H16V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17" />,
+  edit: <path d="M4 15L16 3L21 8L9 20L3 21Z M13 6L18 11" />,
+  'do-now': <path d="M12 3Q12 8 17 11Q22 15 18 19Q12 24 6 19Q2 15 8 8Q7 13 11 14Q15 10 12 3Z" />,
+  plan: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M7 3V8 M17 3V8 M3 10H21 M8 15L11 18L16 13" />
+    </>
+  ),
+  simplify: <path d="M3 5H21 M6 12H18 M9 19H15" />,
+  reconsider: <path d="M4 12A8 8 0 1 1 7 18 M4 5V12H11 M12 8V12L15 15" />,
 };
 
-export type IconName = keyof typeof PATHS;
+export type IconName = keyof typeof GLYPHS;
 
 export function Icon({ name, size = 17 }: { name: string; size?: number }) {
   return (
@@ -50,12 +157,12 @@ export function Icon({ name, size = 17 }: { name: string; size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.65}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden={true}
     >
-      <path d={PATHS[name] || PATHS.target} />
+      {GLYPHS[name] || GLYPHS.target}
     </svg>
   );
 }

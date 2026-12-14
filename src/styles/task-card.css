@@ -1,46 +1,91 @@
-/* Part 18: scoped shared card anatomy. No new motion; FLIP remains authoritative. */
-.task-card { display:grid; gap:7px; padding:10px; border-radius:7px; min-width:0; transition:border-color 120ms; }
+/* Axis Verdant Task Card Anatomy (Pack 08 + Emil Design Engineering).
+   No hex literals; FLIP travel remains authoritative. */
+.task-card {
+  display:grid;
+  gap:8px;
+  padding:12px 12px 10px;
+  border-radius:var(--radius-lg);
+  border:1px solid var(--border);
+  background:var(--card);
+  box-shadow:var(--shadow-card);
+  min-width:0;
+  transition:border-color var(--motion-micro) ease, box-shadow var(--motion-fast) var(--ease-settle);
+}
 .task-card:hover { transform:none; }
+@media (hover:hover) and (pointer:fine) {
+  .task-card:hover {
+    border-color:var(--border-strong);
+    box-shadow:var(--shadow-card-hover);
+  }
+}
 .task-card.dragging, .board-drag-list .ui-drag-item.dragging { opacity:1; }
-.task-card.dragging { outline:1px dashed var(--control-edge); outline-offset:1px; }
+.task-card.dragging { outline:1px dashed var(--control-edge); outline-offset:1px; box-shadow:var(--shadow-lift); }
 .task-card.drop-target { outline:2px solid var(--accent); }
 .task-card .card-top { display:block; min-width:0; }
-.task-card .project-label { white-space:normal; overflow:visible; }
-.card-title-row { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px; align-items:start; }
-.task-card .task-title { min-width:0; min-height:24px; padding:2px 0; font-size:var(--type-work); font-weight:600; line-height:1.45; text-align:start; }
-.task-card .task-meta { gap:2px 8px; min-height:0; align-items:center; }
-/* The card's short facts share one wrapping row instead of one line each:
-   priority, the dates and the owners. Three short facts stacked as four lines
-   made a tall card at 390 for no gain, and the row only wraps when the width
-   actually runs out. The separators are decoration; every fact keeps its own
-   element and its own accessible name. */
+.task-card .project-label { white-space:normal; overflow:visible; font-weight:500; }
+.card-title-row { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px; align-items:start; }
+.task-card .task-title { min-width:0; min-height:24px; padding:1px 0; font-size:var(--type-work); font-weight:600; line-height:1.42; text-align:start; color:var(--text); }
+.task-card .task-meta { gap:5px 7px; min-height:0; align-items:center; }
 .card-dates { display:contents; }
-/* No printed separators: when the row wraps, a leading mark starts the next
-   line as an orphan (seen at 390 before this line was removed). The gap plus
-   each fact's own marker — the pill's dot, the calendar icon, the words
-   "Owned by" — already separate them. */
-.task-card .priority-pill { padding:0; border:0; }
+.task-card .priority-pill {
+  padding:2px 7px;
+  border-radius:var(--radius-xs);
+  background:var(--priority-bg,var(--surface2));
+  color:var(--priority,var(--muted));
+  border:1px solid var(--priority-border,var(--line));
+  font-weight:600;
+}
 .task-card .actor-mark { white-space:normal; flex-wrap:wrap; line-height:1.35; color:var(--muted); overflow-wrap:anywhere; }
 .task-card .actor-mark .actor-word { opacity:1; overflow:visible; }
 .task-card .actor-mark .actor-ring { opacity:1; }
 .task-card .actor-detail { min-width:0; overflow-wrap:anywhere; }
-.task-card .card-owners { margin:0; font-size:var(--type-meta); color:var(--text); }
-.task-card .card-owners small { font-size:var(--type-meta); }
-.card-waiting { margin:0; border-inline-start:2px solid var(--control-edge); padding-inline-start:6px; font-size:var(--type-meta); color:var(--muted); overflow-wrap:anywhere; }
-.task-card .date-meta { white-space:normal; align-items:flex-start; overflow-wrap:anywhere; line-height:1.35; min-width:0; }
+.task-card .card-owners { margin:0; font-size:var(--type-meta); color:var(--muted); }
+.task-card .card-owners small { font-size:var(--type-meta); color:var(--muted); }
+.task-card .card-owners button { text-decoration:underline dotted var(--border-strong); text-underline-offset:2px; padding:0; }
+.task-card .card-owners button:hover { color:var(--text); text-decoration-color:var(--accent); }
+.card-waiting {
+  margin:0;
+  border-inline-start:2.5px solid var(--q4);
+  background:color-mix(in srgb,var(--q4-bg) 45%,var(--surface));
+  padding:4px 8px;
+  border-radius:0 var(--radius-xs) var(--radius-xs) 0;
+  font-size:var(--type-meta);
+  color:var(--muted);
+  overflow-wrap:anywhere;
+}
+.task-card .date-meta { white-space:normal; align-items:center; overflow-wrap:anywhere; line-height:1.35; min-width:0; gap:4px; }
 .task-card .date-meta svg { flex:none; }
 .task-card .goal-chip { min-height:24px; max-width:100%; justify-self:start; white-space:normal; }
 .task-card .goal-chip-text { white-space:normal; overflow:visible; overflow-wrap:anywhere; }
-.card-footer { border-top:1px solid var(--border); padding-top:4px; display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0; }
-.card-support { display:flex; gap:5px; align-items:center; flex-wrap:wrap; flex:1 1 0; min-width:0; }
+.card-footer { border-top:1px solid var(--line); padding-top:6px; display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-width:0; }
+.card-support { display:flex; gap:6px; align-items:center; flex-wrap:wrap; flex:1 1 5rem; min-width:0; }
+.card-support:empty { display:none; }
 .task-card .card-actions { display:flex; gap:2px; flex:none; margin-inline-start:auto; }
-.task-card .card-actions .icon-button { min-width:24px; min-height:24px; width:24px; height:24px; }
-.task-card .drag-handle { opacity:1; }
-.card-drag-note { font-size:var(--type-meta); color:var(--accent); }
-.compact .task-card { padding:7px; gap:4px; }
-.compact .task-card .task-title { min-height:24px; padding:2px 0; }
+.task-card .card-actions .icon-button { min-width:26px; min-height:26px; width:26px; height:26px; border-radius:var(--radius-xs); }
+.task-card .drag-handle { opacity:.65; }
+.task-card:hover .drag-handle, .task-card:focus-within .drag-handle, .task-card.dragging .drag-handle { opacity:1; }
+.card-drag-note { font-size:var(--type-meta); color:var(--accent); font-weight:600; }
+
+/* Checklist & Subtask progress bar (Pack 08 visual cue, only shown when items exist) */
+.card-progress-rail {
+  height:3px;
+  width:100%;
+  border-radius:var(--radius-full);
+  background:var(--surface2);
+  overflow:hidden;
+  margin-top:-2px;
+}
+.card-progress-fill {
+  height:100%;
+  background:var(--accent);
+  border-radius:var(--radius-full);
+  transition:width var(--motion-medium) var(--ease-settle);
+}
+
+.compact .task-card { padding:8px 10px; gap:5px; }
+.compact .task-card .task-title { min-height:22px; padding:1px 0; }
 @media(max-width:900px),(pointer:coarse) {
-  .task-card .task-title { min-height:44px; font-size:var(--type-body); }
+  .task-card .task-title { min-height:44px; font-size:var(--type-body); display:flex; align-items:center; }
   .compact .task-card .task-title { min-height:44px; }
   .task-card .goal-chip { min-height:44px; }
   .task-card .card-actions .icon-button { min-width:44px; min-height:44px; width:44px; height:44px; }
@@ -54,10 +99,9 @@
 .task-card .actor-mark.has-detail { flex:1 1 100%; width:100%; }
 .task-card .actor-word { white-space:nowrap; flex:none; }
 .task-card .actor-detail { flex:0 1 auto; max-width:100%; }
-.task-card .card-support { flex:1 1 5rem; }
-.task-card .card-support:empty { display:none; }
 .task-card .complete-button svg { position:relative; z-index:1; }
+/* Preserve 44px touch target on mobile/coarse while keeping a refined 20px optical circle. */
 @media(max-width:900px),(pointer:coarse) {
-  .task-card .complete-button { min-width:44px; min-height:44px; width:44px; height:44px; }
-  .task-card .complete-button::before { width:25px; height:25px; }
+  .task-card .complete-button { min-width:44px; min-height:44px; width:44px; height:44px; margin-inline-start:-10px; }
+  .task-card .complete-button::before { width:20px; height:20px; border-width:1.5px; }
 }

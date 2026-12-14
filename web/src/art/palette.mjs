@@ -1,12 +1,5 @@
-// Colour for the art system. One place, because a mark that drifts from the
-// page is the fastest way to look careless.
-//
-// Inline art (anything the site renders inside a page) uses CSS custom
-// properties, so it follows the light and dark themes with no extra work.
-// Static files (the mark SVG, the favicon, social cards) cannot read a custom
-// property, so STATIC holds the resolved values, mirrored from
-// src/styles/tokens.css. render.mjs compares the two before it writes a file
-// and refuses if they disagree, so this table cannot quietly go stale.
+// Colour for the art system — mirrored strictly from src/styles/tokens.css (Verdant Pack 01 + 08).
+// render.mjs compares STATIC against tokens.css before writing any file and refuses if they drift.
 
 export const CSS = {
   paper: 'var(--bg)',
@@ -21,6 +14,8 @@ export const CSS = {
   accent: 'var(--accent)',
   accentInk: 'var(--accent-ink)',
   accentSoft: 'var(--accent-soft)',
+  ember: 'var(--ember)',
+  shell: 'var(--shell)',
   q1: 'var(--q1)',
   q2: 'var(--q2)',
   q3: 'var(--q3)',
@@ -29,40 +24,44 @@ export const CSS = {
 
 export const STATIC = {
   light: {
-    paper: '#f4f3ed',
-    card: '#ffffff',
-    lane: '#e4e6da',
-    ink: '#20342d',
-    muted: '#51675e',
-    faint: '#55685e',
-    line: '#d9e1d7',
-    border: '#c5d3c8',
-    borderStrong: '#7d8f83',
-    accent: '#0f6f52',
+    paper: '#f4f1e9',
+    card: '#fffdfa',
+    lane: '#edefe6',
+    ink: '#182b25',
+    muted: '#4d5f57',
+    faint: '#50625a',
+    line: '#e4e2d8',
+    border: '#dddcd4',
+    borderStrong: '#829187',
+    accent: '#17634c',
     accentInk: '#ffffff',
-    accentSoft: '#d8eee4',
-    q1: '#9c4238',
-    q2: '#286e53',
-    q3: '#86611d',
-    q4: '#5d627d',
+    accentSoft: '#ddeee5',
+    ember: '#f47838',
+    shell: '#0b3028',
+    q1: '#963b20',
+    q2: '#245c40',
+    q3: '#76521a',
+    q4: '#624b79',
   },
   dark: {
-    paper: '#111716',
-    card: '#202c27',
-    lane: '#141d19',
-    ink: '#e8efeb',
-    muted: '#a7b8ae',
-    faint: '#93a89c',
-    line: '#293831',
-    border: '#34443c',
-    borderStrong: '#5c7a6c',
-    accent: '#8adbc3',
-    accentInk: '#10251e',
-    accentSoft: '#263f35',
-    q1: '#f2a696',
-    q2: '#9cd9ba',
-    q3: '#e4c180',
-    q4: '#b3b9ca',
+    paper: '#0b211c',
+    card: '#1b3d33',
+    lane: '#102b24',
+    ink: '#f9f5ec',
+    muted: '#c2d3c8',
+    faint: '#b6cabd',
+    line: '#234036',
+    border: '#335246',
+    borderStrong: '#739081',
+    accent: '#c3e1c5',
+    accentInk: '#0b3028',
+    accentSoft: '#214a3b',
+    ember: '#ffaa70',
+    shell: '#071a16',
+    q1: '#ffb99a',
+    q2: '#bde2b8',
+    q3: '#f8d996',
+    q4: '#d9c4f1',
   },
 };
 

@@ -53,6 +53,9 @@ function TaskCardInner({ task: t, subtasks, project: p, projectIdentity, goalIde
   const done = t.checklist.filter((x) => x.done).length;
   const dates = cardDates(t, day,subtasks);
   const activeChildren=subtasks?.filter(c=>!c.archivedAt)??[];
+  const doneChildren=activeChildren.filter(c=>c.status==='done').length;
+  const progressTotal=activeChildren.length>0?activeChildren.length:t.checklist.length;
+  const progressDone=activeChildren.length>0?doneChildren:done;
   const waiting = t.status === 'waiting' ? waitingPreview(t.waitingReason) : null;
   const contextId = useId();
   const projectName = p?.name || 'Personal';
@@ -98,10 +101,15 @@ function TaskCardInner({ task: t, subtasks, project: p, projectIdentity, goalIde
           {t.links.length > 0 ? <span className="date-meta"><Icon name="link" size={13} /><span>{t.links.length} {t.links.length === 1 ? 'link' : 'links'}</span></span> : null}
         </div>
         <div className="card-actions">
-          {drag ? <button type="button" className="icon-button drag-handle" aria-label={drag.handleProps['aria-label']} aria-describedby={drag.handleProps['aria-describedby']} title={drag.handleProps['aria-label']} onClick={drag.handleProps.onClick} onKeyDown={drag.handleProps.onKeyDown}><Icon name="menu" /></button> : null}
+          {drag ? <button type="button" className="icon-button drag-handle" aria-label={drag.handleProps['aria-label']} aria-describedby={drag.handleProps['aria-describedby']} title={drag.handleProps['aria-label']} onClick={drag.handleProps.onClick} onKeyDown={drag.handleProps.onKeyDown}><Icon name="grab" size={15} /></button> : null}
           <TaskMenu task={t} view={view} onOpen={openDetail} onDelete={askDelete} onMoveToStatus={move} onMoveToQuadrant={setQuadrant} nextMove={nextMove} onChangeNextMove={onChangeNextMove} onMoveEarlier={drag?.moveEarlier} onMoveLater={drag?.moveLater} />
         </div>
       </div>
+      {progressTotal > 0 ? (
+        <div className="card-progress-rail" aria-hidden="true">
+          <div className="card-progress-fill" style={{ width: `${Math.round((progressDone / progressTotal) * 100)}%` }} />
+        </div>
+      ) : null}
     </article>
   );
 }

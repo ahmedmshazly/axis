@@ -7,11 +7,12 @@
   z-index:var(--layer-toast);
   display:flex;
   align-items:center;
-  gap:9px;
-  border:1px solid var(--border);
-  border-radius:10px;
-  background:var(--surface2);
-  padding:10px 12px;
+  gap:10px;
+  border:1px solid var(--shell-border);
+  border-radius:var(--radius-lg);
+  background:var(--shell);
+  color:var(--shell-text);
+  padding:11px 14px;
   box-shadow:var(--shadow-overlay);
   font-size:var(--type-label);
   animation:m-rise-in var(--m-arrive) var(--m-settle) both;
@@ -25,7 +26,25 @@
 }
 
 .toast>svg {
-  color:var(--accent);
+  color:var(--shell-ember);
+}
+
+.toast .text-button {
+  color:var(--shell-ember);
+  font-weight:600;
+}
+
+.toast .text-button:hover {
+  background:var(--shell-hover);
+}
+
+.toast .icon-button {
+  color:var(--shell-muted);
+}
+
+.toast .icon-button:hover {
+  background:var(--shell-hover);
+  color:var(--shell-text);
 }
 
 /* Slice 10 (F-07/G-02, §3.19): drawer open → toast on the left, never

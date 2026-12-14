@@ -23,6 +23,7 @@
   width:min(460px,100vw);
   background:var(--sidebar);
   border-left:1px solid var(--border);
+  border-radius:var(--radius-xl) 0 0 var(--radius-xl);
   height:100dvh;
   box-shadow:var(--shadow-overlay);
   animation:m-drawer-in var(--m-surface) var(--m-settle) both;

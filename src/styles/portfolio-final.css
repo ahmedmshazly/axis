@@ -1,6 +1,8 @@
 /* Portfolio only: counts not percentages; no new motion. */
 .portfolio-final{max-width:1712px;margin-inline:auto;min-width:0}
-.portfolio-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);background:var(--surface);border-radius:var(--radius-lg);margin:0 0 14px;overflow:hidden}
+.portfolio-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border);background-color:var(--card);background-image:url("/verdant/materials/light/dawn-glow.svg");background-size:cover;background-position:right center;border-radius:var(--radius-xl);box-shadow:var(--shadow-card);margin:0 0 16px;overflow:hidden}
+html[data-theme="dark"] .portfolio-overview{background-image:url("/verdant/materials/dark/dawn-glow.svg")}
+@media (forced-colors:active), print { .portfolio-overview{background-image:none;box-shadow:none} }
 .portfolio-number{padding:12px 16px;min-width:0;display:flex;flex-direction:column;gap:4px;border-inline-end:1px solid var(--line)}
 .portfolio-number:last-child{border-inline-end:0}
 .portfolio-number strong{font:600 1.65rem/1.15 var(--font-sans);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -20,8 +22,8 @@
 .portfolio-group>header h2{font-size:1.1rem;font-weight:650;margin:0}
 .portfolio-group>header>span{font-size:var(--type-meta);color:var(--muted);font-variant-numeric:tabular-nums}
 .portfolio-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,276px),1fr));gap:12px}
-.portfolio-final .portfolio-card{padding:13px;min-height:0;border-radius:var(--radius-lg);transition:none;box-shadow:none;min-width:0}
-.portfolio-final .portfolio-card:hover{transform:none;box-shadow:none;border-color:var(--control-edge)}
+.portfolio-final .portfolio-card{padding:16px;min-height:0;border-radius:var(--radius-xl);border:1px solid var(--border);border-top:3px solid var(--project,var(--accent));background:var(--card);box-shadow:var(--shadow-card);transition:border-color var(--motion-micro) ease,box-shadow var(--motion-fast) var(--ease-settle);min-width:0}
+.portfolio-final .portfolio-card:hover{transform:none;box-shadow:var(--shadow-card-hover);border-color:var(--border-strong);border-top-color:var(--project,var(--accent))}
 .portfolio-card-top{display:flex;gap:8px;align-items:center;margin-bottom:8px;min-width:0;flex-wrap:wrap}
 .portfolio-state{color:var(--muted);font-size:var(--type-meta);margin-inline-start:auto;overflow-wrap:anywhere}
 .portfolio-favorite{color:var(--text);font-size:var(--type-meta)}
@@ -34,8 +36,8 @@
 .portfolio-goal svg{flex:none}
 .portfolio-progress{margin-top:auto;display:grid;gap:6px;font-size:var(--type-meta);color:var(--muted);font-variant-numeric:tabular-nums}
 .portfolio-progress strong{font-size:1.25rem;color:var(--text);font-weight:650}
-.portfolio-final .progress-track{height:5px;background:var(--border);border-radius:2px}
-.portfolio-final .progress-track>div{background:var(--accent);transition:none;border-radius:2px}
+.portfolio-final .progress-track{height:6px;background:var(--surface2);border-radius:var(--radius-full)}
+.portfolio-final .progress-track>div{background:var(--accent);transition:none;border-radius:var(--radius-full)}
 .portfolio-split{font-size:var(--type-micro)}
 .portfolio-dates{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:10px;color:var(--muted);font-size:var(--type-meta);overflow-wrap:anywhere}
 .portfolio-overdue{color:var(--status-danger);font-weight:600}

@@ -530,7 +530,7 @@ export function BoardView() {
       </div>
       <div id="board-filters" className={`board-filter-panel ${filtersOpen?'is-open':''}`} role="group" aria-label="Filter board">
           {!matrix ? <div className="priority-grid" aria-label="Priority filters">
-            {QUADRANTS.map(([q,l,d]) => { const n = q==='none'?quadrantCounts.unclassified:quadrantCounts[q] ?? 0; return <button type="button" key={q} className={`priority-tile ${q} ${priority === q ? 'selected' : ''}`} aria-pressed={priority===q} onClick={()=>updateParams({priority:priority===q?'all':q})} aria-label={`${n} ${l} — ${priorityName(q)}, ${n} tasks. ${d}. Filter board.`}><span className="priority-count">{n} {n===1?'task':'tasks'}</span> <strong>{l}</strong></button>; })}
+            {QUADRANTS.map(([q,l,d]) => { const n = q==='none'?quadrantCounts.unclassified:quadrantCounts[q] ?? 0; return <button type="button" key={q} className={`priority-tile ${q} ${priority === q ? 'selected' : ''}`} aria-pressed={priority===q} onClick={()=>updateParams({priority:priority===q?'all':q})} aria-label={`${n} ${n===1?'task':'tasks'} ${l} — ${priorityName(q)}. ${d}. Filter board.`}><span className="priority-count">{n} {n===1?'task':'tasks'}</span> <strong>{l}</strong></button>; })}
           </div>
         : null}
         <div className="board-filter-controls">
@@ -576,7 +576,7 @@ export function BoardView() {
       {turnLens && matrix ? <p className="lens-notice" role="status">{lensNotice ?? ''}</p> : null}
       {matrix ? <div className="matrix-overview" ref={matrixMapRef} role="region" tabIndex={-1} aria-label="Matrix quadrant navigation">
         <div className="matrix-map" role="group" aria-label="Inspect quadrant without changing filters">
-          {QUADRANTS.slice(0,4).map(([q,l,d])=><button type="button" id={`matrix-nav-${q}`} key={q} className={`matrix-map-button ${q}`} aria-pressed={activeQuadrant===q} aria-label={`${q.toUpperCase()} ${l} ${matrixMatching[q]} — ${priorityName(q)}, ${matrixMatching[q]} matching tasks. ${d}`} aria-controls={filtered.length?`matrix-cell-${q}`:undefined} disabled={!filtered.length} onClick={()=>inspectQuadrant(q)}><span className="matrix-code">{q.toUpperCase()}</span> <span className="matrix-map-name">{l}</span> <span className="matrix-count">{matrixMatching[q]} {matrixMatching[q]===1?'task':'tasks'}</span></button>)}
+          {QUADRANTS.slice(0,4).map(([q,l,d])=><button type="button" id={`matrix-nav-${q}`} key={q} className={`matrix-map-button ${q}`} aria-pressed={activeQuadrant===q} aria-label={`${q.toUpperCase()} ${l} ${matrixMatching[q]} ${matrixMatching[q]===1?'task':'tasks'} — ${priorityName(q)}. ${d}`} aria-controls={filtered.length?`matrix-cell-${q}`:undefined} disabled={!filtered.length} onClick={()=>inspectQuadrant(q)}><span className="matrix-code">{q.toUpperCase()}</span> <span className="matrix-map-name">{l}</span> <span className="matrix-count">{matrixMatching[q]} {matrixMatching[q]===1?'task':'tasks'}</span></button>)}
         </div>
       </div> : null}
       <div className={matrix?'matrix-utility':'board-guide-wrap'}>

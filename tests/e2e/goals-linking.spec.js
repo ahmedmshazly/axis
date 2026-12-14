@@ -511,8 +511,8 @@ test('G05 board card is not a link editor: no Goal control on the card (AC-5.5-1
 // --- Screenshots -------------------------------------------------------------
 
 for (const { name, theme, accent, bg } of [
-  { name: 'dark', theme: 'dark', accent: '#8adbc3', bg: '#111716' },
-  { name: 'light', theme: 'light', accent: '#0f6f52', bg: '#f4f3ed' },
+  { name: 'dark', theme: 'dark', accent: '#c3e1c5', bg: '#0b211c' },
+  { name: 'light', theme: 'light', accent: '#17634c', bg: '#f4f1e9' },
 ]) {
   test(`themes: picker at 1280px in ${name}`, async ({ page }) => {
     await seedTheme(page, theme);

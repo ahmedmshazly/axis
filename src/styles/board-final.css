@@ -17,9 +17,9 @@
    number and its label to opposite edges of a 200px tile, so a reader crossed
    an empty expanse to join them. Stacked, the pair reads in one glance at 1280
    and cannot collide at 768, where the tiles are half as wide. */
-.board-final .priority-tile {display:flex;flex-direction:column-reverse;align-items:flex-start;justify-content:flex-end;gap:1px;min-height:38px;padding:6px 9px 6px 11px;border-radius:6px;overflow-wrap:anywhere;}
-.board-final .priority-tile strong {font-size:var(--type-meta);font-weight:550;color:var(--muted);margin:0;min-width:0;line-height:1.2;}
-.board-final .priority-count {font-size:var(--type-work);flex:none;color:var(--text);line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.board-final .priority-tile {display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:8px;min-height:36px;padding:6px 11px 6px 13px;border-radius:var(--radius-md);overflow-wrap:anywhere;}
+.board-final .priority-tile strong {font-size:var(--type-label);font-weight:600;color:var(--text);margin:0;min-width:0;line-height:1.2;}
+.board-final .priority-count {font-size:var(--type-meta);font-family:var(--font-mono);font-weight:600;flex:none;color:var(--priority,var(--muted));background:var(--priority-bg,var(--surface2));padding:2px 7px;border-radius:var(--radius-full);line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .board-final .toolbar-left {min-width:0;width:100%;display:flex;flex-wrap:wrap;gap:6px;}
 .board-final .toolbar-left .ui-select-trigger {max-width:100%;min-width:0;}
 .board-final .toolbar-left .board-search {flex:1 1 140px;max-width:100%;min-width:0;}
@@ -27,9 +27,13 @@
 .board-final .board-visibility {margin-top:6px;}
 .board-final .board-visibility .backlog-toggle {display:inline-flex;}
 .board-guide {margin:0 0 12px;min-width:0;}
-.board-guide summary {padding:7px 10px;cursor:pointer;border:1px solid var(--line);border-radius:6px;font-size:var(--type-label);font-weight:550;color:var(--text);background:var(--surface);overflow-wrap:anywhere;}
+.board-guide summary {padding:8px 12px;cursor:pointer;border:1px solid var(--border);border-radius:var(--radius-md);font-size:var(--type-label);font-weight:600;color:var(--text);background:var(--card);box-shadow:var(--shadow-card);overflow-wrap:anywhere;}
+.board-guide[open] .focus-strip {background-color:var(--card);background-image:url("/verdant/materials/light/dawn-glow.svg");background-size:cover;background-position:right center;border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);}
+html[data-theme="dark"] .board-guide[open] .focus-strip {background-image:url("/verdant/materials/dark/dawn-glow.svg");}
+@media (forced-colors:active), print { .board-guide[open] .focus-strip { background-image:none; } }
 .board-final .board-guide .focus-strip {margin:6px 0 0;flex-wrap:wrap;min-height:0;}
-.board-final .board-guide .focus-item {min-width:100px;}
+.board-final .board-guide .focus-item {min-width:100px;background:color-mix(in srgb,var(--surface2) 78%,var(--card));border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px;}
+.board-final .board-guide .focus-item:hover {background:var(--card);border-color:var(--border-strong);}
 .board-final .board-guide .focus-item .focus-task,.board-final .board-guide .focus-item small {white-space:normal;overflow-wrap:anywhere;}
 .board-final .board-guide .focus-strip>.button {display:inline-flex;}
 .board-final .kanban-wrap,.board-final .board-area {min-width:0;width:100%;max-width:100%;}
@@ -86,9 +90,9 @@
 .board-final .board-filter-controls {display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0;}
 .board-final .board-filter-controls .toolbar-left {width:auto;flex:1 1 580px;}
 .board-final .board-filter-controls .board-visibility {margin:0;flex:none;}
-.board-final .board-modebar .view-switch {padding:2px;gap:2px;}
-.board-final .board-modebar .view-switch button {border-color:transparent;min-height:34px;}
-.board-final .board-modebar .view-switch button.selected {border-color:var(--accent);}
+.board-final .board-modebar .view-switch {padding:3px;gap:2px;}
+.board-final .board-modebar .view-switch button {border-color:transparent;min-height:32px;}
+.board-final .board-modebar .view-switch button.selected {border-color:var(--border);background:var(--card);color:var(--text);}
 .board-final .board-guide summary {border-color:var(--border);}
 @media(max-width:900px) {
   .board-final .board-modebar .view-switch button {min-height:44px;}

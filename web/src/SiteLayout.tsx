@@ -58,7 +58,10 @@ export function SiteLayout() {
       <a className="skip-link" href="#main">Skip to main content</a>
       <header className="masthead">
         <div className="masthead-inner">
-          <Link className="masthead-mark" to="/" aria-label={`${BRAND_NAME} home`}>axis<span>.</span></Link>
+          <Link className="masthead-mark" to="/" aria-label={`${BRAND_NAME} home`}>
+            <img className="site-brand-light" src="/verdant/brand/axis-horizontal-primary.svg" alt="Axis" width={104} height={36} />
+            <img className="site-brand-dark" src="/verdant/brand/axis-horizontal-reverse.svg" alt="Axis" width={104} height={36} />
+          </Link>
           <nav className="masthead-nav" aria-label="Primary"><NavLinks pathname={location.pathname} items={PRIMARY_NAV} /></nav>
           <div className="masthead-actions">
             <a className="masthead-start" href={APP_URL}>Start free</a>
@@ -73,7 +76,7 @@ export function SiteLayout() {
       <footer className="ed-footer">
         <div className="ed-wrap">
           <div className="ed-footer-grid">
-            <div><Link className="ed-footer-mark" to="/" aria-label={`${BRAND_NAME} home`}>axis<span>.</span></Link><p className="ed-footer-tag">{BRAND_TAGLINE}. A personal task board for one person.</p></div>
+            <div><Link className="ed-footer-mark" to="/" aria-label={`${BRAND_NAME} home`}><img src="/verdant/brand/axis-horizontal-reverse.svg" alt="Axis" width={104} height={36} /></Link><p className="ed-footer-tag">{BRAND_TAGLINE}. A personal task board for one person.</p></div>
             {FOOTER.map(col => <nav className="ed-footer-col" key={col.heading} aria-label={col.heading}><h2>{col.heading}</h2><NavLinks pathname={location.pathname} items={col.links}/></nav>)}
           </div>
           <div className="ed-footer-base">

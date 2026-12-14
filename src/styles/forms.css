@@ -38,9 +38,9 @@
 input:not([type=checkbox]),select,textarea {
   min-width:0;
   border:1px solid var(--control-edge);
-  background:var(--bg);
-  border-radius:7px;
-  padding:8px 10px;
+  background:var(--card);
+  border-radius:var(--radius-sm);
+  padding:8px 11px;
   color:var(--text);
   font-size:var(--type-work);
   max-width:100%;

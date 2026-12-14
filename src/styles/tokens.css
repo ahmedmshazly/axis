@@ -1,111 +1,116 @@
-/* Axis design tokens — the single place colour values live (DESIGN_SYSTEM.md §1.2, Appendix C).
-   No other CSS file may contain a hex literal.
+/* Axis Verdant design tokens — the single place colour values live (Pack 01 + Pack 08 + Pack 07).
+   No other CSS/JS/TS source file under src/ may contain a hex literal (`npm run check` enforces it).
 
-   LIGHT IS THE DEFAULT. `:root` carries the light palette and the app opens light
-   with nothing stored; dark is the opt-in under html[data-theme="dark"], resolved by
-   src/theme.mjs from localStorage['axis.theme'] ('light' | 'dark' | 'system').
-   Print always uses the light values, whatever the screen theme.
-
-   Roles, one line each. Build against these names, never against a hex:
-     --bg            the page behind everything
-     --sidebar       the navigation column, one step off the page
-     --surface       panels and the first level of content inside them
-     --surface2      the second level inside a panel (tracks, chips, nested rows)
-     --card          task and project cards, the brightest plane
-     --lane          a board column: one step below the page, so five lanes read as
-                     five lanes and the cards inside them read as objects
-     --border        visible outlines around panels, cards and inputs
-     --line          hairline dividers inside a surface
-     --border-strong intermediate/decorative edges and scrollbar
-     --control-edge  visible interactive outlines and switch thumb
-     --focus         keyboard focus indicator (the action accent)
-     --text          primary copy
-     --muted         secondary copy that still has to be read comfortably
-     --faint         tertiary metadata, timestamps, counts
-     --placeholder   input placeholder text
-     --accent        the one action colour: primary buttons, active state, links
-     --accent-ink    the colour that sits on --accent
-     --accent-soft   the tint behind an accent state
-     --q1            quadrant 1, Do now (important + urgent)
-     --q2            quadrant 2, Plan (important, not urgent)
-     --q3            quadrant 3, Simplify (urgent, not important)
-     --q4            quadrant 4, Reconsider (neither)
-     --none          work with no quadrant assigned yet
-   Quadrant words are the contract, and they are the words the board renders:
-   q1 = Do now, q2 = Plan, q3 = Simplify, q4 = Reconsider. Any screen that shows
-   a quadrant uses that order and those exact words.
-   The semantic aliases (--mint, --blue, --violet, --amber, --rose, --slate,
-   --status-*) exist so a component can say what a colour means; they resolve to
-   palette values, not to new hexes.
+   LIGHT IS THE DEFAULT. `:root` carries the Verdant warm-ivory light palette paired with
+   the deep-forest navigation shell; dark is opt-in under html[data-theme="dark"], resolved
+   by src/theme.mjs from localStorage['axis.theme'] ('light' | 'dark' | 'system').
+   Print always resolves to the light paper palette.
 */
 
 :root {
   color-scheme: light;
-  /* Surfaces, darkest plane to lightest: page, sidebar, panel, panel-inset, card. */
-  --bg:#f4f3ed;
-  --sidebar:#ffffff;
-  --surface:#f9faf5;
-  --surface2:#e2eae1;
-  --card:#ffffff;
-  --lane:#e4e6da;
-  /* Edges. */
-  --border:#c5d3c8;
-  --line:#d9e1d7;
-  --border-strong:#7d8f83;
-  --control-edge:#698071;
-  /* Type. */
-  --text:#20342d;
-  --muted:#51675e;
-  --faint:#55685e;
-  --placeholder:#51675e;
-  /* The one action colour, its on-colour, its tint. */
-  --accent:#0f6f52;
-  --accent-ink:#fff;
-  --accent-soft:#d8eee4;
-  --focus:var(--accent);
-  /* Layer scale. Every overlay takes its number from here, so a new surface
-     cannot land between two layers by accident. Popups (portalled menus,
-     selects, popovers, tooltips) sit ABOVE the dialog and drawer layers
-     because they are opened from inside them: with no number of its own the
-     Add task dialog painted over its own dropdowns, which was unusable. */
-  --layer-sidebar:10;
-  --layer-drawer:30;
-  --layer-dialog:40;
-  --layer-toast:50;
-  --layer-popup:70;
-  /* Editorial reading roles: metadata must remain readable on both paper and lift. */
-  --editorial-ink:color-mix(in srgb,var(--text) 84%,black);
-  --editorial-soft:var(--muted);
-  --editorial-faint:var(--faint);
-  --editorial-rule:color-mix(in srgb,var(--text) 15%,var(--bg));
-  --editorial-rule-strong:color-mix(in srgb,var(--text) 38%,var(--bg));
-  --editorial-lift:var(--card);
-  --editorial-accent-deep:color-mix(in srgb,var(--accent) 82%,black);
-  /* Quadrants: do now, schedule, delegate, drop. Kept distinguishable from each other
-     by hue and by lightness, so they survive greyscale and the small quadrant dot. */
-  --q1:#9c4238;
-  --q2:#286e53;
-  --q3:#86611d;
-  --q4:#5d627d;
-  --none:#5f7168;
-  /* Meaning aliases. */
-  --mint:#2b826a;
-  --blue:#3f70a3;
-  --violet:#7956a3;
-  --amber:#7a5a12;
-  --rose:#a94461;
-  --slate:#576c7b;
-  --status-success:#1f6b4d;
-  --status-danger:#8f3a31;
-  --status-warning:#7a5a12;
-  --status-info:#2f5f8a;
-  --ease:cubic-bezier(.2,.75,.2,1);
-  /* Type — self-hosted (Slice 6). Stacks carry the Arabic companion so Arabic glyphs use it; the face itself loads only via its unicode-range. */
-  --font-sans: "Inter","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --font-mono: "IBM Plex Mono","IBM Plex Sans Arabic",ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
-  --font-arabic: "IBM Plex Sans Arabic","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  /* Typography roles: application root 87.5% (14px at standard browser settings).
-     Relative sizes retain normal density and respond to user font preferences. */
+
+  /* --- Verdant Surfaces (Warm Ivory & Paper) --- */
+  --bg: #f4f1e9;
+  --sidebar: #fffdfa;
+  --surface: #f9f5ec;
+  --surface2: #edefe6;
+  --surface-hover: #e5ece1;
+  --card: #fffdfa;
+  --lane: #edefe6;
+
+  /* --- Deep Forest Shell Roles --- */
+  --shell: #0b3028;
+  --shell-surface: #123e34;
+  --shell-hover: #1a4b3f;
+  --shell-active: #245a46;
+  --shell-border: #1e4b40;
+  --shell-text: #f9f5ec;
+  --shell-muted: #bfcfbb;
+  --shell-faint: #98b2a2;
+  --shell-ember: #f47838;
+
+  /* --- Edges & Focus --- */
+  --border: #dddcd4;
+  --line: #e4e2d8;
+  --border-strong: #829187;
+  --control-edge: #75877d;
+
+  /* --- Type --- */
+  --text: #182b25;
+  --muted: #4d5f57;
+  --faint: #50625a;
+  --placeholder: #586760;
+
+  /* --- Primary Action (Evergreen) & Warm Signature Accent (Ember) --- */
+  --accent: #17634c;
+  --accent-ink: #ffffff;
+  --accent-soft: #ddeee5;
+  --accent-hover: #12523e;
+  --ember: #f47838;
+  --ember-ink: #182b25;
+  --ember-deep: #a83d12;
+  --ember-soft: #f9e5da;
+  --sunrise: #ffd19a;
+  --gold: #ffb963;
+  --focus: var(--accent);
+
+  /* --- Layer Scale (popups always paint above dialogs & drawers) --- */
+  --layer-sidebar: 10;
+  --layer-drawer: 30;
+  --layer-dialog: 40;
+  --layer-toast: 50;
+  --layer-popup: 70;
+
+  /* --- Editorial Reading Roles --- */
+  --editorial-ink: #182b25;
+  --editorial-soft: var(--muted);
+  --editorial-faint: var(--faint);
+  --editorial-rule: color-mix(in srgb, var(--text) 14%, var(--bg));
+  --editorial-rule-strong: color-mix(in srgb, var(--text) 34%, var(--bg));
+  --editorial-lift: var(--card);
+  --editorial-accent-deep: #0b3028;
+
+  /* --- Priority Quadrants (Pack 08 semantic pairs — always paired with label) --- */
+  --q1: #963b20;
+  --q1-bg: #f9e5da;
+  --q1-border: #ebc7b4;
+  --q2: #245c40;
+  --q2-bg: #e1ede0;
+  --q2-border: #bdd6bc;
+  --q3: #76521a;
+  --q3-bg: #f6ebcf;
+  --q3-border: #e1cfa0;
+  --q4: #624b79;
+  --q4-bg: #ebe5f0;
+  --q4-border: #d0c3db;
+  --none: #586760;
+  --none-bg: #edefe6;
+
+  /* --- Meaning & Project Identity Aliases --- */
+  --mint: #17634c;
+  --blue: #285674;
+  --violet: #624b79;
+  --amber: #76521a;
+  --rose: #963b20;
+  --slate: #4d5f57;
+  --status-success: #245c40;
+  --status-success-bg: #e1ede0;
+  --status-danger: #963b20;
+  --status-danger-bg: #f9e5da;
+  --status-warning: #76521a;
+  --status-warning-bg: #f6ebcf;
+  --status-info: #285674;
+  --status-info-bg: #e1eaf1;
+
+  /* --- Typography (Self-hosted Inter, IBM Plex Mono, IBM Plex Sans Arabic) --- */
+  --font-sans: "Inter", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans Arabic", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --font-arabic: "IBM Plex Sans Arabic", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-editorial: "Newsreader","IBM Plex Sans Arabic","Iowan Old Style","Palatino Linotype",Georgia,serif;
+
+  /* Application root 87.5% (14px base); relative roles scale cleanly with zoom */
   --type-micro: 0.71428571rem;
   --type-meta: 0.78571429rem;
   --type-label: 0.85714286rem;
@@ -114,30 +119,39 @@
   --type-subheading: 1.07142857rem;
   --type-reading: 1.14285714rem;
   --type-section: 1.42857143rem;
-  --type-page: clamp(1.92857143rem, 3vw, 2.64285714rem);
+  --type-page: clamp(1.85rem, 2.8vw, 2.45rem);
   --type-line-work: 1.42;
   --type-line-reading: 1.55;
-  --font-editorial: "Newsreader","IBM Plex Sans Arabic","Iowan Old Style","Palatino Linotype",Georgia,serif;
-  /* Overlay + shadow — the only shadow values in the system (DESIGN_SYSTEM.md §1.4). */
-  --scrim: #0b14124d;
-  --shadow-overlay: 0 20px 65px rgba(16,28,24,.22);
-  --shadow-lift: 0 2px 8px rgba(16,28,24,.12);
-  /* Light needs one shadow dark does not: cards sit on a lane, and a hairline
-     alone reads as a table cell. Small and soft, never a drop shadow. */
-  --shadow-card: 0 1px 2px rgba(16,28,24,.07), 0 2px 6px rgba(16,28,24,.05);
-  /* Motion durations (DESIGN_SYSTEM.md §1.8). --ease is the single easing, kept below. */
+
+  /* --- Warm Forest-Tinted Shadows & Scrim (Pack 04 + Pack 08) --- */
+  --scrim: #10271e88;
+  --shadow-overlay: 0 18px 48px rgba(11, 48, 40, 0.20), 0 4px 12px rgba(11, 48, 40, 0.08);
+  --shadow-lift: 0 6px 20px rgba(19, 41, 30, 0.09), 0 2px 6px rgba(19, 41, 30, 0.05);
+  --shadow-card: 0 1px 2px rgba(19, 41, 30, 0.06), 0 2px 6px rgba(19, 41, 30, 0.04);
+  --shadow-card-hover: 0 6px 16px rgba(19, 41, 30, 0.09), 0 1px 3px rgba(19, 41, 30, 0.06);
+
+  /* --- Motion (Pack 07 functional timing & curves) --- */
+  --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-settle: cubic-bezier(0.2, 0.75, 0.25, 1);
   --motion-instant: 120ms;
+  --motion-micro: 120ms;
   --motion-fast: 200ms;
-  --motion-medium: 220ms;
+  --motion-medium: 240ms;
+  --motion-spatial: 280ms;
   --motion-slow: 300ms;
   --motion-progress: 450ms;
-  /* Radii (DESIGN_SYSTEM.md §1.4). */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
+
+  /* --- Radii (Pack 08 warm organic precision) --- */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-full: 999px;
-  /* Spacing, 4-pt scale (DESIGN_SYSTEM.md §1.4). Component rules still use literals; these are the tokens Slice 7+ consumes. */
+
+  /* --- Spacing (4-pt scale) --- */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -146,135 +160,172 @@
   --space-8: 32px;
   --space-12: 48px;
   --space-16: 64px;
-  /* Breakpoints (DESIGN_SYSTEM.md §1.5). var() is not valid in a media-query condition, so the media queries in responsive.css use the same literal values; keep the two in sync. */
+
+  /* --- Breakpoints --- */
   --breakpoint-sm: 620px;
   --breakpoint-md: 900px;
   --breakpoint-lg: 1180px;
   --breakpoint-xl: 1700px;
 }
 
-/* Dark, opt-in. Same roles, same names; only the values change. */
+/* Dark theme — Verdant deep forest opt-in. Same semantic roles; WCAG 2.2 AA+ verified. */
 html[data-theme="dark"] {
   color-scheme: dark;
-  --bg:#111716;
-  --sidebar:#151d1a;
-  --surface:#19231f;
-  --surface2:#23312b;
-  --card:#202c27;
-  --lane:#141d19;
-  --border:#34443c;
-  --line:#293831;
-  --border-strong:#5c7a6c;
-  --control-edge:#829c8d;
-  --text:#e8efeb;
-  --muted:#a7b8ae;
-  --faint:#93a89c;
-  --placeholder:var(--faint);
-  --accent:#8adbc3;
-  --accent-ink:#10251e;
-  --accent-soft:#263f35;
-  --editorial-ink:var(--text);
-  --editorial-rule:color-mix(in srgb,var(--text) 18%,var(--bg));
-  --editorial-rule-strong:color-mix(in srgb,var(--text) 42%,var(--bg));
-  --editorial-accent-deep:var(--accent);
-  --q1:#f2a696;
-  --q2:#9cd9ba;
-  --q3:#e4c180;
-  --q4:#b3b9ca;
-  --none:#a7b6af;
-  --mint:#8adbc3;
-  --blue:#9cbbe6;
-  --violet:#c8b0e9;
-  --amber:#e2bd78;
-  --rose:#e5a0ae;
-  --slate:#a3b1bf;
-  --status-success:var(--q2);
-  --status-danger:var(--q1);
-  --status-warning:var(--q3);
-  --status-info:var(--blue);
-  --scrim: #05090788;
-  --shadow-overlay: 0 20px 65px rgba(0,0,0,.4);
-  --shadow-lift: 0 2px 8px rgba(0,0,0,.25);
-  --shadow-card: 0 1px 2px rgba(0,0,0,.28);
+  --bg: #0b211c;
+  --sidebar: #15362d;
+  --surface: #15362d;
+  --surface2: #102c25;
+  --surface-hover: #264c3e;
+  --card: #1b3d33;
+  --lane: #102b24;
+
+  --shell: #071a16;
+  --shell-surface: #0f2b24;
+  --shell-hover: #183d33;
+  --shell-active: #245a46;
+  --shell-border: #1d4036;
+  --shell-text: #f9f5ec;
+  --shell-muted: #bfcfbb;
+  --shell-faint: #95b0a0;
+  --shell-ember: #ffaa70;
+
+  --border: #335246;
+  --line: #234036;
+  --border-strong: #739081;
+  --control-edge: #7c9989;
+
+  --text: #f9f5ec;
+  --muted: #c2d3c8;
+  --faint: #b6cabd;
+  --placeholder: #b6cabd;
+
+  --accent: #c3e1c5;
+  --accent-ink: #0b3028;
+  --accent-soft: #214a3b;
+  --accent-hover: #d5ebd7;
+  --ember: #ffaa70;
+  --ember-ink: #0b3028;
+  --ember-deep: #ffaa70;
+  --ember-soft: #482c24;
+  --sunrise: #ffd19a;
+  --gold: #ffb963;
+
+  --editorial-ink: #f9f5ec;
+  --editorial-rule: color-mix(in srgb, var(--text) 16%, var(--bg));
+  --editorial-rule-strong: color-mix(in srgb, var(--text) 36%, var(--bg));
+  --editorial-accent-deep: var(--accent);
+
+  --q1: #ffb99a;
+  --q1-bg: #482c24;
+  --q1-border: #6e4437;
+  --q2: #bde2b8;
+  --q2-bg: #224435;
+  --q2-border: #386953;
+  --q3: #f8d996;
+  --q3-bg: #443b23;
+  --q3-border: #695b37;
+  --q4: #d9c4f1;
+  --q4-bg: #3a324b;
+  --q4-border: #594d73;
+  --none: #bccbc1;
+  --none-bg: #17342c;
+
+  --mint: #c3e1c5;
+  --blue: #b8d8ee;
+  --violet: #d9c4f1;
+  --amber: #f8d996;
+  --rose: #ffb99a;
+  --slate: #bccbc1;
+  --status-success: #bde2b8;
+  --status-success-bg: #224435;
+  --status-danger: #ffb99a;
+  --status-danger-bg: #482c24;
+  --status-warning: #f8d996;
+  --status-warning-bg: #443b23;
+  --status-info: #b8d8ee;
+  --status-info-bg: #233c4b;
+
+  --scrim: #040d0a99;
+  --shadow-overlay: 0 20px 60px rgba(0, 0, 0, 0.45);
+  --shadow-lift: 0 6px 20px rgba(0, 0, 0, 0.30);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-card-hover: 0 8px 20px rgba(0, 0, 0, 0.36);
 }
 
-/* Match the dark selector specificity so print really resolves to light. */
+/* Match dark selector specificity so print always resolves cleanly to warm light paper. */
 @media print {
   :root, html[data-theme="dark"] {
-    color-scheme:light;
-    --bg:#f4f3ed;
-    --sidebar:#ffffff;
-    --surface:#f9faf5;
-    --surface2:#e2eae1;
-    --card:#ffffff;
-    --lane:#e4e6da;
-    --border:#c5d3c8;
-    --line:#d9e1d7;
-    --border-strong:#7d8f83;
-    --control-edge:#698071;
-    --text:#20342d;
-    --muted:#51675e;
-    --faint:#55685e;
-    --placeholder:#51675e;
-    --accent:#0f6f52;
-    --accent-ink:#fff;
-    --accent-soft:#d8eee4;
-    --editorial-ink:color-mix(in srgb,var(--text) 84%,black);
-    --editorial-rule:color-mix(in srgb,var(--text) 15%,var(--bg));
-    --editorial-rule-strong:color-mix(in srgb,var(--text) 38%,var(--bg));
-    --editorial-accent-deep:color-mix(in srgb,var(--accent) 82%,black);
-    --q1:#9c4238;
-    --q2:#286e53;
-    --q3:#86611d;
-    --q4:#5d627d;
-    --none:#5f7168;
-    --mint:#2b826a;
-    --blue:#3f70a3;
-    --violet:#7956a3;
-    --amber:#7a5a12;
-    --rose:#a94461;
-    --slate:#576c7b;
-    --status-success:#1f6b4d;
-    --status-danger:#8f3a31;
-    --status-warning:#7a5a12;
-    --status-info:#2f5f8a;
-    --scrim: #0b14124d;
-    --shadow-overlay: 0 20px 65px rgba(16,28,24,.22);
-    --shadow-lift: 0 2px 8px rgba(16,28,24,.12);
-    --shadow-card: 0 1px 2px rgba(16,28,24,.07), 0 2px 6px rgba(16,28,24,.05);
+    color-scheme: light;
+    --bg: #f4f1e9;
+    --sidebar: #fffdfa;
+    --surface: #f9f5ec;
+    --surface2: #edefe6;
+    --surface-hover: #e5ece1;
+    --card: #fffdfa;
+    --lane: #edefe6;
+    --border: #dddcd4;
+    --line: #e4e2d8;
+    --border-strong: #829187;
+    --control-edge: #75877d;
+    --text: #182b25;
+    --muted: #4d5f57;
+    --faint: #50625a;
+    --placeholder: #586760;
+    --accent: #17634c;
+    --accent-ink: #ffffff;
+    --accent-soft: #ddeee5;
+    --ember: #f47838;
+    --ember-ink: #182b25;
+    --ember-deep: #a83d12;
+    --editorial-ink: #182b25;
+    --editorial-rule: color-mix(in srgb, var(--text) 14%, var(--bg));
+    --editorial-rule-strong: color-mix(in srgb, var(--text) 34%, var(--bg));
+    --editorial-accent-deep: #0b3028;
+    --q1: #963b20;
+    --q1-bg: #f9e5da;
+    --q2: #245c40;
+    --q2-bg: #e1ede0;
+    --q3: #76521a;
+    --q3-bg: #f6ebcf;
+    --q4: #624b79;
+    --q4-bg: #ebe5f0;
+    --none: #586760;
+    --mint: #17634c;
+    --blue: #285674;
+    --violet: #624b79;
+    --amber: #76521a;
+    --rose: #963b20;
+    --slate: #4d5f57;
+    --status-success: #245c40;
+    --status-danger: #963b20;
+    --status-warning: #76521a;
+    --status-info: #285674;
+    --scrim: #10271e88;
+    --shadow-overlay: none;
+    --shadow-lift: none;
+    --shadow-card: none;
+    --shadow-card-hover: none;
   }
 }
 
-/* Identity tones resolve against the active theme. */
+/* Project & Goal identity tones resolve against the active theme. */
 :root {
   --identity-mint-deep: var(--mint);
-  --identity-mint-mid: var(--mint);
   --identity-mint-mid: color-mix(in oklab, var(--mint) 88%, var(--text));
-  --identity-mint-soft: var(--mint);
   --identity-mint-soft: color-mix(in oklab, var(--mint) 76%, var(--text));
   --identity-blue-deep: var(--blue);
-  --identity-blue-mid: var(--blue);
   --identity-blue-mid: color-mix(in oklab, var(--blue) 88%, var(--text));
-  --identity-blue-soft: var(--blue);
   --identity-blue-soft: color-mix(in oklab, var(--blue) 76%, var(--text));
   --identity-violet-deep: var(--violet);
-  --identity-violet-mid: var(--violet);
   --identity-violet-mid: color-mix(in oklab, var(--violet) 88%, var(--text));
-  --identity-violet-soft: var(--violet);
   --identity-violet-soft: color-mix(in oklab, var(--violet) 76%, var(--text));
   --identity-amber-deep: var(--amber);
-  --identity-amber-mid: var(--amber);
   --identity-amber-mid: color-mix(in oklab, var(--amber) 88%, var(--text));
-  --identity-amber-soft: var(--amber);
   --identity-amber-soft: color-mix(in oklab, var(--amber) 76%, var(--text));
   --identity-rose-deep: var(--rose);
-  --identity-rose-mid: var(--rose);
   --identity-rose-mid: color-mix(in oklab, var(--rose) 88%, var(--text));
-  --identity-rose-soft: var(--rose);
   --identity-rose-soft: color-mix(in oklab, var(--rose) 76%, var(--text));
   --identity-slate-deep: var(--slate);
-  --identity-slate-mid: var(--slate);
   --identity-slate-mid: color-mix(in oklab, var(--slate) 88%, var(--text));
-  --identity-slate-soft: var(--slate);
   --identity-slate-soft: color-mix(in oklab, var(--slate) 76%, var(--text));
 }

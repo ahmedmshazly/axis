@@ -276,3 +276,15 @@ html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-mo
 /* User-entered bidirectional text: preserve joining and natural reading order.
    Do not force direction on the surrounding application shell. */
 [dir="auto"], :lang(ar) { letter-spacing:normal; }
+
+/* Verdant theme-paired art helpers (intrinsic size preserved, zero CLS on theme switch). */
+.verdant-art-light { display:block; }
+.verdant-art-dark { display:none; }
+html[data-theme="dark"] .verdant-art-light { display:none; }
+html[data-theme="dark"] .verdant-art-dark { display:block; }
+.state-figure { display:inline-flex; align-items:center; justify-content:center; margin-bottom:6px; }
+.state-figure img { max-width:100%; height:auto; }
+.state-figure img.verdant-art-light { display:block; }
+.state-figure img.verdant-art-dark { display:none; }
+html[data-theme="dark"] .state-figure img.verdant-art-light { display:none; }
+html[data-theme="dark"] .state-figure img.verdant-art-dark { display:block; }

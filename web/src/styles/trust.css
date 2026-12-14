@@ -1,6 +1,6 @@
 /* OD-61 trust reading: compact index, continuous policy text, no hidden terms. */
 .trust-reading{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(0,2.5fr);gap:clamp(1.5rem,5vw,4.5rem);align-items:start;padding-block:clamp(1.5rem,4vw,3.5rem);}
-.trust-index{min-width:0;border:1px solid var(--ed-rule);padding:1rem;background:var(--surface);}
+.trust-index{min-width:0;border:1px solid var(--border);border-radius:var(--radius-xl);padding:1.15rem;background:var(--card);box-shadow:var(--shadow-card);}
 .trust-index a{font-size:.9rem;font-weight:500;}
 .trust-index a>span:first-child{min-width:0;}
 .trust-number{font:400 .72rem/1.5 var(--ed-mono);color:var(--ed-ink-soft);margin-inline-end:.55rem;}

@@ -12,9 +12,9 @@
   position:relative;
   background:var(--sidebar);
   border:1px solid var(--border);
-  border-radius:14px;
+  border-radius:var(--radius-xl);
   box-shadow:var(--shadow-overlay);
-  padding:20px;
+  padding:22px;
   animation:m-dialog-in var(--m-arrive) var(--m-settle) both;
   max-height:85dvh;
   overflow:auto;

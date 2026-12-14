@@ -1,7 +1,7 @@
 /* OD-61: six steps, one consistent reading order; no page or count motion. */
 .axis-guide{overflow-wrap:anywhere;}
 .axis-guide :is(h1,h2,h3,p,figure){margin:0;}
-.axis-guide :is(h1,h2){font-family:var(--ed-serif);font-weight:450;line-height:1.08;letter-spacing:-.025em;color:var(--ed-ink);}
+.axis-guide :is(h1,h2){font-family:var(--font-display);font-weight:700;line-height:1.08;letter-spacing:-.03em;color:var(--ed-ink);}
 .axis-guide h1{font-size:clamp(2.75rem,5.5vw,5rem);max-width:15ch;text-wrap:balance;}
 .axis-guide h2{font-size:clamp(1.9rem,3.4vw,3rem);text-wrap:balance;}
 .axis-guide h3{font-size:1.25rem;line-height:1.35;}
@@ -12,7 +12,7 @@
 .guide-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1.4rem;}
 .guide-hero{padding-block:clamp(2rem,5vw,4.5rem);border-bottom:1px solid var(--border);}
 .guide-hero-grid,.guide-step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1.5rem,5vw,4rem);align-items:center;}
-.guide-map{border:1px solid var(--border);background:var(--surface);padding:.5rem 1rem;}
+.guide-map{border:1px solid var(--border);border-radius:var(--radius-xl);background:var(--card);box-shadow:var(--shadow-card);padding:.65rem 1.25rem;}
 .guide-map a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.75rem;align-items:center;padding:.75rem 0;border-bottom:1px solid var(--border);text-decoration:none;color:var(--ed-ink);}
 .guide-map a:last-child{border:0;}
 .guide-map a:hover strong{text-decoration:underline;text-underline-offset:.2em;}
@@ -24,7 +24,7 @@
 .guide-step-copy p:not(.guide-kicker){line-height:1.7;margin-top:.85rem;max-width:60ch;}
 .guide-step-copy h2+p{font-size:1.12rem;font-weight:600;}
 .axis-guide .guide-link{display:flex;align-items:center;width:fit-content;color:var(--ed-accent-deep);font-weight:600;text-decoration:underline;text-underline-offset:.2em;margin-top:.65rem;}
-.guide-figure{background:var(--surface2);border:1px solid var(--border);border-radius:4px;min-width:0;overflow:hidden;}
+.guide-figure{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);min-width:0;overflow:hidden;}
 .guide-figure figcaption{font-size:.83rem;line-height:1.5;color:var(--muted);padding:.75rem 1rem;border-top:1px solid var(--border);}
 .guide-art img{display:block;width:100%;height:auto;}
 .guide-art .guide-dark{display:none;}

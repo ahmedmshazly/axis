@@ -314,8 +314,8 @@ test('G10 project page GOAL row still works (AC-5.6-10)', async ({ page }) => {
 // --- Screenshots -----------------------------------------------------------------
 
 for (const { name, theme, accent, bg } of [
-  { name: 'dark', theme: 'dark', accent: '#8adbc3', bg: '#111716' },
-  { name: 'light', theme: 'light', accent: '#0f6f52', bg: '#f4f3ed' },
+  { name: 'dark', theme: 'dark', accent: '#c3e1c5', bg: '#0b211c' },
+  { name: 'light', theme: 'light', accent: '#17634c', bg: '#f4f1e9' },
 ]) {
   test(`themes: board with chip + goal filter at 1280px in ${name}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });

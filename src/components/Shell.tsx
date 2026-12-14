@@ -41,7 +41,20 @@ function NavItem({ to, icon, label, count, countScope, onNavigate }: { to: strin
   );
 }
 
-const BrandWordmark = memo(function BrandWordmark() { return <div><strong>axis<span>.</span></strong><small>WORK WITH DIRECTION</small></div>; });
+const BrandWordmark = memo(function BrandWordmark() {
+  return (
+    <div className="brand-lockup">
+      <img
+        src="/verdant/brand/axis-horizontal-reverse.svg"
+        alt="Axis"
+        width={110}
+        height={38}
+        className="brand-wordmark-img"
+      />
+      <small>WORK WITH DIRECTION</small>
+    </div>
+  );
+});
 const ProjectIdentity = memo(function ProjectIdentity({ identity, name }: {identity: import("./Identity.js").Identity; name: string}) { return <IdentityLabel identity={identity} fullName={name} />; });
 
 export function Sidebar() {

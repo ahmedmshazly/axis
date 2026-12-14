@@ -1,17 +1,37 @@
-/* Focus: a deliberate ranked reading, followed by a separate review queue. */
-.page.focus-page{max-width:1080px;align-self:center;animation:none;display:flex;flex-direction:column;gap:var(--space-6)}
-.focus-page .page-title{margin-bottom:0}
+/* Focus: a deliberate ranked reading in a calm Verdant Grove atmosphere. */
+.page.focus-page{max-width:1040px;align-self:center;animation:none;display:flex;flex-direction:column;gap:var(--space-6)}
+.focus-page .page-title{
+  margin-bottom:0;
+  padding:22px 24px;
+  border-radius:var(--radius-xl);
+  border:1px solid var(--border);
+  background-color:var(--card);
+  background-image:linear-gradient(90deg,color-mix(in srgb,var(--card) 94%,transparent) 0%,color-mix(in srgb,var(--card) 82%,transparent) 58%,color-mix(in srgb,var(--card) 35%,transparent) 100%),url("/verdant/env/light/grove-path.webp");
+  background-size:cover;
+  background-position:right center;
+  box-shadow:var(--shadow-card);
+}
+html[data-theme="dark"] .focus-page .page-title{
+  background-image:linear-gradient(90deg,color-mix(in srgb,var(--card) 94%,transparent) 0%,color-mix(in srgb,var(--card) 80%,transparent) 58%,color-mix(in srgb,var(--card) 38%,transparent) 100%),url("/verdant/env/dark/grove-path.webp");
+}
+@media (forced-colors:active), print {
+  .focus-page .page-title{background-image:none;box-shadow:none;}
+}
 .focus-section{min-width:0;display:grid;gap:var(--space-3)}
 .focus-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;min-width:0}
 .focus-section-head>div{flex:1;min-width:0}
 .focus-section-head h2{font-size:var(--type-section);line-height:1.25;letter-spacing:-.025em}
 .focus-day,.focus-count{color:var(--muted);font-size:var(--type-label);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.focus-day{margin-bottom:var(--space-1)}
+.focus-day{margin-bottom:var(--space-1);font-family:var(--font-mono);font-size:var(--type-meta);text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
 .focus-explainer{color:var(--muted);font-size:var(--type-work);line-height:1.5;max-width:72ch;overflow-wrap:anywhere}
-.focus-list,.focus-watch-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2);min-width:0}
-.focus-page .focus-detail{display:grid;grid-template-columns:2.5rem minmax(0,1fr) auto;align-items:start;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--border);background:var(--card);border-radius:var(--radius-lg);min-width:0}
-.focus-page .focus-lead{border-inline-start:4px solid var(--accent);background:var(--card)}
-.focus-number{color:var(--faint);font:500 var(--type-label)/1.6 var(--font-mono);font-variant-numeric:tabular-nums;border-top:2px solid var(--line);padding-top:var(--space-1)}
+.focus-list,.focus-watch-list{list-style:none;margin:0;padding:0;display:grid;gap:10px;min-width:0}
+.focus-page .focus-detail{display:grid;grid-template-columns:2.75rem minmax(0,1fr) auto;align-items:start;gap:var(--space-4);padding:18px 20px;border:1px solid var(--border);background:var(--card);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);min-width:0;transition:border-color var(--motion-micro) ease,box-shadow var(--motion-fast) var(--ease-settle)}
+@media (hover:hover) and (pointer:fine) {
+  .focus-page .focus-detail:hover{border-color:var(--border-strong);box-shadow:var(--shadow-card-hover)}
+}
+.focus-page .focus-lead{border-inline-start:4px solid var(--ember);background:var(--card)}
+.focus-number{color:var(--faint);font:600 var(--type-label)/1.6 var(--font-mono);font-variant-numeric:tabular-nums;border-top:2px solid var(--border);padding-top:var(--space-1)}
+.focus-lead .focus-number{color:var(--ember-deep);border-top-color:var(--ember)}
 .focus-body,.focus-watch-content{min-width:0;overflow-wrap:anywhere}
 .focus-reason{color:var(--accent);font-size:var(--type-label);font-weight:650;line-height:1.45}
 .focus-body h3,.focus-watch-content h3{font-size:var(--type-subheading);line-height:1.3;font-weight:650;margin:3px 0;overflow-wrap:anywhere}

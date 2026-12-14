@@ -411,8 +411,8 @@ test('keyboard: card menu opens and Pause runs from the keyboard (AC-5.3-14)', a
 // (light-theme redesign 2dfdde1), not the UX spec's `#216d59` — the shell
 // introduces no accent of its own; see the acceptance file.
 const THEMES = [
-  { name: 'dark', theme: 'dark', accent: '#8adbc3', bg: '#111716' },
-  { name: 'light', theme: 'light', accent: '#0f6f52', bg: '#f4f3ed' },
+  { name: 'dark', theme: 'dark', accent: '#c3e1c5', bg: '#0b211c' },
+  { name: 'light', theme: 'light', accent: '#17634c', bg: '#f4f1e9' },
 ];
 
 for (const { name, theme, accent, bg } of THEMES) {

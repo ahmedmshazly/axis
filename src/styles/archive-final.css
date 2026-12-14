@@ -1,7 +1,7 @@
 /* Archive: a calm recovery ledger, not a destructive management console. */
 .archive-page {max-width:1120px;min-width:0;}
 .archive-page .page-title{margin-bottom:24px}
-.archive-summary,.archive-ledger{border:1px solid var(--line);background:var(--card);border-radius:var(--radius-lg);min-width:0;}
+.archive-summary,.archive-ledger{border:1px solid var(--border);background:var(--card);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);min-width:0;}
 .archive-summary{padding:20px;margin-bottom:20px;}
 .archive-summary-head,.archive-ledger-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;flex-wrap:wrap;}
 .archive-summary-head>p{max-width:42ch;color:var(--muted);font-size:var(--type-label);line-height:1.6;margin:0;}

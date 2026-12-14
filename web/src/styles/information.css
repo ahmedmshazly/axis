@@ -1,7 +1,7 @@
 /* OD-61 informational routes. Full reading order, no concealed answers. */
 .axis-info{overflow-wrap:anywhere;color:var(--ed-ink);}
 .axis-info :is(h1,h2,h3,p,ol,ul){margin:0;}
-.axis-info :is(h1,h2){font-family:var(--ed-serif);font-weight:450;line-height:1.1;letter-spacing:-.025em;}
+.axis-info :is(h1,h2){font-family:var(--font-display);font-weight:700;line-height:1.1;letter-spacing:-.03em;}
 .axis-info h1{font-size:clamp(2.65rem,5.8vw,5rem);max-width:18ch;text-wrap:balance;}
 .axis-info h2{font-size:clamp(1.6rem,3vw,2.65rem);}
 .axis-info h3{font-size:1.15rem;line-height:1.4;}
@@ -14,7 +14,7 @@
 .info-hero{padding-block:clamp(2rem,5vw,4.5rem);border-bottom:1px solid var(--ed-rule);}
 .info-hero-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(1.25rem,5vw,5rem);align-items:center;}
 .axis-info .info-lede{margin-top:1.25rem;color:var(--ed-ink-soft);font-size:clamp(1.05rem,1.7vw,1.25rem);max-width:57ch;}
-.info-aside{background:var(--surface);border:1px solid var(--ed-rule);padding:clamp(1rem,3vw,2rem);min-width:0;}
+.info-aside{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);padding:clamp(1.1rem,3vw,2rem);min-width:0;}
 .info-aside .ed-button{margin-top:1rem;}
 .info-loop{list-style:none;padding:0;}
 .info-loop li{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;border-top:1px solid var(--ed-rule);padding:.8rem 0;font-weight:600;}
@@ -22,7 +22,7 @@
 .info-about-body,.info-history-body,.info-faq-body{padding-block:1rem 3rem;}
 .info-about-section{display:grid;grid-template-columns:3rem minmax(0,1fr) minmax(0,1.5fr);gap:1.25rem;padding-block:clamp(1.5rem,4vw,3rem);border-bottom:1px solid var(--ed-rule);align-items:start;}
 .info-writing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;padding-block:clamp(1.5rem,4vw,3.5rem);}
-.info-writing-card{display:flex;flex-direction:column;gap:1rem;background:var(--surface);border:1px solid var(--ed-rule);border-top:3px solid var(--ed-accent-deep);padding:clamp(1rem,3vw,1.65rem);}
+.info-writing-card{display:flex;flex-direction:column;gap:1rem;background:var(--card);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);padding:clamp(1.1rem,3vw,1.75rem);}
 .info-writing-card h2{font-size:clamp(1.65rem,2.6vw,2.25rem);}
 .info-writing-card p+p{margin:0;}
 .info-writing-card p:last-child{margin-top:auto;}
